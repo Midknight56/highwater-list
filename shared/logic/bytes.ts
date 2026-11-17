@@ -24,3 +24,8 @@ export function bytesText(n: number): string {
   }
   return `${n} bytes`;
 }
+
+/** The S3 bytes line: what stays on the device first, then what was sent. No photos, no photo words. */
+export function bytesLine(sentBytes: number, keptPhotoBytes: number): { key: 'list.bytes' | 'list.bytes_no_photos'; vars: { sent: string; kept: string } } {
+  return { key: keptPhotoBytes > 0 ? 'list.bytes' : 'list.bytes_no_photos', vars: { sent: bytesText(sentBytes), kept: bytesText(keptPhotoBytes) } };
+}

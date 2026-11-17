@@ -10,5 +10,5 @@ export default defineConfig({
   resolve: { alias: { '@kit': r('./kit/index.ts'), '@shared': r('../shared') } },
   server: { port: 5173, strictPort: true, fs: { allow: [r('..')] } },
   build: { target: 'es2022', sourcemap: false },
-  test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+  test: { dir: r('..'), include: ['web/tests/unit/**/*.test.ts', 'shared/logic/**/*.test.ts'], environment: 'node' },
 });

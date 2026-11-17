@@ -21,7 +21,7 @@ for (const r of ROUTES) {
   test(`route ${r} opens with no error`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/?fake=1&seed=walkthrough#/${r}`);
-    await expect(page.locator('main [data-screen]')).toBeVisible();
+    await expect(page.locator('main [data-screen]').first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 }

@@ -29,13 +29,12 @@ export function SourceChip({ source }: { source: ChipSource }) {
 }
 
 /** One wavy line: a sine curve 3 high, 48 long per wave. */
-export function Waterline({ moving = false, width = 240, color = 'var(--main)' }: { moving?: boolean; width?: number; color?: string }) {
-  const waves = Math.ceil(width / 48) + 2;
+export function Waterline({ moving = false, wide = false, color = 'var(--main)' }: { moving?: boolean; wide?: boolean; color?: string }) {
   let d = 'M0 4';
-  for (let i = 0; i < waves; i++) d += ` q12 -3 24 0 t24 0`;
+  for (let i = 0; i < 10; i++) d += ' q12 -3 24 0 t24 0';
   return (
-    <svg width={width} height="8" viewBox={`0 0 ${width} 8`} aria-hidden="true" style={{ display: 'block', overflow: 'hidden', maxWidth: '100%' }}>
-      <path class={moving ? 'waterline-anim' : ''} d={d} fill="none" stroke={color} stroke-width="2" />
+    <svg class={wide ? 'waterline wide' : 'waterline'} viewBox="0 0 480 8" preserveAspectRatio="none" aria-hidden="true">
+      <path class={moving ? 'waterline-anim' : ''} d={d} fill="none" stroke={color} stroke-width="2" vector-effect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -44,7 +43,7 @@ export function Reading({ word = 'common.reading', onStop }: { word?: string; on
   return (
     <div class="card" role="status" aria-live="polite">
       <strong>{t(word)}</strong>
-      <Waterline moving width={200} />
+      <Waterline moving wide />
       {onStop && <Button onClick={onStop}>{t('common.stop')}</Button>}
     </div>
   );
@@ -104,9 +103,9 @@ export function Seg<T extends string>({ options, value, onChange, label }: { opt
 
 export function Empty({ art, line, children }: { art: JSX.Element; line: string; children?: ComponentChildren }) {
   return (
-    <div class="card" style={{ alignItems: 'center', textAlign: 'center' }}>
+    <div class="card center">
       {art}
-      <p style={{ margin: 0 }}>{line}</p>
+      <p class="flush">{line}</p>
       {children}
     </div>
   );

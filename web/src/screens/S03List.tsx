@@ -3,18 +3,16 @@ import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, Field, Empty } from '../ui/parts';
 import { EmptyRoom } from '../ui/art';
 import labels from '@shared/tables/labels.json';
-import { bytesText } from '@shared/logic/bytes';
+import { bytesText, bytesLine } from '@shared/logic/bytes';
 import { app, useApp, guarded } from '../app/core';
 import { go } from '../app/route';
 import { money, claimTotals } from '../app/format';
 import { proofDue, pairsOf, keptPhotoBytes, roomStats } from '../app/derive';
 import { RoomScreen } from './S04Room';
+import { useMedia } from '../ui/theme';
 
 export function useWide() {
-  const q = () => window.matchMedia('(min-width: 900px)').matches;
-  const [w, setW] = useState(q());
-  useEffect(() => { const m = window.matchMedia('(min-width: 900px)'); const on = () => setW(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
-  return w;
+  return useMedia('wide');
 }
 
 export function Hero() {
@@ -23,7 +21,7 @@ export function Hero() {
   const pct = Math.round(tot.fill * 100);
   return (
     <div class="hero" data-hero data-fill={pct}>
-      <div class="fill" style={{ height: `${pct}%` }}>
+      <div class="fill" style={{ '--fill': `${pct}%` }}>
         <svg viewBox="0 0 240 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6 q15 -6 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V10 H0z" fill="currentColor" /></svg>
       </div>
       <div class="inner">
@@ -42,7 +40,7 @@ export function BytesLine() {
   useEffect(() => { app.hybrid.ledger.bytesUp().then(setSent); }, [s.waiting, s.jobs.length, s.ask]);
   return (
     <button class="linkline small" data-bytes onClick={() => go('up?tab=model')}>
-      {t('list.bytes', { sent: bytesText(sent), kept: bytesText(keptPhotoBytes(s)) })}
+      {(() => { const l = bytesLine(sent, keptPhotoBytes(s)); return t(l.key, l.vars); })()}
     </button>
   );
 }

@@ -21,9 +21,9 @@ export function useBlobUrl(key: string | null | undefined) {
   return url;
 }
 
-export function Thumb({ photoId, category, size = 48 }: { photoId?: string | null; category?: string; size?: number }) {
+export function Thumb({ photoId, category, big = false }: { photoId?: string | null; category?: string; big?: boolean }) {
   const meta = photoId ? app.state.photos.find((p) => p.id === photoId) : undefined;
   const url = useBlobUrl(meta?.thumb_file);
-  if (url) return <img class="thumb" src={url} width={size} height={size} alt="" style={{ width: size, height: size }} />;
-  return <span class="thumb glyph" aria-hidden="true" style={{ width: size, height: size }}>{GLYPH[category ?? 'other'] ?? 'OT'}</span>;
+  if (url) return <img class={big ? 'thumb big' : 'thumb'} src={url} alt="" />;
+  return <span class={big ? 'thumb glyph big' : 'thumb glyph'} aria-hidden="true">{GLYPH[category ?? 'other'] ?? 'OT'}</span>;
 }

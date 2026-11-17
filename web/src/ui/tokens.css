@@ -23,6 +23,9 @@
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --edge: 16px; --gap: 12px; --pad: 8px; --btn-h: 52px; --radius: 14px; --chip-h: 28px;
   --bar-h: 76px; --tab-h: 76px;
+  --bp-wide: 900px; --bp-narrow: 360px;
+  --mark: 28px; --thumb: 56px; --thumb-big: 64px; --art-max: 280px; --art-sm: 220px; --art-xs: 200px;
+  --waterline: 140px; --waterline-narrow: 60px; --waterline-wide: 200px;
   color-scheme: dark;
 }
 [data-palette='b'] { color-scheme: light; }
@@ -208,3 +211,27 @@ input[type='file'] { display: none; }
 .topbar { padding-top: 16px; padding-bottom: 16px; }
 .links { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--gap); }
 .links a { display: inline-block; padding: 8px; min-height: 44px; }
+
+/* Sizes that screens used to write inline. */
+.row-btns.end { justify-content: flex-end; }
+.btn.fixed-w, .row-btns > .btn.fixed-w { flex: 0 0 auto; }
+.card.center { align-items: center; text-align: center; }
+.flush { margin: 0; }
+.main { flex: 1; min-width: 0; }
+.mark-row { display: flex; align-items: center; gap: var(--pad); }
+.mark-icon { width: var(--mark); height: var(--mark); flex: 0 0 auto; }
+.thumb { width: var(--thumb); height: var(--thumb); }
+.thumb.big { width: var(--thumb-big); height: var(--thumb-big); }
+.art { width: 100%; max-width: var(--art-max); }
+.art.sm { max-width: var(--art-sm); }
+.art.xs { max-width: var(--art-xs); }
+.waterline { display: block; width: var(--waterline); max-width: 100%; height: 8px; overflow: hidden; }
+.waterline.wide { width: var(--waterline-wide); }
+@media (max-width: 359.98px) { .topbar .waterline { width: var(--waterline-narrow); } }
+/* Values that come from data are passed in as custom properties. */
+.hero .fill { height: var(--fill, 0%); }
+.bar span { width: var(--fill, 0%); }
+.rowlink[data-item] { transform: translateX(calc(var(--swipe, 0) * 1px)); }
+.cropbox { aspect-ratio: var(--ratio, 4 / 3); }
+.cropsel { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+.zoomwrap img { transform: scale(var(--zoom, 1)); transform-origin: center; }

@@ -51,7 +51,7 @@ export function PhotoViewer({ id }: { id: string }) {
       <Button small class="backbtn" onClick={backTo}>{t('common.back')}</Button>
       <h1 class="title">{t('viewer.title')}</h1>
       <div class="zoomwrap" onWheel={(e) => { e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, z - e.deltaY / 500))); }}>
-        {url ? <img src={url} alt={t('viewer.title')} style={{ transform: `scale(${zoom})`, transformOrigin: 'center' }} /> : (
+        {url ? <img src={url} alt={t('viewer.title')} style={{ '--zoom': String(zoom) }} /> : (
           <div class="card">
             <span>{t('viewer.elsewhere')}</span>
             <Button onClick={() => fileRef.current?.click()}>{t('viewer.add_here')}</Button>

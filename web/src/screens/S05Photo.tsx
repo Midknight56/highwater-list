@@ -24,12 +24,12 @@ function Crop({ photo, onDone, onCancel }: { photo: PhotoMeta; onDone: (box: { x
     <div class="stack" data-step="crop">
       <h2 class="title">{t('photo.crop_title')}</h2>
       <p class="small">{t('photo.crop_line')}</p>
-      <div class="cropbox" ref={ref} style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+      <div class="cropbox" ref={ref} style={{ '--ratio': `${photo.width} / ${photo.height}` }}
         onPointerDown={(e) => { start.current = at(e); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (!start.current) return; const p = at(e); const s = start.current; setBox({ x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.max(0.05, Math.abs(p.x - s.x)), h: Math.max(0.05, Math.abs(p.y - s.y)) }); }}
         onPointerUp={() => { start.current = null; }}>
         {url && <img src={url} alt="" draggable={false} />}
-        <div class="cropsel" style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }} />
+        <div class="cropsel" style={{ '--x': `${box.x * 100}%`, '--y': `${box.y * 100}%`, '--w': `${box.w * 100}%`, '--h': `${box.h * 100}%` }} />
       </div>
       <div class="row-btns">
         <Button kind="main" onClick={() => onDone({ x: box.x * photo.width, y: box.y * photo.height, w: box.w * photo.width, h: box.h * photo.height })}>{t('common.next')}</Button>

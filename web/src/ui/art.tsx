@@ -7,9 +7,9 @@ const wave = (y: number, w: number) => {
   return d;
 };
 
-export function Mark({ size = 32 }: { size?: number }) {
+export function Mark() {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <svg class="mark-icon" viewBox="0 0 64 64" aria-hidden="true">
       <path d="M10 30 L32 12 L54 30 V54 H10 Z" fill="none" stroke={T} stroke-width="4" stroke-linejoin="round" />
       <path d="M18 24 h12 M18 30 h16 M18 36 h10" stroke={T} stroke-width="3" stroke-linecap="round" opacity=".85" />
       <path d="M6 42 q6.5 -4 13 0 t13 0 t13 0 t13 0" fill="none" stroke={W} stroke-width="4" stroke-linecap="round" />
@@ -19,7 +19,7 @@ export function Mark({ size = 32 }: { size?: number }) {
 
 export function WetRoom() {
   return (
-    <svg viewBox="0 0 240 150" width="100%" style={{ maxWidth: 280 }} aria-hidden="true">
+    <svg viewBox="0 0 240 150" class="art" aria-hidden="true">
       <rect x="10" y="20" width="220" height="120" rx="10" fill={S} stroke={L} stroke-width="2" />
       <rect x="10" y="95" width="220" height="45" rx="0" fill={R} />
       <path d={wave(95, 230)} transform="translate(10 0)" fill="none" stroke={W} stroke-width="3" />
@@ -33,7 +33,7 @@ export function WetRoom() {
 
 export function PhotoRows({ device = true }: { device?: boolean }) {
   return (
-    <svg viewBox="0 0 240 150" width="100%" style={{ maxWidth: 280 }} aria-hidden="true">
+    <svg viewBox="0 0 240 150" class="art" aria-hidden="true">
       <rect x="40" y="10" width="160" height="70" rx="8" fill={R} stroke={L} stroke-width="2" />
       <circle cx="80" cy="40" r="12" fill="none" stroke={T} stroke-width="3" />
       <path d="M50 75 l40 -25 l30 18 l25 -15 l45 22" fill="none" stroke={T} stroke-width="3" />
@@ -45,7 +45,7 @@ export function PhotoRows({ device = true }: { device?: boolean }) {
 
 export function TwoBoxes() {
   return (
-    <svg viewBox="0 0 240 150" width="100%" style={{ maxWidth: 280 }} aria-hidden="true">
+    <svg viewBox="0 0 240 150" class="art" aria-hidden="true">
       <rect x="20" y="70" width="70" height="60" rx="8" fill={S} stroke={C} stroke-width="3" />
       {[0, 1, 2].map((i) => <path key={i} d={`M32 ${86 + i * 14} h46`} stroke={T} stroke-width="3" stroke-linecap="round" />)}
       <rect x="110" y="20" width="110" height="110" rx="10" fill={S} stroke={D} stroke-width="3" />
@@ -57,7 +57,7 @@ export function TwoBoxes() {
 
 export function EmptyRoom() {
   return (
-    <svg viewBox="0 0 200 110" width="100%" style={{ maxWidth: 220 }} aria-hidden="true">
+    <svg viewBox="0 0 200 110" class="art sm" aria-hidden="true">
       <path d="M20 100 V30 L100 8 L180 30 V100 Z" fill={S} stroke={L} stroke-width="2" />
       <rect x="80" y="55" width="40" height="45" rx="4" fill={R} />
       <path d={wave(80, 160)} transform="translate(20 0)" fill="none" stroke={W} stroke-width="3" />
@@ -68,7 +68,7 @@ export function EmptyRoom() {
 
 export function Booklet() {
   return (
-    <svg viewBox="0 0 200 110" width="100%" style={{ maxWidth: 200 }} aria-hidden="true">
+    <svg viewBox="0 0 200 110" class="art xs" aria-hidden="true">
       <rect x="60" y="10" width="80" height="95" rx="6" fill={S} stroke={L} stroke-width="2" />
       {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M72 ${28 + i * 14} h${i % 2 ? 44 : 56}`} stroke={T} stroke-width="3" stroke-linecap="round" />)}
       <path d="M48 60 q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke={W} stroke-width="3" />

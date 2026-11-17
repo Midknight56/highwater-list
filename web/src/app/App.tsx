@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { useApp, set, app } from './core';
 import { useRoute, go, tabOf, type Route } from './route';
 import { t, Button, Toast, Sheet, Waterline } from '../ui/parts';
+import { useMedia } from '../ui/theme';
 import { Mark } from '../ui/art';
 import appInfo from '@shared/tables/app.json';
 import { Tour } from '../screens/S01Tour';
@@ -31,9 +32,7 @@ import { PhotoViewer } from '../screens/S24Photo';
 import { Conflicts } from '../screens/Conflicts';
 
 function useNarrow() {
-  const [n, setN] = useState(window.innerWidth < 360);
-  useEffect(() => { const on = () => setN(window.innerWidth < 360); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
-  return n;
+  return useMedia('narrow');
 }
 
 function TopBar() {
@@ -46,8 +45,8 @@ function TopBar() {
   return (
     <header class="topbar">
       <div class="mark" aria-label={appInfo.app_name}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Mark size={28} /> {narrow ? '' : appInfo.app_name}</span>
-        <Waterline width={narrow ? 60 : 140} />
+        <span class="mark-row"><Mark /> {narrow ? '' : appInfo.app_name}</span>
+        <Waterline />
       </div>
       {narrow ? (
         <button class="chip plain" onClick={() => setStatus(true)} aria-label={t('chip.status')} data-chip="status">{s.online ? t('chip.online') : t('chip.offline')} · {syncWord}</button>
@@ -125,7 +124,7 @@ export function App() {
   return (
     <div class="shell">
       {!full && <TabBar current={tabOf(r.name)} />}
-      <div class="main" style={{ flex: 1, minWidth: 0 }}>
+      <div class="main">
         <TopBar />
         <ModelBar />
         {s.storageError && <div class="dlbar err" role="alert">{t('common.storage_full')}</div>}

@@ -188,7 +188,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
         <div class="strip">
           {it.photo_ids.map((p) => (
             <span key={p} class="strip-item">
-              <button class="plainbtn" aria-label={t('viewer.title')} onClick={() => go(`photo/${p}`)}><Thumb photoId={p} category={it.category} size={64} /></button>
+              <button class="plainbtn" aria-label={t('viewer.title')} onClick={() => go(`photo/${p}`)}><Thumb photoId={p} category={it.category} big /></button>
               <Button small aria-label={t('viewer.unlink')} onClick={() => set({ photo_ids: it.photo_ids.filter((x) => x !== p) })}>x</Button>
             </span>
           ))}

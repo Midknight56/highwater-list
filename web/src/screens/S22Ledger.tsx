@@ -4,6 +4,7 @@ import type { LedgerCounts, Job } from '@kit';
 import { t, Button } from '../ui/parts';
 import { app, useApp, refreshWaiting } from '../app/core';
 import { go } from '../app/route';
+import { matches } from '../ui/theme';
 import { time } from '../app/format';
 import { enqueue, type BookletPayload, type PricesPayload } from '../ai/jobs';
 
@@ -31,7 +32,7 @@ export function Ledger() {
     if (!payload) return;
     await enqueue(j.kind as 'booklet' | 'prices', j.feature as 'F4_booklet' | 'F8_price', { ...payload, work_id: crypto.randomUUID() } as never, j.bytes);
   };
-  const desk = window.matchMedia('(min-width: 900px)').matches;
+  const desk = matches('wide');
   return (
     <section data-screen="S22" class="stack">
       <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>

@@ -23,7 +23,7 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const drop = async () => { await guarded(() => app.repo.deleteItem(item.id)); app.telemetry.log('item_drop', { made_by: item.made_by }); };
   const chip = item.source === 'device' || item.source === 'cloud' ? item.source : null;
   return (
-    <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ transform: dx < 0 ? `translateX(${Math.max(dx, -80)}px)` : undefined }}
+    <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ '--swipe': String(Math.min(0, Math.max(dx, -80))) }}
       onTouchStart={(e) => { x0.current = e.touches[0]!.clientX; }} onTouchMove={(e) => setDx(e.touches[0]!.clientX - x0.current)}
       onTouchEnd={() => { if (dx < -70) onAsk(item); setDx(0); }}>
       <Thumb photoId={item.photo_ids[0]} category={item.category} />

@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://127.0.0.1:4191',
+    baseURL: 'http://127.0.0.1:4192',
     headless: true,
     launchOptions: { args: ['--mute-audio'] },
     trace: 'retain-on-failure',
@@ -17,8 +17,8 @@ export default defineConfig({
     { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: 'npm run preview:e2e',
-    url: 'http://127.0.0.1:4191',
+    command: 'npx vite build --mode e2e --outDir dist-e2e && npx vite preview --mode e2e --outDir dist-e2e --port 4192 --strictPort --host 127.0.0.1',
+    url: 'http://127.0.0.1:4192',
     reuseExistingServer: false,
     timeout: 120_000,
   },

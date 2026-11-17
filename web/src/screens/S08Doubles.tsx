@@ -58,7 +58,7 @@ function PairCard({ a, b, onDone }: { a: Item; b: Item; onDone: (merged: boolean
       {allPhotos.length > 12 && (
         <div class="field"><span class="label">{t('doubles.pick_photos')} ({photos.length})</span>
           <div class="strip">{allPhotos.map((p) => (
-            <button key={p} class="plainbtn" aria-pressed={photos.includes(p) ? 'true' : 'false'} onClick={() => setPhotos((ps) => (ps.includes(p) ? ps.filter((x) => x !== p) : [...ps, p]))}><Thumb photoId={p} size={56} /></button>
+            <button key={p} class="plainbtn" aria-pressed={photos.includes(p) ? 'true' : 'false'} onClick={() => setPhotos((ps) => (ps.includes(p) ? ps.filter((x) => x !== p) : [...ps, p]))}><Thumb photoId={p} /></button>
           ))}</div>
         </div>
       )}

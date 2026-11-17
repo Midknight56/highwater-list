@@ -29,4 +29,9 @@ public enum Bytes {
     }
     return "\(n) bytes"
   }
+
+  /// The list's bytes line: what stays on the device first, then what was sent. With no photos kept, no photo words.
+  public static func line(sent: Int, keptPhotos: Int) -> (key: String, vars: [String: String]) {
+    (keptPhotos > 0 ? "list.bytes" : "list.bytes_no_photos", ["sent": text(sent), "kept": text(keptPhotos)])
+  }
 }

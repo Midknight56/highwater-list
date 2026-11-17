@@ -33,6 +33,15 @@ struct DatesBytesNamesTests {
     }
   }
 
+  @Test func bytesLineDropsPhotoWordsWithNoPhotos() {
+    let none = Bytes.line(sent: 38_000, keptPhotos: 0)
+    #expect(none.key == "list.bytes_no_photos")
+    #expect(none.vars["sent"] == "38 KB")
+    let some = Bytes.line(sent: 38_000, keptPhotos: 212_000_000)
+    #expect(some.key == "list.bytes")
+    #expect(some.vars["kept"] == "212 MB")
+  }
+
   @Test func normalNames() {
     for c in cases("normal_name") {
       #expect(Names.normal(c.input as! String) == c.expect as! String, "\(c.name)")

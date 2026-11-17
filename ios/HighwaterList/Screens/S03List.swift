@@ -15,7 +15,7 @@ struct ListScreen: View {
           HeroCard(items: t.items, documented: app.money(t.documented), checked: t.checked,
                    estimated: t.estimates > 0 ? app.money(t.estimated) : nil, fill: t.fill)
           Button { nav.sheet = .preview } label: {
-            Text(S.t("list.bytes", ["sent": app.bytesSentText, "kept": app.bytesKeptText]))
+            Text(app.bytesLineText)
               .font(T.moneySmall).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading)
               .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
           }

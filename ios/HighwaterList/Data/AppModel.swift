@@ -200,7 +200,12 @@ final class AppModel {
     }, pairs: pairs.count)
   }
 
-  /// "38 KB sent. 212 MB of photos never sent." The first number is model content bytes only.
+  /// "Photos stay on this device (212 MB). 38 KB sent." The sent number is model content bytes only.
+  var bytesLineText: String {
+    let l = Bytes.line(sent: bytesUp, keptPhotos: bytesKept)
+    // A no break space keeps each number on the same line as its unit.
+    return S.t(l.key, l.vars.mapValues { $0.replacingOccurrences(of: " ", with: "\u{00A0}") })
+  }
   var bytesSentText: String { Bytes.text(bytesUp) }
   var bytesKept: Int { photos.filter { !$0.sharedCrop }.reduce(0) { $0 + $1.originalBytes } }
   var bytesKeptText: String { Bytes.text(bytesKept) }

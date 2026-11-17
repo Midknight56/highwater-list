@@ -4,7 +4,7 @@ import SwiftUI
 struct TourScreen: View {
   @Environment(AppModel.self) private var app
   var done: () -> Void
-  @State private var card = 0
+  @State private var card = Launch.value("-tourCard").flatMap(Int.init) ?? 0
 
   private var deviceModel: Bool {
     switch app.gateState {

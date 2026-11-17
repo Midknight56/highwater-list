@@ -19,5 +19,7 @@ enum Launch {
   /// `-modelMissing` shows the missing model states; `-modelDownloading` the download bar.
   static var modelMissing: Bool { args.contains("-modelMissing") }
   static var modelDownloading: Bool { args.contains("-modelDownloading") }
+  /// `-demo` drives a screen by itself for pictures: S5 adds a sample photo, S6 reads a typed line, S13 opens the sample booklet.
+  static var demo: Bool { args.contains("-demo") }
   static var textScale: Double? { value("-textScale").flatMap(Double.init) }
 }

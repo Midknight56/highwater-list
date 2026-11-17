@@ -10,12 +10,14 @@ struct AppMark: View {
   var background: Color? = nil
   var line: Color = T.p.main
   var ink: Color = T.p.text
+  /// A full square, for the icon: the system makes the corners.
+  var square = false
 
   var body: some View {
     Canvas { ctx, s in
       let w = s.width
       let h = s.height
-      if let background { ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: w * 0.22), with: .color(background)) }
+      if let background { ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: square ? 0 : w * 0.22), with: .color(background)) }
       let pad = w * 0.18
       let roofY = h * 0.18
       let baseY = h * 0.86
@@ -39,11 +41,12 @@ struct AppMark: View {
       }
       // the high water line at two thirds of the height
       var wave = Path()
-      let y0 = h * 0.7
+      let y0 = h * 0.74
       var x = pad * 0.6
-      wave.move(to: CGPoint(x: x, y: y0))
+      var first = true
       while x <= w - pad * 0.6 {
-        wave.addLine(to: CGPoint(x: x, y: y0 + sin((x / (w * 0.22)) * .pi * 2) * h * 0.035))
+        let pt = CGPoint(x: x, y: y0 + sin(((x - pad * 0.6) / (w * 0.22)) * .pi * 2) * h * 0.035)
+        if first { wave.move(to: pt); first = false } else { wave.addLine(to: pt) }
         x += 1
       }
       ctx.stroke(wave, with: .color(line), style: StrokeStyle(lineWidth: max(2, w * 0.07), lineCap: .round))

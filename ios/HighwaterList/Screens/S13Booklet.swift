@@ -30,6 +30,11 @@ struct BookletScreen: View {
         #endif
       }
     }
+    .onAppear {
+      #if DEBUG
+      if Launch.demo, draft == nil { openSample() }
+      #endif
+    }
     .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { r in
       guard case let .success(url) = r else { return }
       let scoped = url.startAccessingSecurityScopedResource()

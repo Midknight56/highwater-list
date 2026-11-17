@@ -64,6 +64,8 @@ struct PhotoScreen: View {
       case .review:
         Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
         ProposalReview(ids: proposalIds) { nav.close() }
+        Button("Add a row") { if let r = app.addProposals([("Item", 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "photo", photoIds: photoId.map { [$0] } ?? []).first { proposalIds.append(r.id) } }
+          .buttonStyle(.sandbagSecond)
         Text("More in this photo? Take a closer one.").font(T.small).foregroundStyle(T.p.secondText)
       case .failed:
         failedView
@@ -72,6 +74,11 @@ struct PhotoScreen: View {
     .sheet(item: $request) { req in
       SendSheet(request: req, onSend: { request = nil; sendCrop(req) }, onNotNow: { request = nil; step = .saved })
         .environment(app)
+    }
+    .onAppear {
+      #if DEBUG
+      if Launch.demo, photoId == nil { add(AppModel.sampleRoomPhoto(seed: 1)) }
+      #endif
     }
     .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0) }.ignoresSafeArea() }
     .onChange(of: pickerItem) { _, item in

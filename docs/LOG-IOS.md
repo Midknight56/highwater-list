@@ -46,3 +46,31 @@ Kit and shared gaps, for the lead (not edited here):
    the cloud stays off; `-fakeCloud` turns on the scripted cloud for pictures.
 5. Link Google and Sign in with Apple are shown as disabled buttons with one line saying they come with the cloud account.
 6. The app links `HybridKitTesting` (for `FakeBackend`). The lead swaps the backend for `FirebaseBackend` and can drop it.
+
+## Milestone 3: pictures, the icon, planted faults, done
+
+- Pictures: 33 captures from the simulator in `docs/ios-screens/` (S01 to S24, each screen at least once, plus model missing,
+  model downloading, offline, 320 wide at text scale 1.3, and palettes B and C). Made with `-seed -fakeCloud -screen <id>`
+  (`-demo` drives S5, S6 and S13 by itself).
+- Icon: drawn in code (`UI/Pictures.swift` AppMark, rendered by `-renderIcon`), in `Assets.xcassets/AppIcon.appiconset`.
+  The PNG still carries an alpha channel; strip it before a store upload.
+- Tests: 59 logic tests (`swift test`) and 64 app tests (simulator), both green on the final tree.
+- Found by looking at the pictures and fixed: the seed was failing the schema rules (so rows and cards were missing from
+  pictures), the ledger header wrapped, a button and the status chip clipped at 320 wide with large text, the built in
+  letter ran two sentences together ("so far is X.A further"; `Letter.builtinBody` now puts the space in, with a logic
+  test; the shared template text is unchanged, so the web letter still has the missing space, lead please look).
+
+Three planted faults, each turned a test red (the file was put back after, and the suite is green again):
+
+| Fault planted | Test that went red |
+| --- | --- |
+| `AppModel+AI.swift`: the personal details scan of a typed line removed | `AITests.aPersonalLineNeverReachesTheCloud` (the note and the device only route) |
+| `LocalStore.swift`: the `if`/`then` rules of the schemas switched off | `DataTests.theRulesInsideIfAndThenAreEnforced` (6 issues) |
+| `AppModel+Policy.swift`: the quote check on rule cards skipped | `PolicyExportTests.aQuoteThatIsNotInTheBookletIsDroppedAndCounted` (2 issues) |
+| (logic) `Totals.swift`: rows that are not confirmed counted | `TotalsTests.totalsGolden` |
+
+Not done, for the lead (the brief says so): Firebase config, App Check tokens, Remote Config fetch, sign in, Firestore sync,
+the real `FirebaseBackend`, kit changes (see the gaps above), and the film. The fonts' licence files sit in
+`ios/HighwaterList/Resources/Fonts`; `NOTICE` at the repo root is not mine to edit.
+
+DONE

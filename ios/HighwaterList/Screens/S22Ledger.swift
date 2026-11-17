@@ -14,19 +14,21 @@ struct LedgerScreen: View {
 
   var body: some View {
     ScreenFrame(title: "Ledger", close: { nav.close() }, closeLabel: "Back") {
-      CardBox {
-        VStack(spacing: 6) {
-          header
-          ForEach(Self.features, id: \.0) { id, name in
-            let c = app.ledgerCounts[id] ?? LedgerCounts()
-            HStack {
-              Text(name).font(T.smallBold).foregroundStyle(T.p.text).frame(maxWidth: .infinity, alignment: .leading)
-              cell(c.device); cell(c.cloud); cell(c.waiting); cell(c.rejected)
+      ForEach(Self.features, id: \.0) { id, name in
+        let c = app.ledgerCounts[id] ?? LedgerCounts()
+        CardBox {
+          VStack(alignment: .leading, spacing: 6) {
+            Text(name).font(T.bodyBold).foregroundStyle(T.p.text)
+            HStack(alignment: .top, spacing: 4) {
+              cell(c.device, "On this device")
+              cell(c.cloud, "In the cloud")
+              cell(c.waiting, "Waiting")
+              cell(c.rejected, "Rejected by checks")
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")
           }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")
       }
       Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)
       SectionTitle("Jobs")
@@ -36,16 +38,13 @@ struct LedgerScreen: View {
     .task { await app.refreshJobs() }
   }
 
-  private var header: some View {
-    HStack {
-      Text("Feature").font(T.small).foregroundStyle(T.p.secondText).frame(maxWidth: .infinity, alignment: .leading)
-      ForEach(["Device", "Cloud", "Wait", "Rejected"], id: \.self) { Text($0).font(T.small).foregroundStyle(T.p.secondText).frame(width: 52) }
+  private func cell(_ n: Int, _ label: String) -> some View {
+    VStack(spacing: 2) {
+      Text(String(n)).font(T.money(20, .semibold)).foregroundStyle(T.p.text)
+      Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).minimumScaleFactor(0.8)
     }
-    .overlay(alignment: .bottom) { Rectangle().fill(T.p.line).frame(height: 1).offset(y: 4) }
-    .padding(.bottom, 6)
+    .frame(maxWidth: .infinity)
   }
-
-  private func cell(_ n: Int) -> some View { Text(String(n)).font(T.money(14)).foregroundStyle(T.p.text).frame(width: 52) }
 
   private func job(_ j: CloudJob) -> some View {
     CardBox {

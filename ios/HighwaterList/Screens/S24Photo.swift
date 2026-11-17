@@ -29,7 +29,7 @@ struct PhotoViewScreen: View {
           }
         }
         if let message { ErrorLine(text: message) }
-        Text("Added \(p.takenAt)").font(T.money(13)).foregroundStyle(T.p.secondText)
+        Text("Added \(Dates.localStamp(p.takenAt))").font(T.money(13)).foregroundStyle(T.p.secondText)
         let links = app.links(of: photoId)
         VStack(alignment: .leading, spacing: 4) {
           SectionTitle("Linked to")

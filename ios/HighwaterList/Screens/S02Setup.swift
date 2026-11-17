@@ -23,6 +23,7 @@ struct SetupScreen: View {
       moneyField
       ChoiceRow(label: "Home", options: [("house", "House"), ("apartment", "Apartment"), ("other", "Other")], selection: $home)
       Button("Start my list", action: start).buttonStyle(.sandbag).padding(.top, T.gap)
+      Button("Look at a walkthrough claim") { if app.loadWalkthrough() { started() } }.buttonStyle(.sandbagSecond)
     }
     .onAppear {
       let d = DueDates.today(now: Date()).split(separator: "-").compactMap { Int($0) }

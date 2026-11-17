@@ -39,7 +39,7 @@ struct MoreScreen: View {
   @State private var askEligibility = false
   @State private var askSync = false
   @State private var confirmDelete = false
-  @State private var typed = ""
+  @State private var confirmDeleteAgain = false
 
   var body: some View {
     ScrollView {
@@ -66,8 +66,9 @@ struct MoreScreen: View {
         link("Claim details", app.claim.map { Dates.medium($0.lossDate) } ?? "", icon: "house") { nav.sheet = .claimDetails }
         link("Account", app.syncWords, icon: "person.crop.circle") { nav.sheet = .account }
         link("Save a copy", "A file you keep", icon: "externaldrive") { nav.sheet = .saveCopy }
-        if app.claim == nil {
-          Button("Walkthrough claim") { app.loadWalkthrough() }.buttonStyle(.sandbagSecond)
+        VStack(alignment: .leading, spacing: 4) {
+          Button("Walkthrough claim") { app.loadWalkthrough() }.buttonStyle(.sandbagSecond).disabled(app.claim != nil)
+          if app.claim != nil { Text("The walkthrough loads only into an empty list.").font(T.small).foregroundStyle(T.p.secondText) }
         }
         Button("Delete my data") { confirmDelete = true }.buttonStyle(.sandbagDanger)
         link("About", "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1")", icon: "info.circle") { nav.sheet = .about }
@@ -79,9 +80,13 @@ struct MoreScreen: View {
     .sheet(isPresented: $askEligibility) { EligibilitySheet { askEligibility = false }.environment(app) }
     .sheet(isPresented: $askSync) { SyncSheet { askSync = false }.environment(app) }
     .alert("Delete my data?", isPresented: $confirmDelete) {
-      Button("Delete everything", role: .destructive) { app.deleteAllData(); nav.tab = .list }
+      Button("Go on", role: .destructive) { confirmDeleteAgain = true }
       Button("Cancel", role: .cancel) {}
     } message: { Text("This removes your list, photos, personal page and settings from this iPhone. It cannot be undone.") }
+    .alert("Delete everything?", isPresented: $confirmDeleteAgain) {
+      Button("Delete everything", role: .destructive) { app.deleteAllData(); nav.tab = .list }
+      Button("Keep my data", role: .cancel) {}
+    } message: { Text("This is the last step.") }
   }
 
   private func cloud(_ on: Bool) {

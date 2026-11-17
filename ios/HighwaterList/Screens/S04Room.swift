@@ -77,6 +77,7 @@ struct RoomScreen: View {
     VStack(spacing: 0) {
       header
       if let refusal { ErrorLine(text: refusal).padding(.horizontal, T.edge) }
+      ModelBanner(roomId: roomId) { nav.sheet = .line(roomId) }
       if rows.isEmpty { emptyBody } else { list }
       addBar
     }
@@ -101,6 +102,8 @@ struct RoomScreen: View {
         .foregroundStyle(T.p.main).accessibilityLabel("Back to List")
       Menu {
         Button("Rename") { newName = room?.name ?? ""; renaming = true }
+        Button("Move up") { if let room { app.moveRoom(room, by: -1) } }
+        Button("Move down") { if let room { app.moveRoom(room, by: 1) } }
         Button("Delete room", role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
       } label: {
         HStack(spacing: 6) {
@@ -172,7 +175,7 @@ struct RoomScreen: View {
   }
 
   private func addButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
-    Button(action: action) { Label(title, systemImage: icon).labelStyle(.titleAndIcon).minimumScaleFactor(0.85).lineLimit(1) }
+    Button(action: action) { Label(title, systemImage: icon).labelStyle(.titleAndIcon) }
       .buttonStyle(.sandbagSecond)
   }
 }

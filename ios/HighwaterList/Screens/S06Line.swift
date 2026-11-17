@@ -17,6 +17,7 @@ struct LineScreen: View {
 
   var body: some View {
     ScreenFrame(title: "Type items", close: { task?.cancel(); nav.close() }) {
+      ModelBanner(roomId: roomId, openType: nil).padding(.horizontal, -T.edge)
       FieldBox(label: "What was here?", error: text.count > 300 ? "A line is up to 300 letters" : error) {
         TextField("", text: $text, prompt: Text("55 inch tv, 3 years old").foregroundStyle(T.p.secondText), axis: .vertical)
           .lineLimit(2...5)
@@ -44,6 +45,11 @@ struct LineScreen: View {
         Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
         ProposalReview(ids: ids, showAge: true) { nav.close() }
       }
+    }
+    .onAppear {
+      #if DEBUG
+      if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit(grant: false) }
+      #endif
     }
     .sheet(item: $request) { req in
       SendSheet(request: req, onSend: { request = nil; app.recordSend(req); submit(grant: true) }, onNotNow: { request = nil; submitPlainOnly() }).environment(app)

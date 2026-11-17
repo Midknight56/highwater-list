@@ -12,13 +12,14 @@ struct TopBar: View {
     ViewThatFits(in: .horizontal) {
       bar(wide: true)
       bar(wide: false)
+      bar(wide: false, iconOnly: true)
     }
     .padding(.horizontal, T.edge)
     .padding(.vertical, 6)
     .background(T.p.background)
   }
 
-  private func bar(wide: Bool) -> some View {
+  private func bar(wide: Bool, iconOnly: Bool = false) -> some View {
     HStack(spacing: T.pad) {
       VStack(spacing: 0) {
         AppMark(size: 26)
@@ -33,7 +34,13 @@ struct TopBar: View {
           .buttonStyle(.plain).accessibilityLabel("Sync: \(app.syncWords). Opens the ledger.")
       } else {
         Button(action: showStatus) {
-          ChipView(text: app.online ? app.syncWords : "0 bars", kind: app.online ? .plain : .waiting, icon: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash")
+          if iconOnly {
+            Image(systemName: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash").font(.system(size: 16, weight: .bold))
+              .foregroundStyle(app.online ? T.p.text : T.p.waitingText).frame(width: 44, height: 44)
+              .background(Capsule().fill(app.online ? T.p.raised : T.p.waiting))
+          } else {
+            ChipView(text: app.online ? app.syncWords : "0 bars", kind: app.online ? .plain : .waiting, icon: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash")
+          }
         }
         .buttonStyle(.plain).accessibilityLabel("Status: \(app.signalWords). \(app.syncWords).")
       }
@@ -117,3 +124,41 @@ struct HeroCard: View {
     .accessibilityElement(children: .combine)
   }
 }
+
+/// The model states of 3a on a capture surface. "Model downloading": a slim bar under the top bar, capture stays
+/// usable by hand. "Model missing": a card with the reason and the two ways on, "Type it in" and, when online and
+/// allowed, "Use the cloud".
+struct ModelBanner: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  var roomId: String?
+  var openType: (() -> Void)?
+
+  var body: some View {
+    switch app.gateState {
+    case .ready: EmptyView()
+    case .missing(.modelDownloading):
+      HStack(spacing: T.pad) {
+        ReadingMark(word: app.modelDownloadPercent.map { "Getting the on device model \($0)%" } ?? "Getting the on device model")
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, T.gap).frame(minHeight: 44)
+      .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface))
+      .padding(.horizontal, T.edge)
+    case let .missing(reason):
+      CardBox(raised: true) {
+        VStack(alignment: .leading, spacing: T.pad) {
+          Text("No on device model here.").font(T.bodyBold).foregroundStyle(T.p.text)
+          Text(ModelGate.defaultSentence(.missing(reason))).font(T.small).foregroundStyle(T.p.secondOnRaised)
+          HStack(spacing: T.gap) {
+            if let openType { Button("Type it in", action: openType).buttonStyle(.sandbag) }
+            if app.online, app.cloudBlock(text: "") == nil { Button("Use the cloud") { nav.sheet = .preview }.buttonStyle(.sandbagSecond) }
+          }
+        }
+      }
+      .padding(.horizontal, T.edge)
+    }
+  }
+}
+
+import HybridKit

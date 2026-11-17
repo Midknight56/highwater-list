@@ -85,6 +85,7 @@ final class AppModel {
     ai.autoScript = autoScript || (backend == nil)
     self.online = online
     gateState = ai.gate.state
+    modelDownloadPercent = Launch.modelDownloading ? 42 : nil
     let owner = "device"
     let loadedPrefs = privateStore.get("prefs", "self", as: Prefs.self) ?? Prefs(deviceId: Dates.newId())
     prefs = loadedPrefs

@@ -1,6 +1,6 @@
 # iPhone app log (Highwater List)
 
-iPhone lane, branch `ios-app`. Simulator HybridHighwater26. Kit: `ios/Kit` (KIT_COMMIT e40a817).
+iPhone lane, branch `ios-app`. Simulator HybridHighwater26. Kit: `ios/Kit` (KIT_COMMIT 67e26f7).
 
 ## Milestone 1: the logic package
 
@@ -83,7 +83,7 @@ Ruling: every colour, size, radius, spacing value and icon lives in the theme fi
   `web/src/ui/tokens.css` (a test reads that file and compares all 16 colours).
 - Theme files: `UI/Theme.swift` now holds `T.space`, `T.size`, `T.radius`, `T.stroke`, `T.fade`, `T.glyph` (icon fonts), the
   money fonts by role, and `T.paper` (PDF ink and page sizes). `UI/Icon.swift` holds `T.icon` (every symbol name and the
-  category icons). `UI/Pictures.swift` holds `SamplePhoto` (the sample room photo and its colours).
+  category icons). `UI/Pictures.swift` holds `SamplePhoto` (the seeded room photo and its colours).
 - Three `// theme-ok` lines, each a log count (`.number(0)`), not a design value.
 - Words: `Data/Words.swift` (`S.t(key, vars)`) reads `shared/tables/strings.en.json`. The brief says `shared/rules/`; the file
   is in `shared/tables/`. 396 words in views and the model now go through it, including the count forms for items, pairs

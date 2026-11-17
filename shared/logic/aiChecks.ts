@@ -80,7 +80,7 @@ export function checkF3(answer: string, notes: string, itemName: string): NoteCh
   if (/[$€£¥₹¢]/.test(t)) return { ok: false, reason: 'currency' };
   if (/http/i.test(t)) return { ok: false, reason: 'forbidden' };
   const allowed = `${notes} ${itemName}`;
-  for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? []).includes(run)) return { ok: false, reason: 'digits' };
+  for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
   return { ok: true, text: t };
 }
 

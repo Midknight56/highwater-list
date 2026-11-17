@@ -1,0 +1,115 @@
+// S11 Policy: your page, your booklet, limits, dates, other rules. Each rule with its own scope; never added together.
+import { useEffect, useState } from 'preact/hooks';
+import { limitListed, limitStatus } from '@shared/logic/limits';
+import { rowValue } from '@shared/logic/totals';
+import { dueFor, startFor } from '@shared/logic/dueDates';
+import { t, Button, Empty } from '../ui/parts';
+import { Booklet } from '../ui/art';
+import { app, useApp } from '../app/core';
+import { go } from '../app/route';
+import { money, dateText, todayIso, time } from '../app/format';
+import type { Card } from '../data/repo';
+
+interface BookletResult { source_id: string; found: number; dropped: number; failedParts: number; failed?: boolean; pages_sent: number; left_out?: number; unreadable?: number }
+
+export function BookletState() {
+  const s = useApp();
+  const [res, setRes] = useState<BookletResult | null>(null);
+  const [src, setSrc] = useState<{ source_id: string; left_out: number; unreadable: number; pages: number } | null>(null);
+  const [prog, setProg] = useState<{ a: number; b: number } | null>(null);
+  const job = s.jobs.filter((j) => j.kind === 'booklet').sort((a, b) => b.createdAt - a.createdAt)[0];
+  useEffect(() => {
+    app.store.get<BookletResult>('private', 'booklet_result').then((v) => setRes(v ?? null));
+    app.store.get<typeof src>('private', 'policy_source').then((v) => setSrc(v ?? null));
+    if (job) Promise.all([app.store.get<unknown[]>('work', `booklet-progress:${job.id}`), app.store.get<string>('work', `workid:${job.id}`)]).then(async ([p, w]) => {
+      const pl = w ? await app.store.get<{ parts: unknown[] }>('work', `work/${w}/payload.json`) : null;
+      if (pl) setProg({ a: (p?.length ?? 0) + (job.status === 'running' ? 1 : 0), b: pl.parts.length });
+    });
+  }, [s.jobs, s.snap.cards.length]);
+  if (job && job.status !== 'done' && job.status !== 'removed' && job.status !== 'failed') {
+    if (!s.online) return <span class="chip wait" data-booklet="signal">{t('wait.signal')}</span>;
+    if (job.status === 'waiting_quota') return <span class="chip wait" data-booklet="quota">{t('wait.cloud_saved', { time: time(job.nextTryAt ?? Date.now()) })}</span>;
+    if (prog) return <span class="chip plain" data-booklet="reading">{t('policy.reading_parts', { a: Math.min(prog.a, prog.b), b: prog.b })}</span>;
+    return <span class="chip plain" data-booklet="waiting">{t('wait.signal')}</span>;
+  }
+  if (job?.status === 'failed' || res?.failed) return <span class="err" data-booklet="failed">{t('booklet.failed')}</span>;
+  if (res && (!src || src.source_id === res.source_id)) {
+    const extra = src ? ` ${res.pages_sent} pages read, ${src.left_out} left out, ${src.unreadable} unreadable.` : '';
+    return <span data-booklet="done">{res.failedParts ? t('booklet.partly', { n: res.found, p: res.failedParts }) : t('policy.rules_found', { n: res.found, d: res.dropped })}{extra}</span>;
+  }
+  return null;
+}
+
+function limitRows(s: ReturnType<typeof useApp>) {
+  const rows: Array<{ id: string | null; text: string; tone: 'over' | 'under' | 'plain' }> = [];
+  const items = s.snap.items;
+  const cl = s.personal?.contents_limit_minor;
+  if (cl != null) {
+    const listed = items.filter((i) => i.confirmed).reduce((n, i) => n + rowValue(i), 0);
+    const st = limitStatus(listed, cl, items.filter((i) => i.confirmed).length);
+    rows.push({ id: null, text: st.status === 'over' ? t('policy.over', { label: t('policy.contents_limit'), listed: money(listed), limit: money(cl), over: money(st.diff) }) : t('policy.under', { label: t('policy.contents_limit'), listed: money(listed), limit: money(cl) }), tone: st.status === 'over' ? 'over' : 'under' });
+  }
+  for (const c of s.snap.cards.filter((c) => c.kind === 'sub_limit' && c.in_use)) {
+    const r = limitListed(c, items);
+    if (!r) { rows.push({ id: c.id, text: c.title, tone: 'plain' }); continue; }
+    const label = `${c.title}, ${r.covered} ${r.covered === 1 ? 'item' : 'items'}`;
+    rows.push({ id: c.id, text: r.status === 'over' ? t('policy.over', { label, listed: money(r.listed), limit: money(c.amount_minor), over: money(r.diff) }) : t('policy.under', { label, listed: money(r.listed), limit: money(c.amount_minor) }), tone: r.status === 'over' ? 'over' : 'under' });
+  }
+  return rows;
+}
+
+function dateRow(c: Card, loss: string) {
+  if (c.date_mode === 'quote_only' || !c.date_mode) return c.timing_text ?? c.title;
+  const d = dueFor({ date_mode: c.date_mode, start: startFor(c, loss), days: c.days, exact_due_date: c.exact_due_date }, todayIso());
+  return d.due ? `${c.title}: ${t('policy.left', { date: dateText(d.due), days: d.left ?? 0 })}` : `${c.title}: ${d.words}`;
+}
+
+export function Policy() {
+  const s = useApp();
+  const claim = s.snap.claim;
+  if (!claim) return null;
+  const limits = limitRows(s);
+  const dates = s.snap.cards.filter((c) => c.kind === 'deadline' && c.in_use);
+  const others = s.snap.cards.filter((c) => ['deductible', 'valuation', 'duty'].includes(c.kind));
+  const waiting = s.snap.cards.filter((c) => !c.in_use && (c.kind === 'sub_limit' || c.kind === 'deadline'));
+  const emptyAll = !s.personal && s.snap.cards.length === 0;
+  return (
+    <section data-screen="S11" class="stack">
+      <h1 class="title">{t('tab.policy')}</h1>
+      {emptyAll && <p>{t('policy.empty')}</p>}
+      <button class="card rowcard" data-card="page" onClick={() => go('page')}>
+        <strong>{t('policy.page')}</strong>
+        <span>{s.personal ? `${s.personal.insured_name || ''} ${s.personal.policy_number || ''}`.trim() || t('policy.page') : t('policy.add_page')}</span>
+        <span class="small">&#128274; {t('policy.stays')}</span>
+      </button>
+      <div class="card" data-card="booklet">
+        <strong>{t('policy.booklet')}</strong>
+        <BookletState />
+        <Button onClick={() => go('booklet')}>{t('policy.add_booklet')}</Button>
+        {s.snap.cards.some((c) => c.origin === 'cloud') && <span class="small">{t('policy.review_booklet')}</span>}
+      </div>
+      {emptyAll ? <Empty art={<Booklet />} line={t('policy.empty')} /> : null}
+      {waiting.length > 0 && (
+        <div class="list" data-list="waiting">
+          {waiting.map((c) => <button key={c.id} class="rowlink dashed" onClick={() => go(`card/${c.id}`)}><span class="grow">{c.title}</span><span class="small">{t('card.use')}</span></button>)}
+        </div>
+      )}
+      <h2 class="title">{t('policy.limits')}</h2>
+      <div class="list">
+        {limits.map((r, i) => <button key={r.id ?? `cl${i}`} class={`rowlink tone-${r.tone}`} data-limit={r.tone} onClick={() => go(r.id ? `card/${r.id}` : 'page')}><span class="grow">{r.text}</span></button>)}
+      </div>
+      <Button onClick={() => go('card/new?kind=sub_limit')}>{t('policy.add_limit')}</Button>
+      <h2 class="title">{t('policy.dates')}</h2>
+      <div class="list">
+        {dates.map((c) => <button key={c.id} class="rowlink" data-date onClick={() => go(`card/${c.id}`)}><span class="grow">{dateRow(c, claim.loss_date)}</span>{c.origin === 'typed' && <span class="small">{t('policy.typed')}</span>}</button>)}
+      </div>
+      <Button onClick={() => go('card/new?kind=deadline')}>{t('policy.add_date')}</Button>
+      {others.length > 0 && (
+        <>
+          <h2 class="title">{t('policy.other')}</h2>
+          <div class="list">{others.map((c) => <button key={c.id} class="rowlink" onClick={() => go(`card/${c.id}`)}><span class="grow">{c.title}</span></button>)}</div>
+        </>
+      )}
+    </section>
+  );
+}

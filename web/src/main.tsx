@@ -1,0 +1,16 @@
+// Start up: fonts, the theme, the app core, then the shell and the screen for the current route.
+import { render } from 'preact';
+import '@fontsource/atkinson-hyperlegible-next/400.css';
+import '@fontsource/atkinson-hyperlegible-next/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import './ui/tokens.css';
+import { start } from './app/core';
+import { App } from './app/App';
+
+const palette = new URLSearchParams(location.search).get('palette');
+if (palette && /^[abc]$/.test(palette)) document.documentElement.dataset.palette = palette;
+
+start().then(() => render(<App />, document.getElementById('app')!)).catch((e) => {
+  document.getElementById('app')!.textContent = 'Highwater List could not start on this browser.';
+  console.error(e);
+});

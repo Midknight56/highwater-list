@@ -1,0 +1,179 @@
+// S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about.
+import { useEffect, useState } from 'preact/hooks';
+import labels from '@shared/tables/labels.json';
+import { t, Button, Sheet, Field } from '../ui/parts';
+import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
+import { go } from '../app/route';
+import { dateText, todayIso } from '../app/format';
+import { proofDue } from '../app/derive';
+import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, loadWalkthrough, type LinkResult } from '../app/account';
+import { exportCopy } from '../app/copy';
+import type { Cause, HomeKind } from '../data/repo';
+
+const REASON: Record<string, string> = {
+  country: 'more.cloud_reason_country', country_missing: 'more.cloud_reason_none', age: 'more.cloud_reason_age', fetch: 'more.cloud_reason_fetch',
+  release_off: 'more.cloud_reason_off', allowed_list: 'more.cloud_reason_country', off: '', owner: '',
+};
+
+function ClaimSheet({ onClose }: { onClose: () => void }) {
+  const s = useApp();
+  const c = s.snap.claim!;
+  const [date, setDate] = useState(c.loss_date);
+  const [cause, setCause] = useState<Cause>(c.cause);
+  const [home, setHome] = useState<HomeKind>(c.home_kind);
+  const [confirm, setConfirm] = useState(false);
+  const before = proofDue(s);
+  const after = date !== c.loss_date ? proofDue({ ...s, snap: { ...s.snap, claim: { ...c, loss_date: date } } }) : null;
+  const err = !date || date > todayIso() ? t('setup.date_error') : null;
+  const save = async () => { await guarded(() => app.repo.updateClaim({ loss_date: date, cause, home_kind: home })); onClose(); };
+  return (
+    <Sheet title={t('more.claim')} onClose={onClose}>
+      <Field id="m-loss" label={t('setup.date')} error={err}><input id="m-loss" class="input" type="date" max={todayIso()} value={date} onInput={(e) => { setDate(e.currentTarget.value); setConfirm(false); }} /></Field>
+      <Field id="m-cause" label={t('setup.cause')}><select id="m-cause" class="input" value={cause} onChange={(e) => setCause(e.currentTarget.value as Cause)}>{Object.entries(labels.cause).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field id="m-home" label={t('setup.home')}><select id="m-home" class="input" value={home} onChange={(e) => setHome(e.currentTarget.value as HomeKind)}>{Object.entries(labels.home_kind).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      {before && after && before.due !== after.due && !confirm ? (
+        <div class="card"><span>{t('more.loss_change', { a: dateText(before.due), b: dateText(after.due) })}</span><Button kind="main" onClick={() => setConfirm(true)}>{t('more.confirm')}</Button></div>
+      ) : <Button kind="main" wide disabled={!!err} onClick={save}>{t('common.save')}</Button>}
+    </Sheet>
+  );
+}
+
+function AccountSheet({ onClose }: { onClose: () => void }) {
+  const s = useApp();
+  const [pending, setPending] = useState(0);
+  const [link, setLink] = useState<LinkResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [outAsk, setOutAsk] = useState(false);
+  useEffect(() => { pendingCount().then(setPending); }, []);
+  const word = s.account === 'google' ? t('more.google') : s.account === 'anonymous' ? t('more.anonymous') : t('more.not_signed');
+  return (
+    <Sheet title={t('more.account')} onClose={onClose}>
+      <p data-account={s.account}>{word}</p>
+      <p class="small">{s.consent.sync_on ? (s.waiting ? t('chip.waiting', { n: s.waiting }) : t('chip.synced')) : t('chip.saved_here')}</p>
+      {s.account !== 'google' && <Button disabled={busy || !s.online} onClick={async () => { setBusy(true); setLink(await linkGoogle()); setBusy(false); }}>{t('more.link_google')}</Button>}
+      {link?.kind === 'collision' && (
+        <div class="card" data-collision>
+          <span>{t('more.collision')}</span>
+          <table class="table"><tbody>
+            <tr><td>{t('more.this_device')}</td><td class="num">{s.snap.items.length}</td></tr>
+            <tr><td>{t('more.your_account')}</td><td class="num">{link.theirs.items}</td></tr>
+          </tbody></table>
+          <div class="row-btns">
+            <Button onClick={async () => { await useAccountList(link.credential); setLink(null); onClose(); }}>{t('more.use_account')}</Button>
+            <Button kind="main" onClick={() => { setLink(null); app.telemetry.log('link_end', { provider: 'google', ok: '0', choice: 'this' }); }}>{t('more.keep_this')}</Button>
+          </div>
+        </div>
+      )}
+      {link?.kind === 'failed' && <p class="err" role="alert">{t('err.cloud_refused')}</p>}
+      {s.account !== 'none' && (!outAsk ? <Button kind="danger" onClick={() => setOutAsk(true)}>{t('more.sign_out')}</Button> : (
+        <div class="card">
+          {pending > 0 && <span>{t('more.sign_out_warn', { n: pending })}</span>}
+          <div class="row-btns"><Button kind="danger" onClick={signOut}>{t('more.sign_out')}</Button><Button onClick={() => setOutAsk(false)}>{t('common.cancel')}</Button></div>
+        </div>
+      ))}
+    </Sheet>
+  );
+}
+
+function DeleteSheet({ onClose }: { onClose: () => void }) {
+  const s = useApp();
+  const [step, setStep] = useState(1);
+  const [typed, setTyped] = useState('');
+  const [phase, setPhase] = useState<string | null>(null);
+  const cloud = s.account !== 'none' && s.consent.sync_on;
+  const go2 = async (scope: 'local' | 'local_and_cloud') => { setPhase('requested'); await deleteData(scope, setPhase); };
+  return (
+    <Sheet title={t('delete.step1')} onClose={phase ? undefined : onClose}>
+      {phase ? <p role="status">{t('delete.working')}...</p> : step === 1 ? (
+        <>
+          <p>{t('delete.scope_local', { items: s.snap.items.length, photos: s.photos.length })}</p>
+          {cloud && <p>{t('delete.scope_cloud')}</p>}
+          <div class="row-btns">
+            <Button onClick={() => go('export')}>{t('delete.export_first')}</Button>
+            <Button kind="danger" onClick={() => setStep(2)}>{t('common.next')}</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <Field id="del-type" label={t('delete.type')}><input id="del-type" class="input" value={typed} onInput={(e) => setTyped(e.currentTarget.value)} /></Field>
+          {cloud && !s.online && <p class="err" role="alert">{t('delete.needs_signal')}</p>}
+          <div class="row-btns">
+            {(!cloud || s.online) && <Button kind="danger" disabled={typed.trim() !== t('delete.phrase')} onClick={() => go2(cloud ? 'local_and_cloud' : 'local')}>{t('delete.go')}</Button>}
+            {cloud && !s.online && <Button kind="danger" disabled={typed.trim() !== t('delete.phrase')} onClick={() => go2('local')}>{t('delete.local_only')}</Button>}
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function Switch({ on, label, onChange, disabled, id }: { on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean; id: string }) {
+  return (
+    <label class="switch" for={id}>
+      <span class="grow">{label}</span>
+      <input id={id} type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.currentTarget.checked)} />
+    </label>
+  );
+}
+
+export function More({ sheet }: { sheet: string | null }) {
+  const s = useApp();
+  const [syncAsk, setSyncAsk] = useState(false);
+  const closed = closedReason();
+  const reason = closed && closed !== 'off' ? t(REASON[closed] || 'more.cloud_reason_none') : null;
+  const open = (name: string) => go(`more?sheet=${name}`);
+  const close = () => go('more');
+  return (
+    <section data-screen="S19" class="stack">
+      <h1 class="title">{t('tab.more')}</h1>
+      <div class="list">
+        <button class="rowlink" onClick={() => go('model')}><span class="grow">{t('more.model')}</span></button>
+        <div class="card">
+          <Switch id="sw-cloud" on={s.consent.cloud_help_on && !reason} label={t('more.cloud')} disabled={!!reason && !s.consent.cloud_help_on && closed !== 'country_missing' && closed !== 'age'}
+            onChange={async (v) => { await saveConsent({ cloud_help_on: v }); app.telemetry.log('cloud_switch', { on: v ? '1' : '0' }); }} />
+          {reason && <span class="small" data-cloud-reason={closed}>{reason}</span>}
+          {(closed === 'country_missing' || closed === 'age') && <Button small onClick={() => go('up?ask=1')}>{t('up.continue')}</Button>}
+          <span class="small">{t('more.cloud_off')}</span>
+          {s.consent.text_features.length > 0 && <Button small onClick={() => saveConsent({ text_features: [] })}>{t('more.ask_again')}</Button>}
+          <span class="small mono">{app.hybrid.config.modelList('cloud_models_light').join(', ')}</span>
+          <button class="linkline small" onClick={() => go('up?tab=model')}>{t('up.title')}</button>
+        </div>
+        <div class="card">
+          <Switch id="sw-sync" on={s.consent.sync_on} label={t('more.sync')} onChange={(v) => { if (v) setSyncAsk(true); else { saveConsent({ sync_on: false }); app.telemetry.log('sync_switch', { on: '0' }); } }} />
+        </div>
+        <button class="rowlink" onClick={() => go('ledger')}><span class="grow">{t('more.ledger')}</span></button>
+        <button class="rowlink" onClick={() => open('claim')}><span class="grow">{t('more.claim')}</span></button>
+        <button class="rowlink" onClick={() => open('account')}><span class="grow">{t('more.account')}</span></button>
+        <button class="rowlink" onClick={() => open('copy')}><span class="grow">{t('more.copy')}</span></button>
+        <button class="rowlink" onClick={() => open('walkthrough')}><span class="grow">{t('more.walkthrough')}</span></button>
+        <button class="rowlink" onClick={() => open('delete')}><span class="grow err">{t('more.delete')}</span></button>
+        <button class="rowlink" onClick={() => go('about')}><span class="grow">{t('more.about')}</span></button>
+      </div>
+      {syncAsk && (
+        <Sheet title={t('more.sync_on_title')} onClose={() => setSyncAsk(false)}>
+          <p>{t('more.sync_on_line')}</p>
+          <div class="row-btns">
+            <Button kind="main" onClick={async () => { setSyncAsk(false); await saveConsent({ sync_on: true }); app.telemetry.log('sync_switch', { on: '1' }); kickSync(); }}>{t('more.enable_sync')}</Button>
+            <Button onClick={() => setSyncAsk(false)}>{t('more.keep_local')}</Button>
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'claim' && s.snap.claim && <ClaimSheet onClose={close} />}
+      {sheet === 'account' && <AccountSheet onClose={close} />}
+      {sheet === 'delete' && <DeleteSheet onClose={close} />}
+      {sheet === 'copy' && (
+        <Sheet title={t('more.copy')} onClose={close}>
+          <p>{t('more.copy_line')}</p>
+          <Button kind="main" onClick={async () => { await exportCopy(); close(); }}>{t('export.make')}</Button>
+        </Sheet>
+      )}
+      {sheet === 'walkthrough' && (
+        <Sheet title={t('more.walkthrough')} onClose={close}>
+          <p>{s.snap.items.length > 0 ? t('more.walkthrough_full') : t('more.walkthrough_line')}</p>
+          <Button kind="main" disabled={s.snap.items.length > 0} onClick={async () => { if (await loadWalkthrough()) { toast(t('common.done')); go('list'); } }}>{t('common.start')}</Button>
+        </Sheet>
+      )}
+    </section>
+  );
+}

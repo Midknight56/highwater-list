@@ -1,0 +1,128 @@
+// S4 Room: the rows in one room, the four ways to add, rename and delete.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t, Button, Sheet, Field, Empty, SourceChip } from '../ui/parts';
+import { EmptyRoom } from '../ui/art';
+import { Thumb } from '../ui/thumb';
+import { DamageSheet } from '../ui/review';
+import { app, useApp, savePrefs, guarded, toast } from '../app/core';
+import { go } from '../app/route';
+import { money } from '../app/format';
+import { rowValue } from '@shared/logic/totals';
+import type { Item } from '../data/repo';
+import { LineSheet } from './S06Line';
+import { ElseSheet } from './S09Else';
+
+function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
+  const x0 = useRef(0);
+  const [dx, setDx] = useState(0);
+  const failed = useApp().storageError;
+  const price = item.price_state === 'none' ? t('room.no_price') : money(rowValue(item));
+  const [ask, setAsk] = useState(false);
+  const keepAs = async (d: Item['damage_state']) => { setAsk(false); await guarded(() => app.repo.updateItem(item.id, { confirmed: true, damage_state: d })); app.telemetry.log('item_keep', { made_by: item.made_by }); };
+  const keep = () => (item.damage_state ? keepAs(item.damage_state) : setAsk(true));
+  const drop = async () => { await guarded(() => app.repo.deleteItem(item.id)); app.telemetry.log('item_drop', { made_by: item.made_by }); };
+  const chip = item.source === 'device' || item.source === 'cloud' ? item.source : null;
+  return (
+    <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ transform: dx < 0 ? `translateX(${Math.max(dx, -80)}px)` : undefined }}
+      onTouchStart={(e) => { x0.current = e.touches[0]!.clientX; }} onTouchMove={(e) => setDx(e.touches[0]!.clientX - x0.current)}
+      onTouchEnd={() => { if (dx < -70) onAsk(item); setDx(0); }}>
+      <Thumb photoId={item.photo_ids[0]} category={item.category} />
+      <button class="grow plainbtn" onClick={() => go(`item/${item.id}`)}>
+        <strong>{item.name || '...'}</strong>{item.qty > 1 && <span class="mono"> x{item.qty}</span>}
+        <br /><span class={item.price_state === 'none' ? 'small muted' : 'small mono'}>{price}</span>
+      </button>
+      <SourceChip source={chip} />
+      {!item.confirmed && (
+        <span class="row-btns tight">
+          <Button small kind="main" onClick={keep}>{t('common.keep')}</Button>
+          <Button small onClick={drop}>{t('common.drop')}</Button>
+        </span>
+      )}
+      {failed && <span class="err small">{t('common.not_saved')}</span>}
+      {ask && <DamageSheet onClose={() => setAsk(false)} onPick={keepAs} />}
+    </div>
+  );
+}
+
+function RoomHead({ id }: { id: string }) {
+  const s = useApp();
+  const room = s.snap.rooms.find((r) => r.id === id)!;
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(room.name);
+  const [ask, setAsk] = useState(false);
+  const [refused, setRefused] = useState<number | null>(null);
+  const del = async () => {
+    const r = await guarded(() => app.repo.deleteRoom(id));
+    if (r && r !== 'ok') { setRefused(r.has); setAsk(false); return; }
+    if (r === 'ok') { setOpen(false); go('list'); }
+  };
+  return (
+    <>
+      <button class="title plainbtn" data-room-head onClick={() => { setName(room.name); setRefused(null); setOpen(true); }}>{room.name}</button>
+      {open && (
+        <Sheet title={room.name} onClose={() => setOpen(false)}>
+          <Field id="rn" label={t('room.rename')}>
+            <input id="rn" class="input" maxLength={40} value={name} onInput={(e) => setName(e.currentTarget.value)} />
+          </Field>
+          <Button kind="main" wide disabled={!name.trim()} onClick={async () => { await guarded(() => app.repo.updateRoom(id, { name: name.trim() })); setOpen(false); }}>{t('common.save')}</Button>
+          {refused != null && <p class="err" role="alert">{t('room.delete_refused', { n: refused })}</p>}
+          {!ask ? <Button kind="danger" wide onClick={() => setAsk(true)}>{t('common.delete')}</Button> : (
+            <div class="card">
+              <span>{t('room.delete_ask', { name: room.name })}</span>
+              <div class="row-btns"><Button kind="danger" onClick={del}>{t('common.delete')}</Button><Button onClick={() => setAsk(false)}>{t('common.cancel')}</Button></div>
+            </div>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+export function AddBar({ id, big }: { id: string; big?: boolean }) {
+  return (
+    <div class={big ? 'addbar big' : 'addbar'} data-addbar>
+      <Button kind="main" onClick={() => go(`capture/${id}`)}>{t('room.photo')}</Button>
+      <Button onClick={() => go(`room/${id}?sheet=line`)}>{t('room.type')}</Button>
+      <Button onClick={() => go(`room/${id}?sheet=else`)}>{t('room.what_else')}</Button>
+      <Button onClick={() => go(`item/new?room=${id}`)}>{t('room.by_hand')}</Button>
+    </div>
+  );
+}
+
+export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string | null; embedded?: boolean }) {
+  const s = useApp();
+  const room = s.snap.rooms.find((r) => r.id === id);
+  const [asking, setAsking] = useState<Item | null>(null);
+  useEffect(() => { if (room && s.prefs.last_room_id !== id) savePrefs({ last_room_id: id }); }, [id]);
+  if (!room) return <Empty art={<EmptyRoom />} line={t('list.nothing_yet')}><Button onClick={() => go('list')}>{t('common.back')}</Button></Empty>;
+  const items = s.snap.items.filter((i) => i.room_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const needPrice = items.some((i) => i.confirmed && (i.price_state !== 'confirmed' || !i.price_checked));
+  const close = () => go(embedded ? 'list' : `room/${id}`);
+  const del = async (i: Item) => {
+    await guarded(() => app.repo.deleteItem(i.id));
+    app.telemetry.log('item_delete', { made_by: i.made_by });
+    setAsking(null);
+    toast(t('common.delete'));
+  };
+  return (
+    <section data-screen="S4" class="stack room-screen">
+      {!embedded && <Button small class="backbtn" onClick={() => go('list')}>{t('common.back')}</Button>}
+      <div class="row-line"><RoomHead id={id} />{needPrice && <Button small onClick={() => go(`prices/${id}`)}>{t('room.prices')}</Button>}</div>
+      {items.length === 0 ? (
+        <Empty art={<EmptyRoom />} line={t('room.empty')}><AddBar id={id} big /></Empty>
+      ) : (
+        <>
+          <div class="list" role="list">{items.map((i) => <ItemRow key={i.id} item={i} onAsk={setAsking} />)}</div>
+          <AddBar id={id} />
+        </>
+      )}
+      {asking && (
+        <Sheet title={t('room.delete_item', { name: asking.name })} onClose={() => setAsking(null)}>
+          <div class="row-btns"><Button kind="danger" onClick={() => del(asking)}>{t('common.delete')}</Button><Button onClick={() => setAsking(null)}>{t('common.cancel')}</Button></div>
+        </Sheet>
+      )}
+      {sheet === 'line' && <LineSheet roomId={id} onClose={close} />}
+      {sheet === 'else' && <ElseSheet roomId={id} onClose={close} />}
+    </section>
+  );
+}

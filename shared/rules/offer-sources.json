@@ -1,0 +1,12 @@
+{
+  "source": "Spec 6h. The offer check flags and the words shown under each, with the page they come from.",
+  "sources": [
+    { "id": "UP-DB", "title": "United Policyholders, Depreciation Basics", "url": "https://uphelp.org/claim-guidance-publications/depreciation-basics/" }
+  ],
+  "quotes": {
+    "held_back": "Once you replace items your insurer generally owes you the balance between the ACV and what it actually cost you to replace or repair (subject always to your individual policy's wording and limits.)",
+    "flat": "If an insurer applies a fixed percentage across all items, challenge them! Since every item is unique, an insurer must apply a percentage of depreciation specific to each item.",
+    "not_cut": "Many items should not be subject to any depreciation. Examples are: antiques, fine art and jewelry, computer media (CD's, etc.), software",
+    "no_schedule": "There is no agreed-upon schedule or set standard for how much insurers can depreciate your personal property."
+  }
+}

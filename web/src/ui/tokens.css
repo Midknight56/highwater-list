@@ -235,3 +235,5 @@ input[type='file'] { display: none; }
 .cropbox { aspect-ratio: var(--ratio, 4 / 3); }
 .cropsel { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
 .zoomwrap img { transform: scale(var(--zoom, 1)); transform-origin: center; }
+
+.pre-line { white-space: pre-line; }

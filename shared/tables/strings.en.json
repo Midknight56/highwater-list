@@ -319,6 +319,7 @@
   "delete.needs_signal": "Cloud deletion needs a connection.",
   "delete.local_only": "Delete local copy",
   "delete.working": "Deleting",
+  "delete.failed": "The delete stopped before it was done. Nothing was lost. Try again.",
   "conflict.line": "This item changed on another device.",
   "conflict.mine": "Use this version",
   "conflict.theirs": "Use account version",

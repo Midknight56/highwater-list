@@ -14,7 +14,8 @@ const FIRST: Record<string, string> = {
   F7_room: 'A person is listing what was in one room',
   F8_price: 'Give a usual price range',
 };
-export const featureOf = (prompt: string) => Object.keys(FIRST).find((k) => prompt.startsWith(FIRST[k]!)) ?? 'unknown';
+// A retry puts the broken rule first and the prompt after a blank line, so both starts count.
+export const featureOf = (prompt: string) => Object.keys(FIRST).find((k) => prompt.startsWith(FIRST[k]!) || prompt.includes(`\n\n${FIRST[k]!}`)) ?? 'unknown';
 
 function after(prompt: string, label: string): string {
   const i = prompt.lastIndexOf(`\n${label}`);

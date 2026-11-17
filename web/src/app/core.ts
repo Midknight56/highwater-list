@@ -56,7 +56,8 @@ export const app = {
   remote: null as unknown as TreeRemote,
   demo: null as DemoBackend | null,
   fb: null as null | Awaited<ReturnType<Firebase['startFirebase']>>,
-  telemetry: createTelemetry({ events: events as never, sink: () => {}, strict: false }),
+  // Debug builds assert on a refused event (T32); release builds drop it quietly.
+  telemetry: createTelemetry({ events: events as never, sink: () => {}, strict: import.meta.env.DEV }),
   subs: new Set<(s: AppState) => void>(),
 };
 
@@ -311,6 +312,8 @@ export async function start(): Promise<void> {
     await loadWalkthrough();
   }
   if (fake && params.get('consent') === 'yes') await saveConsent({ cloud_help_on: true, adult: 'yes', current_country: 'CA' });
+  // A delete that was killed half way finishes first (16.A4).
+  if (await app.boot.get('deletion')) { const { resumeDeletion } = await import('./account'); if (await resumeDeletion()) return; }
   app.hybrid.queue.start();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') app.hybrid.queue.stop(); else app.hybrid.queue.start(); });
   await refreshWaiting();

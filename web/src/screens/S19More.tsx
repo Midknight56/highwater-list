@@ -6,7 +6,7 @@ import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from
 import { go } from '../app/route';
 import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
-import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, loadWalkthrough, type LinkResult } from '../app/account';
+import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
 import type { Cause, HomeKind } from '../data/repo';
 
@@ -81,10 +81,26 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
   const [typed, setTyped] = useState('');
   const [phase, setPhase] = useState<string | null>(null);
   const cloud = s.account !== 'none' && s.consent.sync_on;
-  const go2 = async (scope: 'local' | 'local_and_cloud') => { setPhase('requested'); await deleteData(scope, setPhase); };
+  // A stop (no signal, or a sign in that is too old) keeps the deletion record; "Try again" resumes from it (16.A4).
+  const go2 = async (scope: 'local' | 'local_and_cloud') => {
+    setPhase('requested');
+    try { await deleteData(scope, setPhase); } catch { setPhase('failed'); }
+  };
+  const again = async () => {
+    setPhase('requested');
+    try { if (!(await resumeDeletion())) setPhase('failed'); } catch { setPhase('failed'); }
+  };
   return (
-    <Sheet title={t('delete.step1')} onClose={phase ? undefined : onClose}>
-      {phase ? <p role="status">{t('delete.working')}...</p> : step === 1 ? (
+    <Sheet title={t('delete.step1')} onClose={phase && phase !== 'failed' ? undefined : onClose}>
+      {phase === 'failed' ? (
+        <>
+          <p class="err" role="alert">{t('delete.failed')}</p>
+          <div class="row-btns">
+            <Button kind="danger" onClick={again}>{t('common.retry')}</Button>
+            <Button onClick={onClose}>{t('common.cancel')}</Button>
+          </div>
+        </>
+      ) : phase ? <p role="status">{t('delete.working')}...</p> : step === 1 ? (
         <>
           <p>{t('delete.scope_local', { items: s.snap.items.length, photos: s.photos.length })}</p>
           {cloud && <p>{t('delete.scope_cloud')}</p>}

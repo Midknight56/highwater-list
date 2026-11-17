@@ -1,0 +1,8 @@
+Write one plain sentence for an insurance contents list that says what happened to the item.
+Use only the facts in the notes. Do not add causes, prices or advice.
+Do not write any number that is not in the notes.
+At most 25 words. Answer with the sentence only.
+
+Item: {name}
+State: {damage_state}
+Notes: {words}

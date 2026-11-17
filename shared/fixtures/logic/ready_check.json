@@ -1,0 +1,106 @@
+{
+  "source": "Spec 6i",
+  "cases": [
+    {
+      "name": "empty",
+      "input": {
+        "items": [],
+        "pairs": 0
+      },
+      "expect": {
+        "unconfirmed": 0,
+        "unchecked_price": 0,
+        "no_age": 0,
+        "pairs": 0,
+        "no_condition": 0,
+        "no_photo": 0,
+        "ready": false,
+        "empty": true
+      }
+    },
+    {
+      "name": "all clear",
+      "input": {
+        "items": [
+          {
+            "confirmed": true,
+            "price_state": "confirmed",
+            "price_checked": true,
+            "age_years": 3,
+            "condition": "good",
+            "photo_ids": [
+              "p"
+            ]
+          }
+        ],
+        "pairs": 0
+      },
+      "expect": {
+        "unconfirmed": 0,
+        "unchecked_price": 0,
+        "no_age": 0,
+        "pairs": 0,
+        "no_condition": 0,
+        "no_photo": 0,
+        "ready": true,
+        "empty": false
+      }
+    },
+    {
+      "name": "mixed",
+      "input": {
+        "items": [
+          {
+            "confirmed": false,
+            "price_state": "confirmed",
+            "price_checked": true,
+            "age_years": 3,
+            "condition": "good",
+            "photo_ids": [
+              "p"
+            ]
+          },
+          {
+            "confirmed": true,
+            "price_state": "estimate",
+            "price_checked": false,
+            "age_years": 3,
+            "condition": "good",
+            "photo_ids": [
+              "p"
+            ]
+          },
+          {
+            "confirmed": true,
+            "price_state": "confirmed",
+            "price_checked": false,
+            "age_years": 3,
+            "condition": "good",
+            "photo_ids": [
+              "p"
+            ]
+          },
+          {
+            "confirmed": true,
+            "price_state": "confirmed",
+            "price_checked": true,
+            "age_years": null,
+            "condition": null,
+            "photo_ids": []
+          }
+        ],
+        "pairs": 2
+      },
+      "expect": {
+        "unconfirmed": 1,
+        "unchecked_price": 2,
+        "no_age": 1,
+        "pairs": 2,
+        "no_condition": 1,
+        "no_photo": 1,
+        "ready": false,
+        "empty": false
+      }
+    }
+  ]
+}

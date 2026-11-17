@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function strOrNull(v, max) { return v == null || (v is string && v.size() <= max); }
+    function intIn(v, min, max) { return v is int && v >= min && v <= max; }
+    function intOrNull(v, min, max) { return v == null || (v is int && v >= min && v <= max); }
+    function uuid(v) {
+      return v is string
+        && v.matches('^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    }
+    function uuidOrNull(v) { return v == null || uuid(v); }
+    function hashOrNull(v) { return v == null || (v is string && v.matches('^[a-f0-9]{64}$')); }
+    function ts(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$');
+    }
+    function tsOrNull(v) { return v == null || ts(v); }
+    function day(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function dayOrNull(v) { return v == null || day(v); }
+    function slotUuid(a, n) { return a.size() <= n || uuid(a[n]); }
+    function uuidList12(a) {
+      return a is list && a.size() <= 12 && a.toSet().size() == a.size()
+        && slotUuid(a,0) && slotUuid(a,1) && slotUuid(a,2) && slotUuid(a,3)
+        && slotUuid(a,4) && slotUuid(a,5) && slotUuid(a,6) && slotUuid(a,7)
+        && slotUuid(a,8) && slotUuid(a,9) && slotUuid(a,10) && slotUuid(a,11);
+    }
+    function uuidList20(a) {
+      return a is list && a.size() <= 20 && a.toSet().size() == a.size()
+        && slotUuid(a,0) && slotUuid(a,1) && slotUuid(a,2) && slotUuid(a,3)
+        && slotUuid(a,4) && slotUuid(a,5) && slotUuid(a,6) && slotUuid(a,7)
+        && slotUuid(a,8) && slotUuid(a,9) && slotUuid(a,10) && slotUuid(a,11)
+        && slotUuid(a,12) && slotUuid(a,13) && slotUuid(a,14) && slotUuid(a,15)
+        && slotUuid(a,16) && slotUuid(a,17) && slotUuid(a,18) && slotUuid(a,19);
+    }
+    function cats() { return ['electronics','appliances','furniture','kitchenware','clothing_shoes','bedding_linens',
+      'tools_garden','sports_outdoor','toys_games','books_media_software','jewelry_watches','art_antiques',
+      'cash_papers','food_pantry','other']; }
+    function keysExact(d, k) { return d.keys().hasOnly(k) && d.keys().hasAll(k); }
+
+    // On update: id, schema_version and created_at never change, and revision goes up by exactly one.
+    function stepped(d, old) {
+      return d.id == old.id && d.schema_version == old.schema_version && d.created_at == old.created_at
+        && d.revision == old.revision + 1;
+    }
+
+    function validClaim(d) {
+      return keysExact(d, ['id','schema_version','loss_date','cause','currency','currency_places','home_kind',
+               'country','revision','created_at','updated_at'])
+        && d.schema_version == 1 && uuid(d.id) && day(d.loss_date)
+        && d.cause in ['hurricane','flood','wind','fire','other']
+        && d.currency is string && d.currency.matches('^[A-Z]{3}$') && intIn(d.currency_places, 0, 3)
+        && d.home_kind in ['house','apartment','other']
+        && (d.country == null || (d.country is string && d.country.matches('^[A-Z]{2}$')))
+        && intIn(d.revision, 1, 1000000) && ts(d.created_at) && ts(d.updated_at);
+    }
+    function validRoom(d) {
+      return keysExact(d, ['id','schema_version','name','kind','order','revision','created_at','updated_at'])
+        && d.schema_version == 1 && uuid(d.id) && str(d.name, 1, 40)
+        && d.kind in ['living_room','kitchen','bedroom','bathroom','dining_room','office','garage','basement',
+                      'laundry','outdoor','storage','other']
+        && intIn(d.order, 0, 999) && intIn(d.revision, 1, 1000000) && ts(d.created_at) && ts(d.updated_at);
+    }
+    function itemMoney(d) {
+      return intOrNull(d.unit_price_minor, 1, 99999999)
+        && intOrNull(d.est_low_minor, 1, 99999999)
+        && intOrNull(d.est_high_minor, 1, 99999999)
+        && intOrNull(d.insurer_paid_minor, 0, 99899999001)
+        && d.price_checked is bool
+        && d.price_origin in ['none','typed','device_estimate','cloud_estimate']
+        && (
+          (d.price_state == 'none' && d.unit_price_minor == null
+            && d.est_low_minor == null && d.est_high_minor == null
+            && d.price_origin == 'none' && !d.price_checked)
+          ||
+          (d.price_state == 'estimate' && d.unit_price_minor == null
+            && d.est_low_minor != null && d.est_high_minor != null
+            && d.est_low_minor <= d.est_high_minor
+            && d.price_origin in ['device_estimate','cloud_estimate'] && !d.price_checked)
+          ||
+          (d.price_state == 'confirmed' && d.unit_price_minor != null
+            && (
+              (d.price_origin == 'typed' && d.price_checked
+                && d.est_low_minor == null && d.est_high_minor == null)
+              ||
+              (d.price_origin in ['device_estimate','cloud_estimate']
+                && d.est_low_minor != null && d.est_high_minor != null
+                && d.est_low_minor <= d.unit_price_minor
+                && d.unit_price_minor <= d.est_high_minor)
+            ))
+        );
+    }
+    function validItem(d) {
+      return keysExact(d, ['id','schema_version','room_id','name','brand_model','qty','category','age_years',
+               'condition','damage_state','damage_note','unit_price_minor','price_state','est_low_minor',
+               'est_high_minor','price_origin','price_checked','source','made_by','confirmed','photo_ids',
+               'not_double_of','insurer_paid_minor','original_words','revision','created_at','updated_at'])
+        && d.schema_version == 1 && uuid(d.id) && uuid(d.room_id)
+        && str(d.name, 1, 80) && str(d.brand_model, 0, 80) && intIn(d.qty, 1, 999)
+        && d.category in cats() && intOrNull(d.age_years, 0, 99)
+        && (d.condition == null || d.condition in ['new','good','worn'])
+        && (d.damage_state == null || d.damage_state in ['destroyed','damaged','missing'])
+        && (!d.confirmed || d.damage_state != null)
+        && str(d.damage_note, 0, 200) && itemMoney(d)
+        && d.source in ['device','cloud','builtin','typed']
+        && d.made_by in ['photo','line','prompt','manual','walkthrough']
+        && d.confirmed is bool && uuidList12(d.photo_ids)
+        && uuidList20(d.not_double_of) && !(d.id in d.not_double_of)
+        && str(d.original_words, 0, 300)
+        && intIn(d.revision, 1, 1000000) && ts(d.created_at) && ts(d.updated_at);
+    }
+    function validCard(d) {
+      return keysExact(d, ['id','schema_version','kind','title','quote','page','end_page','origin','source_id',
+               'source_sha256','quote_sha256','amount_text','timing_text','amount_minor','scope','item_ids',
+               'scope_confirmed','deadline_task','date_mode','days','counts_from','start_date','exact_due_date',
+               'in_use','edited','model','revision','created_at','updated_at'])
+        && d.schema_version == 1 && uuid(d.id)
+        && d.kind in ['sub_limit','deadline','deductible','valuation','duty'] && str(d.title, 1, 80)
+        && (d.quote == null || str(d.quote, 20, 1200)) && intOrNull(d.page, 1, 1000) && intOrNull(d.end_page, 1, 1000)
+        && d.origin in ['cloud','typed']
+        && (d.origin != 'cloud' || (d.quote != null && d.page != null && d.source_id != null && d.quote_sha256 != null))
+        && uuidOrNull(d.source_id) && hashOrNull(d.source_sha256) && hashOrNull(d.quote_sha256)
+        && strOrNull(d.amount_text, 80) && strOrNull(d.timing_text, 240)
+        && intOrNull(d.amount_minor, 0, 199799998002000)
+        && d.scope in ['quote_only','selected_items','whole_claim']
+        && d.item_ids is list && d.item_ids.size() <= 2000 && d.item_ids.toSet().size() == d.item_ids.size()
+        && d.scope_confirmed is bool
+        && (d.deadline_task == null || d.deadline_task in ['proof_of_loss','inventory','repair','other'])
+        && (d.date_mode == null || d.date_mode in ['calendar_days','exact_date','quote_only'])
+        && intOrNull(d.days, 1, 3650)
+        && (d.counts_from == null || d.counts_from in ['loss_date','insurer_request','payment','other'])
+        && dayOrNull(d.start_date) && dayOrNull(d.exact_due_date)
+        && d.in_use is bool && d.edited is bool && strOrNull(d.model, 60)
+        && (!d.in_use || d.kind != 'sub_limit'
+            || (d.amount_minor != null && d.amount_minor >= 1 && d.scope != 'quote_only' && d.scope_confirmed))
+        && (!d.in_use || d.kind != 'deadline'
+            || (d.date_mode in ['calendar_days','exact_date'] && d.deadline_task != null && d.scope_confirmed))
+        && intIn(d.revision, 1, 1000000) && ts(d.created_at) && ts(d.updated_at);
+    }
+    function validJob(d) {
+      return keysExact(d, ['id','schema_version','kind','state','device_id','payload_ref','payload_bytes',
+               'attempts','model_index','next_try_at','last_error','created_at','updated_at'])
+        && d.schema_version == 1 && uuid(d.id)
+        && d.kind in ['booklet','prices','photo_read']
+        && d.state in ['queued','running','waiting_quota','paused','done','failed','cancelled']
+        && uuid(d.device_id) && d.payload_ref is string && d.payload_ref.matches('^work/[a-f0-9-]{36}$')
+        && intIn(d.payload_bytes, 0, 20000000) && intIn(d.attempts, 0, 20) && intIn(d.model_index, 0, 5)
+        && tsOrNull(d.next_try_at)
+        && (d.last_error == null || d.last_error in ['offline','http_429','http_503','http_401','http_403',
+              'http_413','check_failed','unknown'])
+        && ts(d.created_at) && ts(d.updated_at);
+    }
+    function sameJob(d, old) {
+      return d.id == old.id && d.schema_version == old.schema_version && d.created_at == old.created_at
+        && d.kind == old.kind && d.device_id == old.device_id && d.payload_ref == old.payload_ref;
+    }
+    function claimPath(uid, claimId) { return /databases/$(database)/documents/users/$(uid)/claims/$(claimId); }
+
+    match /users/{uid}/claims/{claimId} {
+      allow read, delete: if owner(uid);
+      allow create: if owner(uid) && validClaim(request.resource.data) && request.resource.data.id == claimId;
+      allow update: if owner(uid) && validClaim(request.resource.data)
+        && stepped(request.resource.data, resource.data);
+
+      match /rooms/{roomId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && validRoom(request.resource.data) && request.resource.data.id == roomId
+          && existsAfter(claimPath(uid, claimId));
+        allow update: if owner(uid) && validRoom(request.resource.data)
+          && stepped(request.resource.data, resource.data);
+      }
+      match /items/{itemId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && validItem(request.resource.data) && request.resource.data.id == itemId
+          && existsAfter(claimPath(uid, claimId))
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/claims/$(claimId)/rooms/$(request.resource.data.room_id));
+        allow update: if owner(uid) && validItem(request.resource.data)
+          && stepped(request.resource.data, resource.data)
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/claims/$(claimId)/rooms/$(request.resource.data.room_id));
+      }
+      match /cards/{cardId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && validCard(request.resource.data) && request.resource.data.id == cardId
+          && existsAfter(claimPath(uid, claimId));
+        allow update: if owner(uid) && validCard(request.resource.data)
+          && stepped(request.resource.data, resource.data);
+      }
+      match /jobs/{jobId} {
+        allow read, delete: if owner(uid);
+        allow create: if owner(uid) && validJob(request.resource.data) && request.resource.data.id == jobId
+          && existsAfter(claimPath(uid, claimId));
+        allow update: if owner(uid) && validJob(request.resource.data) && sameJob(request.resource.data, resource.data);
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

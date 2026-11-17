@@ -1,0 +1,281 @@
+{
+  "source": "Spec 6c",
+  "cases": [
+    {
+      "name": "estimate only row over",
+      "input": {
+        "card": {
+          "scope": "selected_items",
+          "item_ids": [
+            "a"
+          ],
+          "amount_minor": 100000
+        },
+        "items": [
+          {
+            "id": "a",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 100000,
+            "est_high_minor": 200000
+          },
+          {
+            "id": "b",
+            "confirmed": true,
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 30000,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "c",
+            "confirmed": false,
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 99900,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "d",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "none",
+            "unit_price_minor": null,
+            "est_low_minor": null,
+            "est_high_minor": null
+          }
+        ]
+      },
+      "expect": {
+        "listed": 150000,
+        "covered": 1,
+        "missing": 0,
+        "status": "over",
+        "diff": 50000
+      }
+    },
+    {
+      "name": "whole claim",
+      "input": {
+        "card": {
+          "scope": "whole_claim",
+          "item_ids": [],
+          "amount_minor": 300000
+        },
+        "items": [
+          {
+            "id": "a",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 100000,
+            "est_high_minor": 200000
+          },
+          {
+            "id": "b",
+            "confirmed": true,
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 30000,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "c",
+            "confirmed": false,
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 99900,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "d",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "none",
+            "unit_price_minor": null,
+            "est_low_minor": null,
+            "est_high_minor": null
+          }
+        ]
+      },
+      "expect": {
+        "listed": 210000,
+        "covered": 3,
+        "missing": 0,
+        "status": "under",
+        "diff": 90000
+      }
+    },
+    {
+      "name": "deleted id ignored",
+      "input": {
+        "card": {
+          "scope": "selected_items",
+          "item_ids": [
+            "b",
+            "gone"
+          ],
+          "amount_minor": 60000
+        },
+        "items": [
+          {
+            "id": "a",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 100000,
+            "est_high_minor": 200000
+          },
+          {
+            "id": "b",
+            "confirmed": true,
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 30000,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "c",
+            "confirmed": false,
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 99900,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "d",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "none",
+            "unit_price_minor": null,
+            "est_low_minor": null,
+            "est_high_minor": null
+          }
+        ]
+      },
+      "expect": {
+        "listed": 60000,
+        "covered": 1,
+        "missing": 1,
+        "status": "at",
+        "diff": 0
+      }
+    },
+    {
+      "name": "unconfirmed row not counted",
+      "input": {
+        "card": {
+          "scope": "selected_items",
+          "item_ids": [
+            "c"
+          ],
+          "amount_minor": 1000
+        },
+        "items": [
+          {
+            "id": "a",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 100000,
+            "est_high_minor": 200000
+          },
+          {
+            "id": "b",
+            "confirmed": true,
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 30000,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "c",
+            "confirmed": false,
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 99900,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "d",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "none",
+            "unit_price_minor": null,
+            "est_low_minor": null,
+            "est_high_minor": null
+          }
+        ]
+      },
+      "expect": {
+        "listed": 0,
+        "covered": 0,
+        "missing": 0,
+        "status": "nothing",
+        "diff": 0
+      }
+    },
+    {
+      "name": "quote only not computed",
+      "input": {
+        "card": {
+          "scope": "quote_only",
+          "item_ids": [],
+          "amount_minor": 1000
+        },
+        "items": [
+          {
+            "id": "a",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 100000,
+            "est_high_minor": 200000
+          },
+          {
+            "id": "b",
+            "confirmed": true,
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 30000,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "c",
+            "confirmed": false,
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 99900,
+            "est_low_minor": null,
+            "est_high_minor": null
+          },
+          {
+            "id": "d",
+            "confirmed": true,
+            "qty": 1,
+            "price_state": "none",
+            "unit_price_minor": null,
+            "est_low_minor": null,
+            "est_high_minor": null
+          }
+        ]
+      },
+      "expect": null
+    }
+  ]
+}

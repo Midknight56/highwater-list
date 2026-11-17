@@ -1,0 +1,45 @@
+{
+  "source": "Spec 6g, T28",
+  "cases": [
+    {
+      "name": "sixty",
+      "input": "sixty",
+      "expect": 60
+    },
+    {
+      "name": "sixty (60)",
+      "input": "sixty (60)",
+      "expect": 60
+    },
+    {
+      "name": "one hundred and eighty",
+      "input": "one hundred and eighty",
+      "expect": 180
+    },
+    {
+      "name": "ninety-nine",
+      "input": "ninety-nine",
+      "expect": 99
+    },
+    {
+      "name": "three hundred sixty five",
+      "input": "three hundred sixty five",
+      "expect": 365
+    },
+    {
+      "name": "thirty days",
+      "input": "thirty days",
+      "expect": 30
+    },
+    {
+      "name": "nine hundred ninety nine",
+      "input": "nine hundred ninety nine",
+      "expect": 999
+    },
+    {
+      "name": "dozen",
+      "input": "dozen",
+      "expect": null
+    }
+  ]
+}

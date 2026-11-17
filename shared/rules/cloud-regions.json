@@ -1,0 +1,6 @@
+{
+  "source": "https://aistudio.google.com/docs/available-regions and https://aistudio.google.com/docs/terms",
+  "readOn": "2026-11-17",
+  "why": "Free tier countries on the Gemini API available regions list, outside the EEA, Switzerland and the United Kingdom.",
+  "codes": ["US", "CA", "AU", "NZ", "JM"]
+}

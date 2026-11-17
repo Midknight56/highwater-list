@@ -1,0 +1,221 @@
+{
+  "source": "Spec 6a",
+  "cases": [
+    {
+      "name": "2:'450'",
+      "input": {
+        "text": "450",
+        "places": 2
+      },
+      "expect": 45000
+    },
+    {
+      "name": "2:'1,299'",
+      "input": {
+        "text": "1,299",
+        "places": 2
+      },
+      "expect": 129900
+    },
+    {
+      "name": "2:'12.5'",
+      "input": {
+        "text": "12.5",
+        "places": 2
+      },
+      "expect": 1250
+    },
+    {
+      "name": "2:'1.299'",
+      "input": {
+        "text": "1.299",
+        "places": 2
+      },
+      "expect": 129900
+    },
+    {
+      "name": "2:'12,50'",
+      "input": {
+        "text": "12,50",
+        "places": 2
+      },
+      "expect": 1250
+    },
+    {
+      "name": "2:'1,234.56'",
+      "input": {
+        "text": "1,234.56",
+        "places": 2
+      },
+      "expect": 123456
+    },
+    {
+      "name": "2:'$ 1 200'",
+      "input": {
+        "text": "$ 1 200",
+        "places": 2
+      },
+      "expect": 120000
+    },
+    {
+      "name": "2:'1.234,56'",
+      "input": {
+        "text": "1.234,56",
+        "places": 2
+      },
+      "expect": 123456
+    },
+    {
+      "name": "2:'0'",
+      "input": {
+        "text": "0",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'0.00'",
+      "input": {
+        "text": "0.00",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:''",
+      "input": {
+        "text": "",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'abc'",
+      "input": {
+        "text": "abc",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'1,2345'",
+      "input": {
+        "text": "1,2345",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'999999.99'",
+      "input": {
+        "text": "999999.99",
+        "places": 2
+      },
+      "expect": 99999999
+    },
+    {
+      "name": "2:'1000000'",
+      "input": {
+        "text": "1000000",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'0.01'",
+      "input": {
+        "text": "0.01",
+        "places": 2
+      },
+      "expect": 1
+    },
+    {
+      "name": "0:'1,500'",
+      "input": {
+        "text": "1,500",
+        "places": 0
+      },
+      "expect": 1500
+    },
+    {
+      "name": "0:'1.5'",
+      "input": {
+        "text": "1.5",
+        "places": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "0:'99999999'",
+      "input": {
+        "text": "99999999",
+        "places": 0
+      },
+      "expect": 99999999
+    },
+    {
+      "name": "0:'100000000'",
+      "input": {
+        "text": "100000000",
+        "places": 0
+      },
+      "expect": null
+    },
+    {
+      "name": "3:'1.250'",
+      "input": {
+        "text": "1.250",
+        "places": 3
+      },
+      "expect": 1250
+    },
+    {
+      "name": "3:'12'",
+      "input": {
+        "text": "12",
+        "places": 3
+      },
+      "expect": 12000
+    },
+    {
+      "name": "2:'12abc'",
+      "input": {
+        "text": "12abc",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'1,234,567'",
+      "input": {
+        "text": "1,234,567",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'12.345.678'",
+      "input": {
+        "text": "12.345.678",
+        "places": 2
+      },
+      "expect": null
+    },
+    {
+      "name": "2:'€1.234,5'",
+      "input": {
+        "text": "€1.234,5",
+        "places": 2
+      },
+      "expect": 123450
+    },
+    {
+      "name": "2:' 7 '",
+      "input": {
+        "text": " 7 ",
+        "places": 2
+      },
+      "expect": 700
+    }
+  ]
+}

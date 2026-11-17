@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "claim.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "loss_date",
+    "cause",
+    "currency",
+    "currency_places",
+    "home_kind",
+    "country",
+    "revision",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "loss_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "cause": {
+      "enum": [
+        "hurricane",
+        "flood",
+        "wind",
+        "fire",
+        "other"
+      ]
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "currency_places": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "home_kind": {
+      "enum": [
+        "house",
+        "apartment",
+        "other"
+      ]
+    },
+    "country": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{2}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    }
+  }
+}

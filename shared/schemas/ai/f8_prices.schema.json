@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai/f8_prices.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "estimates"
+  ],
+  "properties": {
+    "estimates": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "n",
+          "low",
+          "high"
+        ],
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "low": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200000
+          },
+          "high": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 200000
+          }
+        }
+      }
+    }
+  }
+}

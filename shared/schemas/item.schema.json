@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "item.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "room_id",
+    "name",
+    "brand_model",
+    "qty",
+    "category",
+    "age_years",
+    "condition",
+    "damage_state",
+    "damage_note",
+    "unit_price_minor",
+    "price_state",
+    "est_low_minor",
+    "est_high_minor",
+    "price_origin",
+    "price_checked",
+    "source",
+    "made_by",
+    "confirmed",
+    "photo_ids",
+    "not_double_of",
+    "insurer_paid_minor",
+    "original_words",
+    "revision",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "room_id": {
+      "$ref": "enums.json#/$defs/uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "brand_model": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "qty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999
+    },
+    "category": {
+      "$ref": "enums.json#/$defs/category"
+    },
+    "age_years": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 99
+    },
+    "condition": {
+      "enum": [
+        "new",
+        "good",
+        "worn",
+        null
+      ]
+    },
+    "damage_state": {
+      "enum": [
+        "destroyed",
+        "damaged",
+        "missing",
+        null
+      ]
+    },
+    "damage_note": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "unit_price_minor": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/unit_minor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "price_state": {
+      "enum": [
+        "none",
+        "estimate",
+        "confirmed"
+      ]
+    },
+    "est_low_minor": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/unit_minor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "est_high_minor": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/unit_minor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "price_origin": {
+      "enum": [
+        "none",
+        "typed",
+        "device_estimate",
+        "cloud_estimate"
+      ]
+    },
+    "price_checked": {
+      "type": "boolean"
+    },
+    "source": {
+      "$ref": "enums.json#/$defs/source"
+    },
+    "made_by": {
+      "enum": [
+        "photo",
+        "line",
+        "prompt",
+        "manual",
+        "walkthrough"
+      ]
+    },
+    "confirmed": {
+      "type": "boolean"
+    },
+    "photo_ids": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "enums.json#/$defs/uuid"
+      }
+    },
+    "not_double_of": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "enums.json#/$defs/uuid"
+      }
+    },
+    "insurer_paid_minor": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/paid_minor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "original_words": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "price_state": {
+            "const": "none"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unit_price_minor": {
+            "type": "null"
+          },
+          "est_low_minor": {
+            "type": "null"
+          },
+          "est_high_minor": {
+            "type": "null"
+          },
+          "price_origin": {
+            "const": "none"
+          },
+          "price_checked": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "price_state": {
+            "const": "estimate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unit_price_minor": {
+            "type": "null"
+          },
+          "est_low_minor": {
+            "$ref": "enums.json#/$defs/unit_minor"
+          },
+          "est_high_minor": {
+            "$ref": "enums.json#/$defs/unit_minor"
+          },
+          "price_origin": {
+            "enum": [
+              "device_estimate",
+              "cloud_estimate"
+            ]
+          },
+          "price_checked": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "price_state": {
+            "const": "confirmed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "unit_price_minor": {
+            "$ref": "enums.json#/$defs/unit_minor"
+          },
+          "price_origin": {
+            "enum": [
+              "typed",
+              "device_estimate",
+              "cloud_estimate"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "price_state": {
+            "const": "confirmed"
+          },
+          "price_origin": {
+            "const": "typed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "price_checked": {
+            "const": true
+          },
+          "est_low_minor": {
+            "type": "null"
+          },
+          "est_high_minor": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "price_state": {
+            "const": "confirmed"
+          },
+          "price_origin": {
+            "enum": [
+              "device_estimate",
+              "cloud_estimate"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "est_low_minor": {
+            "$ref": "enums.json#/$defs/unit_minor"
+          },
+          "est_high_minor": {
+            "$ref": "enums.json#/$defs/unit_minor"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "confirmed": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "damage_state": {
+            "enum": [
+              "destroyed",
+              "damaged",
+              "missing"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

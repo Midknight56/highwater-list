@@ -1,0 +1,11 @@
+I am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the
+personal property that was damaged, destroyed or lost.
+
+The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far
+is {{TOTAL_CONFIRMED}}.[estimates: A further {{TOTAL_ESTIMATED}} is estimated, and I will confirm those prices as I can.]
+
+[advance: Please tell me how to receive an advance payment on my contents claim. ][adjuster_visit: Please let me know
+when an adjuster can visit. ][more_time: Because of the conditions here, I ask for more time to finish my list and my
+proof of loss.]
+
+Please confirm that you received this letter and the list, and tell me if you need anything else from me.

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "room.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "name",
+    "kind",
+    "order",
+    "revision",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "kind": {
+      "$ref": "enums.json#/$defs/room_kind"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/payload.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "prompt",
+    "attachments",
+    "row_ids",
+    "asks"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "prompt": {
+      "type": "string",
+      "maxLength": 200000
+    },
+    "attachments": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file",
+          "sha256",
+          "mime",
+          "bytes",
+          "original_pages"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "pattern": "^work/[a-f0-9-]{36}/attachment\\.(pdf|jpg)$"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "mime": {
+            "enum": [
+              "application/pdf",
+              "image/jpeg"
+            ]
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14000000
+          },
+          "original_pages": {
+            "type": "array",
+            "maxItems": 1000,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        }
+      }
+    },
+    "row_ids": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../enums.json#/$defs/uuid"
+      }
+    },
+    "asks": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "advance",
+          "adjuster_visit",
+          "more_time"
+        ]
+      }
+    }
+  }
+}

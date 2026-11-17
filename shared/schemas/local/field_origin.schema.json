@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/field_origin.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "field",
+    "source",
+    "model",
+    "request_id",
+    "value_sha256",
+    "accepted"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "record_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "field": {
+      "enum": [
+        "name",
+        "qty",
+        "category",
+        "age_years",
+        "damage_note",
+        "price",
+        "letter"
+      ]
+    },
+    "source": {
+      "enum": [
+        "device",
+        "cloud",
+        "builtin",
+        "typed",
+        "unknown"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 80
+    },
+    "request_id": {
+      "oneOf": [
+        {
+          "$ref": "../enums.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "value_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "accepted": {
+      "type": "boolean"
+    }
+  }
+}

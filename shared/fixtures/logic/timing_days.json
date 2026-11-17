@@ -1,0 +1,61 @@
+{
+  "source": "Spec 6g",
+  "cases": [
+    {
+      "name": "within sixty (60) days",
+      "input": "within sixty (60) days",
+      "expect": {
+        "days": 60,
+        "date_mode": "calendar_days"
+      }
+    },
+    {
+      "name": "within sixty days",
+      "input": "within sixty days",
+      "expect": {
+        "days": 60,
+        "date_mode": "calendar_days"
+      }
+    },
+    {
+      "name": "within 60 business days",
+      "input": "within 60 business days",
+      "expect": {
+        "days": null,
+        "date_mode": "quote_only"
+      }
+    },
+    {
+      "name": "60 days",
+      "input": "60 days",
+      "expect": {
+        "days": 60,
+        "date_mode": "calendar_days"
+      }
+    },
+    {
+      "name": "within one year",
+      "input": "within one year",
+      "expect": {
+        "days": null,
+        "date_mode": "quote_only"
+      }
+    },
+    {
+      "name": "within 30 days after our request",
+      "input": "within 30 days after our request",
+      "expect": {
+        "days": 30,
+        "date_mode": "calendar_days"
+      }
+    },
+    {
+      "name": "within six months",
+      "input": "within six months",
+      "expect": {
+        "days": null,
+        "date_mode": "quote_only"
+      }
+    }
+  ]
+}

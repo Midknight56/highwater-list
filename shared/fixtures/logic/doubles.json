@@ -1,0 +1,104 @@
+{
+  "source": "Spec 6f",
+  "cases": [
+    {
+      "name": "Sofas / sofa",
+      "input": {
+        "a": "Sofas",
+        "b": "sofa",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "55 inch TV / 55-inch tv",
+      "input": {
+        "a": "55 inch TV",
+        "b": "55-inch tv",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "tv / TV",
+      "input": {
+        "a": "tv",
+        "b": "TV",
+        "same_room": false
+      },
+      "expect": false
+    },
+    {
+      "name": "Glass / glasses",
+      "input": {
+        "a": "Glass",
+        "b": "glasses",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "boxes / box",
+      "input": {
+        "a": "boxes",
+        "b": "box",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "Batteries / battery",
+      "input": {
+        "a": "Batteries",
+        "b": "battery",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "shoes / shoe",
+      "input": {
+        "a": "shoes",
+        "b": "shoe",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "The old lamp / lamp",
+      "input": {
+        "a": "The old lamp",
+        "b": "lamp",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "lamp / floor lamp",
+      "input": {
+        "a": "lamp",
+        "b": "floor lamp",
+        "same_room": true
+      },
+      "expect": false
+    },
+    {
+      "name": "bus / buses",
+      "input": {
+        "a": "bus",
+        "b": "buses",
+        "same_room": true
+      },
+      "expect": true
+    },
+    {
+      "name": "Café chairs / cafe chair",
+      "input": {
+        "a": "Café chairs",
+        "b": "cafe chair",
+        "same_room": true
+      },
+      "expect": true
+    }
+  ]
+}

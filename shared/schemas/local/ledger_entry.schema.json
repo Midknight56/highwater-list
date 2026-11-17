@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/ledger_entry.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "attempt_id",
+    "work_id",
+    "feature",
+    "mode",
+    "source",
+    "model",
+    "outcome",
+    "reject_reason",
+    "payload_bytes",
+    "ms",
+    "at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "attempt_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "work_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "feature": {
+      "enum": [
+        "F1_photo",
+        "F2_line",
+        "F3_note",
+        "F4_booklet",
+        "F5_page",
+        "F6_letter",
+        "F7_room",
+        "F8_price"
+      ]
+    },
+    "mode": {
+      "enum": [
+        "ONLY_ON_DEVICE",
+        "PREFER_ON_DEVICE",
+        "PREFER_IN_CLOUD",
+        "ONLY_IN_CLOUD"
+      ]
+    },
+    "source": {
+      "enum": [
+        "device",
+        "cloud",
+        null
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 80
+    },
+    "outcome": {
+      "enum": [
+        "success",
+        "rejected",
+        "failed",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "reject_reason": {
+      "enum": [
+        "schema",
+        "empty",
+        "quote",
+        "digits",
+        "length",
+        "ids",
+        "range",
+        "personal",
+        "refusal",
+        "truncated",
+        "context",
+        null
+      ]
+    },
+    "payload_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "at": {
+      "$ref": "../enums.json#/$defs/timestamp"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+You turn one typed line into rows for a home contents list.
+Return JSON only.
+Make one row for each kind of item in the line.
+name: a short plain item name, with the size or type if the line gives it.
+qty: the count in the line, or 1 if it gives none.
+cat: the best category from the allowed list.
+age_years: the age in whole years if the line gives it, else null.
+room: the room if the line names one, else null.
+Use only what the line says. Do not add items. Do not add prices.
+
+Line: {line}

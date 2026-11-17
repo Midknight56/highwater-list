@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/letter.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "body",
+    "asks",
+    "origin",
+    "model",
+    "edited",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "asks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "advance",
+          "adjuster_visit",
+          "more_time"
+        ]
+      }
+    },
+    "origin": {
+      "$ref": "../enums.json#/$defs/source"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "edited": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

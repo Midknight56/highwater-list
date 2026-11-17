@@ -1,0 +1,8 @@
+Give a usual price range to buy each item new today at an ordinary store in {country}, in {currency}.
+Return JSON only: one entry for each item, with the same n.
+low and high are whole numbers in {currency}. low is at most high.
+If you do not know an item, use null for both.
+These are rough guides for a person to check.
+
+Items:
+{rows}

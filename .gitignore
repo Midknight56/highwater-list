@@ -1,0 +1,42 @@
+# Dependencies and builds
+node_modules/
+dist/
+web/dist/
+coverage/
+test-results/
+playwright-report/
+
+# Secrets and local config. Never commit these.
+.env
+.env.*
+!.env.example
+.firebaserc
+google-services.json
+GoogleService-Info.plist
+firebase-config*.json
+web/src/firebase-config.local.ts
+configs/
+*.p8
+*.p12
+*.pem
+*.key
+*.keystore
+*.jks
+*debug-token*
+.dev.vars
+
+# Firebase tools
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+emulator-data/
+build/
+firebase-config.local.*
+
+# Tool and planning files never go in this repo
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+docs/internal/

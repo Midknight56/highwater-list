@@ -1,0 +1,60 @@
+{
+  "source": "Spec 6e",
+  "cases": [
+    {
+      "name": "0",
+      "input": 0,
+      "expect": "0 bytes"
+    },
+    {
+      "name": "999",
+      "input": 999,
+      "expect": "999 bytes"
+    },
+    {
+      "name": "1000",
+      "input": 1000,
+      "expect": "1 KB"
+    },
+    {
+      "name": "38400",
+      "input": 38400,
+      "expect": "38 KB"
+    },
+    {
+      "name": "999499",
+      "input": 999499,
+      "expect": "999 KB"
+    },
+    {
+      "name": "999500",
+      "input": 999500,
+      "expect": "1.0 MB"
+    },
+    {
+      "name": "9949999",
+      "input": 9949999,
+      "expect": "9.9 MB"
+    },
+    {
+      "name": "9950000",
+      "input": 9950000,
+      "expect": "10 MB"
+    },
+    {
+      "name": "212400000",
+      "input": 212400000,
+      "expect": "212 MB"
+    },
+    {
+      "name": "1250000000",
+      "input": 1250000000,
+      "expect": "1.3 GB"
+    },
+    {
+      "name": "999500000",
+      "input": 999500000,
+      "expect": "1.0 GB"
+    }
+  ]
+}

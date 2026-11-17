@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/prefs.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "device_id",
+    "tour_done",
+    "last_room_id",
+    "shown_prompts",
+    "paper",
+    "private_device"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "device_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "tour_done": {
+      "type": "boolean"
+    },
+    "last_room_id": {
+      "oneOf": [
+        {
+          "$ref": "../enums.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "shown_prompts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "paper": {
+      "enum": [
+        "a4",
+        "letter",
+        null
+      ]
+    },
+    "private_device": {
+      "enum": [
+        "yes",
+        "no",
+        "unknown"
+      ]
+    }
+  }
+}

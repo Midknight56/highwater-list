@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/work.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "owner_key",
+    "claim_id",
+    "feature",
+    "phase",
+    "prompt_version",
+    "payload_sha256",
+    "payload_file",
+    "target_hashes",
+    "consent_hash",
+    "attempts",
+    "next_try_at",
+    "result_file",
+    "apply_cursor",
+    "cancelled"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "owner_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "claim_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "feature": {
+      "enum": [
+        "F1_photo",
+        "F2_line",
+        "F3_note",
+        "F4_booklet",
+        "F5_page",
+        "F6_letter",
+        "F7_room",
+        "F8_price"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "review",
+        "queued",
+        "running",
+        "waiting_quota",
+        "paused",
+        "result_saved",
+        "applying",
+        "done",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "prompt_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "payload_file": {
+      "type": "string",
+      "pattern": "^work/[a-f0-9-]{36}/payload\\.json$"
+    },
+    "target_hashes": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-f0-9-]{36}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      }
+    },
+    "consent_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20
+    },
+    "next_try_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "result_file": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^work/[a-f0-9-]{36}/result\\.json$"
+    },
+    "apply_cursor": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "cancelled": {
+      "type": "boolean"
+    }
+  }
+}

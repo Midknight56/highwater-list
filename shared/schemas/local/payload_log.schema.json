@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/payload_log.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "feature",
+    "at",
+    "prompt_version",
+    "payload_sha256",
+    "content_bytes",
+    "display_text"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "attempt_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "feature": {
+      "enum": [
+        "F1_photo",
+        "F2_line",
+        "F3_note",
+        "F4_booklet",
+        "F5_page",
+        "F6_letter",
+        "F7_room",
+        "F8_price"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "prompt_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "payload_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "content_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 20000000
+    },
+    "display_text": {
+      "type": "string",
+      "maxLength": 200000
+    }
+  }
+}

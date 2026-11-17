@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ai/f4_rule_cards.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cards",
+    "more_possible"
+  ],
+  "properties": {
+    "more_possible": {
+      "type": "boolean"
+    },
+    "cards": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "title",
+          "quote",
+          "page",
+          "amount_text",
+          "timing_text"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "sub_limit",
+              "deadline",
+              "deductible",
+              "valuation",
+              "duty"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "quote": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 1200
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "amount_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 80
+          },
+          "timing_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 240
+          }
+        }
+      }
+    }
+  }
+}

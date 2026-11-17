@@ -1,0 +1,533 @@
+{
+  "source": "Spec 7d. Parameters are only the enums and whole numbers listed. Counts cap at 999.",
+  "count_cap": 999,
+  "events": {
+    "tour_start": {
+      "skipped": [
+        0,
+        1
+      ]
+    },
+    "tour_end": {
+      "skipped": [
+        0,
+        1
+      ]
+    },
+    "claim_create": {
+      "cause": "enum",
+      "home_kind": "enum"
+    },
+    "room_add": {
+      "kind": "enum"
+    },
+    "photo_read_start": {
+      "source": [
+        "device",
+        "cloud",
+        "none"
+      ],
+      "rows": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "photo_read_end": {
+      "source": [
+        "device",
+        "cloud",
+        "none"
+      ],
+      "rows": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "line_read_start": {
+      "source": [
+        "device",
+        "cloud",
+        "builtin"
+      ],
+      "rows": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "line_read_end": {
+      "source": [
+        "device",
+        "cloud",
+        "builtin"
+      ],
+      "rows": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "note_write_start": {
+      "source": "enum",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "note_write_end": {
+      "source": "enum",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "booklet_start": {
+      "pages": "count",
+      "kept": "count",
+      "dropped": "count",
+      "state": [
+        "done",
+        "failed",
+        "waiting_quota"
+      ]
+    },
+    "booklet_end": {
+      "pages": "count",
+      "kept": "count",
+      "dropped": "count",
+      "state": [
+        "done",
+        "failed",
+        "waiting_quota"
+      ]
+    },
+    "page_read_start": {
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "page_read_end": {
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "letter_start": {
+      "source": [
+        "device",
+        "cloud",
+        "builtin"
+      ],
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "letter_end": {
+      "source": [
+        "device",
+        "cloud",
+        "builtin"
+      ],
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "room_prompt_start": {
+      "source": "enum",
+      "shown": "count",
+      "added": "count"
+    },
+    "room_prompt_end": {
+      "source": "enum",
+      "shown": "count",
+      "added": "count"
+    },
+    "price_start": {
+      "source": "enum",
+      "rows": "count",
+      "kept": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ]
+    },
+    "price_end": {
+      "source": "enum",
+      "rows": "count",
+      "kept": "count",
+      "ms": [
+        "lt1s",
+        "1to5s",
+        "5to20s",
+        "20to60s",
+        "gt60s"
+      ]
+    },
+    "item_keep": {
+      "made_by": "enum"
+    },
+    "item_drop": {
+      "made_by": "enum"
+    },
+    "item_edit": {
+      "made_by": "enum"
+    },
+    "item_delete": {
+      "made_by": "enum"
+    },
+    "doubles_start": {
+      "pairs": "count",
+      "merged": "count"
+    },
+    "doubles_end": {
+      "pairs": "count",
+      "merged": "count"
+    },
+    "rule_use": {
+      "kind": "enum"
+    },
+    "rule_not_mine": {
+      "kind": "enum"
+    },
+    "export_start": {
+      "format": [
+        "pdf",
+        "csv",
+        "letter"
+      ],
+      "rows": "count",
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "export_end": {
+      "format": [
+        "pdf",
+        "csv",
+        "letter"
+      ],
+      "rows": "count",
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "offer_check_start": {
+      "rows_with_paid": "count",
+      "flat_flag": [
+        0,
+        1
+      ]
+    },
+    "offer_check_end": {
+      "rows_with_paid": "count",
+      "flat_flag": [
+        0,
+        1
+      ]
+    },
+    "model_get_start": {
+      "platform": [
+        "web",
+        "android"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "model_get_end": {
+      "platform": [
+        "web",
+        "android"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "model_state": {
+      "platform": "enum",
+      "state": "enum"
+    },
+    "preview_send": {
+      "feature": "enum",
+      "kind": [
+        "text",
+        "photo",
+        "pdf"
+      ]
+    },
+    "preview_not_now": {
+      "feature": "enum",
+      "kind": [
+        "text",
+        "photo",
+        "pdf"
+      ]
+    },
+    "cloud_switch": {
+      "on": [
+        0,
+        1
+      ]
+    },
+    "sync_switch": {
+      "on": [
+        0,
+        1
+      ]
+    },
+    "consent_start": {
+      "feature": "enum",
+      "kind": "enum",
+      "result": [
+        "send",
+        "not_now",
+        "cancel"
+      ]
+    },
+    "consent_end": {
+      "feature": "enum",
+      "kind": "enum",
+      "result": [
+        "send",
+        "not_now",
+        "cancel"
+      ]
+    },
+    "crop_review_start": {
+      "result": [
+        "send",
+        "not_now"
+      ]
+    },
+    "crop_review_end": {
+      "result": [
+        "send",
+        "not_now"
+      ]
+    },
+    "limit_scope_start": {
+      "scope": [
+        "selected_items",
+        "whole_claim"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "limit_scope_end": {
+      "scope": [
+        "selected_items",
+        "whole_claim"
+      ],
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "save_copy_start": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "save_copy_end": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "restore_start": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "restore_end": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "wait_cloud_shown": {
+      "feature": "enum"
+    },
+    "job_wait": {
+      "kind": "enum",
+      "reason": "enum"
+    },
+    "job_done": {
+      "kind": "enum",
+      "reason": "enum"
+    },
+    "job_fail": {
+      "kind": "enum",
+      "reason": "enum"
+    },
+    "link_start": {
+      "provider": [
+        "google",
+        "apple"
+      ],
+      "ok": [
+        0,
+        1
+      ],
+      "choice": [
+        "account",
+        "this"
+      ]
+    },
+    "link_end": {
+      "provider": [
+        "google",
+        "apple"
+      ],
+      "ok": [
+        0,
+        1
+      ],
+      "choice": [
+        "account",
+        "this"
+      ]
+    },
+    "sign_out_start": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "sign_out_end": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "delete_data_start": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "delete_data_end": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "walkthrough_load_start": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "walkthrough_load_end": {
+      "ok": [
+        0,
+        1
+      ]
+    },
+    "check_reject": {
+      "feature": "enum",
+      "reason": "enum"
+    },
+    "error_shown": {
+      "code": [
+        "offline",
+        "http_429",
+        "http_503",
+        "http_401",
+        "http_403",
+        "http_413",
+        "check_failed",
+        "unknown",
+        "device_busy",
+        "device_quota",
+        "save_failed"
+      ]
+    }
+  }
+}

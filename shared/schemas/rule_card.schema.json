@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rule_card.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "kind",
+    "title",
+    "quote",
+    "page",
+    "end_page",
+    "origin",
+    "source_id",
+    "source_sha256",
+    "quote_sha256",
+    "amount_text",
+    "timing_text",
+    "amount_minor",
+    "scope",
+    "item_ids",
+    "scope_confirmed",
+    "deadline_task",
+    "date_mode",
+    "days",
+    "counts_from",
+    "start_date",
+    "exact_due_date",
+    "in_use",
+    "edited",
+    "model",
+    "revision",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "sub_limit",
+        "deadline",
+        "deductible",
+        "valuation",
+        "duty"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "quote": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 20,
+      "maxLength": 1200
+    },
+    "page": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "end_page": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "origin": {
+      "enum": [
+        "cloud",
+        "typed"
+      ]
+    },
+    "source_id": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_sha256": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "quote_sha256": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "amount_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 80
+    },
+    "timing_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 240
+    },
+    "amount_minor": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/policy_minor"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scope": {
+      "enum": [
+        "quote_only",
+        "selected_items",
+        "whole_claim"
+      ]
+    },
+    "item_ids": {
+      "type": "array",
+      "maxItems": 2000,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "enums.json#/$defs/uuid"
+      }
+    },
+    "scope_confirmed": {
+      "type": "boolean"
+    },
+    "deadline_task": {
+      "enum": [
+        "proof_of_loss",
+        "inventory",
+        "repair",
+        "other",
+        null
+      ]
+    },
+    "date_mode": {
+      "enum": [
+        "calendar_days",
+        "exact_date",
+        "quote_only",
+        null
+      ]
+    },
+    "days": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 3650
+    },
+    "counts_from": {
+      "enum": [
+        "loss_date",
+        "insurer_request",
+        "payment",
+        "other",
+        null
+      ]
+    },
+    "start_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "exact_due_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "in_use": {
+      "type": "boolean"
+    },
+    "edited": {
+      "type": "boolean"
+    },
+    "model": {
+      "oneOf": [
+        {
+          "$ref": "enums.json#/$defs/model_name"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "enums.json#/$defs/timestamp"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "origin": {
+            "const": "cloud"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "quote": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "source_id": {
+            "$ref": "enums.json#/$defs/uuid"
+          },
+          "quote_sha256": {
+            "$ref": "enums.json#/$defs/sha256"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "sub_limit"
+          },
+          "in_use": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scope": {
+            "enum": [
+              "selected_items",
+              "whole_claim"
+            ]
+          },
+          "scope_confirmed": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "deadline"
+          },
+          "in_use": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "date_mode": {
+            "enum": [
+              "calendar_days",
+              "exact_date"
+            ]
+          },
+          "deadline_task": {
+            "enum": [
+              "proof_of_loss",
+              "inventory",
+              "repair",
+              "other"
+            ]
+          },
+          "scope_confirmed": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "date_mode": {
+            "const": "calendar_days"
+          },
+          "in_use": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "counts_from": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "date_mode": {
+            "const": "exact_date"
+          },
+          "in_use": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "exact_due_date": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "source": "Spec 6f",
+  "cases": [
+    {
+      "name": "Sofas",
+      "input": "Sofas",
+      "expect": "sofa"
+    },
+    {
+      "name": "55-inch TV",
+      "input": "55-inch TV",
+      "expect": "55 inch tv"
+    },
+    {
+      "name": "Glass",
+      "input": "Glass",
+      "expect": "glass"
+    },
+    {
+      "name": "glasses",
+      "input": "glasses",
+      "expect": "glass"
+    },
+    {
+      "name": "Batteries",
+      "input": "Batteries",
+      "expect": "battery"
+    },
+    {
+      "name": "The old lamp",
+      "input": "The old lamp",
+      "expect": "lamp"
+    },
+    {
+      "name": "bus",
+      "input": "bus",
+      "expect": "bus"
+    },
+    {
+      "name": "buses",
+      "input": "buses",
+      "expect": "bus"
+    },
+    {
+      "name": "dresses",
+      "input": "dresses",
+      "expect": "dress"
+    },
+    {
+      "name": "dishes",
+      "input": "dishes",
+      "expect": "dish"
+    },
+    {
+      "name": "Crème brûlée dishes",
+      "input": "Crème brûlée dishes",
+      "expect": "creme brulee dish"
+    },
+    {
+      "name": "  my   NEW  rugs ",
+      "input": "  my   NEW  rugs ",
+      "expect": "rug"
+    }
+  ]
+}

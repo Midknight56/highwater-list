@@ -1,0 +1,201 @@
+{
+  "source": "Spec 6k",
+  "cases": [
+    {
+      "name": "55 inch tv, 3 years old",
+      "input": {
+        "text": "55 inch tv, 3 years old",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "call me at 902 555 0142 about the couch",
+      "input": {
+        "text": "call me at 902 555 0142 about the couch",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "tv serial 8842177",
+      "input": {
+        "text": "tv serial 8842177",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "receipt sent to pat@example.com",
+      "input": {
+        "text": "receipt sent to pat@example.com",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "Ferguson family photo albums",
+      "input": {
+        "text": "Ferguson family photo albums",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "Policy Number: HO-4471 220",
+      "input": {
+        "text": "Policy Number: HO-4471 220",
+        "kind": "page",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "the amount shown in the Declarations",
+      "input": {
+        "text": "the amount shown in the Declarations",
+        "kind": "page",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "Named Insured: Someone",
+      "input": {
+        "text": "Named Insured: Someone",
+        "kind": "page",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "sofa from 12 palm road",
+      "input": {
+        "text": "sofa from 12 palm road",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "claim CL-889 photos",
+      "input": {
+        "text": "claim CL-889 photos",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "an old adrian clock",
+      "input": {
+        "text": "an old adrian clock",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "the ad for a sofa",
+      "input": {
+        "text": "the ad for a sofa",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": false
+    },
+    {
+      "name": "+1 (876) 882-6167",
+      "input": {
+        "text": "+1 (876) 882-6167",
+        "kind": "text",
+        "values": {
+          "insured_name": "Adrian Ferguson",
+          "address": "12 Palm Road\nKingston",
+          "policy_number": "HO-4471 220",
+          "claim_number": "CL-889"
+        }
+      },
+      "expect": true
+    },
+    {
+      "name": "empty fields match nothing",
+      "input": {
+        "text": "any words at all",
+        "kind": "text",
+        "values": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "claim_number": ""
+        }
+      },
+      "expect": false
+    }
+  ]
+}

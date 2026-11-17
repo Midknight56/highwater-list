@@ -1,0 +1,39 @@
+{
+  "source": "Spec 3c S2 (the listed codes, all 2 decimal places) and ISO 4217 minor units for the others named here. Any other code takes its places from the person on S2.",
+  "listed": [
+    "CAD",
+    "USD",
+    "JMD",
+    "GBP",
+    "EUR",
+    "AUD",
+    "BBD",
+    "BSD",
+    "TTD",
+    "XCD",
+    "MXN"
+  ],
+  "places": {
+    "CAD": 2,
+    "USD": 2,
+    "JMD": 2,
+    "GBP": 2,
+    "EUR": 2,
+    "AUD": 2,
+    "BBD": 2,
+    "BSD": 2,
+    "TTD": 2,
+    "XCD": 2,
+    "MXN": 2,
+    "JPY": 0,
+    "KRW": 0,
+    "CLP": 0,
+    "ISK": 0,
+    "VND": 0,
+    "KWD": 3,
+    "BHD": 3,
+    "OMR": 3,
+    "JOD": 3,
+    "TND": 3
+  }
+}

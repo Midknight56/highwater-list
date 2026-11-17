@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/policy_source.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "source_sha256",
+    "file",
+    "original_pages",
+    "sent_pages",
+    "excluded_pages",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^policies/[a-f0-9-]{36}/source\\.pdf$"
+    },
+    "original_pages": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "sent_pages": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 1000,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      }
+    },
+    "excluded_pages": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 1000,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+      }
+    },
+    "status": {
+      "enum": [
+        "review",
+        "queued",
+        "partial",
+        "complete",
+        "failed"
+      ]
+    }
+  }
+}

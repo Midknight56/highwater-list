@@ -1,0 +1,60 @@
+{
+  "source": "Spec 6h",
+  "cases": [
+    {
+      "name": "45000 paid 45000",
+      "input": {
+        "line": 45000,
+        "paid": 45000
+      },
+      "expect": {
+        "cut_pct": "0.0",
+        "note": "paid_in_full"
+      }
+    },
+    {
+      "name": "45000 paid 50000",
+      "input": {
+        "line": 45000,
+        "paid": 50000
+      },
+      "expect": {
+        "cut_pct": "0.0",
+        "note": "paid_in_full"
+      }
+    },
+    {
+      "name": "45000 paid 0",
+      "input": {
+        "line": 45000,
+        "paid": 0
+      },
+      "expect": {
+        "cut_pct": "100.0",
+        "note": null
+      }
+    },
+    {
+      "name": "45000 paid 29250",
+      "input": {
+        "line": 45000,
+        "paid": 29250
+      },
+      "expect": {
+        "cut_pct": "35.0",
+        "note": null
+      }
+    },
+    {
+      "name": "20000 paid 13010",
+      "input": {
+        "line": 20000,
+        "paid": 13010
+      },
+      "expect": {
+        "cut_pct": "35.0",
+        "note": null
+      }
+    }
+  ]
+}

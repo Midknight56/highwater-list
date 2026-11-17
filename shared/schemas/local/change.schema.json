@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/change.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "owner_key",
+    "path",
+    "base_sha256",
+    "after",
+    "state"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "owner_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^claims/[a-f0-9-]{36}(/(rooms|items|cards|jobs)/[a-f0-9-]{36})?$"
+    },
+    "base_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "after": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "state": {
+      "enum": [
+        "pending",
+        "sending",
+        "acknowledged",
+        "conflict",
+        "rejected"
+      ]
+    }
+  }
+}

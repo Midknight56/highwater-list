@@ -1,0 +1,342 @@
+{
+  "source": "Spec 6g",
+  "cases": [
+    {
+      "name": "quote equals the page text",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "You must give us a signed, sworn proof of loss within sixty (60) days after our request.",
+        "amount_text": null,
+        "timing_text": "within sixty (60) days"
+      },
+      "expect": {
+        "found": true,
+        "page": 4,
+        "end_page": 4,
+        "places": 1
+      }
+    },
+    {
+      "name": "one character differs",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "We will pay no more than $1,600 in total for loss by theft of jewelry",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": false
+      }
+    },
+    {
+      "name": "curly quotes in the PDF, straight in the answer",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "\"Actual cash value\" means the value at the time of loss.",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": true,
+        "page": 5,
+        "end_page": 5,
+        "places": 1
+      }
+    },
+    {
+      "name": "crosses a line break",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "theft of jewelry, watches and furs.",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": true,
+        "page": 3,
+        "end_page": 3,
+        "places": 1
+      }
+    },
+    {
+      "name": "hyphen at a line end",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "The replacement cost is paid",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": true,
+        "page": 4,
+        "end_page": 4,
+        "places": 1
+      }
+    },
+    {
+      "name": "starts on page 4 ends on page 5",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "The replacement cost is paid only after the property is repaired or replaced.",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": true,
+        "page": 4,
+        "end_page": 5,
+        "places": 1
+      }
+    },
+    {
+      "name": "upper case differs",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "the replacement cost is paid only after",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": false
+      }
+    },
+    {
+      "name": "found on page 3 and page 9",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "We will pay no more than $1,500 in total for loss by theft of jewelry,",
+        "amount_text": "$1,500",
+        "timing_text": null
+      },
+      "expect": {
+        "found": true,
+        "page": 3,
+        "end_page": 3,
+        "places": 2
+      }
+    },
+    {
+      "name": "joins page 5 and page 9 which were not next to each other",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "at the time of loss. Notice must be given",
+        "amount_text": null,
+        "timing_text": null
+      },
+      "expect": {
+        "found": false
+      }
+    },
+    {
+      "name": "amount not a whole token",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "We will pay no more than $1,500 in total",
+        "amount_text": "$1,50",
+        "timing_text": null
+      },
+      "expect": {
+        "found": false
+      }
+    },
+    {
+      "name": "timing not in quote",
+      "input": {
+        "pages": [
+          {
+            "page": 3,
+            "text": "Section 4. Special limits. We will pay no more than $1,500 in total for loss by theft of jewelry,\nwatches and furs."
+          },
+          {
+            "page": 4,
+            "text": "You must give us a signed, sworn proof of loss within sixty (60) days after our request. The replace-\nment cost is paid"
+          },
+          {
+            "page": 5,
+            "text": "only after the property is repaired or replaced. “Actual cash value” means the value at the time of loss."
+          },
+          {
+            "page": 9,
+            "text": "Notice must be given within 60 business days of the loss. We will pay no more than $1,500 in total for loss by theft of jewelry,"
+          }
+        ],
+        "quote": "You must give us a signed, sworn proof of loss within sixty (60) days after our request.",
+        "amount_text": null,
+        "timing_text": "within ninety days"
+      },
+      "expect": {
+        "found": false
+      }
+    }
+  ]
+}

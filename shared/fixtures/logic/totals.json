@@ -1,0 +1,176 @@
+{
+  "source": "Spec 6b",
+  "cases": [
+    {
+      "name": "none",
+      "input": {
+        "rows": []
+      },
+      "expect": {
+        "items": 0,
+        "documented": 0,
+        "estimated": 0,
+        "checked": 0
+      }
+    },
+    {
+      "name": "one typed row qty 2",
+      "input": {
+        "rows": [
+          {
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 45000,
+            "est_low_minor": null,
+            "est_high_minor": null,
+            "price_checked": true,
+            "confirmed": true
+          }
+        ]
+      },
+      "expect": {
+        "items": 1,
+        "documented": 90000,
+        "estimated": 0,
+        "checked": 1
+      }
+    },
+    {
+      "name": "plus estimate 380 to 520",
+      "input": {
+        "rows": [
+          {
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 45000,
+            "est_low_minor": null,
+            "est_high_minor": null,
+            "price_checked": true,
+            "confirmed": true
+          },
+          {
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 38000,
+            "est_high_minor": 52000,
+            "price_checked": false,
+            "confirmed": true
+          }
+        ]
+      },
+      "expect": {
+        "items": 2,
+        "documented": 90000,
+        "estimated": 45000,
+        "checked": 1
+      }
+    },
+    {
+      "name": "plus unconfirmed row",
+      "input": {
+        "rows": [
+          {
+            "qty": 2,
+            "price_state": "confirmed",
+            "unit_price_minor": 45000,
+            "est_low_minor": null,
+            "est_high_minor": null,
+            "price_checked": true,
+            "confirmed": true
+          },
+          {
+            "qty": 1,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 38000,
+            "est_high_minor": 52000,
+            "price_checked": false,
+            "confirmed": true
+          },
+          {
+            "qty": 5,
+            "price_state": "confirmed",
+            "unit_price_minor": 100,
+            "est_low_minor": null,
+            "est_high_minor": null,
+            "price_checked": true,
+            "confirmed": false
+          }
+        ]
+      },
+      "expect": {
+        "items": 2,
+        "documented": 90000,
+        "estimated": 45000,
+        "checked": 1
+      }
+    },
+    {
+      "name": "qty 3 estimate 5 to 10",
+      "input": {
+        "rows": [
+          {
+            "qty": 3,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 500,
+            "est_high_minor": 1000,
+            "price_checked": false,
+            "confirmed": true
+          }
+        ]
+      },
+      "expect": {
+        "items": 1,
+        "documented": 0,
+        "estimated": 2250,
+        "checked": 0
+      }
+    },
+    {
+      "name": "JPY qty 3 estimate 5 to 10 yen",
+      "input": {
+        "rows": [
+          {
+            "qty": 3,
+            "price_state": "estimate",
+            "unit_price_minor": null,
+            "est_low_minor": 5,
+            "est_high_minor": 10,
+            "price_checked": false,
+            "confirmed": true
+          }
+        ]
+      },
+      "expect": {
+        "items": 1,
+        "documented": 0,
+        "estimated": 24,
+        "checked": 0
+      }
+    },
+    {
+      "name": "accepted estimate not ticked",
+      "input": {
+        "rows": [
+          {
+            "qty": 1,
+            "price_state": "confirmed",
+            "unit_price_minor": 40000,
+            "est_low_minor": 38000,
+            "est_high_minor": 52000,
+            "price_checked": false,
+            "confirmed": true
+          }
+        ]
+      },
+      "expect": {
+        "items": 1,
+        "documented": 40000,
+        "estimated": 0,
+        "checked": 0
+      }
+    }
+  ]
+}

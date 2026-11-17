@@ -1,0 +1,131 @@
+{
+  "source": "Spec 6d",
+  "cases": [
+    {
+      "name": "calendar_days 2026-12-31 60 2027-01-19",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2026-12-31",
+        "days": 60,
+        "exact_due_date": null,
+        "today": "2027-01-19"
+      },
+      "expect": {
+        "due": "2027-03-01",
+        "words": "41 days left"
+      }
+    },
+    {
+      "name": "calendar_days 2027-01-01 60 2027-03-02",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2027-01-01",
+        "days": 60,
+        "exact_due_date": null,
+        "today": "2027-03-02"
+      },
+      "expect": {
+        "due": "2027-03-02",
+        "words": "Due today"
+      }
+    },
+    {
+      "name": "calendar_days 2028-01-01 60 2028-02-29",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2028-01-01",
+        "days": 60,
+        "exact_due_date": null,
+        "today": "2028-02-29"
+      },
+      "expect": {
+        "due": "2028-03-01",
+        "words": "1 day left"
+      }
+    },
+    {
+      "name": "calendar_days 2026-10-28 1 2026-10-30",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2026-10-28",
+        "days": 1,
+        "exact_due_date": null,
+        "today": "2026-10-30"
+      },
+      "expect": {
+        "due": "2026-10-29",
+        "words": "1 day late"
+      }
+    },
+    {
+      "name": "calendar_days 2026-10-28 1 2026-11-02",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2026-10-28",
+        "days": 1,
+        "exact_due_date": null,
+        "today": "2026-11-02"
+      },
+      "expect": {
+        "due": "2026-10-29",
+        "words": "4 days late"
+      }
+    },
+    {
+      "name": "calendar_days 2026-10-28 3650 2026-10-28",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": "2026-10-28",
+        "days": 3650,
+        "exact_due_date": null,
+        "today": "2026-10-28"
+      },
+      "expect": {
+        "due": "2036-10-25",
+        "words": "3650 days left"
+      }
+    },
+    {
+      "name": "calendar_days None 60 2027-01-01",
+      "input": {
+        "date_mode": "calendar_days",
+        "start": null,
+        "days": 60,
+        "exact_due_date": null,
+        "today": "2027-01-01"
+      },
+      "expect": {
+        "due": null,
+        "words": "Needs a start date"
+      }
+    },
+    {
+      "name": "exact_date None None 2027-02-01",
+      "input": {
+        "date_mode": "exact_date",
+        "start": null,
+        "days": null,
+        "exact_due_date": "2027-02-15",
+        "today": "2027-02-01"
+      },
+      "expect": {
+        "due": "2027-02-15",
+        "words": "14 days left"
+      }
+    },
+    {
+      "name": "quote_only None None 2027-02-01",
+      "input": {
+        "date_mode": "quote_only",
+        "start": null,
+        "days": null,
+        "exact_due_date": null,
+        "today": "2027-02-01"
+      },
+      "expect": {
+        "due": null,
+        "words": "Read the rule"
+      }
+    }
+  ]
+}

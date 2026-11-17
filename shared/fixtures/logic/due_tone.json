@@ -1,0 +1,47 @@
+{
+  "source": "Spec 6d",
+  "cases": [
+    {
+      "name": "left 15",
+      "input": {
+        "left": 15
+      },
+      "expect": "normal"
+    },
+    {
+      "name": "left 14",
+      "input": {
+        "left": 14
+      },
+      "expect": "amber"
+    },
+    {
+      "name": "left 4",
+      "input": {
+        "left": 4
+      },
+      "expect": "amber"
+    },
+    {
+      "name": "left 3",
+      "input": {
+        "left": 3
+      },
+      "expect": "flare"
+    },
+    {
+      "name": "left 0",
+      "input": {
+        "left": 0
+      },
+      "expect": "flare"
+    },
+    {
+      "name": "left -5",
+      "input": {
+        "left": -5
+      },
+      "expect": "flare"
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+{
+  "source": "Spec 6j. Written for this app; no third party list was copied.",
+  "rooms": {
+    "living_room": [
+      {
+        "name": "curtains",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "rugs",
+        "category": "furniture"
+      },
+      {
+        "name": "lamps",
+        "category": "furniture"
+      },
+      {
+        "name": "cushions",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "remote controls",
+        "category": "electronics"
+      },
+      {
+        "name": "game console",
+        "category": "electronics"
+      },
+      {
+        "name": "speakers",
+        "category": "electronics"
+      },
+      {
+        "name": "books",
+        "category": "books_media_software"
+      },
+      {
+        "name": "picture frames",
+        "category": "art_antiques"
+      },
+      {
+        "name": "fans",
+        "category": "appliances"
+      }
+    ],
+    "kitchen": [
+      {
+        "name": "pots and pans",
+        "category": "kitchenware"
+      },
+      {
+        "name": "cutlery",
+        "category": "kitchenware"
+      },
+      {
+        "name": "plates and bowls",
+        "category": "kitchenware"
+      },
+      {
+        "name": "glasses and mugs",
+        "category": "kitchenware"
+      },
+      {
+        "name": "kettle",
+        "category": "appliances"
+      },
+      {
+        "name": "toaster",
+        "category": "appliances"
+      },
+      {
+        "name": "blender",
+        "category": "appliances"
+      },
+      {
+        "name": "food in the fridge",
+        "category": "food_pantry"
+      },
+      {
+        "name": "food in the pantry",
+        "category": "food_pantry"
+      },
+      {
+        "name": "dish towels",
+        "category": "bedding_linens"
+      }
+    ],
+    "bedroom": [
+      {
+        "name": "mattress",
+        "category": "furniture"
+      },
+      {
+        "name": "pillows",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "sheets and blankets",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "clothes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "shoes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "coats",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "alarm clock",
+        "category": "electronics"
+      },
+      {
+        "name": "phone chargers",
+        "category": "electronics"
+      },
+      {
+        "name": "jewelry",
+        "category": "jewelry_watches"
+      },
+      {
+        "name": "suitcases",
+        "category": "other"
+      }
+    ],
+    "bathroom": [
+      {
+        "name": "towels",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "bath mat",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "shower curtain",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "hair dryer",
+        "category": "appliances"
+      },
+      {
+        "name": "electric toothbrush",
+        "category": "appliances"
+      },
+      {
+        "name": "bathroom scale",
+        "category": "appliances"
+      },
+      {
+        "name": "toiletries",
+        "category": "other"
+      },
+      {
+        "name": "medicine cabinet items",
+        "category": "other"
+      }
+    ],
+    "dining_room": [
+      {
+        "name": "table linens",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "serving dishes",
+        "category": "kitchenware"
+      },
+      {
+        "name": "good china",
+        "category": "kitchenware"
+      },
+      {
+        "name": "silverware",
+        "category": "kitchenware"
+      },
+      {
+        "name": "chair cushions",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "wall art",
+        "category": "art_antiques"
+      },
+      {
+        "name": "candle holders",
+        "category": "other"
+      },
+      {
+        "name": "sideboard contents",
+        "category": "other"
+      }
+    ],
+    "office": [
+      {
+        "name": "computer",
+        "category": "electronics"
+      },
+      {
+        "name": "monitor",
+        "category": "electronics"
+      },
+      {
+        "name": "printer",
+        "category": "electronics"
+      },
+      {
+        "name": "keyboard and mouse",
+        "category": "electronics"
+      },
+      {
+        "name": "router",
+        "category": "electronics"
+      },
+      {
+        "name": "headphones",
+        "category": "electronics"
+      },
+      {
+        "name": "desk chair",
+        "category": "furniture"
+      },
+      {
+        "name": "desk lamp",
+        "category": "furniture"
+      },
+      {
+        "name": "files and papers",
+        "category": "cash_papers"
+      },
+      {
+        "name": "software",
+        "category": "books_media_software"
+      }
+    ],
+    "garage": [
+      {
+        "name": "power tools",
+        "category": "tools_garden"
+      },
+      {
+        "name": "hand tools",
+        "category": "tools_garden"
+      },
+      {
+        "name": "lawn mower",
+        "category": "tools_garden"
+      },
+      {
+        "name": "ladder",
+        "category": "tools_garden"
+      },
+      {
+        "name": "garden hose",
+        "category": "tools_garden"
+      },
+      {
+        "name": "bicycles",
+        "category": "sports_outdoor"
+      },
+      {
+        "name": "camping gear",
+        "category": "sports_outdoor"
+      },
+      {
+        "name": "coolers",
+        "category": "sports_outdoor"
+      },
+      {
+        "name": "paint and supplies",
+        "category": "other"
+      },
+      {
+        "name": "holiday decorations",
+        "category": "other"
+      }
+    ],
+    "basement": [
+      {
+        "name": "storage boxes",
+        "category": "other"
+      },
+      {
+        "name": "freezer food",
+        "category": "food_pantry"
+      },
+      {
+        "name": "dehumidifier",
+        "category": "appliances"
+      },
+      {
+        "name": "exercise equipment",
+        "category": "sports_outdoor"
+      },
+      {
+        "name": "seasonal clothes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "spare furniture",
+        "category": "furniture"
+      },
+      {
+        "name": "luggage",
+        "category": "other"
+      },
+      {
+        "name": "board games",
+        "category": "toys_games"
+      },
+      {
+        "name": "tools",
+        "category": "tools_garden"
+      },
+      {
+        "name": "holiday decorations",
+        "category": "other"
+      }
+    ],
+    "laundry": [
+      {
+        "name": "washer",
+        "category": "appliances"
+      },
+      {
+        "name": "dryer",
+        "category": "appliances"
+      },
+      {
+        "name": "iron",
+        "category": "appliances"
+      },
+      {
+        "name": "vacuum",
+        "category": "appliances"
+      },
+      {
+        "name": "ironing board",
+        "category": "other"
+      },
+      {
+        "name": "laundry baskets",
+        "category": "other"
+      },
+      {
+        "name": "drying rack",
+        "category": "other"
+      },
+      {
+        "name": "cleaning supplies",
+        "category": "other"
+      }
+    ],
+    "outdoor": [
+      {
+        "name": "patio furniture",
+        "category": "furniture"
+      },
+      {
+        "name": "patio umbrella",
+        "category": "furniture"
+      },
+      {
+        "name": "grill",
+        "category": "appliances"
+      },
+      {
+        "name": "planters",
+        "category": "tools_garden"
+      },
+      {
+        "name": "garden tools",
+        "category": "tools_garden"
+      },
+      {
+        "name": "hose reel",
+        "category": "tools_garden"
+      },
+      {
+        "name": "outdoor toys",
+        "category": "toys_games"
+      },
+      {
+        "name": "outdoor lights",
+        "category": "other"
+      }
+    ],
+    "storage": [
+      {
+        "name": "boxes of keepsakes",
+        "category": "other"
+      },
+      {
+        "name": "photo albums",
+        "category": "other"
+      },
+      {
+        "name": "off season clothes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "spare bedding",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "sports gear",
+        "category": "sports_outdoor"
+      },
+      {
+        "name": "suitcases",
+        "category": "other"
+      },
+      {
+        "name": "old electronics",
+        "category": "electronics"
+      },
+      {
+        "name": "holiday decorations",
+        "category": "other"
+      }
+    ],
+    "other": [
+      {
+        "name": "clothes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "shoes",
+        "category": "clothing_shoes"
+      },
+      {
+        "name": "bedding",
+        "category": "bedding_linens"
+      },
+      {
+        "name": "small appliances",
+        "category": "appliances"
+      },
+      {
+        "name": "lamps",
+        "category": "furniture"
+      },
+      {
+        "name": "rugs",
+        "category": "furniture"
+      },
+      {
+        "name": "books",
+        "category": "books_media_software"
+      },
+      {
+        "name": "toys",
+        "category": "toys_games"
+      }
+    ]
+  }
+}

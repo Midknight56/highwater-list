@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/photo.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "schema_version",
+    "room_id",
+    "original_file",
+    "original_mime",
+    "original_bytes",
+    "original_sha256",
+    "file",
+    "thumb_file",
+    "width",
+    "height",
+    "taken_at",
+    "shared_crop"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "room_id": {
+      "$ref": "../enums.json#/$defs/uuid"
+    },
+    "original_file": {
+      "type": "string",
+      "pattern": "^originals/[0-9a-f-]{36}\\.(jpg|jpeg|png|heic|heif)$"
+    },
+    "original_mime": {
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/heic",
+        "image/heif"
+      ]
+    },
+    "original_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "original_sha256": {
+      "$ref": "../enums.json#/$defs/sha256"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^photos/[0-9a-f-]{36}\\.jpg$"
+    },
+    "thumb_file": {
+      "type": "string",
+      "pattern": "^thumbs/[0-9a-f-]{36}\\.jpg$"
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "taken_at": {
+      "$ref": "../enums.json#/$defs/timestamp"
+    },
+    "shared_crop": {
+      "type": "boolean"
+    }
+  }
+}

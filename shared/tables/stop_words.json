@@ -1,0 +1,30 @@
+{
+  "source": "Spec F1 plain code check and 6f.",
+  "photo_stop": [
+    "wall",
+    "floor",
+    "ceiling",
+    "window",
+    "door",
+    "person",
+    "people",
+    "man",
+    "woman",
+    "child",
+    "pet",
+    "dog",
+    "cat",
+    "room",
+    "photo"
+  ],
+  "name_drop": [
+    "a",
+    "an",
+    "the",
+    "of",
+    "my",
+    "our",
+    "old",
+    "new"
+  ]
+}

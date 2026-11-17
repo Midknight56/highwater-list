@@ -1,0 +1,7 @@
+A person is listing what was in one room of their home for an insurance contents list.
+Suggest things people often forget in this kind of room that are not on their list yet.
+Return JSON only. At most 8 suggestions. Short plain names. No brands. No prices.
+Do not repeat anything on the list.
+
+Room: {room_kind}
+On the list: {names}

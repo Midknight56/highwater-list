@@ -1,0 +1,23 @@
+{
+  "name": "highwater-list",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:shared": "vitest run shared",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-highwater-list \"vitest run --config tools/rules-test/vitest.config.ts\"",
+    "gates": "node tools/run-gates.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "24.19.2",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.36.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "conditions": [
+    {
+      "name": "cloud_allow_region",
+      "expression": "device.country in ['us', 'ca', 'au', 'nz', 'jm']",
+      "tagColor": "GREEN"
+    }
+  ],
+  "parameters": {
+    "cloud_enabled": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "conditionalValues": {
+        "cloud_allow_region": {
+          "value": "true"
+        }
+      },
+      "description": "Cloud model calls. On only in the allow list of shared/rules/cloud-regions.json.",
+      "valueType": "BOOLEAN"
+    },
+    "cloud_allowed_countries": {
+      "defaultValue": {
+        "value": "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]"
+      },
+      "description": "Same list as shared/rules/cloud-regions.json. Checked against the country the person names in S21.",
+      "valueType": "STRING"
+    },
+    "cloud_policy_version": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "Raised when the region list or the terms change; the app asks for consent again.",
+      "valueType": "STRING"
+    },
+    "cloud_models_light": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite,gemini-3.8-flash"
+      },
+      "description": "Ordered list for F1 crops, F8 and the text fallbacks. Larger free daily limit first. Allow listed names only.",
+      "valueType": "STRING"
+    },
+    "cloud_models_heavy": {
+      "defaultValue": {
+        "value": "gemini-4-hydrogen"
+      },
+      "description": "Ordered list for the booklet (F4) only. Free tier 20 requests a day for the project. Allow listed names only.",
+      "valueType": "STRING"
+    },
+    "android_model_option": {
+      "defaultValue": {
+        "value": "PREVIEW"
+      },
+      "description": "On device model category on Android: PREVIEW, PREVIEW_FAST or STABLE.",
+      "valueType": "STRING"
+    },
+    "photo_rows_max": {
+      "defaultValue": {
+        "value": "8"
+      },
+      "description": "Row cap for F1.",
+      "valueType": "NUMBER"
+    },
+    "price_batch_cloud": {
+      "defaultValue": {
+        "value": "20"
+      },
+      "description": "Rows in one F8 cloud call.",
+      "valueType": "NUMBER"
+    },
+    "price_batch_device": {
+      "defaultValue": {
+        "value": "5"
+      },
+      "description": "Rows in one F8 device call.",
+      "valueType": "NUMBER"
+    },
+    "queue_min_gap_ms": {
+      "defaultValue": {
+        "value": "4000"
+      },
+      "description": "Least time between two cloud calls from one device.",
+      "valueType": "NUMBER"
+    }
+  }
+}

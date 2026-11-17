@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "local/consent.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "owner_key",
+    "sync_on",
+    "cloud_help_on",
+    "adult",
+    "current_country",
+    "text_features",
+    "file_grants",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "owner_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "sync_on": {
+      "type": "boolean"
+    },
+    "cloud_help_on": {
+      "type": "boolean"
+    },
+    "adult": {
+      "enum": [
+        "yes",
+        "no",
+        "unknown"
+      ]
+    },
+    "current_country": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Z]{2}$"
+    },
+    "text_features": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "F2_line",
+          "F3_note",
+          "F6_letter",
+          "F7_room",
+          "F8_price"
+        ]
+      }
+    },
+    "file_grants": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work_id",
+          "payload_sha256",
+          "prompt_version",
+          "granted_at"
+        ],
+        "properties": {
+          "work_id": {
+            "$ref": "../enums.json#/$defs/uuid"
+          },
+          "payload_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "prompt_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

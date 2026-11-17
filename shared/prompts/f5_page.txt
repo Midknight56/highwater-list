@@ -1,0 +1,5 @@
+Read this photo of the first page of a home insurance policy.
+Return JSON only. Copy each value exactly as printed. Use null for anything you cannot read.
+insured_name, address, policy_number: text as printed.
+contents_limit_text, deductible_text: the amounts exactly as printed.
+period_start, period_end: dates as YYYY-MM-DD.

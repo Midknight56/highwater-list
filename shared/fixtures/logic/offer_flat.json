@@ -1,0 +1,131 @@
+{
+  "source": "Spec 6h",
+  "cases": [
+    {
+      "name": "5 rows range 0.5",
+      "input": [
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 69800
+        },
+        {
+          "line": 100000,
+          "paid": 69600
+        },
+        {
+          "line": 100000,
+          "paid": 69500
+        },
+        {
+          "line": 100000,
+          "paid": 69500
+        }
+      ],
+      "expect": true
+    },
+    {
+      "name": "5 rows range 0.6",
+      "input": [
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 69800
+        },
+        {
+          "line": 100000,
+          "paid": 69600
+        },
+        {
+          "line": 100000,
+          "paid": 69500
+        },
+        {
+          "line": 100000,
+          "paid": 69400
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "4 rows all 30.0",
+      "input": [
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "zero cut rows do not count",
+      "input": [
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 70000
+        },
+        {
+          "line": 100000,
+          "paid": 100000
+        }
+      ],
+      "expect": false
+    },
+    {
+      "name": "exact ratios not rounded",
+      "input": [
+        {
+          "line": 3,
+          "paid": 2
+        },
+        {
+          "line": 3,
+          "paid": 2
+        },
+        {
+          "line": 3,
+          "paid": 2
+        },
+        {
+          "line": 3,
+          "paid": 2
+        },
+        {
+          "line": 2000,
+          "paid": 1324
+        }
+      ],
+      "expect": true
+    }
+  ]
+}

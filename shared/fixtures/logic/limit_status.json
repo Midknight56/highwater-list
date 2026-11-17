@@ -1,0 +1,53 @@
+{
+  "source": "Spec 6c",
+  "cases": [
+    {
+      "name": "150000 vs 150000",
+      "input": {
+        "listed": 150000,
+        "amount": 150000,
+        "covered": 1
+      },
+      "expect": {
+        "status": "at",
+        "diff": 0
+      }
+    },
+    {
+      "name": "150001 vs 150000",
+      "input": {
+        "listed": 150001,
+        "amount": 150000,
+        "covered": 1
+      },
+      "expect": {
+        "status": "over",
+        "diff": 1
+      }
+    },
+    {
+      "name": "149999 vs 150000",
+      "input": {
+        "listed": 149999,
+        "amount": 150000,
+        "covered": 1
+      },
+      "expect": {
+        "status": "under",
+        "diff": 1
+      }
+    },
+    {
+      "name": "0 vs 150000",
+      "input": {
+        "listed": 0,
+        "amount": 150000,
+        "covered": 0
+      },
+      "expect": {
+        "status": "nothing",
+        "diff": 0
+      }
+    }
+  ]
+}

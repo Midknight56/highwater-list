@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// S6 Typed line: a few typed words in, rows out. On iPhone this is the main capture path.
+struct LineScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  let roomId: String
+  @State private var text = ""
+  @State private var busy = false
+  @State private var ids: [String] = []
+  @State private var movedRows: [Item] = []
+  @State private var putIn: String?
+  @State private var note: String?
+  @State private var error: String?
+  @State private var request: AppModel.SendRequest?
+  @State private var task: Task<Void, Never>?
+
+  var body: some View {
+    ScreenFrame(title: "Type items", close: { task?.cancel(); nav.close() }) {
+      FieldBox(label: "What was here?", error: text.count > 300 ? "A line is up to 300 letters" : error) {
+        TextField("", text: $text, prompt: Text("55 inch tv, 3 years old").foregroundStyle(T.p.secondText), axis: .vertical)
+          .lineLimit(2...5)
+          .textInputAutocapitalization(.never)
+          .disabled(busy)
+      }
+      Text("\(text.count) of 300").font(T.money(12)).foregroundStyle(T.p.secondText)
+      if busy {
+        ReadingMark()
+        Button("Stop") { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
+      } else {
+        Button("Add") { submit(grant: false) }.buttonStyle(.sandbag).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || text.count > 300)
+      }
+      if let note {
+        if note.hasPrefix("Waiting for the cloud") { WaitCard(title: note) } else { WaitCard(title: note) }
+      }
+      if let putIn {
+        HStack {
+          Text("Put in \(putIn).").font(T.small).foregroundStyle(T.p.text)
+          Spacer()
+          Button("Undo") { app.move(ids.compactMap(app.item), to: roomId); self.putIn = nil }.buttonStyle(QuietButtonStyle())
+        }
+      }
+      if !ids.isEmpty {
+        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
+        ProposalReview(ids: ids, showAge: true) { nav.close() }
+      }
+    }
+    .sheet(item: $request) { req in
+      SendSheet(request: req, onSend: { request = nil; app.recordSend(req); submit(grant: true) }, onNotNow: { request = nil; submitPlainOnly() }).environment(app)
+    }
+  }
+
+  private func submit(grant: Bool) {
+    busy = true
+    error = nil
+    task = Task {
+      let r = await app.submitLine(text, roomId: roomId, grantSend: grant)
+      busy = false
+      switch r {
+      case let .added(rows, moved, n):
+        link(rows)
+        ids = rows.map(\.id)
+        putIn = moved
+        note = n
+        text = ""
+      case let .needsSend(req): request = req
+      case let .failed(why): error = why
+      }
+    }
+  }
+
+  /// "Not now": nothing that can send later is made. The line becomes one row by plain code.
+  private func submitPlainOnly() {
+    let plain = AIChecks.plainRow(text)
+    let rows = app.addProposals([(plain.row.name, 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "line", originalWords: plain.originalWords)
+    link(rows)
+    ids = rows.map(\.id)
+    text = ""
+  }
+
+  /// A line typed after "Type them" on a photo links its rows to that photo.
+  private func link(_ rows: [Item]) {
+    guard let p = app.pendingPhotoLink else { return }
+    for r in rows { var x = r; x.photoIds = [p]; app.commit([("item", x.id, x)]) }
+  }
+}
+
+import HighwaterLogic

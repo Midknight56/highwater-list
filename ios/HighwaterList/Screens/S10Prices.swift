@@ -1,0 +1,114 @@
+import HighwaterLogic
+import SwiftUI
+
+/// S10 Prices: a replacement price on every row, fast. Suggestions land as estimates with the chip and never count
+/// as documented until the person types a price or taps "I checked this price".
+struct PricesScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  let roomId: String?
+  @State private var texts: [String: String] = [:]
+  @State private var busy = false
+  @State private var message: String?
+  @State private var wait: String?
+  @State private var side: SourceChip.Side?
+  @State private var request: AppModel.SendRequest?
+  @State private var queued: [String] = []
+  @AppStorage("highwater.priceHelpSeen") private var helpSeen = false
+
+  private var rows: [Item] { app.confirmedItems.filter { ($0.priceState != .confirmed || !$0.priceChecked) && (roomId == nil || $0.roomId == roomId) } }
+
+  var body: some View {
+    ScreenFrame(title: "Prices", close: { nav.close() }, closeLabel: "Done") {
+      if rows.isEmpty {
+        EmptyStateView(picture: { RoomScene() }, line: "Every item has your price.", button: "Done") { nav.close() }
+      } else {
+        if !helpSeen { Text("Use the price to buy it new at an ordinary store.").font(T.small).foregroundStyle(T.p.secondText).onAppear { helpSeen = true } }
+        if let wait { WaitCard(title: wait) }
+        if let message { Text(message).font(T.small).foregroundStyle(T.p.text) }
+        if busy { ReadingMark() }
+        let needing = rows.filter { $0.priceState == .none }
+        Button(app.online || app.ai.gate.isReady ? "Suggest prices" : "Send when connected") { suggest(needing.map(\.id), grant: false) }
+          .buttonStyle(.sandbag).disabled(busy || needing.isEmpty)
+        ForEach(rows) { item in row(item) }
+      }
+    }
+    .sheet(item: $request) { req in
+      SendSheet(request: req, onSend: { request = nil; send(req) }, onNotNow: { request = nil }).environment(app)
+    }
+  }
+
+  private func row(_ item: Item) -> some View {
+    CardBox {
+      VStack(alignment: .leading, spacing: T.pad) {
+        HStack {
+          Text(item.name).font(T.bodyBold).foregroundStyle(T.p.text)
+          if item.qty > 1 { Text("x\(item.qty)").font(T.money(14)).foregroundStyle(T.p.secondText) }
+          Spacer()
+          if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
+        }
+        if item.priceState == .estimate, let lo = item.estLowMinor, let hi = item.estHighMinor {
+          Text("\(app.money(lo)) to \(app.money(hi)). Suggested range. Check a store price.").font(T.small).foregroundStyle(T.p.waiting)
+        } else if item.priceState == .confirmed, !item.priceChecked {
+          Text("\(app.priceWords(item)). Estimate you accepted.").font(T.small).foregroundStyle(T.p.waiting)
+        }
+        HStack(spacing: T.gap) {
+          FieldBox(label: "Price, each") {
+            TextField("", text: Binding(get: { texts[item.id] ?? "" }, set: { texts[item.id] = $0 }), prompt: Text("0.00").foregroundStyle(T.p.secondText))
+              .keyboardType(.decimalPad).onSubmit { commit(item) }
+          }
+          Button("Set") { commit(item) }.buttonStyle(.sandbagSecond).frame(width: 90)
+        }
+        if let e = rowError(item) { ErrorLine(text: e) }
+        if item.priceState == .confirmed, !item.priceChecked {
+          Button("I checked this price") { app.commit([("item", item.id, app.markChecked(item))]) }.buttonStyle(.sandbagSecond)
+        }
+      }
+    }
+  }
+
+  @State private var rowErrors: [String: String] = [:]
+  private func rowError(_ i: Item) -> String? { rowErrors[i.id] }
+
+  private func commit(_ item: Item) {
+    let t = texts[item.id] ?? ""
+    guard !t.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+    switch Money.parse(t, places: app.places) {
+    case let .success(m):
+      app.commit([("item", item.id, app.setTypedPrice(item, minor: m))])
+      texts[item.id] = nil
+      rowErrors[item.id] = nil
+    case .failure: rowErrors[item.id] = "Price is more than 0"
+    }
+  }
+
+  private func suggest(_ ids: [String], grant: Bool) {
+    busy = true
+    message = nil
+    wait = nil
+    Task {
+      let r = await app.suggestPrices(itemIds: ids, grantSend: grant)
+      busy = false
+      switch r {
+      case let .applied(kept, none, s):
+        side = s
+        message = none > 0 ? "\(kept) prices suggested. No price found for \(none). Type those." : "\(kept) prices suggested. Check each one."
+      case let .needsSend(req): queued = ids; request = req
+      case let .waiting(w): wait = w
+      case .queued: message = "Saved. It will run when signal returns."
+      case let .message(m): message = m
+      }
+    }
+  }
+
+  /// After the S21 yes: ask now when online, else make a job that runs when signal returns.
+  private func send(_ req: AppModel.SendRequest) {
+    if app.online || app.ai.gate.isReady {
+      app.recordSend(req)
+      suggest(queued, grant: true)
+    } else {
+      busy = true
+      Task { await app.queuePrices(itemIds: queued, request: req); busy = false; message = "Saved. It will run when signal returns." }
+    }
+  }
+}

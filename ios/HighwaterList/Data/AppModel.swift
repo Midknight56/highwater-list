@@ -1,0 +1,305 @@
+import CryptoKit
+import Foundation
+import FoundationModels
+import HighwaterLogic
+import HybridKit
+import HybridKitTesting
+import Observation
+import UIKit
+
+/// The app's state and its acts. Every write goes to the local store first; "Saved here" shows only after the file
+/// write commits. Firebase sync is wired last by the lead: until then the sync switch only counts what waits.
+@MainActor @Observable
+final class AppModel {
+  static let claimId = "00000000-0000-4000-8000-000000000001"
+
+  let shared: URL
+  let folder: URL
+  let guards: [String: SchemaGuard]
+  let store: LocalStore
+  let privateStore: LocalStore
+  let labels: Labels
+  let defaults: UserDefaults
+  let flags: AIFlags
+  let ai: AIService
+  let telemetry = Telemetry()
+  let events: EventTable
+  let _jobStore: FileJobStore
+  let queue: CloudQueue
+
+  var claim: Claim?
+  var rooms: [Room] = []
+  var items: [Item] = []
+  var cards: [RuleCard] = []
+  var photos: [PhotoRec] = []
+  var sources: [PolicySource] = []
+  var page: PersonalPage?
+  var letter: LetterRec?
+  var prefs: Prefs
+  var consent: Consent
+  var payloads: [PayloadLogRec] = []
+  var lastError: String?
+  var today: () -> String = { Dates.today() }
+
+  // Environment the top bar shows.
+  var online: Bool
+  var gateState: ModelGate.State
+  var modelDownloadPercent: Int?
+  var signedIn = false
+  /// True only after a Remote Config fetch in this session. The lead wires the fetch; until then the cloud stays off.
+  var remoteFresh = false
+
+  // Jobs (S22) and the last merge (S8).
+  var jobs: [CloudJob] = []
+  var ledgerCounts: [String: LedgerCounts] = [:]
+  var bytesUp = 0
+  var lastMerge: MergeUndo?
+  var waitingUntil: [String: Date] = [:]
+  var routeToRoom: String?
+  var handlersReady = false
+  var pendingPhotoLink: String?
+  var lastBooklet: BookletOutcome?
+
+  struct MergeUndo {
+    var keep: Item
+    var deleted: Item
+    var expires: Date
+  }
+
+  init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard, backend: (any ModelBackend)? = nil, online: Bool = true,
+       autoScript: Bool = false, now: @escaping () -> String = { Dates.today() }) {
+    let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
+    self.shared = sharedURL
+    let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
+    self.folder = base
+    guards = Schemas.load(shared: sharedURL)
+    store = LocalStore(file: "workspace.json", folder: base, guards: guards)
+    privateStore = LocalStore(file: "private.json", folder: base, guards: guards)
+    labels = (try? JSONDecoder().decode(Labels.self, from: Data(contentsOf: sharedURL.appending(path: "tables/labels.json")))) ?? Self.emptyLabels
+    events = EventTable(url: sharedURL.appending(path: "tables/events.json"))
+    self.defaults = defaults
+    today = now
+    flags = AIFlags(online: online, cloudOn: false)
+    let fake = backend ?? FakeBackend([], availability: Launch.modelMissing ? .appleIntelligenceNotEnabled : (Launch.modelDownloading ? .modelNotReady : .available))
+    ai = AIService(backend: fake, flags: flags, shared: sharedURL)
+    ai.autoScript = autoScript || (backend == nil)
+    self.online = online
+    gateState = ai.gate.state
+    let owner = "device"
+    let loadedPrefs = privateStore.get("prefs", "self", as: Prefs.self) ?? Prefs(deviceId: Dates.newId())
+    prefs = loadedPrefs
+    consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
+    _jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
+    queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
+                       models: { _ in AIService.lightDefault })
+    reload()
+    if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
+    if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
+  }
+
+  static let emptyLabels = Labels()
+
+  // MARK: Loading
+
+  func reload() {
+    claim = store.all("claim", as: Claim.self).first
+    rooms = store.all("room", as: Room.self).sorted { ($0.order, $0.id) < ($1.order, $1.id) }
+    items = store.all("item", as: Item.self).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+    cards = store.all("rule_card", as: RuleCard.self).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+    photos = store.all("photo", as: PhotoRec.self).sorted { ($0.takenAt, $0.id) < ($1.takenAt, $1.id) }
+    sources = store.all("policy_source", as: PolicySource.self)
+    page = privateStore.get("personal_page", "page", as: PersonalPage.self)
+    letter = privateStore.get("letter", "draft", as: LetterRec.self)
+    if let p = privateStore.get("prefs", "self", as: Prefs.self) { prefs = p }
+    if let c = privateStore.get("consent", "self", as: Consent.self) { consent = c }
+    payloads = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }
+    gateState = ai.gate.state
+    refreshCloudFlag()
+  }
+
+  func refreshGate() { gateState = ai.gate.state }
+
+  // MARK: Saving
+
+  @discardableResult
+  func commit(_ put: [(kind: String, id: String, value: any Encodable)] = [], remove: [(kind: String, id: String)] = []) -> Bool {
+    do {
+      if !put.isEmpty { try store.put(put) }
+      if !remove.isEmpty { try store.remove(remove) }
+      reload()
+      return true
+    } catch {
+      lastError = "Not saved. \(error)"
+      return false
+    }
+  }
+
+  @discardableResult
+  func commitPrivate(_ put: [(kind: String, id: String, value: any Encodable)]) -> Bool {
+    do {
+      try privateStore.put(put)
+      reload()
+      return true
+    } catch {
+      lastError = "Not saved. \(error)"
+      return false
+    }
+  }
+
+  func savePrefs() { commitPrivate([("prefs", "self", prefs)]) }
+
+  func saveConsent() {
+    consent.updatedAt = Dates.stamp()
+    commitPrivate([("consent", "self", consent)])
+    refreshCloudFlag()
+  }
+
+  /// Bumps a record's revision and time for a write.
+  private func touched<T>(_ value: T, revision: WritableKeyPath<T, Int>, updated: WritableKeyPath<T, String>) -> T {
+    var v = value
+    v[keyPath: revision] += 1
+    v[keyPath: updated] = Dates.stamp()
+    return v
+  }
+
+  // MARK: Numbers on the screens
+
+  var confirmedItems: [Item] { items.filter(\.confirmed) }
+  var proposals: [Item] { items.filter { !$0.confirmed } }
+  var totals: Totals { Sums.totals(items.map(\.priced)) }
+  var places: Int { claim?.currencyPlaces ?? 2 }
+  var currency: String { claim?.currency ?? "USD" }
+
+  func money(_ minor: Int) -> String { Money.format(minor, currency: currency, places: places) }
+
+  func room(_ id: String) -> Room? { rooms.first { $0.id == id } }
+  func items(in roomId: String) -> [Item] { items.filter { $0.roomId == roomId } }
+  func item(_ id: String) -> Item? { items.first { $0.id == id } }
+
+  func roomTotal(_ roomId: String) -> Int {
+    items(in: roomId).filter(\.confirmed).reduce(0) { $0 + Sums.rowValue($1.priced) }
+  }
+
+  var pairs: [(Item, Item)] {
+    let rows = confirmedItems.map {
+      DoubleRow(id: $0.id, roomId: $0.roomId, name: $0.name, confirmed: $0.confirmed, notDoubleOf: $0.notDoubleOf, photoIds: $0.photoIds, madeBy: $0.madeBy)
+    }
+    return Names.findPairs(rows).compactMap { a, b in
+      guard let x = item(a.id), let y = item(b.id) else { return nil }
+      return (x, y)
+    }
+  }
+
+  var ready: ReadyResult {
+    ReadyCheck.check(items.map {
+      ReadyItem(confirmed: $0.confirmed, priceState: $0.priceState.rawValue, priceChecked: $0.priceChecked, ageYears: $0.ageYears, condition: $0.condition, photoIds: $0.photoIds)
+    }, pairs: pairs.count)
+  }
+
+  /// "38 KB sent. 212 MB of photos never sent." The first number is model content bytes only (6e).
+  var bytesSentText: String { Bytes.text(bytesUp) }
+  var bytesKept: Int { photos.filter { !$0.sharedCrop }.reduce(0) { $0 + $1.originalBytes } }
+  var bytesKeptText: String { Bytes.text(bytesKept) }
+
+  // MARK: Deadlines and limits (6c, 6d)
+
+  struct DueLine: Identifiable {
+    var card: RuleCard
+    var due: DueDates.Due
+    var id: String { card.id }
+  }
+
+  var dues: [DueLine] {
+    guard let claim else { return [] }
+    let now = today()
+    return cards.filter { $0.kind == "deadline" && $0.inUse }.map { c in
+      let start = DueDates.startFor(countsFrom: c.countsFrom, startDate: c.startDate, lossDate: claim.lossDate)
+      return DueLine(card: c, due: DueDates.dueFor(.init(dateMode: c.dateMode, start: start, days: c.days, exactDueDate: c.exactDueDate), today: now))
+    }
+  }
+
+  /// The earliest due date that is not more than 30 days late (S3).
+  var nextDue: DueLine? {
+    dues.filter { ($0.due.left ?? -999) >= -30 }.min { ($0.due.due ?? "9") < ($1.due.due ?? "9") }
+  }
+
+  struct LimitLine: Identifiable {
+    var card: RuleCard
+    var result: LimitListed?
+    var id: String { card.id }
+  }
+
+  var limits: [LimitLine] {
+    cards.filter { $0.kind == "sub_limit" && $0.inUse }.map { c in
+      LimitLine(card: c, result: Limits.listed(card: LimitCard(scope: c.scope, itemIds: c.itemIds, amountMinor: c.amountMinor), items: items.map(\.priced)))
+    }
+  }
+
+  /// The contents limit from the personal page, checked against everything listed.
+  var contentsLimit: (limit: Int, listed: Int, status: LimitStatus)? {
+    guard let amount = page?.contentsLimitMinor else { return nil }
+    let t = totals
+    let listed = t.documented + t.estimated
+    return (amount, listed, Limits.status(listed: listed, amount: amount, covered: t.items))
+  }
+
+  // MARK: Signal and sync words
+
+  var signalWords: String { online ? "Online" : "0 bars" }
+
+  var pendingSync: Int { consent.syncOn && !signedIn ? (claim == nil ? 0 : 1 + rooms.count + items.count + cards.count) : 0 }
+
+  /// "Saved here", "12 waiting" or "All synced" (3a). "Saved here" shows only after the local write committed.
+  var syncWords: String {
+    if !consent.syncOn || !signedIn && pendingSync == 0 { return "Saved here" }
+    let waiting = pendingSync + jobs.filter(\.isLive).count
+    return waiting == 0 ? "All synced" : "\(waiting) waiting"
+  }
+
+  func setOnline(_ value: Bool) {
+    online = value
+    flags.set(online: value)
+    refreshCloudFlag()
+  }
+
+  func refreshCloudFlag() {
+    flags.set(online: online, cloudOn: cloudHelpPassesGlobal)
+  }
+
+  // MARK: Telemetry (7d)
+
+  func log(_ name: String, _ params: [String: TelemetryValue] = [:]) {
+    guard events.allows(name, params) else {
+      lastError = nil
+      telemetry.log("event_rejected", ["name": .word(name)])
+      return
+    }
+    telemetry.log(name, params)
+  }
+}
+
+/// The allowed events and parameters of `shared/tables/events.json`. An event or parameter that is not listed is
+/// rejected locally, in release builds too, with no crash (16.A9).
+struct EventTable {
+  private let table: [String: [String: Any]]
+
+  init(url: URL) {
+    let any = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
+    table = any.compactMapValues { $0 as? [String: Any] }
+  }
+
+  func allows(_ name: String, _ params: [String: TelemetryValue]) -> Bool {
+    if name == "event_rejected" { return true }
+    guard let spec = table[name] else { return false }
+    for (key, value) in params {
+      guard let rule = spec[key] else { return false }
+      switch (rule, value) {
+      case let (allowed as [String], .word(w)): if !allowed.contains(w) { return false }
+      case let (kind as String, .number): if kind != "int" { return false }
+      case let (kind as String, .word(w)): if kind == "int" || w.isEmpty { return false }
+      default: return false
+      }
+    }
+    return true
+  }
+}

@@ -1,0 +1,57 @@
+import Foundation
+import HighwaterLogic
+
+enum Dates {
+  /// UTC time with milliseconds and a Z, the form every schema requires.
+  static func stamp(_ now: Date = Date()) -> String {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    f.timeZone = TimeZone(identifier: "UTC")
+    return f.string(from: now)
+  }
+
+  static func today(_ now: Date = Date()) -> String { DueDates.today(now: now) }
+
+  static func newId() -> String { UUID().uuidString.lowercased() }
+
+  /// The locale's long date for a calendar date: "28 October 2026" in en-GB, "October 28, 2026" in en-US.
+  static func long(_ iso: String, locale: Locale = .current) -> String {
+    guard DueDates.isRealDate(iso) else { return iso }
+    var c = DateComponents()
+    let p = iso.split(separator: "-").compactMap { Int($0) }
+    c.year = p[0]; c.month = p[1]; c.day = p[2]
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    guard let d = cal.date(from: c) else { return iso }
+    let f = DateFormatter()
+    f.locale = locale
+    f.timeZone = TimeZone(identifier: "UTC")
+    f.dateStyle = .long
+    f.timeStyle = .none
+    return f.string(from: d)
+  }
+
+  static func medium(_ iso: String, locale: Locale = .current) -> String {
+    guard DueDates.isRealDate(iso) else { return iso }
+    let p = iso.split(separator: "-").compactMap { Int($0) }
+    var c = DateComponents()
+    c.year = p[0]; c.month = p[1]; c.day = p[2]
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "UTC")!
+    guard let d = cal.date(from: c) else { return iso }
+    let f = DateFormatter()
+    f.locale = locale
+    f.timeZone = TimeZone(identifier: "UTC")
+    f.dateStyle = .medium
+    f.timeStyle = .none
+    return f.string(from: d)
+  }
+
+  /// A time of day in the device's local time with AM or PM: "3:00 PM".
+  static func clock(_ date: Date, locale: Locale = Locale(identifier: "en_US")) -> String {
+    let f = DateFormatter()
+    f.locale = locale
+    f.dateFormat = "h:mm a"
+    return f.string(from: date)
+  }
+}

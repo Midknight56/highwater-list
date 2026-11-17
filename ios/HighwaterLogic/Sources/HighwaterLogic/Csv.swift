@@ -42,7 +42,7 @@ public struct CsvRow: Codable, Sendable, Equatable {
     case createdAt = "created_at"
   }
 
-  var priced: PricedRow {
+  public var priced: PricedRow {
     PricedRow(id: id, qty: qty, confirmed: confirmed, priceState: priceState, unitPriceMinor: unitPriceMinor,
               estLowMinor: estLowMinor, estHighMinor: estHighMinor, priceChecked: priceChecked)
   }
@@ -70,6 +70,19 @@ public struct Labels: Codable, Sendable {
   public var homeKind: [String: String]
   public var priceIs: [String: String]
   public var yesNo: [String: String]
+
+  public init(category: [String: String] = [:], roomKind: [String: String] = [:], condition: [String: String] = [:],
+              damageState: [String: String] = [:], cause: [String: String] = [:], homeKind: [String: String] = [:],
+              priceIs: [String: String] = [:], yesNo: [String: String] = [:]) {
+    self.category = category
+    self.roomKind = roomKind
+    self.condition = condition
+    self.damageState = damageState
+    self.cause = cause
+    self.homeKind = homeKind
+    self.priceIs = priceIs
+    self.yesNo = yesNo
+  }
 
   enum CodingKeys: String, CodingKey {
     case category

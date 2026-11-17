@@ -1,0 +1,310 @@
+import Foundation
+import HighwaterLogic
+import HybridKit
+import UIKit
+
+/// The acts that call a model. Each one decides first whether the cloud may be used for this exact payload (16.A2),
+/// runs the call through the kit router, and stores any rows as unconfirmed proposals for the person to review.
+extension AppModel {
+  static func msWord(_ ms: Int) -> String {
+    switch ms {
+    case ..<1000: "lt1s"
+    case ..<5000: "1to5s"
+    case ..<20_000: "5to20s"
+    case ..<60_000: "20to60s"
+    default: "gt60s"
+    }
+  }
+
+  static func sourceWord(_ s: AnswerSource?) -> String {
+    switch s {
+    case .onDevice: "device"
+    case .inCloud: "cloud"
+    case .byApp: "builtin"
+    case nil: "none"
+    }
+  }
+
+  /// The chip an item shows: only values a model made. Typed and built in values show none.
+  static func chip(for source: String) -> SourceChip.Side? {
+    switch source {
+    case "device": .device
+    case "cloud": .cloud
+    default: nil
+    }
+  }
+
+  func refreshLedger() async {
+    ledgerCounts = await ai.ledger.counts(waiting: (try? await queue.waitingCounts()) ?? [:])
+    bytesUp = await ai.ledger.bytesUp()
+  }
+
+  var roomRefs: [AIChecks.RoomRef] { rooms.map { AIChecks.RoomRef(id: $0.id, name: $0.name, kind: $0.kind) } }
+
+  /// "Waiting for the cloud. Next try 3:00 PM." The time is the top of the next full hour when the server gave none.
+  func waitingWords(feature: String) -> String {
+    let at = waitingUntil[feature] ?? Self.topOfNextHour()
+    log("wait_cloud_shown", ["feature": .word(feature.prefix(2).lowercased())])
+    return "Waiting for the cloud. Next try \(Dates.clock(at))."
+  }
+
+  static func topOfNextHour(from date: Date = Date()) -> Date {
+    let cal = Calendar.current
+    let hour = cal.dateInterval(of: .hour, for: date)?.end ?? date.addingTimeInterval(3600)
+    return hour
+  }
+
+  // MARK: F2 typed line (S6)
+
+  enum LineResult {
+    case added(rows: [Item], putIn: String?, note: String?)
+    case needsSend(SendRequest)
+    case failed(String)
+  }
+
+  func submitLine(_ raw: String, roomId: String, grantSend: Bool = false) async -> LineResult {
+    let line = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+    guard !line.isEmpty else { return .failed("Type a line first") }
+    let personal = PersonalScan.hit(line, values: page?.values ?? PersonalValues())
+    let canCloud = !personal && cloudBlock(text: line) == nil && online
+    if grantSend, canCloud { grantText("F2_line") }
+    let cloudText = canCloud && consent.textFeatures.contains("F2_line")
+    // No model on this phone, and the cloud could answer but has not been asked yet: show S21 first.
+    if !ai.gate.isReady, !cloudText, canCloud {
+      return .needsSend(sendRequest(feature: "F2_line", title: "Read your line", text: line))
+    }
+    let started = Date()
+    let out = await ai.readLine(line, rooms: roomRefs, cloudText: cloudText)
+    await refreshLedger()
+    let ms = Int(Date().timeIntervalSince(started) * 1000)
+    var rows: [Item] = []
+    var putIn: String?
+    if let plain = out.plain {
+      rows = addProposals([(plain.row.name, 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "line", originalWords: plain.originalWords)
+    } else {
+      for checked in out.rows {
+        let target = checked.roomId ?? roomId
+        if checked.roomId != nil, checked.roomId != roomId, let r = room(target) { putIn = r.name }
+        rows += addProposals([(checked.row.name, checked.row.qty, checked.row.cat, checked.row.ageYears)], roomId: target,
+                             source: out.source == .inCloud ? "cloud" : "device", madeBy: "line")
+      }
+    }
+    log("line_read_end", ["source": .word(out.plain != nil ? "builtin" : Self.sourceWord(out.source)), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)),
+                          "ok": .word(out.plain == nil ? "1" : "0")])
+    var note: String?
+    if out.failure?.isWaitingForCloud == true { note = waitingWords(feature: "F2_line") }
+    if personal { note = "This line has personal details. It stays on this device." }
+    return .added(rows: rows, putIn: putIn, note: note)
+  }
+
+  /// "Undo" after "Put in Kitchen": the rows go back to the room the person was in.
+  func move(_ items: [Item], to roomId: String) {
+    commit(items.compactMap { i -> (kind: String, id: String, value: any Encodable)? in
+      guard var x = self.item(i.id) else { return nil }
+      x.roomId = roomId
+      x.revision += 1
+      x.updatedAt = Dates.stamp()
+      return ("item", x.id, x)
+    })
+  }
+
+  // MARK: F3 damage note (S7)
+
+  enum NoteResult {
+    case note(text: String, side: SourceChip.Side?)
+    case own(String)
+    case needsSend(SendRequest)
+  }
+
+  func writeNote(item: Item, words: String, grantSend: Bool = false) async -> NoteResult {
+    let notes = words.trimmingCharacters(in: .whitespacesAndNewlines)
+    let scanText = item.name + " " + notes
+    let personal = PersonalScan.hit(scanText, values: page?.values ?? PersonalValues())
+    let canCloud = !personal && cloudBlock(text: scanText) == nil && online
+    if grantSend, canCloud { grantText("F3_note") }
+    let cloudText = canCloud && consent.textFeatures.contains("F3_note")
+    if !ai.gate.isReady, !cloudText, canCloud {
+      return .needsSend(sendRequest(feature: "F3_note", title: "Write the note", text: scanText))
+    }
+    let started = Date()
+    let state = item.damageState.flatMap { labels.damageState[$0] } ?? "damaged"
+    let r = await ai.writeNote(name: item.name, state: state, words: notes, cloudText: cloudText)
+    await refreshLedger()
+    let ms = Int(Date().timeIntervalSince(started) * 1000)
+    switch r {
+    case let .success(s):
+      log("note_write_end", ["source": .word(Self.sourceWord(s.source)), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
+      return .note(text: s.value, side: s.source == .inCloud ? .cloud : .device)
+    case .failure:
+      log("note_write_end", ["source": .word("none"), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
+      return .own(notes)
+    }
+  }
+
+  // MARK: F7 what else was here (S9)
+
+  struct Suggestion {
+    var pills: [AIChecks.Pill]
+    var side: SourceChip.Side?
+    var needsSend: SendRequest?
+  }
+
+  func suggest(roomId: String, grantSend: Bool = false) async -> Suggestion {
+    guard let r = room(roomId) else { return Suggestion(pills: [], side: nil, needsSend: nil) }
+    let onList = items(in: roomId).map(\.name)
+    let shown = prefs.shownPrompts[roomId] ?? []
+    let scanText = ([r.kind] + onList).joined(separator: ", ")
+    let personal = PersonalScan.hit(scanText, values: page?.values ?? PersonalValues())
+    let canCloud = !personal && cloudBlock(text: scanText) == nil && online
+    if grantSend, canCloud { grantText("F7_room") }
+    let cloudText = canCloud && consent.textFeatures.contains("F7_room")
+    if !ai.gate.isReady, !cloudText, canCloud {
+      return Suggestion(pills: [], side: nil, needsSend: sendRequest(feature: "F7_room", title: "Suggest more items", text: scanText))
+    }
+    let out = await ai.suggest(roomKind: r.kind, onList: onList, shown: shown, cloudText: cloudText)
+    await refreshLedger()
+    prefs.shownPrompts[roomId] = Array(Set(shown + out.pills.map(\.name)))
+    savePrefs()
+    let side: SourceChip.Side? = out.source == .onDevice ? .device : (out.source == .inCloud ? .cloud : nil)
+    return Suggestion(pills: out.pills, side: side, needsSend: nil)
+  }
+
+  /// A tapped pill becomes an unconfirmed row: quantity 1, the category from the built in map, made_by prompt.
+  @discardableResult
+  func addPill(_ pill: AIChecks.Pill, roomId: String, side: SourceChip.Side?) -> Item? {
+    addProposals([(pill.name, 1, pill.category, nil)], roomId: roomId, source: pill.source == "builtin" ? "builtin" : (side == .cloud ? "cloud" : "device"), madeBy: "prompt").first
+  }
+
+  // MARK: F8 prices (S10)
+
+  enum PriceResult {
+    case applied(kept: Int, noPrice: Int, side: SourceChip.Side)
+    case needsSend(SendRequest)
+    case waiting(String)
+    case queued
+    case message(String)
+  }
+
+  /// Rows with no checked price, for S10.
+  func priceRows(room roomId: String? = nil) -> [Item] {
+    confirmedItems.filter { $0.priceState != .confirmed && (roomId == nil || $0.roomId == roomId) }
+  }
+
+  func suggestPrices(itemIds: [String], grantSend: Bool = false) async -> PriceResult {
+    let rows = itemIds.compactMap(item).filter { $0.confirmed && $0.priceState != .confirmed }
+    guard !rows.isEmpty else { return .message("Every item has your price.") }
+    let text = rows.map(\.name).joined(separator: ", ")
+    let personal = PersonalScan.hit(text, values: page?.values ?? PersonalValues())
+    let canCloud = !personal && cloudBlock(text: text) == nil && online
+    if grantSend, canCloud { grantText("F8_price") }
+    let cloudText = canCloud && consent.textFeatures.contains("F8_price")
+    let numbered = rows.enumerated().map { (n: $0.offset + 1, name: $0.element.name, category: $0.element.category) }
+    if !ai.gate.isReady && !cloudText {
+      // Offline with no device model, or the cloud has not been asked: a job after the yes.
+      if canCloud { return .needsSend(sendRequest(feature: "F8_price", title: "Suggest prices", text: text)) }
+      if !online, consent.cloudHelpOn, cloudBlock(text: text) == nil || cloudBlock(text: text) == .offline {
+        return .message("Send when connected")
+      }
+      return .message(cloudBlock(text: text)?.words ?? "No on device model here. Type the prices.")
+    }
+    let started = Date()
+    let result = await ai.prices(rows: numbered, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: cloudText)
+    await refreshLedger()
+    let ms = Int(Date().timeIntervalSince(started) * 1000)
+    switch result {
+    case let .failure(f):
+      if f.isWaitingForCloud { return .waiting(waitingWords(feature: "F8_price")) }
+      return .message(f.isModelMissing ? "No on device model here. Type the prices." : "No price found. Type one.")
+    case let .success(p):
+      var put: [(kind: String, id: String, value: any Encodable)] = []
+      for (n, range) in p.ranges {
+        let original = rows[n - 1]
+        // A row changed since the request is skipped (5c F8).
+        guard var now = item(original.id), now.name == original.name, now.category == original.category, now.priceState != .confirmed else { continue }
+        now.priceState = .estimate
+        now.estLowMinor = range[0]
+        now.estHighMinor = range[1]
+        now.unitPriceMinor = nil
+        now.priceOrigin = p.source == .inCloud ? "cloud_estimate" : "device_estimate"
+        now.priceChecked = false
+        now.revision += 1
+        now.updatedAt = Dates.stamp()
+        put.append(("item", now.id, now))
+      }
+      commit(put)
+      log("price_end", ["source": .word(Self.sourceWord(p.source)), "rows": .number(rows.count), "kept": .number(put.count), "ms": .word(Self.msWord(ms))])
+      return .applied(kept: put.count, noPrice: rows.count - put.count, side: p.source == .inCloud ? .cloud : .device)
+    }
+  }
+
+  // MARK: F1 photo (S5)
+
+  enum Crop: String, CaseIterable {
+    case whole = "Whole photo", centre = "Centre", left = "Left half", right = "Right half", top = "Top half", bottom = "Bottom half"
+
+    func rect(in size: CGSize) -> CGRect {
+      switch self {
+      case .whole: CGRect(origin: .zero, size: size)
+      case .centre: CGRect(x: size.width * 0.15, y: size.height * 0.15, width: size.width * 0.7, height: size.height * 0.7)
+      case .left: CGRect(x: 0, y: 0, width: size.width / 2, height: size.height)
+      case .right: CGRect(x: size.width / 2, y: 0, width: size.width / 2, height: size.height)
+      case .top: CGRect(x: 0, y: 0, width: size.width, height: size.height / 2)
+      case .bottom: CGRect(x: 0, y: size.height / 2, width: size.width, height: size.height / 2)
+      }
+    }
+  }
+
+  struct CropFile {
+    var data: Data
+    var width: Int
+    var height: Int
+  }
+
+  /// The reviewed crop: re-drawn so metadata is gone, longest side 1,024, JPEG quality 80. Never the original.
+  func makeCrop(photoId: String, crop: Crop) -> CropFile? {
+    guard let image = displayImage(photoId), let cg = image.cgImage else { return nil }
+    let size = CGSize(width: cg.width, height: cg.height)
+    guard let part = cg.cropping(to: crop.rect(in: size).integral) else { return nil }
+    let ui = UIImage(cgImage: part)
+    let scale = min(1, 1024 / max(ui.size.width, ui.size.height))
+    let target = CGSize(width: (ui.size.width * scale).rounded(), height: (ui.size.height * scale).rounded())
+    let format = UIGraphicsImageRendererFormat.default()
+    format.scale = 1
+    format.opaque = true
+    let out = UIGraphicsImageRenderer(size: target, format: format).image { _ in ui.draw(in: CGRect(origin: .zero, size: target)) }
+    guard let data = out.jpegData(compressionQuality: 0.8) else { return nil }
+    return CropFile(data: data, width: Int(target.width), height: Int(target.height))
+  }
+
+  /// True when "Review photo" may be offered: online, and every check of 16.A2 passes (a photo has its own yes).
+  var cloudPhotoOffered: Bool { online && cloudBlock(text: "") == nil }
+
+  func cropRequest(_ c: CropFile) -> SendRequest {
+    var r = sendRequest(feature: "F1_photo", title: "Read this photo", text: "", kind: .photo,
+                        attachments: [.init(kind: "image", name: "Crop \(c.width) x \(c.height) pixels", bytes: c.data.count)])
+    r.needsCrop = true
+    return r
+  }
+
+  func readCrop(photoId: String, roomId: String) async -> LineResult {
+    guard let r = room(roomId) else { return .failed("Pick a room first") }
+    let started = Date()
+    let out = await ai.readPhotoCrop(roomKind: r.kind, cloudAllowed: cloudPhotoOffered)
+    await refreshLedger()
+    let ms = Int(Date().timeIntervalSince(started) * 1000)
+    switch out {
+    case let .success(s):
+      let rows = addProposals(s.value.map { ($0.name, $0.qty, $0.cat, nil) }, roomId: roomId, source: "cloud", madeBy: "photo", photoIds: [photoId])
+      if var p = photo(photoId) {
+        p.sharedCrop = true
+        commit([("photo", p.id, p)])
+      }
+      log("photo_read_end", ["source": .word("cloud"), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
+      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil)
+    case let .failure(f):
+      log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
+      if f.isWaitingForCloud { return .failed(waitingWords(feature: "F1_photo")) }
+      return .failed("Could not read this photo.")
+    }
+  }
+}

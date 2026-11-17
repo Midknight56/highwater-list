@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// Shows the screen for a sheet.
+struct SheetHost: View {
+  let sheet: Nav.Sheet
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+
+  var body: some View {
+    switch sheet {
+    case let .photo(r): PhotoScreen(roomId: r)
+    case let .line(r): LineScreen(roomId: r)
+    case let .item(id):
+      if let i = app.item(id) { ItemScreen(item: i, isNew: false) } else { Text("Gone").onAppear { nav.close() } }
+    case let .newItem(r): ItemScreen(item: app.makeItem(roomId: r), isNew: true)
+    case .doubles: DoublesScreen()
+    case let .whatElse(r): WhatElseScreen(roomId: r)
+    case let .prices(r): PricesScreen(roomId: r)
+    case .page: PageScreen()
+    case .booklet: BookletScreen()
+    case .letter: LetterScreen()
+    case .export: ExportScreen()
+    case .offer: OfferScreen()
+    case .gate: GateScreen()
+    case .preview: PreviewScreen()
+    case .ledger: LedgerScreen()
+    case .about: AboutScreen()
+    case .status: StatusSheet()
+    case .claimDetails: ClaimDetailsScreen()
+    case .account: AccountScreen()
+    case let .photoView(id): PhotoViewScreen(photoId: id)
+    case .addRoom: AddRoomSheet()
+    case let .typedRule(k): TypedRuleSheet(kind: k)
+    case .saveCopy: SaveCopyScreen()
+    case .sendDemo:
+      SendSheet(request: app.sendRequest(feature: "F2_line", title: "Read your line", text: "55 inch tv, 3 years old"), onSend: { nav.close() }, onNotNow: { nav.close() })
+    }
+  }
+}
+
+/// `-screen <id>` opens a screen directly, for pictures and tests.
+enum Launcher {
+  @MainActor static func apply(app: AppModel, nav: Nav) {
+    guard let id = Launch.screen else { return }
+    let room = app.rooms.first { !app.items(in: $0.id).isEmpty } ?? app.rooms.first
+    switch id {
+    case "S3": nav.tab = .list
+    case "S4": if let room { nav.listPath = [room.id] }
+    case "S5": if let room { nav.sheet = .photo(room.id) }
+    case "S6": if let room { nav.sheet = .line(room.id) }
+    case "S7": if let i = app.confirmedItems.first { nav.sheet = .item(i.id) }
+    case "S7new": if let room { nav.sheet = .newItem(room.id) }
+    case "S8": nav.sheet = .doubles
+    case "S9": if let room { nav.sheet = .whatElse(room.id) }
+    case "S10": nav.sheet = .prices(nil)
+    case "S11": nav.tab = .policy
+    case "S12": nav.sheet = .page
+    case "S13": nav.sheet = .booklet
+    case "S14": nav.tab = .policy; if let c = app.cards.first { nav.policyPath = [c.id] }
+    case "S15": nav.tab = .send
+    case "S16": nav.sheet = .letter
+    case "S17": nav.sheet = .export
+    case "S18": nav.sheet = .offer
+    case "S19": nav.tab = .more
+    case "S20": nav.sheet = .gate
+    case "S21": nav.sheet = .preview
+    case "S21send": nav.sheet = .sendDemo
+    case "S22": nav.sheet = .ledger
+    case "S23": nav.sheet = .about
+    case "S24": if let p = app.photos.first { nav.sheet = .photoView(p.id) }
+    case "status": nav.sheet = .status
+    case "claim": nav.sheet = .claimDetails
+    case "account": nav.sheet = .account
+    default: break
+    }
+  }
+}

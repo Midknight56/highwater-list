@@ -88,3 +88,12 @@ object Tokens {
     val corner = 14.dp
     val outline = 2.dp
 }
+
+object AppTheme {
+    val pal: Palette get() = Tokens.p
+}
+
+typealias AppType = Type
+
+val Palette.success: Color get() = deviceChip
+val Palette.warning: Color get() = waiting

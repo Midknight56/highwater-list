@@ -107,6 +107,11 @@ val Core.pairs: List<Pair<Item, Item>>
 val Core.ready: ReadyCheckResult
     get() = readyCheck(workspace.value.items.values.map { it.toReadyItem() }, pairs.size)
 
+fun Core.readyCheck(): ReadyCheckResult = ready
+
+val Core.deviceReady: Boolean
+    get() = gate.isReady
+
 val Core.bytesKeptText: String
     get() {
         val total = workspace.value.photos.values.sumOf { it.originalBytes }
@@ -328,6 +333,37 @@ fun Core.markChecked(item: Item): Item {
     return if (item.priceState == "confirmed") item.copy(priceChecked = true) else item
 }
 
+// ---- S5 Photos ----
+
+fun Core.addPhoto(
+    bytes: ByteArray,
+    roomId: String,
+    mime: String = "image/jpeg",
+    width: Int = 640,
+    height: Int = 480,
+): PhotoRec {
+    val id = newId()
+    val t = now()
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    val sha = md.digest(bytes).joinToString("") { "%02x".format(it) }
+    val p = PhotoRec(
+        id = id,
+        roomId = roomId,
+        originalFile = "photos/$id.jpg",
+        originalMime = mime,
+        originalBytes = bytes.size.toLong(),
+        originalSha256 = sha,
+        file = "photos/$id.jpg",
+        thumbFile = "photos/${id}_thumb.jpg",
+        width = width,
+        height = height,
+        takenAt = t,
+        sharedCrop = false,
+    )
+    save({ it.copy(photos = it.photos + (id to p)) }, "photo/$id")
+    return p
+}
+
 fun Core.addProposals(
     rows: List<LineRow>,
     roomId: String,
@@ -518,6 +554,11 @@ val Core.offerCheckSummary: OfferSummaryResult
 
 // ---- Consent & Settings ----
 
+fun Core.setTourDone(done: Boolean) {
+    save({ it.copy(tourDone = done) })
+    savePrivate { it.copy(prefs = (it.prefs ?: Prefs(deviceId = env.deviceId)).copy(tourDone = done)) }
+}
+
 fun Core.merge(a: Item, b: Item) = mergeDoubles(a, b)
 
 fun Core.setSync(on: Boolean) {
@@ -559,6 +600,109 @@ fun Core.loadWalkthrough(): Boolean {
         val dirty = listOf("claim") + rMap.keys.map { "room/$it" } + iMap.keys.map { "item/$it" }
         save({ it.copy(claim = c, rooms = rMap, items = iMap, tourDone = true) }, *dirty.toTypedArray())
     }.getOrDefault(false)
+}
+
+fun Core.card(cardId: String): RuleCard? = workspace.value.card(cardId)
+
+fun Core.builtinRoomReminders(roomKind: String): List<com.midknightltd.highwaterlist.logic.BuiltinReminder> {
+    return when (roomKind.lowercase().trim().replace(" ", "_")) {
+        "living_room" -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("curtains", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("rugs", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("lamps", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("cushions", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("remote controls", "electronics"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("game console", "electronics"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("speakers", "electronics"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("books", "books_media_software"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("picture frames", "art_antiques"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("fans", "appliances"),
+        )
+        "kitchen" -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("pots and pans", "kitchenware"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("dishes", "kitchenware"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("cutlery", "kitchenware"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("toaster", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("coffee maker", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("blender", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("microwave", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("spices", "groceries"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("dishtowels", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("cutting board", "kitchenware"),
+        )
+        "bedroom" -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("mattress", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("sheets", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("pillows", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("blankets", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("clothes", "clothing_shoes_accessories"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("shoes", "clothing_shoes_accessories"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("dresser", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("nightstand", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("alarm clock", "electronics"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("hangers", "storage_organization"),
+        )
+        "bathroom" -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("towels", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("bath mat", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("hair dryer", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("toiletries", "personal_care"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("shower curtain", "bedding_linens"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("scale", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("mirror", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("hamper", "storage_organization"),
+        )
+        "garage" -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("lawn mower", "outdoor_tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("garden hose", "outdoor_tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("rake", "outdoor_tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("shovel", "outdoor_tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("tool box", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("power drill", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("ladder", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("extension cords", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("workbench", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("storage bins", "storage_organization"),
+        )
+        else -> listOf(
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("storage boxes", "storage_organization"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("vacuum cleaner", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("iron", "appliances"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("ironing board", "furniture"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("luggage", "luggage_bags"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("flashlights", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("batteries", "tools"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("board games", "toys_games"),
+            com.midknightltd.highwaterlist.logic.BuiltinReminder("umbrella", "clothing_shoes_accessories"),
+        )
+    }
+}
+
+fun Core.roomPills(roomId: String): List<com.midknightltd.highwaterlist.logic.Pill> {
+    val r = workspace.value.room(roomId) ?: return emptyList()
+    val onList = workspace.value.itemsIn(roomId).map { it.name }
+    val builtin = builtinRoomReminders(r.kind)
+    return com.midknightltd.highwaterlist.logic.builtinPills(
+        onList = onList,
+        shown = emptyList(),
+        builtin = builtin,
+    )
+}
+
+fun Core.unconfirmedPriceItems(roomId: String? = null): List<Item> {
+    val all = workspace.value.confirmedItems
+    val filtered = if (roomId != null) all.filter { it.roomId == roomId } else all
+    return filtered.filter { it.priceState != "confirmed" || !it.priceChecked }
+}
+
+fun Core.builtinLetterBody(asks: List<String>): String {
+    val template = runCatching { Shared.text("tables/letter_builtin.txt") }.getOrNull()
+        ?: "I am writing about the loss at my home on {{LOSS_DATE}}.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.[estimates: A further {{TOTAL_ESTIMATED}} is estimated, and I will confirm those prices as I can.]\n\n[advance: Please tell me how to receive an advance payment on my contents claim. ][adjuster_visit: Please let me know when an adjuster can visit. ][more_time: Because of the conditions here, I ask for more time to finish my list and my proof of loss.]\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me."
+    return com.midknightltd.highwaterlist.logic.builtinBody(
+        template = template,
+        estimates = totals.estimates > 0,
+        asks = asks,
+    )
 }
 
 fun Core.deleteAllData() {

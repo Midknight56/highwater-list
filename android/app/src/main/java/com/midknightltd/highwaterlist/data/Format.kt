@@ -74,3 +74,10 @@ object Format {
         }
     }
 }
+
+object Money {
+    fun parse(text: String?, places: Int, max: Long = com.midknightltd.highwaterlist.logic.UNIT_MAX) =
+        com.midknightltd.highwaterlist.logic.parseMoney(text, places, max)
+    fun plainAmount(minor: Long, places: Int): String =
+        com.midknightltd.highwaterlist.logic.plainAmount(minor, places)
+}

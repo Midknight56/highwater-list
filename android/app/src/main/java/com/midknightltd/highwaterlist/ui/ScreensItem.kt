@@ -1,0 +1,231 @@
+package com.midknightltd.highwaterlist.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.Item
+import com.midknightltd.highwaterlist.data.deleteItem
+import com.midknightltd.highwaterlist.data.itemErrors
+import com.midknightltd.highwaterlist.data.makeItem
+import com.midknightltd.highwaterlist.data.saveItem
+import com.midknightltd.highwaterlist.data.Money
+
+/**
+ * S7 Item: see and fix one item.
+ */
+@Composable
+fun ItemScreen(
+    core: Core,
+    itemId: String,
+    nav: NavState,
+    modifier: Modifier = Modifier
+) {
+    val ws by core.workspace.collectAsState()
+    val isNew = itemId.startsWith("new:")
+    val targetRoomId = if (isNew) itemId.removePrefix("new:") else null
+
+    val item = remember {
+        if (isNew) {
+            core.makeItem(targetRoomId ?: ws.orderedRooms.firstOrNull()?.id ?: "", "")
+        } else {
+            ws.item(itemId) ?: core.makeItem("", "")
+        }
+    }
+
+    var name by remember { mutableStateOf(item.name) }
+    var brandModel by remember { mutableStateOf(item.brandModel) }
+    var qty by remember { mutableStateOf(item.qty) }
+    var selectedRoomId by remember { mutableStateOf(item.roomId) }
+    var category by remember { mutableStateOf(item.category) }
+    var ageText by remember { mutableStateOf(item.ageYears?.toString() ?: "") }
+    var condition by remember { mutableStateOf<String?>(item.condition) }
+    var damageState by remember { mutableStateOf<String?>(item.damageState ?: "damaged") }
+    var damageNote by remember { mutableStateOf(item.damageNote) }
+    var priceText by remember {
+        mutableStateOf(item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
+    }
+    var insurerPaidText by remember {
+        mutableStateOf(item.insurerPaidMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
+    }
+    var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    fun onSave() {
+        val updated = item.copy(
+            name = name.trim(),
+            brandModel = brandModel.trim(),
+            qty = qty,
+            roomId = selectedRoomId,
+            category = category,
+            ageYears = ageText.toIntOrNull(),
+            condition = condition,
+            damageState = damageState,
+            damageNote = damageNote.trim(),
+            confirmed = true
+        )
+        val errs = core.itemErrors(updated, priceText)
+        if (errs.isNotEmpty()) {
+            errors = errs
+            return
+        }
+        val places = ws.claim?.currencyPlaces ?: 2
+        val parsedPrice = Money.parse(priceText, places)
+        val parsedPaid = if (insurerPaidText.isNotBlank()) Money.parse(insurerPaidText, places) else null
+
+        val withPrices = updated.copy(
+            priceState = if (parsedPrice != null && parsedPrice.ok) "confirmed" else item.priceState,
+            unitPriceMinor = if (parsedPrice != null && parsedPrice.ok) parsedPrice.minor else item.unitPriceMinor,
+            priceOrigin = if (parsedPrice != null && parsedPrice.ok) "typed" else item.priceOrigin,
+            priceChecked = if (parsedPrice != null && parsedPrice.ok) true else item.priceChecked,
+            insurerPaidMinor = if (parsedPaid != null && parsedPaid.ok) parsedPaid.minor else item.insurerPaidMinor
+        )
+
+        core.saveItem(withPrices)
+        nav.back()
+    }
+
+    ScreenFrame(
+        title = if (isNew) "New item" else "Item",
+        modifier = modifier,
+        onClose = { nav.back() },
+        closeLabel = "Back"
+    ) {
+        HintField(
+            label = S("item_name"),
+            hint = "Sofa",
+            text = name,
+            onValueChange = {
+                name = it
+                errors = errors - "name"
+            },
+            error = errors["name"]
+        )
+
+        HintField(
+            label = "Brand or model (optional)",
+            hint = "Brand and model",
+            text = brandModel,
+            onValueChange = { brandModel = it }
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = S("item_qty"), style = Type.smallBold, color = Tokens.p.secondText)
+                QtyStepper(qty = qty, onChange = { qty = it })
+                if (errors.containsKey("qty")) {
+                    ErrorLine(text = errors["qty"]!!)
+                }
+            }
+        }
+
+        // Category selection
+        ChoiceRow(
+            label = S("item_category"),
+            options = listOf(
+                "furniture" to S("category.furniture"),
+                "electronics" to S("category.electronics"),
+                "appliances" to S("category.appliances"),
+                "kitchenware" to S("category.kitchenware"),
+                "clothing_shoes" to S("category.clothing_shoes"),
+                "other" to S("category.other")
+            ),
+            selection = category,
+            onSelect = { category = it }
+        )
+
+        HintField(
+            label = "Age (years)",
+            hint = "0 to 99",
+            text = ageText,
+            onValueChange = { ageText = it }
+        )
+
+        ChoiceRow(
+            label = S("item_condition"),
+            options = listOf(
+                "new" to S("condition.new"),
+                "good" to S("condition.good"),
+                "worn" to S("condition.worn")
+            ),
+            selection = condition,
+            onSelect = { condition = it }
+        )
+
+        ChoiceRow(
+            label = S("item_damage"),
+            options = listOf(
+                "destroyed" to S("damage_state.destroyed"),
+                "damaged" to S("damage_state.damaged"),
+                "missing" to S("damage_state.missing")
+            ),
+            selection = damageState,
+            onSelect = { damageState = it }
+        )
+
+        HintField(
+            label = S("item_price"),
+            hint = "0.00",
+            text = priceText,
+            onValueChange = {
+                priceText = it
+                errors = errors - "price"
+            },
+            error = errors["price"]
+        )
+
+        HintField(
+            label = "Damage note (optional)",
+            hint = "Describe damage",
+            text = damageNote,
+            onValueChange = { damageNote = it }
+        )
+
+        HintField(
+            label = "Insurer paid (optional)",
+            hint = "0.00",
+            text = insurerPaidText,
+            onValueChange = { insurerPaidText = it }
+        )
+
+        if (errors.isNotEmpty()) {
+            ErrorLine(text = "Fix the marked fields to save.")
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            SandbagButton(
+                text = "Save",
+                onClick = { onSave() }
+            )
+
+            if (!isNew) {
+                SandbagButton(
+                    text = S("item_delete"),
+                    kind = SandbagKind.Danger,
+                    onClick = {
+                        core.deleteItem(item)
+                        nav.back()
+                    }
+                )
+            }
+        }
+    }
+}

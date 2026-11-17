@@ -130,6 +130,23 @@ enum class SandbagKind { Main, Second, Danger }
 @Composable
 fun SandbagButton(
     text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    SandbagButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        kind = if (primary) SandbagKind.Main else SandbagKind.Second,
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun SandbagButton(
+    text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     kind: SandbagKind = SandbagKind.Main,
@@ -353,14 +370,21 @@ fun SectionTitle(
     )
 }
 
+object VectorScenes {
+    @Composable
+    fun Room(modifier: Modifier = Modifier) = RoomScene(modifier)
+}
+
 @Composable
 fun EmptyStateView(
     line: String,
     modifier: Modifier = Modifier,
     button: String? = null,
     action: (() -> Unit)? = null,
+    onAction: (() -> Unit)? = null,
     picture: @Composable () -> Unit = { RoomScene(modifier = Modifier.height(120.dp)) }
 ) {
+    val act = action ?: onAction
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -375,8 +399,8 @@ fun EmptyStateView(
             color = Tokens.p.text,
             textAlign = TextAlign.Center
         )
-        if (button != null && action != null) {
-            SandbagButton(text = button, onClick = action)
+        if (button != null && act != null) {
+            SandbagButton(text = button, onClick = act)
         }
     }
 }
@@ -422,6 +446,27 @@ fun FieldBox(
 @Composable
 fun HintField(
     label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    HintField(
+        label = label,
+        hint = placeholder,
+        text = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        error = error,
+        keyboardOptions = keyboardOptions,
+    )
+}
+
+@Composable
+fun HintField(
+    label: String,
     hint: String,
     text: String,
     onValueChange: (String) -> Unit,
@@ -451,10 +496,12 @@ fun HintField(
 fun <T> ChoiceRow(
     label: String,
     options: List<Pair<T, String>>,
-    selection: T?,
+    selection: T? = null,
+    selected: T? = selection,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val active = selected ?: selection
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -466,7 +513,7 @@ fun <T> ChoiceRow(
             modifier = Modifier.fillMaxWidth()
         ) {
             options.forEach { (value, title) ->
-                val chosen = selection == value
+                val chosen = active == value
                 Box(
                     modifier = Modifier
                         .heightIn(min = Tokens.touch)
@@ -476,7 +523,7 @@ fun <T> ChoiceRow(
                         .clickable { onSelect(value) }
                         .semantics {
                             role = Role.RadioButton
-                            selected = chosen
+                            this.selected = chosen
                         }
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
@@ -540,7 +587,7 @@ fun QtyStepper(
 }
 
 @Composable
-fun PalSwitch(modifier: Modifier = Modifier) {
+fun PalettePicker(modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
@@ -563,6 +610,62 @@ fun PalSwitch(modifier: Modifier = Modifier) {
                     color = if (active) Tokens.p.mainText else Tokens.p.text
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun PalSwitch(
+    title: String,
+    on: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    line: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onToggle)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(text = title, style = Type.bodyBold, color = Tokens.p.text)
+            if (line != null) {
+                Text(text = line, style = Type.small, color = Tokens.p.secondText)
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(52.dp)
+                    .height(32.dp)
+                    .clip(CircleShape)
+                    .background(if (on) Tokens.p.deviceChip else Tokens.p.raised)
+                    .padding(4.dp),
+                contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (on) Tokens.p.deviceChipText else Tokens.p.text)
+                )
+            }
+            Text(
+                text = if (on) "On" else "Off",
+                style = Type.smallBold,
+                color = Tokens.p.text,
+                modifier = Modifier.width(28.dp)
+            )
         }
     }
 }

@@ -162,6 +162,8 @@ data class PhotoRec(
     @SerialName("shared_crop") val sharedCrop: Boolean = false,
 )
 
+typealias Photo = PhotoRec
+
 @Serializable
 data class PolicySource(
     @SerialName("schema_version") val schemaVersion: Int = 1,

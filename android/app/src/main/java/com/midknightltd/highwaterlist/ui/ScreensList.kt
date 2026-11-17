@@ -1,0 +1,241 @@
+package com.midknightltd.highwaterlist.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.Format
+import com.midknightltd.highwaterlist.data.addRoom
+import com.midknightltd.highwaterlist.data.bytesKeptText
+import com.midknightltd.highwaterlist.data.bytesSentText
+import com.midknightltd.highwaterlist.data.pairs
+import com.midknightltd.highwaterlist.data.roomTotal
+import com.midknightltd.highwaterlist.data.totals
+import com.midknightltd.highwaterlist.data.undoMerge
+
+/**
+ * S3 List (home): the hero number, the rooms, one tap to add.
+ */
+@Composable
+fun ListScreen(
+    core: Core,
+    nav: NavState,
+    modifier: Modifier = Modifier
+) {
+    val ws by core.workspace.collectAsState()
+    val t = core.totals
+    val cur = ws.claim?.currency ?: "USD"
+    val places = ws.claim?.currencyPlaces ?: 2
+    var showAddRoom by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Tokens.edge, vertical = Tokens.inner),
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap)
+    ) {
+        // Hero Card
+        HeroCard(
+            items = t.items,
+            documented = Format.money(t.documented, cur, places),
+            checked = t.checked,
+            fill = t.fill,
+            estimated = if (t.estimates > 0) Format.money(t.estimated, cur, places) else null
+        )
+
+        // Sent bytes row (opens S21 What Goes Up)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Tokens.touch)
+                .semantics { role = Role.Button }
+                .clickable { nav.to(Screen.WhatGoesUpScreen) }
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = "${core.bytesSentText} sent. ${core.bytesKeptText} of photos never sent.",
+                style = Type.small,
+                color = Tokens.p.secondText
+            )
+        }
+
+        // Undo merge banner if active
+        val undo = core.lastMerge
+        if (undo != null && undo.expiresMs > core.env.clock.nowMs()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Tokens.corner))
+                    .padding(Tokens.inner),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Merged ${undo.deleted.name}.",
+                    style = Type.small,
+                    color = Tokens.p.text
+                )
+                QuietButton(text = S("doubles_undo"), onClick = { core.undoMerge() })
+            }
+        }
+
+        // Rooms or Empty State
+        if (t.items == 0 && ws.proposalItems.isEmpty()) {
+            EmptyStateView(
+                line = "Pick a room and take a photo.",
+                picture = { RoomScene() }
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ws.orderedRooms.forEach { room ->
+                    val itemsInRoom = ws.itemsIn(room.id).filter { it.confirmed }
+                    val roomAmt = core.roomTotal(room.id)
+                    CardBox(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "${room.name}, ${itemsInRoom.size} items"
+                            }
+                            .clickable { nav.to(Screen.RoomDetail(room.id)) }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = room.name, style = Type.bodyBold, color = Tokens.p.text)
+                                Text(
+                                    text = if (itemsInRoom.isEmpty()) "Nothing yet" else counted(itemsInRoom.size, "item"),
+                                    style = Type.small,
+                                    color = Tokens.p.secondText
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = Format.money(roomAmt, cur, places),
+                                    style = Type.money,
+                                    color = Tokens.p.text
+                                )
+                                Text(">", style = Type.bodyBold, color = Tokens.p.main)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Check doubles pill if duplicates wait
+        val pairsCount = core.pairs.size
+        if (pairsCount > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Tokens.touch)
+                    .semantics { role = Role.Button }
+                    .clickable { nav.to(Screen.Doubles) }
+                    .padding(vertical = Tokens.inner),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                ChipView(text = "Check doubles ($pairsCount)", kind = ChipKind.Waiting)
+            }
+        }
+
+        // Add Items & Add Room buttons
+        SandbagButton(
+            text = "Add items",
+            onClick = {
+                val lastRoom = ws.orderedRooms.firstOrNull()
+                if (lastRoom != null) {
+                    nav.to(Screen.RoomDetail(lastRoom.id))
+                } else {
+                    showAddRoom = true
+                }
+            }
+        )
+
+        SandbagButton(
+            text = S("list_add_room"),
+            kind = SandbagKind.Second,
+            onClick = { showAddRoom = true }
+        )
+
+        // Inline Add Room Dialog / Form
+        if (showAddRoom) {
+            AddRoomBox(
+                onAdd = { name ->
+                    core.addRoom(name)
+                    showAddRoom = false
+                },
+                onCancel = { showAddRoom = false }
+            )
+        }
+    }
+}
+
+@Composable
+fun AddRoomBox(
+    onAdd: (String) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var name by remember { mutableStateOf("") }
+
+    CardBox(modifier = modifier.fillMaxWidth(), raised = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            SectionTitle(text = "Add Room")
+            HintField(
+                label = "Room name",
+                hint = "Living room",
+                text = name,
+                onValueChange = { name = it }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+            ) {
+                SandbagButton(
+                    text = "Add",
+                    modifier = Modifier.weight(1f),
+                    enabled = name.isNotBlank(),
+                    onClick = { onAdd(name.trim()) }
+                )
+                SandbagButton(
+                    text = "Cancel",
+                    modifier = Modifier.weight(1f),
+                    kind = SandbagKind.Second,
+                    onClick = onCancel
+                )
+            }
+        }
+    }
+}

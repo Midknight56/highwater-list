@@ -154,6 +154,27 @@ fun BottomBar(
 @Composable
 fun ScreenFrame(
     title: String,
+    onBack: () -> Unit,
+    backLabel: String = "Back",
+    modifier: Modifier = Modifier,
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    ScreenFrame(
+        title = title,
+        modifier = modifier,
+        onClose = onBack,
+        closeLabel = backLabel,
+        actionText = actionText,
+        onAction = onAction,
+        content = content,
+    )
+}
+
+@Composable
+fun ScreenFrame(
+    title: String,
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
     closeLabel: String = "Close",

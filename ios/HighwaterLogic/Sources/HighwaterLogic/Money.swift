@@ -87,7 +87,7 @@ public enum Money {
     return .success(minor)
   }
 
-  /// Plain number with exactly `places` decimals, no sign or grouping (CSV, spec 6m).
+  /// Plain number with exactly `places` decimals, no sign or grouping (CSV).
   public static func plainAmount(_ minor: Int, places: Int) -> String {
     if places == 0 { return String(minor) }
     let neg = minor < 0

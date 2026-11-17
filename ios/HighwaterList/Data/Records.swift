@@ -1,7 +1,7 @@
 import Foundation
 import HighwaterLogic
 
-/// Records that stay on the device (spec 4a, 4d). Keys are the schemas' snake case words.
+/// Records that stay on the device. Keys are the schemas' snake case words.
 
 struct PersonalPage: Codable, Equatable {
   var schemaVersion = 1
@@ -107,7 +107,7 @@ struct Consent: Codable, Equatable {
   }
 }
 
-/// One photo: the untouched original is saved first, then the display copy and the thumbnail (16.A8).
+/// One photo: the untouched original is saved first, then the display copy and the thumbnail.
 struct PhotoRec: Codable, Equatable, Identifiable {
   var id: String
   var schemaVersion = 1

@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: Signature: the high water line
 
-/// One wavy line, a sine curve 3 high and 48 long per wave (spec 11c). It is in three places and nowhere else:
+/// One wavy line, a sine curve 3 high and 48 long per wave. It is in three places and nowhere else:
 /// under the app mark, as the top edge of the hero card, and as the "Reading" mark.
 nonisolated struct WaveShape: Shape {
   var phase: CGFloat = 0

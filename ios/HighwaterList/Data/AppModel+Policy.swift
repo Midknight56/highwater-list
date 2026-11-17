@@ -81,7 +81,7 @@ extension AppModel {
   }
 
   /// The text only file that goes up: each selected page headed with its original number, no metadata, links,
-  /// pictures or attachments of the original (16.A2).
+  /// pictures or attachments of the original.
   func buildSendFile(_ pages: [BookletPage]) -> (data: Data, pageMap: [Int]) {
     let rect = CGRect(x: 0, y: 0, width: 612, height: 792)
     var map: [Int] = []
@@ -221,7 +221,7 @@ extension AppModel {
     defaults.set(Array(applied), forKey: "highwater.appliedJobs")
   }
 
-  /// The quote check (6g): a card is kept only when its quote is in the booklet's own words.
+  /// The quote check: a card is kept only when its quote is in the booklet's own words.
   private func applyBooklet(job: CloudJob, result: String) {
     guard let root = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: Any],
           let cards = root["cards"] as? [[String: Any]],

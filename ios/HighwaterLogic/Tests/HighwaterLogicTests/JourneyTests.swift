@@ -2,7 +2,7 @@ import Foundation
 import HighwaterLogic
 import Testing
 
-/// T42: the journeys of 16.A12 whose layer is "logic" run here on their data, as the web test does.
+/// The journeys whose layer is "logic" run here on their data, as the web test does.
 struct JourneyTests {
   nonisolated(unsafe) static let all: [[String: Any]] = {
     let dir = sharedURL.appending(path: "fixtures/journeys")

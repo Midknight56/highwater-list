@@ -52,7 +52,7 @@ struct AIFailure: Error, Equatable {
 }
 
 /// Every model call of the app, through the kit's hybrid router and nothing else (contest FAQ). Each call builds a
-/// `FeatureSpec` with its mode (spec 5c), runs the router, and applies the plain code check before any answer is shown.
+/// `FeatureSpec` with its mode, runs the router, and applies the plain code check before any answer is shown.
 @MainActor
 final class AIService {
   nonisolated static let heavyDefault = ["gemini-4-hydrogen"]
@@ -91,7 +91,7 @@ final class AIService {
 
   var gate: ModelGate { router.gate }
 
-  /// The built in reminders for a room kind (6j).
+  /// The built in reminders for a room kind.
   func builtin(for kind: String) -> [AIChecks.BuiltinReminder] { builtinReminders[kind] ?? builtinReminders["other"] ?? [] }
 
   // MARK: Specs

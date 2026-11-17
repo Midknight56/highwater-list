@@ -197,12 +197,12 @@ final class AppModel {
     }, pairs: pairs.count)
   }
 
-  /// "38 KB sent. 212 MB of photos never sent." The first number is model content bytes only (6e).
+  /// "38 KB sent. 212 MB of photos never sent." The first number is model content bytes only.
   var bytesSentText: String { Bytes.text(bytesUp) }
   var bytesKept: Int { photos.filter { !$0.sharedCrop }.reduce(0) { $0 + $1.originalBytes } }
   var bytesKeptText: String { Bytes.text(bytesKept) }
 
-  // MARK: Deadlines and limits (6c, 6d)
+  // MARK: Deadlines and limits
 
   struct DueLine: Identifiable {
     var card: RuleCard
@@ -250,7 +250,7 @@ final class AppModel {
 
   var pendingSync: Int { consent.syncOn && !signedIn ? (claim == nil ? 0 : 1 + rooms.count + items.count + cards.count) : 0 }
 
-  /// "Saved here", "12 waiting" or "All synced" (3a). "Saved here" shows only after the local write committed.
+  /// "Saved here", "12 waiting" or "All synced". "Saved here" shows only after the local write committed.
   var syncWords: String {
     if !consent.syncOn || !signedIn && pendingSync == 0 { return "Saved here" }
     let waiting = pendingSync + jobs.filter(\.isLive).count
@@ -267,7 +267,7 @@ final class AppModel {
     flags.set(online: online, cloudOn: cloudHelpPassesGlobal)
   }
 
-  // MARK: Telemetry (7d)
+  // MARK: Telemetry
 
   func log(_ name: String, _ params: [String: TelemetryValue] = [:]) {
     guard events.allows(name, params) else {
@@ -280,7 +280,7 @@ final class AppModel {
 }
 
 /// The allowed events and parameters of `shared/tables/events.json`. An event or parameter that is not listed is
-/// rejected locally, in release builds too, with no crash (16.A9).
+/// rejected locally, in release builds too, with no crash.
 struct EventTable {
   private let table: [String: [String: Any]]
 

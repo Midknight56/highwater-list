@@ -1,6 +1,6 @@
 import Foundation
 
-/// The plain code checks on model answers (spec 5c), run after the schema guard. Same rules on every platform.
+/// The plain code checks on model answers, run after the schema guard. Same rules on every platform.
 public enum AIChecks {
   private static func words(_ s: String) -> [String] { Names.normal(s).split(separator: " ").map(String.init) }
 

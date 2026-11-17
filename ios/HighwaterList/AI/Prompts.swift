@@ -1,7 +1,7 @@
 import Foundation
 
 /// The prompt files of `shared/prompts/`, filled by plain code. One string: the instruction text, a blank line, then
-/// the input block. The same string goes to the device and to the cloud (spec 5a).
+/// the input block. The same string goes to the device and to the cloud.
 struct Prompts {
   let shared: URL
 

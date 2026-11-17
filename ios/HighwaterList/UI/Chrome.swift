@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The top bar: the app mark with the high water line under it, the signal chip and the sync chip. Below 360 points
-/// wide the two chips merge into one status button that opens a status sheet (3a).
+/// wide the two chips merge into one status button that opens a status sheet.
 struct TopBar: View {
   @Environment(AppModel.self) private var app
   var title: String?
@@ -13,19 +13,21 @@ struct TopBar: View {
       bar(wide: true)
       bar(wide: false)
       bar(wide: false, iconOnly: true)
+      bar(wide: false, iconOnly: true, short: true)
     }
     .padding(.horizontal, T.edge)
     .padding(.vertical, 6)
     .background(T.p.background)
   }
 
-  private func bar(wide: Bool, iconOnly: Bool = false) -> some View {
+  /// The full app name stays while it fits; "Highwater" is the last step, at the narrowest width with large text.
+  private func bar(wide: Bool, iconOnly: Bool = false, short: Bool = false) -> some View {
     HStack(spacing: T.pad) {
       VStack(spacing: 0) {
         AppMark(size: 26)
         Waterline(color: T.p.main, width: 26)
       }
-      Text(wide ? (title ?? "Highwater List") : "Highwater").font(T.bodyBold).foregroundStyle(T.p.text).lineLimit(1)
+      Text(short ? "Highwater" : (title ?? "Highwater List")).font(T.bodyBold).foregroundStyle(T.p.text).lineLimit(1)
         .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 0)
       if wide {

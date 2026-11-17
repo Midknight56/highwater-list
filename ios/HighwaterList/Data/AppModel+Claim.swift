@@ -61,7 +61,7 @@ extension AppModel {
     return commit([("claim", c.id, c)])
   }
 
-  /// Due dates before and after a loss date change, for the confirm sheet (16.A9).
+  /// Due dates before and after a loss date change, for the confirm sheet.
   func dueChange(newLossDate: String) -> [(title: String, before: String, after: String)] {
     guard let claim else { return [] }
     return cards.filter { $0.kind == "deadline" && $0.inUse && $0.dateMode == "calendar_days" && $0.countsFrom == "loss_date" }.map { c in
@@ -103,7 +103,7 @@ extension AppModel {
     return nil
   }
 
-  /// Move up or down, for people who cannot drag (16.A9).
+  /// Move up or down, for people who cannot drag.
   func moveRoom(_ room: Room, by step: Int) {
     guard let i = rooms.firstIndex(where: { $0.id == room.id }), (0..<rooms.count).contains(i + step) else { return }
     var list = rooms
@@ -194,7 +194,7 @@ extension AppModel {
     return i
   }
 
-  /// "Use $450" on an estimate: accepted, but not checked until the person says so (6b).
+  /// "Use $450" on an estimate: accepted, but not checked until the person says so.
   func acceptEstimate(_ item: Item) -> Item {
     guard let lo = item.estLowMinor, let hi = item.estHighMinor else { return item }
     var i = item
@@ -317,7 +317,7 @@ extension AppModel {
     return ok
   }
 
-  /// "Delete my data": the whole owner store, then back to the tour (16.A4).
+  /// "Delete my data": the whole owner store, then back to the tour.
   func deleteAllData() {
     log("delete_data_start", [:])
     try? FileManager.default.removeItem(at: folder.appending(path: "originals"))

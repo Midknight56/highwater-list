@@ -1,7 +1,7 @@
 import HighwaterLogic
 import SwiftUI
 
-/// S15 Send: finish and hand it over. The ready check is plain code (6i); each line is a link to the fix.
+/// S15 Send: finish and hand it over. The ready check is plain code; each line is a link to the fix.
 struct SendScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav

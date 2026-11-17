@@ -1,6 +1,6 @@
 import FoundationModels
 
-/// The answer shapes the device model is guided by (spec 5c). The shared JSON Schemas in `shared/schemas/ai/` are the
+/// The answer shapes the device model is guided by. The shared JSON Schemas in `shared/schemas/ai/` are the
 /// truth the web and Android check; `SchemaParity` compares these types with them (test T09). Property names are the
 /// JSON keys, so `age_years` is written the way the schema writes it.
 

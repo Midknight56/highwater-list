@@ -3,7 +3,7 @@ import HighwaterLogic
 import HybridKit
 import UIKit
 
-/// The acts that call a model. Each one decides first whether the cloud may be used for this exact payload (16.A2),
+/// The acts that call a model. Each one decides first whether the cloud may be used for this exact payload,
 /// runs the call through the kit router, and stores any rows as unconfirmed proposals for the person to review.
 extension AppModel {
   static func msWord(_ ms: Int) -> String {
@@ -276,7 +276,7 @@ extension AppModel {
     return CropFile(data: data, width: Int(target.width), height: Int(target.height))
   }
 
-  /// True when "Review photo" may be offered: online, and every check of 16.A2 passes (a photo has its own yes).
+  /// True when "Review photo" may be offered: online, and every cloud check passes (a photo has its own yes).
   var cloudPhotoOffered: Bool { online && cloudBlock(text: "") == nil }
 
   func cropRequest(_ c: CropFile) -> SendRequest {

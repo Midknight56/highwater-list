@@ -2,7 +2,7 @@ import Foundation
 import HighwaterLogic
 import HybridKit
 
-/// The checks before anything goes to the cloud (16.A2) and the words of S21.
+/// The checks before anything goes to the cloud and the words of S21.
 extension AppModel {
   var cloudCountries: [String] {
     let any = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "rules/cloud-regions.json")))) as? [String: Any]
@@ -37,7 +37,7 @@ extension AppModel {
     Locale(identifier: "en_US").localizedString(forRegionCode: code) ?? code
   }
 
-  /// Every check of 16.A2 for this exact text, in order. nil means it may go.
+  /// Every cloud check for this exact text, in order. nil means it may go.
   func cloudBlock(text: String, kind: PersonalScan.Kind = .text) -> CloudBlock? {
     if !consent.cloudHelpOn { return .helpOff }
     if consent.adult != "yes" { return .needsAge }
@@ -69,7 +69,7 @@ extension AppModel {
     saveConsent()
     log("cloud_switch", ["on": .word(on ? "1" : "0")])
     if !on {
-      // Work not yet sent is cancelled (5a).
+      // Work not yet sent is cancelled.
       for j in jobs where j.isLive { cancelJob(j.id) }
     }
   }

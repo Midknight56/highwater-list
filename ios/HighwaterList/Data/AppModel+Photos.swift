@@ -32,7 +32,7 @@ extension AppModel {
   func photoURL(_ relative: String) -> URL { folder.appending(path: relative) }
 
   /// Saves the original bytes first as evidence, untouched, with their hash. Then the display copy (longest side
-  /// 2048, quality 85) and the thumbnail (320, quality 70) as separate files (16.A8). A failure shows "Photo was
+  /// 2048, quality 85) and the thumbnail (320, quality 70) as separate files. A failure shows "Photo was
   /// not saved" and nothing is linked.
   func addPhoto(data: Data, roomId: String) -> Result<PhotoRec, PhotoError> {
     guard let kind = Self.sniff(data), let image = UIImage(data: data) else { return .failure(.notAnImage) }

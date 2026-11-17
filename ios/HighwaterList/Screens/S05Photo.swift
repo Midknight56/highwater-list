@@ -1,0 +1,168 @@
+import PhotosUI
+import SwiftUI
+
+/// A camera wrapper. The system camera needs no custom controls here.
+struct CameraPicker: UIViewControllerRepresentable {
+  var picked: (Data) -> Void
+
+  func makeUIViewController(context: Context) -> UIImagePickerController {
+    let c = UIImagePickerController()
+    c.sourceType = .camera
+    c.delegate = context.coordinator
+    return c
+  }
+
+  func updateUIViewController(_ vc: UIImagePickerController, context: Context) {}
+  func makeCoordinator() -> Coordinator { Coordinator(picked) }
+
+  final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    let picked: (Data) -> Void
+    init(_ picked: @escaping (Data) -> Void) { self.picked = picked }
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+      if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.95) { picked(data) }
+      picker.dismiss(animated: true)
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { picker.dismiss(animated: true) }
+  }
+}
+
+/// S5 Photo capture and review: one photo in, rows out, each one accepted by the person. On iPhone the device model
+/// takes no image, so the card leads with "Type them", and "Review photo" reads one reviewed crop in the cloud.
+struct PhotoScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  let roomId: String
+
+  enum Step { case start, saved, crop, reading, review, failed }
+  @State private var step = Step.start
+  @State private var photoId: String?
+  @State private var pickerItem: PhotosPickerItem?
+  @State private var showCamera = false
+  @State private var crop = AppModel.Crop.whole
+  @State private var cropFile: AppModel.CropFile?
+  @State private var request: AppModel.SendRequest?
+  @State private var proposalIds: [String] = []
+  @State private var message: String?
+  @State private var task: Task<Void, Never>?
+
+  var body: some View {
+    ScreenFrame(title: "Photo", close: { task?.cancel(); nav.close() }) {
+      if let photoId, let img = app.displayImage(photoId) {
+        Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 200).clipShape(RoundedRectangle(cornerRadius: T.corner))
+          .accessibilityLabel("The photo you added")
+      }
+      if let message { ErrorLine(text: message) }
+      switch step {
+      case .start: startView
+      case .saved: savedView
+      case .crop: cropView
+      case .reading:
+        ReadingMark()
+        Button("Stop") { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
+      case .review:
+        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
+        ProposalReview(ids: proposalIds) { nav.close() }
+        Text("More in this photo? Take a closer one.").font(T.small).foregroundStyle(T.p.secondText)
+      case .failed:
+        failedView
+      }
+    }
+    .sheet(item: $request) { req in
+      SendSheet(request: req, onSend: { request = nil; sendCrop(req) }, onNotNow: { request = nil; step = .saved })
+        .environment(app)
+    }
+    .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0) }.ignoresSafeArea() }
+    .onChange(of: pickerItem) { _, item in
+      guard let item else { return }
+      Task { if let data = try? await item.loadTransferable(type: Data.self) { add(data) } else { message = "Photo was not saved" } }
+    }
+  }
+
+  private var startView: some View {
+    VStack(alignment: .leading, spacing: T.gap) {
+      Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
+        .buttonStyle(.sandbag).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+      PhotosPicker(selection: $pickerItem, matching: .images) { Label("Pick photo", systemImage: "photo.on.rectangle") }
+        .buttonStyle(.sandbagSecond)
+      if !UIImagePickerController.isSourceTypeAvailable(.camera) {
+        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)
+      }
+      #if DEBUG
+      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
+      #endif
+    }
+  }
+
+  private var savedView: some View {
+    CardBox {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text("This photo is saved. Add its items:").font(T.bodyBold).foregroundStyle(T.p.text)
+        Button("Type them") { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        if app.cloudPhotoOffered {
+          Button("Review photo") { step = .crop; app.log("crop_review_start", [:]) }.buttonStyle(.sandbagSecond)
+        } else if app.online, !app.consent.cloudHelpOn {
+          Text("Cloud help is off").font(T.small).foregroundStyle(T.p.secondText)
+        }
+        Button("Done") { nav.close() }.buttonStyle(.sandbagSecond)
+      }
+    }
+  }
+
+  private var cropView: some View {
+    VStack(alignment: .leading, spacing: T.gap) {
+      Text("Crop to household objects").font(T.bodyBold).foregroundStyle(T.p.text)
+      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))
+      Button("Review crop") {
+        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }
+        cropFile = file
+        request = app.cropRequest(file)
+      }
+      .buttonStyle(.sandbag)
+      Button("Back") { step = .saved }.buttonStyle(.sandbagSecond)
+    }
+  }
+
+  private var failedView: some View {
+    CardBox {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text(message ?? "Could not read this photo.").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text("This photo is saved. Add its items:").font(T.small).foregroundStyle(T.p.secondText)
+        Button("Type them") { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        Button("Done") { nav.close() }.buttonStyle(.sandbagSecond)
+      }
+    }
+  }
+
+  private func add(_ data: Data) {
+    switch app.addPhoto(data: data, roomId: roomId) {
+    case let .success(p):
+      photoId = p.id
+      message = nil
+      step = .saved
+    case .failure:
+      message = "Photo was not saved"
+    }
+  }
+
+  private func sendCrop(_ req: AppModel.SendRequest) {
+    app.recordSend(req)
+    app.log("crop_review_end", ["result": .word("send")])
+    step = .reading
+    guard let photoId else { return }
+    task = Task {
+      let r = await app.readCrop(photoId: photoId, roomId: roomId)
+      switch r {
+      case let .added(rows, _, note):
+        proposalIds = rows.map(\.id)
+        message = note
+        step = rows.isEmpty ? .failed : .review
+      case let .failed(text):
+        message = text
+        step = .failed
+      case .needsSend: step = .saved
+      }
+    }
+  }
+}

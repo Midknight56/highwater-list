@@ -1,0 +1,388 @@
+import Foundation
+
+/// The plain code checks on model answers (spec 5c), run after the schema guard. Same rules on every platform.
+public enum AIChecks {
+  private static func words(_ s: String) -> [String] { Names.normal(s).split(separator: " ").map(String.init) }
+
+  // MARK: F1 photo rows
+
+  public struct PhotoRow: Sendable, Equatable {
+    public var name: String
+    public var qty: Int
+    public var cat: String
+
+    public init(name: String, qty: Int, cat: String) {
+      self.name = name
+      self.qty = qty
+      self.cat = cat
+    }
+  }
+
+  public static func checkF1(_ items: [PhotoRow], stop: [String], max: Int) -> [PhotoRow] {
+    let stopSet = Set(stop)
+    var order: [String] = []
+    var merged: [String: PhotoRow] = [:]
+    for r in items {
+      let name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
+      if name.isEmpty || stopSet.contains(name.lowercased()) { continue }
+      let key = Names.normal(name)
+      if var prev = merged[key] {
+        prev.qty = Swift.min(99, prev.qty + r.qty)
+        merged[key] = prev
+      } else {
+        merged[key] = PhotoRow(name: name, qty: r.qty, cat: r.cat)
+        order.append(key)
+      }
+    }
+    return Array(order.compactMap { merged[$0] }.prefix(max))
+  }
+
+  // MARK: F2 typed line rows
+
+  public struct LineRow: Codable, Sendable, Equatable {
+    public var name: String
+    public var qty: Int
+    public var cat: String
+    public var ageYears: Int?
+    public var room: String?
+
+    public init(name: String, qty: Int, cat: String, ageYears: Int? = nil, room: String? = nil) {
+      self.name = name
+      self.qty = qty
+      self.cat = cat
+      self.ageYears = ageYears
+      self.room = room
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case name, qty, cat
+      case ageYears = "age_years"
+      case room
+    }
+  }
+
+  public struct RoomRef: Sendable {
+    public var id: String
+    public var name: String
+    public var kind: String
+
+    public init(id: String, name: String, kind: String) {
+      self.id = id
+      self.name = name
+      self.kind = kind
+    }
+  }
+
+  public struct CheckedLine: Sendable, Equatable {
+    public var row: LineRow
+    public var roomId: String?
+  }
+
+  public enum F2Result: Sendable, Equatable {
+    case ok(rows: [CheckedLine], dropped: Int)
+    case empty(dropped: Int)
+  }
+
+  /// R14: a native answer may leave out nullable fields. They become null; a missing name still fails the schema.
+  public static func normalizeLine(_ o: [String: Any]) -> [String: Any] {
+    var r = o
+    if r["age_years"] == nil { r["age_years"] = NSNull() }
+    if r["room"] == nil { r["room"] = NSNull() }
+    return r
+  }
+
+  public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef]) -> F2Result {
+    let lineWords = Set(words(line))
+    let stated = Set(QuoteCheck.numbersIn(line))
+    var rows: [CheckedLine] = []
+    var dropped = 0
+    for r in items {
+      let content = words(r.name).filter { $0.count >= 3 || $0.allSatisfy(\.isASCIIDigit) }
+      let invented = content.isEmpty || content.contains { !lineWords.contains($0) }
+      let badQty = r.qty != 1 && !stated.contains(r.qty)
+      let badAge = r.ageYears.map { !stated.contains($0) } ?? false
+      if invented || badQty || badAge {
+        dropped += 1
+        continue
+      }
+      let want = r.room?.trimmingCharacters(in: .whitespaces).lowercased()
+      let room = want.flatMap { w in
+        rooms.first { $0.name.lowercased() == w || $0.kind.replacingOccurrences(of: "_", with: " ") == w.replacingOccurrences(of: "_", with: " ") }
+      }
+      var kept = r
+      kept.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
+      kept.room = room?.name
+      rows.append(CheckedLine(row: kept, roomId: room?.id))
+    }
+    return rows.isEmpty ? .empty(dropped: dropped) : .ok(rows: rows, dropped: dropped)
+  }
+
+  public struct PlainRow: Sendable, Equatable {
+    public var row: LineRow
+    public var originalWords: String
+  }
+
+  /// S6 with no model and no cloud: the line becomes one row by plain code.
+  public static func plainRow(_ line: String) -> PlainRow {
+    let t = line.trimmingCharacters(in: .whitespacesAndNewlines)
+    return PlainRow(row: LineRow(name: String(t.prefix(80)), qty: 1, cat: "other"), originalWords: t)
+  }
+
+  // MARK: F3 damage note
+
+  public enum NoteCheck: Sendable, Equatable {
+    case ok(String)
+    case failed(String)
+  }
+
+  private static func digitRuns(_ s: String) -> [String] {
+    var runs: [String] = []
+    var cur = ""
+    for ch in s {
+      if ch.isASCIIDigit { cur.append(ch) } else if !cur.isEmpty { runs.append(cur); cur = "" }
+    }
+    if !cur.isEmpty { runs.append(cur) }
+    return runs
+  }
+
+  public static func checkF3(_ answer: String, notes: String, itemName: String) -> NoteCheck {
+    var t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    let lead = CharacterSet(charactersIn: "\"'“‘")
+    let trail = CharacterSet(charactersIn: "\"'”’")
+    while let f = t.unicodeScalars.first, lead.contains(f) { t.unicodeScalars.removeFirst() }
+    while let l = t.unicodeScalars.last, trail.contains(l) { t.unicodeScalars.removeLast() }
+    t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+    if t.contains("\r") || t.contains("\n") { return .failed("lines") }
+    if t.count < 10 || t.count > 200 { return .failed("length") }
+    if t.split(whereSeparator: \.isWhitespace).count > 25 { return .failed("words") }
+    if t.contains(where: { "$€£¥₹¢".contains($0) }) { return .failed("currency") }
+    if t.lowercased().contains("http") { return .failed("forbidden") }
+    let allowed = Set(digitRuns(notes + " " + itemName))
+    for run in digitRuns(t) where !allowed.contains(run) { return .failed("digits") }
+    return .ok(t)
+  }
+
+  // MARK: F5 personal page
+
+  public struct PageAnswer: Codable, Sendable, Equatable {
+    public var insuredName: String?
+    public var address: String?
+    public var policyNumber: String?
+    public var contentsLimitText: String?
+    public var deductibleText: String?
+    public var periodStart: String?
+    public var periodEnd: String?
+
+    public init(insuredName: String? = nil, address: String? = nil, policyNumber: String? = nil, contentsLimitText: String? = nil,
+                deductibleText: String? = nil, periodStart: String? = nil, periodEnd: String? = nil) {
+      self.insuredName = insuredName
+      self.address = address
+      self.policyNumber = policyNumber
+      self.contentsLimitText = contentsLimitText
+      self.deductibleText = deductibleText
+      self.periodStart = periodStart
+      self.periodEnd = periodEnd
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case insuredName = "insured_name"
+      case address
+      case policyNumber = "policy_number"
+      case contentsLimitText = "contents_limit_text"
+      case deductibleText = "deductible_text"
+      case periodStart = "period_start"
+      case periodEnd = "period_end"
+    }
+  }
+
+  public struct PageForm: Sendable, Equatable {
+    public var insuredName = ""
+    public var address = ""
+    public var policyNumber = ""
+    public var contentsLimitMinor: Int?
+    public var deductibleMinor: Int?
+    public var periodStart: String?
+    public var periodEnd: String?
+  }
+
+  public static func checkF5(_ a: PageAnswer, places: Int) -> (form: PageForm, marks: [String]) {
+    var start = a.periodStart
+    var end = a.periodEnd
+    if !DueDates.isRealDate(start) || !DueDates.isRealDate(end) || !(start! < end!) {
+      start = nil
+      end = nil
+    }
+    func money(_ t: String?) -> Int? {
+      guard let t, !t.isEmpty else { return nil }
+      if case let .success(v) = Money.parse(t, places: places, max: 9_007_199_254_740_991) { return v }
+      return nil
+    }
+    func clean(_ t: String?) -> String { t?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+    let form = PageForm(insuredName: clean(a.insuredName), address: clean(a.address), policyNumber: clean(a.policyNumber),
+                        contentsLimitMinor: money(a.contentsLimitText), deductibleMinor: money(a.deductibleText),
+                        periodStart: start, periodEnd: end)
+    var marks: [String] = []
+    if !form.insuredName.isEmpty { marks.append("insured_name") }
+    if !form.address.isEmpty { marks.append("address") }
+    if !form.policyNumber.isEmpty { marks.append("policy_number") }
+    if form.contentsLimitMinor != nil { marks.append("contents_limit_minor") }
+    if form.deductibleMinor != nil { marks.append("deductible_minor") }
+    if form.periodStart != nil { marks.append("period_start") }
+    if form.periodEnd != nil { marks.append("period_end") }
+    return (form, marks)
+  }
+
+  // MARK: F7 room reminders
+
+  public struct Pill: Sendable, Equatable, Hashable {
+    public var name: String
+    public var source: String
+    public var category: String
+
+    public init(name: String, source: String, category: String) {
+      self.name = name
+      self.source = source
+      self.category = category
+    }
+  }
+
+  public struct BuiltinReminder: Codable, Sendable, Equatable {
+    public var name: String
+    public var category: String
+  }
+
+  public static func checkF7(_ suggestions: [String], onList: [String], shown: [String], builtin: [BuiltinReminder], max: Int = 8) -> [Pill] {
+    var taken = Set((onList + shown).map(Names.normal))
+    let catOf = Dictionary(builtin.map { (Names.normal($0.name), $0.category) }, uniquingKeysWith: { a, _ in a })
+    var out: [Pill] = []
+    for s in suggestions {
+      let k = Names.normal(s)
+      if k.isEmpty || taken.contains(k) || s.contains(where: { $0.isASCIIDigit || "$€£¥₹¢".contains($0) }) { continue }
+      taken.insert(k)
+      out.append(Pill(name: s.trimmingCharacters(in: .whitespacesAndNewlines), source: "model", category: catOf[k] ?? "other"))
+    }
+    if out.count < 3 {
+      for b in builtin {
+        if out.count >= 3 { break }
+        let k = Names.normal(b.name)
+        if taken.contains(k) { continue }
+        taken.insert(k)
+        out.append(Pill(name: b.name, source: "builtin", category: b.category))
+      }
+    }
+    return Array(out.prefix(max))
+  }
+
+  /// No model and no cloud: the built in list only.
+  public static func builtinPills(onList: [String], shown: [String], builtin: [BuiltinReminder], max: Int = 8) -> [Pill] {
+    let taken = Set((onList + shown).map(Names.normal))
+    return Array(builtin.filter { !taken.contains(Names.normal($0.name)) }.prefix(max))
+      .map { Pill(name: $0.name, source: "builtin", category: $0.category) }
+  }
+
+  // MARK: F8 prices
+
+  public struct PriceEntry: Sendable, Equatable {
+    public var n: Int
+    public var low: Int?
+    public var high: Int?
+
+    public init(n: Int, low: Int?, high: Int?) {
+      self.n = n
+      self.low = low
+      self.high = high
+    }
+  }
+
+  public enum F8Result: Sendable, Equatable {
+    /// `ranges[n]` is `[low, high]` in minor units.
+    case ok(ranges: [Int: [Int]], noPrice: [Int])
+    case ids
+  }
+
+  public static func checkF8(sent: [Int], estimates: [PriceEntry], places: Int) -> F8Result {
+    let seen = estimates.map(\.n)
+    if Set(seen).count != seen.count || seen.count != sent.count || seen.contains(where: { !sent.contains($0) }) { return .ids }
+    var ranges: [Int: [Int]] = [:]
+    var noPrice: [Int] = []
+    for e in estimates {
+      var low: Int?
+      var high: Int?
+      if let l = e.low, let h = e.high, l <= h, h <= 10 * l {
+        low = Money.majorToMinor(l, places: places)
+        high = Money.majorToMinor(h, places: places)
+      }
+      if let lo = low, let hi = high, hi <= Money.unitMax { ranges[e.n] = [lo, hi] } else { noPrice.append(e.n) }
+    }
+    return .ok(ranges: ranges, noPrice: noPrice)
+  }
+
+  // MARK: 6f merge
+
+  public struct MergeRow: Sendable, Equatable {
+    public var id: String
+    public var createdAt: String
+    public var qty: Int
+    public var photoIds: [String]
+    public var priceState: PriceState
+    public var unitPriceMinor: Int?
+    public var estLowMinor: Int?
+    public var estHighMinor: Int?
+    public var priceOrigin: String
+    public var priceChecked: Bool
+    public var ageYears: Int?
+    public var condition: String?
+    public var brandModel: String
+    public var damageNote: String
+
+    public init(id: String, createdAt: String, qty: Int, photoIds: [String], priceState: PriceState, unitPriceMinor: Int?,
+                estLowMinor: Int?, estHighMinor: Int?, priceOrigin: String, priceChecked: Bool, ageYears: Int?, condition: String?,
+                brandModel: String, damageNote: String) {
+      self.id = id
+      self.createdAt = createdAt
+      self.qty = qty
+      self.photoIds = photoIds
+      self.priceState = priceState
+      self.unitPriceMinor = unitPriceMinor
+      self.estLowMinor = estLowMinor
+      self.estHighMinor = estHighMinor
+      self.priceOrigin = priceOrigin
+      self.priceChecked = priceChecked
+      self.ageYears = ageYears
+      self.condition = condition
+      self.brandModel = brandModel
+      self.damageNote = damageNote
+    }
+  }
+
+  private static func rank(_ s: PriceState) -> Int {
+    switch s {
+    case .confirmed: 2
+    case .estimate: 1
+    case .none: 0
+    }
+  }
+
+  /// "Same item": the older row stays with the merged values; the newer row's id is deleted.
+  public static func mergeRows(_ a: MergeRow, _ b: MergeRow) -> (keep: MergeRow, deleteId: String) {
+    let aOlder = a.createdAt < b.createdAt || (a.createdAt == b.createdAt && a.id <= b.id)
+    let (older, newer) = aOlder ? (a, b) : (b, a)
+    let price = rank(newer.priceState) > rank(older.priceState) ? newer : older
+    var seen = Set<String>()
+    let photos = (older.photoIds + newer.photoIds).filter { seen.insert($0).inserted }
+    var keep = older
+    keep.qty = Swift.max(older.qty, newer.qty)
+    keep.photoIds = Array(photos.prefix(12))
+    keep.priceState = price.priceState
+    keep.unitPriceMinor = price.unitPriceMinor
+    keep.estLowMinor = price.estLowMinor
+    keep.estHighMinor = price.estHighMinor
+    keep.priceOrigin = price.priceOrigin
+    keep.priceChecked = price.priceChecked
+    keep.ageYears = older.ageYears ?? newer.ageYears
+    keep.condition = older.condition ?? newer.condition
+    keep.brandModel = older.brandModel.isEmpty ? newer.brandModel : older.brandModel
+    keep.damageNote = newer.damageNote.count > older.damageNote.count ? newer.damageNote : older.damageNote
+    return (keep, newer.id)
+  }
+}

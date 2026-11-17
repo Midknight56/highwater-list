@@ -1,0 +1,90 @@
+import SwiftUI
+
+@main
+struct HighwaterListApp: App {
+  @State private var app: AppModel
+  @State private var nav = Nav()
+
+  init() {
+    T.registerFonts()
+    let model: AppModel
+    if Launch.fresh {
+      let temp = FileManager.default.temporaryDirectory.appending(path: "hw-fresh-\(UUID().uuidString)")
+      model = AppModel(folder: temp, online: !Launch.offline)
+    } else {
+      model = AppModel(online: !Launch.offline)
+    }
+    #if DEBUG
+    if Launch.seed { model.seedForScreens(); Task { await model.seedLedger() } }
+    #endif
+    _app = State(initialValue: model)
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      RootView()
+        .environment(app)
+        .environment(nav)
+        .environment(\.colorScheme, T.p.dark ? .dark : .light)
+        .tint(T.p.main)
+        .dynamicTypeSize(Launch.textScale.map { _ in DynamicTypeSize.xxxLarge } ?? .large)
+    }
+  }
+}
+
+/// S1 once per install, then S2 when there is no claim, then the four tabs: List, Policy, Send, More.
+struct RootView: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var launched = false
+
+  var body: some View {
+    @Bindable var nav = nav
+    Group {
+      if !app.prefs.tourDone {
+        TourScreen { app.finishTour() }
+      } else if app.claim == nil {
+        SetupScreen { nav.tab = .list }
+      } else {
+        MainTabs()
+      }
+    }
+    .background(T.p.background.ignoresSafeArea())
+    .frame(maxWidth: Launch.value("-width").flatMap(Double.init).map { CGFloat($0) } ?? .infinity)
+    .fullScreenCover(item: $nav.sheet) { sheet in
+      SheetHost(sheet: sheet)
+        .environment(app).environment(nav)
+        .environment(\.colorScheme, T.p.dark ? .dark : .light)
+        .tint(T.p.main)
+    }
+    .onAppear {
+      guard !launched else { return }
+      launched = true
+      Launcher.apply(app: app, nav: nav)
+    }
+  }
+}
+
+struct MainTabs: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+
+  var body: some View {
+    @Bindable var nav = nav
+    VStack(spacing: 0) {
+      TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      ZStack {
+        switch nav.tab {
+        case .list: ListScreen()
+        case .policy: PolicyScreen()
+        case .send: SendScreen()
+        case .more: MoreScreen()
+        }
+      }
+      if showBar { BottomBar(tab: $nav.tab) }
+    }
+    .background(T.p.background.ignoresSafeArea())
+  }
+
+  private var showBar: Bool { true }
+}

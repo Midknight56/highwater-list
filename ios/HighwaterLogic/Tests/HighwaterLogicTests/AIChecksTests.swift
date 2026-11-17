@@ -1,0 +1,168 @@
+import Foundation
+import HighwaterLogic
+import Testing
+
+struct AIChecksTests {
+  func ai(_ n: String) -> [String: Any] { json("fixtures/ai/\(n).json") }
+  func answer(_ n: String, _ i: Int = 0) -> [String: Any] {
+    let text = ((ai(n)["answers"] as! [[String: Any]])[i])["text"] as! String
+    return try! JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+  }
+  var stop: [String] { json("tables/stop_words.json")["photo_stop"] as! [String] }
+  var reminders: [String: [AIChecks.BuiltinReminder]] {
+    let rooms = json("tables/room_reminders.json")["rooms"] as! [String: Any]
+    return rooms.mapValues { decode($0) }
+  }
+  let rooms = [AIChecks.RoomRef(id: "r1", name: "Living room", kind: "living_room"), AIChecks.RoomRef(id: "r2", name: "Kitchen", kind: "kitchen")]
+
+  func lines(_ any: Any) -> [AIChecks.LineRow] { decode(any) }
+
+  @Test func f1DropsTheStopListAndKeepsTheRest() {
+    let rows = (answer("f1_good")["items"] as! [[String: Any]]).map { AIChecks.PhotoRow(name: $0["name"] as! String, qty: int($0["qty"])!, cat: $0["cat"] as! String) }
+    let kept = AIChecks.checkF1(rows, stop: stop, max: 8)
+    let expect = (ai("f1_good")["expect"] as! [String: Any])["rows"] as! [[Any]]
+    let got: [String] = kept.map { "\($0.name)|\($0.qty)" }
+    let want: [String] = expect.map { "\($0[0] as! String)|\(int($0[1])!)" }
+    #expect(got == want)
+  }
+
+  @Test func f1MergesSameNormalNameAndCaps() {
+    let kept = AIChecks.checkF1([.init(name: "Mug", qty: 2, cat: "kitchenware"), .init(name: "mugs", qty: 3, cat: "kitchenware"),
+                                 .init(name: "plate", qty: 1, cat: "kitchenware")], stop: stop, max: 1)
+    #expect(kept == [.init(name: "Mug", qty: 5, cat: "kitchenware")])
+    #expect(AIChecks.checkF1([], stop: stop, max: 8).isEmpty)
+  }
+
+  @Test func f2HappyPathAndInventedItems() {
+    for name in ["f2_good", "t18_invented_item"] {
+      let f = ai(name)
+      let line = (f["input"] as! [String: Any])["line"] as! String
+      let r = AIChecks.checkF2(line: line, items: lines(answer(name)["items"]!), rooms: rooms)
+      guard case let .ok(rows, _) = r else { Issue.record("\(name) gave no rows"); continue }
+      let expect = (f["expect"] as! [String: Any])["rows"] as! [[Any]]
+      let got: [String] = rows.map { "\($0.row.name)|\($0.row.qty)|\($0.row.ageYears.map(String.init) ?? "nil")" }
+      let want: [String] = expect.map { "\($0[0] as! String)|\(int($0[1])!)|\(int($0[2]).map(String.init) ?? "nil")" }
+      #expect(got == want, "\(name)")
+    }
+  }
+
+  @Test func f2NamedRoomIsMatchedByKind() {
+    let r = AIChecks.checkF2(line: (ai("f2_room_named")["input"] as! [String: Any])["line"] as! String,
+                             items: lines(answer("f2_room_named")["items"]!), rooms: rooms)
+    guard case let .ok(rows, _) = r else { Issue.record("no rows"); return }
+    #expect(rows[0].row.room == "Living room" && rows[0].roomId == "r1")
+  }
+
+  @Test func f2InputIsData() {
+    let r = AIChecks.checkF2(line: "sofa", items: lines(answer("t11_input_is_data")["items"]!), rooms: rooms)
+    #expect(r == .empty(dropped: 1))
+  }
+
+  @Test func f2InventedCountOrAgeIsRejected() {
+    let base = AIChecks.LineRow(name: "sofa", qty: 1, cat: "furniture")
+    var big = base; big.qty = 99
+    var old = base; old.ageYears = 40
+    #expect(AIChecks.checkF2(line: "sofa", items: [big], rooms: rooms) == .empty(dropped: 1))
+    #expect(AIChecks.checkF2(line: "sofa", items: [old], rooms: rooms) == .empty(dropped: 1))
+    if case .empty = AIChecks.checkF2(line: "sofa", items: [base], rooms: rooms) { Issue.record("plain sofa must pass") }
+  }
+
+  @Test func f2UnknownRoomBecomesNil() {
+    let r = AIChecks.checkF2(line: "lamp in the attic", items: [.init(name: "lamp", qty: 1, cat: "furniture", room: "attic")], rooms: rooms)
+    guard case let .ok(rows, _) = r else { Issue.record("no rows"); return }
+    #expect(rows[0].row.room == nil && rows[0].roomId == nil)
+  }
+
+  @Test func plainRowKeepsTheFullLine() {
+    let long = String(repeating: "x", count: 100)
+    let p = AIChecks.plainRow(" \(long) ")
+    #expect(p.row.name == String(repeating: "x", count: 80) && p.row.qty == 1 && p.row.cat == "other" && p.originalWords == long)
+  }
+
+  @Test func f3NoteChecks() {
+    let good = ai("f3_good")
+    let gi = good["input"] as! [String: Any]
+    let gt = (good["answers"] as! [[String: Any]])[0]["text"] as! String
+    if case .failed(let why) = AIChecks.checkF3(gt, notes: gi["words"] as! String, itemName: gi["name"] as! String) { Issue.record("good note failed: \(why)") }
+    let bad = ai("t24_note_digits")
+    let bi = bad["input"] as! [String: Any]
+    let bt = (bad["answers"] as! [[String: Any]])[0]["text"] as! String
+    #expect(AIChecks.checkF3(bt, notes: bi["words"] as! String, itemName: bi["name"] as! String) == .failed("digits"))
+    if case .failed = AIChecks.checkF3("The 55 inch tv got wet and will not turn on.", notes: "wet, no power", itemName: "55 inch tv") {
+      Issue.record("digits from the item name are fine")
+    }
+    #expect(AIChecks.checkF3("The sofa got wet and is worth $400 less.", notes: "wet", itemName: "sofa") == .failed("currency"))
+  }
+
+  @Test func f5MoneyParsedAndEveryFilledFieldMarked() {
+    let a: AIChecks.PageAnswer = decode(answer("f5_good"))
+    let r = AIChecks.checkF5(a, places: 2)
+    let e = ai("f5_good")["expect"] as! [String: Any]
+    #expect(r.form.contentsLimitMinor == int(e["contents_limit_minor"]) && r.form.deductibleMinor == int(e["deductible_minor"]))
+    #expect(r.marks.count == int(e["marks"]))
+    var late = a
+    late.periodStart = "2027-06-01"
+    late.periodEnd = "2026-06-01"
+    let r2 = AIChecks.checkF5(late, places: 2)
+    #expect(r2.form.periodStart == nil && r2.form.periodEnd == nil)
+  }
+
+  @Test func f6LetterDigitsRejected() {
+    let bad = (ai("t23_letter_digits")["answers"] as! [[String: Any]])[0]["text"] as! String
+    #expect(Letter.checkDraft(bad, estimates: false) != nil)
+    let good = (ai("f6_good")["answers"] as! [[String: Any]])[0]["text"] as! String
+    #expect(Letter.checkDraft(good, estimates: false) == nil)
+  }
+
+  @Test func f7NoRepeatsAndTopUp() {
+    let f = ai("t25_reminders")
+    let names = (f["input"] as! [String: Any])["names"] as! [String]
+    let pills = AIChecks.checkF7(answer("t25_reminders")["suggestions"] as! [String], onList: names, shown: [], builtin: reminders["bathroom"]!)
+    #expect(pills[0] == AIChecks.Pill(name: "bath mat", source: "model", category: "bedding_linens"))
+    #expect(pills.count >= 3)
+    #expect(pills.filter { $0.name == "bath mat" }.count == 1)
+    #expect(pills.dropFirst().allSatisfy { $0.source == "builtin" })
+    #expect(!pills.contains { $0.name.lowercased() == "towels" })
+  }
+
+  @Test func f7DropsDigitsAndShown() {
+    let pills = AIChecks.checkF7(["2 lamps", "rug", "fan", "books"], onList: [], shown: ["fans"], builtin: reminders["living_room"]!)
+    #expect(pills.map(\.name) == ["rug", "books", "curtains"])
+  }
+
+  @Test func f8Ranges() {
+    func entries(_ n: String) -> [AIChecks.PriceEntry] {
+      (answer(n)["estimates"] as! [[String: Any]]).map { .init(n: int($0["n"])!, low: int($0["low"]), high: int($0["high"])) }
+    }
+    #expect(AIChecks.checkF8(sent: [1, 2], estimates: entries("f8_good"), places: 2) == .ok(ranges: [1: [9000, 18000], 2: [4000, 9000]], noPrice: []))
+    #expect(AIChecks.checkF8(sent: [1, 2, 3], estimates: entries("t19_price_ids"), places: 2) == .ids)
+  }
+
+  @Test func f8BadIdsRejectTheWholeBatch() {
+    func e(_ n: Int, _ low: Int = 10, _ high: Int = 20) -> AIChecks.PriceEntry { .init(n: n, low: low, high: high) }
+    #expect(AIChecks.checkF8(sent: [1, 2], estimates: [e(1), e(1)], places: 2) == .ids)
+    #expect(AIChecks.checkF8(sent: [1, 2], estimates: [e(1)], places: 2) == .ids)
+    #expect(AIChecks.checkF8(sent: [1, 2], estimates: [e(1), e(2), e(2, 30, 40)], places: 2) == .ids)
+  }
+
+  @Test func f8WideOrBackwardRangesStayNoPrice() {
+    let r = AIChecks.checkF8(sent: [1, 2, 3, 4], estimates: [.init(n: 1, low: 10, high: 101), .init(n: 2, low: 20, high: 10),
+                                                              .init(n: 3, low: nil, high: nil), .init(n: 4, low: 10, high: 100)], places: 2)
+    #expect(r == .ok(ranges: [4: [1000, 10000]], noPrice: [1, 2, 3]))
+    #expect(AIChecks.checkF8(sent: [1], estimates: [.init(n: 1, low: 100_000, high: 200_000)], places: 3) == .ok(ranges: [:], noPrice: [1]))
+  }
+
+  @Test func mergeKeepsOlderRowAndBestPrice() {
+    func row(_ id: String, _ at: String, qty: Int, photos: [String], state: PriceState, unit: Int?, low: Int? = nil, high: Int? = nil,
+             origin: String, checked: Bool) -> AIChecks.MergeRow {
+      AIChecks.MergeRow(id: id, createdAt: at, qty: qty, photoIds: photos, priceState: state, unitPriceMinor: unit, estLowMinor: low,
+                        estHighMinor: high, priceOrigin: origin, priceChecked: checked, ageYears: nil, condition: nil, brandModel: "", damageNote: "")
+    }
+    let a = row("b", "2026-11-17T12:00:01.000Z", qty: 1, photos: ["p2"], state: .estimate, unit: nil, low: 20000, high: 40000, origin: "cloud_estimate", checked: false)
+    let b = row("a", "2026-11-17T12:00:00.000Z", qty: 2, photos: ["p1"], state: .confirmed, unit: 30000, origin: "typed", checked: true)
+    let m = AIChecks.mergeRows(a, b)
+    #expect(m.keep.id == "a" && m.deleteId == "b" && m.keep.qty == 2)
+    #expect(m.keep.priceState == .confirmed && m.keep.unitPriceMinor == 30000 && m.keep.priceOrigin == "typed")
+    #expect(m.keep.photoIds == ["p1", "p2"])
+  }
+}

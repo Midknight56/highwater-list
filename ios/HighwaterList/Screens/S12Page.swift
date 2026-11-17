@@ -1,0 +1,74 @@
+import HighwaterLogic
+import SwiftUI
+
+/// S12 Your page: the personal facts, kept on the device. On iPhone the page is typed (no image input on the device
+/// model). Every value that a model filled would carry a "check me" mark; this screen has none to clear, so it keeps
+/// the line "This page never leaves this device." fixed at the top.
+struct PageScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var draft = PersonalPage(updatedAt: Dates.stamp())
+  @State private var limitText = ""
+  @State private var deductibleText = ""
+  @State private var startText = ""
+  @State private var endText = ""
+  @State private var errors: FieldErrors = [:]
+  @State private var confirmBack = false
+  @State private var original = PersonalPage(updatedAt: "")
+
+  private var dirty: Bool { draft != original || limitText != money(original.contentsLimitMinor) || deductibleText != money(original.deductibleMinor) || startText != (original.periodStart ?? "") || endText != (original.periodEnd ?? "") }
+  private func money(_ m: Int?) -> String { m.map { Money.plainAmount($0, places: app.places) } ?? "" }
+
+  var body: some View {
+    ScreenFrame(title: "Your page", close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: "Back") {
+      Label("This page never leaves this device.", systemImage: "lock.fill").font(T.smallBold).foregroundStyle(T.p.deviceChip)
+      Text("Type it").font(T.bodyBold).foregroundStyle(T.p.text)
+      HintField(label: "Name", hint: "Name on the policy", text: $draft.insuredName)
+      HintField(label: "Address", hint: "Street, town", text: $draft.address)
+      HintField(label: "Policy number", hint: "As printed", text: $draft.policyNumber, error: nil, capitalization: .characters)
+      HintField(label: "Claim number", hint: "If you have one", text: $draft.claimNumber, capitalization: .characters)
+      HintField(label: "Contents limit", hint: "50000.00", text: $limitText, error: errors["limit"], keyboard: .decimalPad)
+      HintField(label: "Deductible", hint: "1000.00", text: $deductibleText, error: errors["deductible"], keyboard: .decimalPad)
+      HintField(label: "Policy start (YYYY-MM-DD)", hint: "2026-01-01", text: $startText, error: errors["start"])
+      HintField(label: "Policy end (YYYY-MM-DD)", hint: "2027-01-01", text: $endText, error: errors["end"])
+      Button("Save") { save() }.buttonStyle(.sandbag)
+    }
+    .onAppear {
+      if let p = app.page { draft = p; original = p }
+      limitText = money(draft.contentsLimitMinor)
+      deductibleText = money(draft.deductibleMinor)
+      startText = draft.periodStart ?? ""
+      endText = draft.periodEnd ?? ""
+      if app.page == nil { original = draft }
+    }
+    .alert("Save changes?", isPresented: $confirmBack) {
+      Button("Save") { save() }
+      Button("Discard", role: .destructive) { nav.close() }
+      Button("Keep editing", role: .cancel) {}
+    }
+  }
+
+  private func save() {
+    var e: FieldErrors = [:]
+    var d = draft
+    func parse(_ t: String, key: String, allowZero: Bool) -> Int? {
+      let s = t.trimmingCharacters(in: .whitespaces)
+      if s.isEmpty { return nil }
+      if allowZero, s.allSatisfy({ "0.,".contains($0) }) { return 0 }
+      if let v = Money.parseOrNil(s, places: app.places, max: Money.claimMax) { return v }
+      e[key] = "Use a number with up to \(app.places) decimal places"
+      return nil
+    }
+    d.contentsLimitMinor = parse(limitText, key: "limit", allowZero: false)
+    d.deductibleMinor = parse(deductibleText, key: "deductible", allowZero: true)
+    d.periodStart = startText.isEmpty ? nil : startText
+    d.periodEnd = endText.isEmpty ? nil : endText
+    if let s = d.periodStart, !DueDates.isRealDate(s) { e["start"] = "Type a real date" }
+    if let s = d.periodEnd, !DueDates.isRealDate(s) { e["end"] = "Type a real date" }
+    if let s = d.periodStart, let t = d.periodEnd, DueDates.isRealDate(s), DueDates.isRealDate(t), s >= t { e["end"] = "The end is after the start" }
+    for (k, v) in [("insured_name", d.insuredName), ("address", d.address)] where v.count > (k == "address" ? 240 : 120) { e[k] = "Too long" }
+    errors = e
+    guard e.isEmpty else { return }
+    if app.savePage(d) { nav.close() }
+  }
+}

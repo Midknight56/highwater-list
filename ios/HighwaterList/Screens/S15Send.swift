@@ -1,0 +1,219 @@
+import HighwaterLogic
+import SwiftUI
+
+/// S15 Send: finish and hand it over. The ready check is plain code (6i); each line is a link to the fix.
+struct SendScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text("Send").font(T.title).foregroundStyle(T.p.text)
+        readyCard
+        CardBox {
+          VStack(alignment: .leading, spacing: T.pad) {
+            Text("Letter").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(app.letter == nil ? "Not written yet" : "A draft is saved").font(T.small).foregroundStyle(T.p.secondText)
+            Button("Letter") { nav.sheet = .letter }.buttonStyle(.sandbagSecond)
+          }
+        }
+        CardBox {
+          VStack(alignment: .leading, spacing: T.pad) {
+            Text("Export").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text("PDF, CSV or both").font(T.small).foregroundStyle(T.p.secondText)
+            Button("Export") { nav.sheet = .export }.buttonStyle(.sandbag)
+          }
+        }
+        CardBox {
+          VStack(alignment: .leading, spacing: T.pad) {
+            Text("Offer check").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text("After the insurer answers").font(T.small).foregroundStyle(T.p.secondText)
+            Button("Offer check") { nav.sheet = .offer }.buttonStyle(.sandbagSecond)
+          }
+        }
+      }
+      .padding(.horizontal, T.edge)
+      .padding(.bottom, T.edge)
+    }
+    .background(T.p.background)
+  }
+
+  private var readyCard: some View {
+    let r = app.ready
+    return CardBox(raised: true) {
+      VStack(alignment: .leading, spacing: T.pad) {
+        if r.empty {
+          Label("Add an item first.", systemImage: "plus.circle").font(T.bodyBold).foregroundStyle(T.p.text)
+        } else if r.ready {
+          Label("Ready to send.", systemImage: "checkmark.circle.fill").font(T.bodyBold).foregroundStyle(T.p.deviceChip)
+        } else {
+          Text("Not ready yet").font(T.bodyBold).foregroundStyle(T.p.text)
+        }
+        if r.uncheckedPrice > 0 { fix("\(counted(r.uncheckedPrice, "item")) \(r.uncheckedPrice == 1 ? "has" : "have") no checked price") { nav.sheet = .prices(nil) } }
+        if r.noAge > 0 { fix("\(counted(r.noAge, "item")) \(r.noAge == 1 ? "has" : "have") no age") { openFirst { $0.ageYears == nil } } }
+        if r.unconfirmed > 0 { fix("\(counted(r.unconfirmed, "item")) \(r.unconfirmed == 1 ? "is" : "are") not confirmed") { openRoom { !$0.confirmed } } }
+        if r.pairs > 0 { fix("\(counted(r.pairs, "pair")) of doubles to check") { nav.sheet = .doubles } }
+        if r.noCondition > 0 { Text("\(counted(r.noCondition, "item")) \(r.noCondition == 1 ? "has" : "have") no condition").font(T.small).foregroundStyle(T.p.secondText) }
+        if r.noPhoto > 0 { Text("\(counted(r.noPhoto, "item")) \(r.noPhoto == 1 ? "has" : "have") no photo").font(T.small).foregroundStyle(T.p.secondText) }
+      }
+    }
+  }
+
+  private func fix(_ text: String, _ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack {
+        Text(text).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+        Spacer()
+        Image(systemName: "chevron.right").foregroundStyle(T.p.main)
+      }
+      .frame(minHeight: 44)
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func openFirst(_ test: (Item) -> Bool) {
+    if let i = app.confirmedItems.first(where: test) { nav.sheet = .item(i.id) }
+  }
+
+  private func openRoom(_ test: (Item) -> Bool) {
+    if let i = app.items.first(where: test) { nav.tab = .list; nav.listPath = [i.roomId] }
+  }
+}
+
+/// S16 Letter: a short cover letter with every number put in by code. Filled numbers are underlined so the person sees
+/// they are the app's. The text is editable; the slot tokens are not, because they refill on every change of the list.
+struct LetterScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var asks: Set<Letter.Ask> = []
+  @State private var body_ = ""
+  @State private var origin = "builtin"
+  @State private var side: SourceChip.Side?
+  @State private var busy = false
+  @State private var draft: String?
+  @State private var draftSide: SourceChip.Side?
+  @State private var note: String?
+  @State private var request: AppModel.SendRequest?
+  @State private var editing = false
+  @State private var task: Task<Void, Never>?
+  @State private var comparing = false
+
+  var body: some View {
+    ScreenFrame(title: "Letter", close: { task?.cancel(); save(); nav.close() }, closeLabel: "Done") {
+      SectionTitle("Asks")
+      ForEach(Letter.Ask.allCases, id: \.self) { a in
+        Button { if asks.contains(a) { asks.remove(a) } else { asks.insert(a) } } label: {
+          HStack(spacing: T.gap) {
+            Image(systemName: asks.contains(a) ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(T.p.main)
+            Text(label(a)).font(T.body).foregroundStyle(T.p.text)
+          }
+          .frame(minHeight: 44, alignment: .leading)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(asks.contains(a) ? .isSelected : [])
+      }
+      if busy {
+        ReadingMark(word: "Writing")
+        Button("Stop") { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
+      } else {
+        Button("Write it") { write(grant: false) }.buttonStyle(.sandbag)
+      }
+      if let note { Text(note).font(T.small).foregroundStyle(T.p.text) }
+      if app.missingPolicyNumber { ErrorLine(text: "Add your policy number before you export.") }
+      if let draft { compare(draft) }
+      if !body_.isEmpty { letterBody }
+    }
+    .onAppear {
+      if let l = app.letter { body_ = l.body; origin = l.origin; asks = Set(l.asks.compactMap(Letter.Ask.init)); side = l.origin == "device" ? .device : (l.origin == "cloud" ? .cloud : nil) }
+    }
+    .sheet(item: $request) { req in
+      SendSheet(request: req, onSend: { request = nil; app.recordSend(req); write(grant: true) }, onNotNow: { request = nil; useBuiltin() }).environment(app)
+    }
+  }
+
+  private func label(_ a: Letter.Ask) -> String {
+    switch a {
+    case .advance: "Ask for an advance"
+    case .adjusterVisit: "Ask for an adjuster visit"
+    case .moreTime: "Ask for more time"
+    }
+  }
+
+  private var letterBody: some View {
+    VStack(alignment: .leading, spacing: T.pad) {
+      HStack {
+        SectionTitle("Your letter")
+        Spacer()
+        if let side { SourceChip(side: side) }
+      }
+      CardBox {
+        VStack(alignment: .leading, spacing: T.pad) {
+          Text(app.letterHead().insuredName.isEmpty ? "" : app.letterHead().insuredName).font(T.small).foregroundStyle(T.p.text)
+          ForEach(Array(body_.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, para in
+            paragraph(para)
+          }
+        }
+      }
+      Button(editing ? "Done editing" : "Edit the words") { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
+      if editing {
+        FieldBox(label: "Words (the {{SLOTS}} refill from your list)") {
+          TextEditor(text: $body_).font(T.body).frame(minHeight: 200).scrollContentBackground(.hidden)
+        }
+      }
+    }
+  }
+
+  /// A paragraph with the app's numbers underlined.
+  private func paragraph(_ text: String) -> Text {
+    Letter.fillParts(text, values: app.slotValues()).reduce(Text("")) { acc, p in
+      var t = Text(p.text)
+      if p.slot != nil { t = t.underline().bold().foregroundColor(p.missing ? T.p.error : T.p.main) }
+      return acc + t
+    }
+    .font(T.body)
+  }
+
+  private func compare(_ d: String) -> some View {
+    CardBox(raised: true) {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text("A new draft is ready").font(T.bodyBold).foregroundStyle(T.p.text)
+        if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
+        Button(comparing ? "Hide it" : "See it") { comparing.toggle() }.buttonStyle(.sandbagSecond)
+        HStack(spacing: T.gap) {
+          Button("Use draft") { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
+          Button("Keep mine") { draft = nil }.buttonStyle(.sandbagSecond)
+        }
+      }
+    }
+  }
+
+  private func save(edited: Bool = false) {
+    guard !body_.isEmpty else { return }
+    app.saveLetter(body: body_, asks: Array(asks), origin: origin, model: nil, edited: edited || app.letter?.edited == true)
+  }
+
+  private func useBuiltin() {
+    let b = app.builtinLetterBody(asks: Array(asks))
+    apply(b, side: nil, builtin: true)
+  }
+
+  private func apply(_ text: String, side s: SourceChip.Side?, builtin: Bool) {
+    if body_.isEmpty { body_ = text; side = s; origin = builtin ? "builtin" : (s == .cloud ? "cloud" : "device"); save() }
+    else { draft = text; draftSide = s }
+  }
+
+  private func write(grant: Bool) {
+    busy = true
+    note = nil
+    app.log("letter_start", ["source": .word("device"), "ms": .word("lt1s"), "ok": .word("1")])
+    task = Task {
+      let r = await app.writeLetterDraft(asks: Array(asks), grantSend: grant)
+      busy = false
+      switch r {
+      case let .draft(b, s, _): apply(b, side: s, builtin: false)
+      case let .builtin(b): note = "Used the standard letter."; apply(b, side: nil, builtin: true)
+      case let .needsSend(req): request = req
+      }
+    }
+  }
+}

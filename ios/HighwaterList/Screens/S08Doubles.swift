@@ -1,0 +1,97 @@
+import HighwaterLogic
+import SwiftUI
+
+/// S8 Check doubles: one pair per card, "Same item" or "Two items". When the two rows hold different prices or notes
+/// the card shows both and the person picks one. More than 12 photos: the person picks 12.
+struct DoublesScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var startPairs = -1
+  @State private var merged = 0
+  @State private var priceFrom: String?
+  @State private var noteFrom: String?
+  @State private var picked: Set<String> = []
+
+  var body: some View {
+    ScreenFrame(title: "Check doubles", close: { finish() }, closeLabel: "Done") {
+      let pairs = app.pairs
+      if pairs.isEmpty {
+        EmptyStateView(picture: { RoomScene() }, line: "No doubles left", button: "Done") { finish() }
+      } else if let (a, b) = pairs.first {
+        Text(counted(pairs.count, "pair")).font(T.bodyBold).foregroundStyle(T.p.text)
+        card(a, b)
+      }
+    }
+    .onAppear { if startPairs < 0 { startPairs = app.pairs.count; app.log("doubles_start", ["pairs": .number(startPairs), "merged": .number(0)]) } }
+  }
+
+  private func finish() {
+    app.log("doubles_end", ["pairs": .number(max(startPairs, 0)), "merged": .number(merged)])
+    nav.close()
+  }
+
+  private func card(_ a: Item, _ b: Item) -> some View {
+    let priceDiffers = a.priceState == .confirmed && b.priceState == .confirmed && a.unitPriceMinor != b.unitPriceMinor
+    let noteDiffers = !a.damageNote.isEmpty && !b.damageNote.isEmpty && a.damageNote != b.damageNote
+    let photoUnion = Array(NSOrderedSet(array: a.photoIds + b.photoIds)) as? [String] ?? []
+    return VStack(alignment: .leading, spacing: T.gap) {
+      ItemRow(item: a)
+      ItemRow(item: b)
+      if priceDiffers {
+        ChoiceRow(label: "Which price?", options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 }))
+      }
+      if noteDiffers {
+        ChoiceRow(label: "Which note?", options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 }))
+      }
+      if photoUnion.count > 12 { photoPicker(photoUnion) }
+      Button("Same item") { same(a, b, priceDiffers: priceDiffers, noteDiffers: noteDiffers, union: photoUnion) }
+        .buttonStyle(.sandbag)
+        .disabled((priceDiffers && priceFrom == nil) || (noteDiffers && noteFrom == nil) || (photoUnion.count > 12 && picked.count != 12))
+      Button("Two items") { app.keepBoth(a, b); reset() }.buttonStyle(.sandbagSecond)
+    }
+  }
+
+  private func photoPicker(_ ids: [String]) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text("Pick 12 photos to keep on the item (\(picked.count) of 12). The others stay in the room.").font(T.small).foregroundStyle(T.p.text)
+      FlowLayout(spacing: 8) {
+        ForEach(ids, id: \.self) { id in
+          Button { if picked.contains(id) { picked.remove(id) } else if picked.count < 12 { picked.insert(id) } } label: {
+            ZStack(alignment: .topTrailing) {
+              Group { if let i = app.thumbnail(id) { Image(uiImage: i).resizable().scaledToFill() } else { T.p.raised } }
+                .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 6))
+              if picked.contains(id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(T.p.main) }
+            }
+            .frame(width: 52, height: 52)
+          }
+          .buttonStyle(.plain)
+        }
+      }
+    }
+  }
+
+  private func same(_ a: Item, _ b: Item, priceDiffers: Bool, noteDiffers: Bool, union: [String]) {
+    var x = a
+    var y = b
+    if let from = priceFrom, priceDiffers {
+      let src = from == a.id ? a : b
+      for k in [\Item.unitPriceMinor] as [WritableKeyPath<Item, Int?>] { x[keyPath: k] = src[keyPath: k]; y[keyPath: k] = src[keyPath: k] }
+      x.priceOrigin = src.priceOrigin; y.priceOrigin = src.priceOrigin
+      x.priceChecked = src.priceChecked; y.priceChecked = src.priceChecked
+    }
+    if let from = noteFrom, noteDiffers {
+      let src = from == a.id ? a : b
+      x.damageNote = src.damageNote; y.damageNote = src.damageNote
+    }
+    if union.count > 12 {
+      let keep = union.filter { picked.contains($0) }
+      x.photoIds = keep; y.photoIds = []
+    }
+    app.commit([("item", x.id, x), ("item", y.id, y)])
+    if let nx = app.item(x.id), let ny = app.item(y.id) { app.merge(nx, ny) }
+    merged += 1
+    reset()
+  }
+
+  private func reset() { priceFrom = nil; noteFrom = nil; picked = [] }
+}

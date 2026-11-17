@@ -1,0 +1,353 @@
+import Foundation
+import HighwaterLogic
+import HybridKit
+
+/// A message for one field, shown under it ("Quantity is 1 to 999").
+typealias FieldErrors = [String: String]
+
+extension AppModel {
+  var firstRunDone: Bool { prefs.tourDone }
+  var hasClaim: Bool { claim != nil }
+
+  func finishTour() {
+    prefs.tourDone = true
+    savePrefs()
+    log("tour_end", ["skipped": .word("0")])
+  }
+
+  // MARK: Claim (S2)
+
+  static let defaultRooms: [(String, String)] = [
+    ("Living room", "living_room"), ("Kitchen", "kitchen"), ("Bedroom", "bedroom"), ("Bathroom", "bathroom"), ("Garage", "garage"), ("Other", "other"),
+  ]
+
+  func claimErrors(lossDate: String, currency: String, places: Int) -> FieldErrors {
+    var e: FieldErrors = [:]
+    if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = "Pick a date that is today or earlier" }
+    if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = "Use a 3 letter currency code" }
+    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }
+    return e
+  }
+
+  /// "Start my list": creates the claim at the fixed id and six default rooms in one write.
+  @discardableResult
+  func startClaim(lossDate: String, cause: String, currency: String, places: Int, home: String) -> Bool {
+    guard claim == nil, claimErrors(lossDate: lossDate, currency: currency, places: places).isEmpty else { return false }
+    let now = Dates.stamp()
+    let new = Claim(id: Self.claimId, lossDate: lossDate, cause: cause, currency: currency, currencyPlaces: places, homeKind: home, createdAt: now, updatedAt: now)
+    var put: [(kind: String, id: String, value: any Encodable)] = [("claim", new.id, new)]
+    for (i, r) in Self.defaultRooms.enumerated() {
+      let room = Room(id: Dates.newId(), name: r.0, kind: r.1, order: i, createdAt: now, updatedAt: now)
+      put.append(("room", room.id, room))
+    }
+    let ok = commit(put)
+    if ok {
+      prefs.lastRoomId = nil
+      savePrefs()
+      log("claim_create", ["cause": .word(cause), "home_kind": .word(home)])
+    }
+    return ok
+  }
+
+  /// "Claim details" in More. A changed loss date moves every calendar deadline counted from it.
+  @discardableResult
+  func updateClaim(lossDate: String, cause: String, homeKind: String) -> Bool {
+    guard var c = claim, claimErrors(lossDate: lossDate, currency: c.currency, places: c.currencyPlaces).isEmpty else { return false }
+    c.lossDate = lossDate
+    c.cause = cause
+    c.homeKind = homeKind
+    c.revision += 1
+    c.updatedAt = Dates.stamp()
+    return commit([("claim", c.id, c)])
+  }
+
+  /// Due dates before and after a loss date change, for the confirm sheet (16.A9).
+  func dueChange(newLossDate: String) -> [(title: String, before: String, after: String)] {
+    guard let claim else { return [] }
+    return cards.filter { $0.kind == "deadline" && $0.inUse && $0.dateMode == "calendar_days" && $0.countsFrom == "loss_date" }.map { c in
+      let before = DueDates.dueFor(.init(dateMode: c.dateMode, start: claim.lossDate, days: c.days, exactDueDate: nil), today: today()).due ?? "none"
+      let after = DueDates.dueFor(.init(dateMode: c.dateMode, start: newLossDate, days: c.days, exactDueDate: nil), today: today()).due ?? "none"
+      return (c.title, Dates.medium(before), Dates.medium(after))
+    }
+  }
+
+  // MARK: Rooms (S3, S4)
+
+  @discardableResult
+  func addRoom(name: String, kind: String) -> Room? {
+    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !n.isEmpty, n.count <= 40, claim != nil else { return nil }
+    let now = Dates.stamp()
+    let room = Room(id: Dates.newId(), name: n, kind: kind, order: (rooms.map(\.order).max() ?? -1) + 1, createdAt: now, updatedAt: now)
+    guard commit([("room", room.id, room)]) else { return nil }
+    log("room_add", ["kind": .word(kind)])
+    return room
+  }
+
+  @discardableResult
+  func renameRoom(_ room: Room, to name: String) -> Bool {
+    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !n.isEmpty, n.count <= 40 else { return false }
+    var r = room
+    r.name = n
+    r.revision += 1
+    r.updatedAt = Dates.stamp()
+    return commit([("room", r.id, r)])
+  }
+
+  /// nil when the room was deleted; else the reason it was refused ("Move or delete its 6 items first").
+  func deleteRoom(_ room: Room) -> String? {
+    let n = items(in: room.id).count
+    if n > 0 { return "Move or delete its \(counted(n, "item")) first" }
+    commit(remove: [("room", room.id)])
+    return nil
+  }
+
+  /// Move up or down, for people who cannot drag (16.A9).
+  func moveRoom(_ room: Room, by step: Int) {
+    guard let i = rooms.firstIndex(where: { $0.id == room.id }), (0..<rooms.count).contains(i + step) else { return }
+    var list = rooms
+    list.swapAt(i, i + step)
+    let now = Dates.stamp()
+    let put: [(kind: String, id: String, value: any Encodable)] = list.enumerated().map { n, r in
+      var x = r
+      x.order = n
+      if r.order != n { x.revision += 1; x.updatedAt = now }
+      return ("room", x.id, x)
+    }
+    commit(put)
+  }
+
+  func lastRoom() -> Room? { prefs.lastRoomId.flatMap(room) ?? rooms.first }
+
+  func useRoom(_ id: String) {
+    prefs.lastRoomId = id
+    savePrefs()
+  }
+
+  // MARK: Items (S4, S7)
+
+  func makeItem(roomId: String, name: String = "", qty: Int = 1, category: String = "other", source: String = "typed", madeBy: String = "manual",
+                confirmed: Bool = true, ageYears: Int? = nil, photoIds: [String] = [], originalWords: String = "") -> Item {
+    let now = Dates.stamp()
+    return Item(id: Dates.newId(), roomId: roomId, name: name, qty: qty, category: category, ageYears: ageYears, source: source, madeBy: madeBy,
+                confirmed: confirmed, photoIds: photoIds, originalWords: originalWords, createdAt: now, updatedAt: now)
+  }
+
+  /// Inline errors of S7. Save is disabled only by one of these, and the reason shows.
+  func itemErrors(_ i: Item, priceText: String? = nil) -> FieldErrors {
+    var e: FieldErrors = [:]
+    let n = i.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    if n.isEmpty { e["name"] = "Add a name" } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }
+    if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = "Quantity is 1 to 999" }
+    if i.confirmed, i.damageState == nil { e["state"] = "Pick what happened" }
+    if let a = i.ageYears, !(0...99).contains(a) { e["age"] = "Age is 0 to 99 years" }
+    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }
+    if let t = priceText, !t.trimmingCharacters(in: .whitespaces).isEmpty {
+      switch Money.parse(t, places: places) {
+      case .success: break
+      case let .failure(f):
+        e["price"] = f == .cap ? "Price is up to \(money(Money.unitMax))" : (f == .decimals ? "Use up to \(places) decimal places" : "Price is more than 0")
+      }
+    }
+    return e
+  }
+
+  @discardableResult
+  func saveItem(_ item: Item) -> Bool {
+    guard itemErrors(item).isEmpty, items.count < Money.rowsMax || self.item(item.id) != nil else { return false }
+    var i = item
+    i.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+    i.revision += self.item(item.id) == nil ? 0 : 1
+    i.updatedAt = Dates.stamp()
+    let ok = commit([("item", i.id, i)])
+    if ok {
+      useRoom(i.roomId)
+      log(self.item(item.id) == nil ? "item_keep" : "item_edit", [:])
+    }
+    return ok
+  }
+
+  func deleteItem(_ item: Item) {
+    // A deleted row leaves every rule card's item list and every other row's "not doubles" list.
+    var put: [(kind: String, id: String, value: any Encodable)] = []
+    for c in cards where c.itemIds.contains(item.id) {
+      var x = c
+      x.itemIds.removeAll { $0 == item.id }
+      x.revision += 1
+      x.updatedAt = Dates.stamp()
+      put.append(("rule_card", x.id, x))
+    }
+    commit(put, remove: [("item", item.id)])
+    log("item_delete", [:])
+  }
+
+  /// A typed price: the row becomes confirmed priced, checked, origin typed.
+  func setTypedPrice(_ item: Item, minor: Int) -> Item {
+    var i = item
+    i.unitPriceMinor = minor
+    i.priceState = .confirmed
+    i.priceOrigin = "typed"
+    i.priceChecked = true
+    i.estLowMinor = nil
+    i.estHighMinor = nil
+    return i
+  }
+
+  /// "Use $450" on an estimate: accepted, but not checked until the person says so (6b).
+  func acceptEstimate(_ item: Item) -> Item {
+    guard let lo = item.estLowMinor, let hi = item.estHighMinor else { return item }
+    var i = item
+    i.unitPriceMinor = Sums.mid(lo, hi)
+    i.priceState = .confirmed
+    i.priceChecked = false
+    return i
+  }
+
+  func markChecked(_ item: Item) -> Item {
+    var i = item
+    if i.priceState == .confirmed { i.priceChecked = true }
+    return i
+  }
+
+  // MARK: Proposals: keep and drop (S4, S5, S6, S9)
+
+  /// Stores rows as unconfirmed proposals. They show on S4 with a dashed edge, and no number counts them.
+  @discardableResult
+  func addProposals(_ rows: [(name: String, qty: Int, cat: String, age: Int?)], roomId: String, source: String, madeBy: String, photoIds: [String] = [],
+                    originalWords: String = "") -> [Item] {
+    guard !rows.isEmpty else { return [] }
+    let made = rows.map { r -> Item in
+      var i = makeItem(roomId: roomId, name: String(r.name.prefix(80)), qty: r.qty, category: r.cat, source: source, madeBy: madeBy, confirmed: false,
+                       ageYears: r.age, photoIds: photoIds, originalWords: originalWords)
+      i.priceOrigin = "none"
+      return i
+    }
+    commit(made.map { ("item", $0.id, $0) })
+    return made
+  }
+
+  func keep(_ ids: [String], damage: String?) {
+    let now = Dates.stamp()
+    let put: [(kind: String, id: String, value: any Encodable)] = ids.compactMap { id in
+      guard var i = item(id), !i.confirmed else { return nil }
+      i.confirmed = true
+      if let damage { i.damageState = damage }
+      i.revision += 1
+      i.updatedAt = now
+      return ("item", i.id, i)
+    }
+    commit(put)
+    for _ in put { log("item_keep", [:]) }
+  }
+
+  func drop(_ ids: [String]) {
+    commit(remove: ids.compactMap { id in item(id).map { _ in ("item", id) } })
+    for _ in ids { log("item_drop", [:]) }
+  }
+
+  // MARK: Doubles (S8)
+
+  func merge(_ a: Item, _ b: Item) {
+    func row(_ i: Item) -> AIChecks.MergeRow {
+      AIChecks.MergeRow(id: i.id, createdAt: i.createdAt, qty: i.qty, photoIds: i.photoIds, priceState: i.priceState, unitPriceMinor: i.unitPriceMinor,
+                        estLowMinor: i.estLowMinor, estHighMinor: i.estHighMinor, priceOrigin: i.priceOrigin, priceChecked: i.priceChecked,
+                        ageYears: i.ageYears, condition: i.condition, brandModel: i.brandModel, damageNote: i.damageNote)
+    }
+    let m = AIChecks.mergeRows(row(a), row(b))
+    guard let older = item(m.keep.id), let gone = item(m.deleteId) else { return }
+    var keep = older
+    keep.qty = m.keep.qty
+    keep.photoIds = m.keep.photoIds
+    keep.priceState = m.keep.priceState
+    keep.unitPriceMinor = m.keep.unitPriceMinor
+    keep.estLowMinor = m.keep.estLowMinor
+    keep.estHighMinor = m.keep.estHighMinor
+    keep.priceOrigin = m.keep.priceOrigin
+    keep.priceChecked = m.keep.priceChecked
+    keep.ageYears = m.keep.ageYears
+    keep.condition = m.keep.condition
+    keep.brandModel = m.keep.brandModel
+    keep.damageNote = m.keep.damageNote
+    keep.revision += 1
+    keep.updatedAt = Dates.stamp()
+    lastMerge = MergeUndo(keep: older, deleted: gone, expires: Date().addingTimeInterval(10))
+    commit([("item", keep.id, keep)], remove: [("item", gone.id)])
+  }
+
+  func undoMerge() {
+    guard let u = lastMerge, u.expires > Date() else { lastMerge = nil; return }
+    commit([("item", u.keep.id, u.keep), ("item", u.deleted.id, u.deleted)])
+    lastMerge = nil
+  }
+
+  /// "Two items": each id goes into the other's `not_double_of`.
+  func keepBoth(_ a: Item, _ b: Item) {
+    var x = a
+    var y = b
+    x.notDoubleOf = Array(Set(x.notDoubleOf + [b.id]))
+    y.notDoubleOf = Array(Set(y.notDoubleOf + [a.id]))
+    x.revision += 1
+    y.revision += 1
+    let now = Dates.stamp()
+    x.updatedAt = now
+    y.updatedAt = now
+    commit([("item", x.id, x), ("item", y.id, y)])
+  }
+
+  // MARK: Walkthrough and delete (S19)
+
+  /// Loads the built in walkthrough claim into an empty account, for a quick look.
+  @discardableResult
+  func loadWalkthrough() -> Bool {
+    guard claim == nil,
+          let data = try? Data(contentsOf: shared.appending(path: "fixtures/walkthrough/claim.json")),
+          let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          let claimJSON = root["claim"], let roomsJSON = root["rooms"] as? [Any], let itemsJSON = root["items"] as? [Any] else { return false }
+    log("walkthrough_load_start", [:])
+    func decode<T: Decodable>(_ any: Any, as: T.Type) -> T? {
+      (try? JSONSerialization.data(withJSONObject: any)).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+    guard let c = decode(claimJSON, as: Claim.self) else { return false }
+    var put: [(kind: String, id: String, value: any Encodable)] = [("claim", c.id, c)]
+    for r in roomsJSON { if let room = decode(r, as: Room.self) { put.append(("room", room.id, room)) } }
+    for i in itemsJSON { if let item = decode(i, as: Item.self) { put.append(("item", item.id, item)) } }
+    let ok = commit(put)
+    log("walkthrough_load_end", [:])
+    return ok
+  }
+
+  /// "Delete my data": the whole owner store, then back to the tour (16.A4).
+  func deleteAllData() {
+    log("delete_data_start", [:])
+    try? FileManager.default.removeItem(at: folder.appending(path: "originals"))
+    try? FileManager.default.removeItem(at: folder.appending(path: "photos"))
+    try? FileManager.default.removeItem(at: folder.appending(path: "thumbs"))
+    try? FileManager.default.removeItem(at: folder.appending(path: "policies"))
+    try? store.clear()
+    try? privateStore.clear()
+    jobs = []
+    prefs = Prefs(deviceId: Dates.newId())
+    consent = Consent(ownerKey: "device", updatedAt: Dates.stamp())
+    reload()
+    savePrefs()
+    saveConsent()
+    log("delete_data_end", [:])
+  }
+}
+
+extension AppModel {
+  /// "Save a copy": the validated records, the private fields and the original photos in one JSON file.
+  func makeArchive() -> URL? {
+    func dump(_ store: LocalStore) -> Any {
+      (try? JSONSerialization.jsonObject(with: Data(JSONValue.object(store.records).serialized().utf8))) ?? [:]
+    }
+    var photosOut: [String: String] = [:]
+    for p in photos { if let d = try? Data(contentsOf: photoURL(p.originalFile)) { photosOut[p.id] = d.base64EncodedString() } }
+    let root: [String: Any] = ["format": "highwater-list-copy", "version": 1, "saved_at": Dates.stamp(), "workspace": dump(store), "private": dump(privateStore), "photos": photosOut]
+    guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys]) else { return nil }
+    let name = "highwater-copy-\(today()).json"
+    let url = Exporter.exportFolder().appending(path: name)
+    do { try data.write(to: url, options: .atomic); return url } catch { return nil }
+  }
+}

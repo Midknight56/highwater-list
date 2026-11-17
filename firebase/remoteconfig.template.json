@@ -37,14 +37,14 @@
       "defaultValue": {
         "value": "gemini-3.5-flash-lite,gemini-3.8-flash"
       },
-      "description": "Ordered list for F1 crops, F8 and the text fallbacks. Larger free daily limit first. Allow listed names only.",
+      "description": "Ordered list for F1 crops, F8 and the text fallbacks. Largest free daily limit first: 3.5-flash-lite 500, 3.8-flash 20 (read 17 Nov). Allow listed names only.",
       "valueType": "STRING"
     },
     "cloud_models_heavy": {
       "defaultValue": {
-        "value": "gemini-4-hydrogen"
+        "value": "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash"
       },
-      "description": "Ordered list for the booklet (F4) only. Free tier 20 requests a day for the project. Allow listed names only.",
+      "description": "Ordered list for the booklet (F4). Largest free daily limit first: 3.5-flash-lite 500, hydrogen 20, 3.8-flash 20 (read 17 Nov). Allow listed names only.",
       "valueType": "STRING"
     },
     "android_model_option": {

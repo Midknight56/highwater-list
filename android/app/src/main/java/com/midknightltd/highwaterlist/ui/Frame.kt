@@ -1,0 +1,209 @@
+package com.midknightltd.highwaterlist.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun TopBar(
+    title: String = "Highwater List",
+    online: Boolean = true,
+    syncWords: String = "Saved here",
+    onOpenLedger: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Tokens.p.background)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Tokens.edge, vertical = 6.dp)
+                .heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            if (onBack != null) {
+                Box(
+                    modifier = Modifier
+                        .size(Tokens.touch)
+                        .clip(CircleShape)
+                        .testTag("btn:back")
+                        .semantics { role = Role.Button }
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("<", style = Type.title, color = Tokens.p.text)
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    AppMark(size = 24.dp)
+                    Waterline(color = Tokens.p.main, width = 24.dp)
+                }
+            }
+
+            Text(
+                text = title,
+                style = Type.bodyBold,
+                color = Tokens.p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SignalChip(online = online)
+                SyncChip(text = syncWords, onClick = onOpenLedger)
+            }
+        }
+    }
+}
+
+@Composable
+fun BottomBar(
+    current: MainTab,
+    onSelect: (MainTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Tokens.p.surface)
+            .border(width = 1.dp, color = Tokens.p.line)
+            .padding(horizontal = Tokens.edge)
+            .height(56.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MainTab.entries.forEach { tab ->
+            val isSelected = current == tab
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .semantics {
+                        role = Role.Tab
+                        selected = isSelected
+                    }
+                    .clickable { onSelect(tab) }
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = tab.title,
+                        style = Type.smallBold,
+                        color = if (isSelected) Tokens.p.main else Tokens.p.secondText
+                    )
+                    if (isSelected) {
+                        Waterline(color = Tokens.p.main, width = 24.dp)
+                    } else {
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScreenFrame(
+    title: String,
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
+    closeLabel: String = "Close",
+    actionText: String? = null,
+    onAction: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Tokens.p.background)
+    ) {
+        // Title Row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Tokens.edge, vertical = Tokens.inner)
+                .heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = Type.title,
+                color = Tokens.p.text,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .semantics { heading() }
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                if (actionText != null && onAction != null) {
+                    QuietButton(text = actionText, onClick = onAction)
+                }
+                if (onClose != null) {
+                    QuietButton(text = closeLabel, onClick = onClose)
+                }
+            }
+        }
+
+        // Scrollable content
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Tokens.edge)
+                .padding(bottom = Tokens.edge),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            content()
+        }
+    }
+}

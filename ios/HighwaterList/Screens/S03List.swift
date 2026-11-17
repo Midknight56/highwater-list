@@ -15,9 +15,9 @@ struct ListScreen: View {
           HeroCard(items: t.items, documented: app.money(t.documented), checked: t.checked,
                    estimated: t.estimates > 0 ? app.money(t.estimated) : nil, fill: t.fill)
           Button { nav.sheet = .preview } label: {
-            Text("\(app.bytesSentText) sent. \(app.bytesKeptText) of photos never sent.")
-              .font(T.money(14)).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading)
-              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            Text(S.t("list.bytes", ["sent": app.bytesSentText, "kept": app.bytesKeptText]))
+              .font(T.moneySmall).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading)
+              .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
           }
           .buttonStyle(.plain)
           .accessibilityHint("Opens what was sent")
@@ -26,16 +26,16 @@ struct ListScreen: View {
             HStack {
               Text("Merged \(undo.deleted.name).").font(T.small).foregroundStyle(T.p.text)
               Spacer()
-              Button("Undo") { app.undoMerge() }.buttonStyle(QuietButtonStyle())
+              Button(S.t("common.undo")) { app.undoMerge() }.buttonStyle(QuietButtonStyle())
             }
           }
           if t.items == 0 && app.proposals.isEmpty { emptyState } else { rooms }
           if !app.pairs.isEmpty {
-            Button { nav.sheet = .doubles } label: { ChipView(text: "Check doubles (\(app.pairs.count))", kind: .waiting, icon: "square.on.square") }
-              .buttonStyle(.plain).frame(minHeight: 44)
+            Button { nav.sheet = .doubles } label: { ChipView(text: "Check doubles (\(app.pairs.count))", kind: .waiting, icon: T.icon.doubles) }
+              .buttonStyle(.plain).frame(minHeight: T.size.touch)
           }
-          Button("Add items") { addItems() }.buttonStyle(.sandbag)
-          Button("Add room") { nav.sheet = .addRoom }.buttonStyle(.sandbagSecond)
+          Button(S.t("list.add_items")) { addItems() }.buttonStyle(.sandbag)
+          Button(S.t("list.add_room")) { nav.sheet = .addRoom }.buttonStyle(.sandbagSecond)
         }
         .padding(.horizontal, T.edge)
         .padding(.bottom, T.edge)
@@ -51,32 +51,32 @@ struct ListScreen: View {
     let color: Color = tone == .flare ? T.p.error : (tone == .amber ? T.p.waiting : T.p.text)
     return Label {
       Text("\(d.card.title) \(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))").font(T.smallBold)
-    } icon: { Image(systemName: "calendar.badge.clock") }
+    } icon: { Image(systemName: T.icon.calendar) }
       .foregroundStyle(color).frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var emptyState: some View {
-    EmptyStateView(picture: { RoomScene() }, line: "Pick a room and take a photo.")
+    EmptyStateView(picture: { RoomScene() }, line: S.t("list.empty"))
   }
 
   private var rooms: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: T.space.cozy) {
       ForEach(app.rooms) { room in
         NavigationLink(value: room.id) {
           HStack(spacing: T.gap) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: T.space.hair) {
               Text(room.name).font(T.bodyBold).foregroundStyle(T.p.text)
               let n = app.items(in: room.id).filter(\.confirmed).count
-              Text(n == 0 ? "Nothing yet" : counted(n, "item")).font(T.small).foregroundStyle(T.p.secondText)
+              Text(n == 0 ? S.t("list.nothing_yet") : S.t("list.items", ["n": n])).font(T.small).foregroundStyle(T.p.secondText)
             }
             Spacer()
-            Text(app.money(app.roomTotal(room.id))).font(T.money(15)).foregroundStyle(T.p.text)
-            Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(T.p.main)
+            Text(app.money(app.roomTotal(room.id))).font(T.moneyRow).foregroundStyle(T.p.text)
+            Image(systemName: T.icon.chevronRight).font(T.glyph.disclosure).foregroundStyle(T.p.main)
           }
           .padding(T.gap)
-          .frame(minHeight: 56)
-          .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface))
-          .overlay(RoundedRectangle(cornerRadius: T.corner).stroke(T.p.line))
+          .frame(minHeight: T.size.listRow)
+          .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
+          .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(room.name), \(app.items(in: room.id).filter(\.confirmed).count) items")
@@ -98,10 +98,10 @@ struct AddRoomSheet: View {
   @State private var kind: String? = "other"
 
   var body: some View {
-    ScreenFrame(title: "Add room", close: { nav.close() }, closeLabel: "Cancel") {
-      HintField(label: "Room name", hint: "Spare room", text: $name, error: name.count > 40 ? "The name is up to 40 letters" : nil)
-      ChoiceRow(label: "Kind", options: app.labels.roomKind.sorted { $0.value < $1.value }.map { ($0.key, $0.value) }, selection: $kind)
-      Button("Add room") {
+    ScreenFrame(title: S.t("list.add_room"), close: { nav.close() }, closeLabel: S.t("common.cancel")) {
+      HintField(label: S.t("list.room_name"), hint: "Spare room", text: $name, error: name.count > 40 ? "The name is up to 40 letters" : nil)
+      ChoiceRow(label: S.t("list.room_kind"), options: app.labels.roomKind.sorted { $0.value < $1.value }.map { ($0.key, $0.value) }, selection: $kind)
+      Button(S.t("list.add_room")) {
         if let room = app.addRoom(name: name, kind: kind ?? "other") {
           nav.close()
           nav.tab = .list

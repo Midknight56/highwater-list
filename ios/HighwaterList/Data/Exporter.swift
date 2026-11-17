@@ -20,7 +20,7 @@ struct Exporter {
   }
 
   static func paperSize(_ paper: String) -> CGSize {
-    paper == "letter" ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842)
+    paper == "letter" ? T.paper.letterPage : T.paper.a4Page
   }
 
   /// Letter for the US and Canada, A4 for the rest. The person's pick is kept (`prefs.paper`).
@@ -61,8 +61,8 @@ struct Exporter {
     let rows = Csv.exportRows(s.items, s.rooms.map(\.csv))
     let t = Sums.totals(rows.map(\.priced))
     var y: CGFloat = 0
-    let ink = UIColor(red: 0.05, green: 0.15, blue: 0.2, alpha: 1)
-    let soft = UIColor(red: 0.25, green: 0.4, blue: 0.45, alpha: 1)
+    let ink = T.paper.ink
+    let soft = T.paper.soft
 
     func foot() {
       let left = "Made with Highwater List on \(Dates.medium(s.exportDate, locale: s.locale))" as NSString
@@ -80,7 +80,7 @@ struct Exporter {
     }
 
     func text(_ str: String, _ f: UIFont, color: UIColor = ink, x: CGFloat = margin, w: CGFloat? = nil, gap: CGFloat = 4) {
-      let area = CGRect(x: x, y: y, width: w ?? width, height: 2000)
+      let area = CGRect(x: x, y: y, width: w ?? width, height: T.paper.measureHeight)
       let r = (str as NSString).boundingRect(with: area.size, options: .usesLineFragmentOrigin, attributes: [.font: f], context: nil)
       (str as NSString).draw(in: CGRect(x: x, y: y, width: area.width, height: ceil(r.height)), withAttributes: [.font: f, .foregroundColor: color])
       y += ceil(r.height) + gap
@@ -126,10 +126,10 @@ struct Exporter {
     let thumb: CGFloat = s.includePhotos ? 36 : 0
 
     func header() {
-      for (i, h) in heads.enumerated() { (h as NSString).draw(in: CGRect(x: xs[i], y: y, width: ws[i], height: 12), withAttributes: [.font: font(8, bold: true), .foregroundColor: soft]) }
+      for (i, h) in heads.enumerated() { (h as NSString).draw(in: CGRect(x: xs[i], y: y, width: ws[i], height: T.paper.headerRow), withAttributes: [.font: font(8, bold: true), .foregroundColor: soft]) }
       y += 14
-      UIColor(red: 0.8, green: 0.85, blue: 0.88, alpha: 1).setFill()
-      UIRectFill(CGRect(x: margin, y: y - 2, width: width, height: 0.5))
+      T.paper.rule.setFill()
+      UIRectFill(CGRect(x: margin, y: y - 2, width: width, height: T.paper.hairline))
     }
     if y > size.height - 120 { newPage() }
     header()
@@ -143,7 +143,7 @@ struct Exporter {
       ]
       var rowH: CGFloat = max(12, thumb)
       for (i, c) in cells.enumerated() {
-        let h = (c as NSString).boundingRect(with: CGSize(width: ws[i] - (i == 2 && s.includePhotos ? thumb + 4 : 0), height: 2000), options: .usesLineFragmentOrigin, attributes: [.font: bodyFont], context: nil).height
+        let h = (c as NSString).boundingRect(with: CGSize(width: ws[i] - (i == 2 && s.includePhotos ? thumb + 4 : 0), height: T.paper.measureHeight), options: .usesLineFragmentOrigin, attributes: [.font: bodyFont], context: nil).height
         rowH = max(rowH, ceil(h) + 2)
       }
       if y + rowH > size.height - 50 {
@@ -173,7 +173,7 @@ struct Exporter {
     let margin: CGFloat = 56
     let r = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size))
     return r.pdfData { ctx in
-      let storage = NSTextStorage(string: text, attributes: [.font: font(11), .foregroundColor: UIColor.black])
+      let storage = NSTextStorage(string: text, attributes: [.font: font(11), .foregroundColor: T.paper.letter])
       let layout = NSLayoutManager()
       storage.addLayoutManager(layout)
       var pages = 0

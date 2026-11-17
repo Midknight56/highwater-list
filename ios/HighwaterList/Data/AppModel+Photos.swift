@@ -93,27 +93,5 @@ extension AppModel {
   }
 
   /// A photo made in code, for screens and tests with no camera: a simple room scene.
-  static func sampleRoomPhoto(seed: Int = 0) -> Data {
-    let size = CGSize(width: 1200, height: 900)
-    let wall: [UIColor] = [UIColor(red: 0.93, green: 0.82, blue: 0.62, alpha: 1), UIColor(red: 0.74, green: 0.86, blue: 0.9, alpha: 1)]
-    let img = UIGraphicsImageRenderer(size: size).image { ctx in
-      let c = ctx.cgContext
-      wall[seed % 2].setFill()
-      c.fill(CGRect(origin: .zero, size: size))
-      UIColor(red: 0.45, green: 0.3, blue: 0.2, alpha: 1).setFill()
-      c.fill(CGRect(x: 0, y: 640, width: 1200, height: 260))
-      UIColor(red: 0.2, green: 0.35, blue: 0.5, alpha: 1).setFill()
-      UIBezierPath(roundedRect: CGRect(x: 160, y: 430, width: 560, height: 240), cornerRadius: 40).fill()
-      UIColor(red: 0.15, green: 0.28, blue: 0.4, alpha: 1).setFill()
-      UIBezierPath(roundedRect: CGRect(x: 160, y: 360, width: 560, height: 120), cornerRadius: 40).fill()
-      UIColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 1).setFill()
-      c.fill(CGRect(x: 800, y: 380, width: 300, height: 190))
-      UIColor(red: 0.55, green: 0.8, blue: 0.9, alpha: 1).setFill()
-      c.fill(CGRect(x: 812, y: 392, width: 276, height: 166))
-      UIColor(red: 0.95, green: 0.7, blue: 0.2, alpha: 1).setFill()
-      c.fillEllipse(in: CGRect(x: 880, y: 150, width: 150, height: 110))
-      c.fill(CGRect(x: 950, y: 250, width: 10, height: 160))
-    }
-    return img.jpegData(compressionQuality: 0.9)!
-  }
+  static func sampleRoomPhoto(seed: Int = 0) -> Data { SamplePhoto.room(seed: seed) }
 }

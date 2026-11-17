@@ -17,30 +17,30 @@ struct ExportScreen: View {
   enum ExportState: Equatable { case idle, running, failed, done([URL]) }
 
   var body: some View {
-    ScreenFrame(title: "Export", close: { task?.cancel(); nav.close() }, closeLabel: "Back") {
+    ScreenFrame(title: S.t("export.title"), close: { task?.cancel(); nav.close() }, closeLabel: S.t("common.back")) {
       if app.confirmedItems.isEmpty {
-        EmptyStateView(picture: { RoomScene() }, line: "Add an item first.", button: "Back") { nav.close() }
+        EmptyStateView(picture: { RoomScene() }, line: S.t("send.add_first"), button: S.t("common.back")) { nav.close() }
       } else {
-        option("Contents list (PDF)", $pdf)
-        option("Contents list (CSV)", $csv)
-        option("Letter (PDF)", $letterPDF)
-        option("Include photos in the PDF", $photos)
-        ChoiceRow(label: "Paper", options: [("a4", "A4"), ("letter", "Letter")], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
+        option(S.t("export.pdf"), $pdf)
+        option(S.t("export.csv"), $csv)
+        option(S.t("export.letter"), $letterPDF)
+        option(S.t("export.photos"), $photos)
+        ChoiceRow(label: S.t("export.paper"), options: [("a4", "A4"), ("letter", S.t("send.letter"))], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
         if letterPDF, app.letter == nil { ErrorLine(text: "Write the letter first.") }
         if letterPDF, app.missingPolicyNumber { ErrorLine(text: "Your policy number is missing. Add it on Policy first.") }
         switch state {
         case .running:
-          ReadingMark(word: "Writing")
-          Button("Cancel") { task?.cancel(); state = .idle }.buttonStyle(.sandbagSecond)
+          ReadingMark(word: S.t("common.writing"))
+          Button(S.t("common.cancel")) { task?.cancel(); state = .idle }.buttonStyle(.sandbagSecond)
         case .failed:
-          ErrorLine(text: "Could not make the file.")
-          Button("Try again") { make() }.buttonStyle(.sandbag)
+          ErrorLine(text: S.t("export.failed"))
+          Button(S.t("common.retry")) { make() }.buttonStyle(.sandbag)
         case let .done(urls):
-          Label("File ready", systemImage: "checkmark.circle.fill").font(T.bodyBold).foregroundStyle(T.p.deviceChip)
+          Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
           ForEach(urls, id: \.self) { u in
-            ShareLink(item: u) { Label(u.lastPathComponent, systemImage: "square.and.arrow.up").lineLimit(1) }.buttonStyle(.sandbagSecond)
+            ShareLink(item: u) { Label(u.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
           }
-          Text("This file leaves the device when you share it.").font(T.small).foregroundStyle(T.p.secondText)
+          Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         case .idle:
           Button("Make the files") { make() }.buttonStyle(.sandbag).disabled(!(pdf || csv || letterPDF) || (letterPDF && app.letter == nil))
         }
@@ -52,11 +52,11 @@ struct ExportScreen: View {
   private func option(_ title: String, _ on: Binding<Bool>) -> some View {
     Button { on.wrappedValue.toggle() } label: {
       HStack(spacing: T.gap) {
-        Image(systemName: on.wrappedValue ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(T.p.main)
+        Image(systemName: on.wrappedValue ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
         Text(title).font(T.body).foregroundStyle(T.p.text)
         Spacer()
       }
-      .frame(minHeight: 44)
+      .frame(minHeight: T.size.touch)
     }
     .buttonStyle(.plain).accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
   }
@@ -103,13 +103,13 @@ struct OfferScreen: View {
   @State private var texts: [String: String] = [:]
 
   var body: some View {
-    ScreenFrame(title: "Offer check", close: { nav.close() }, closeLabel: "Done") {
+    ScreenFrame(title: S.t("offer.title"), close: { nav.close() }, closeLabel: S.t("common.done")) {
       let eligible = app.confirmedItems.filter { $0.priceState == .confirmed && $0.unitPriceMinor != nil }
       let summary = OfferCheck.summary(app.items)
-      if eligible.isEmpty { Text("Type what the insurer paid for an item to see the cut.").font(T.body).foregroundStyle(T.p.secondText) }
+      if eligible.isEmpty { Text(S.t("offer.empty")).font(T.body).foregroundStyle(T.p.secondText) }
       ForEach(eligible) { i in row(i, summary) }
       if !summary.rows.isEmpty { summaryView(summary) }
-      Text("Information, not advice. Your policy's words decide.").font(T.small).foregroundStyle(T.p.secondText)
+      Text(S.t("offer.foot")).font(T.small).foregroundStyle(T.p.secondText)
     }
     .onAppear {
       app.log("offer_check_start", ["rows_with_paid": .number(app.items.filter { $0.insurerPaidMinor != nil }.count), "flat_flag": .word("0")])
@@ -123,14 +123,14 @@ struct OfferScreen: View {
         HStack {
           Text(i.name).font(T.bodyBold).foregroundStyle(T.p.text)
           Spacer()
-          Text(app.money(i.qty * (i.unitPriceMinor ?? 0))).font(T.money(14)).foregroundStyle(T.p.secondText)
+          Text(app.money(i.qty * (i.unitPriceMinor ?? 0))).font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
-        HintField(label: "Paid for this whole row", hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
+        HintField(label: S.t("offer.paid_row"), hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
         if let r = s.rows.first(where: { $0.id == i.id }) {
           if r.offer.paidInFull { Text("Paid in full").font(T.smallBold).foregroundStyle(T.p.deviceChip) }
           else {
-            Text("\(r.offer.cutPctText)% less").font(T.smallBold).foregroundStyle(T.p.waiting)
-            Text("Difference from your listed price: \(app.money(r.offer.cut)).").font(T.small).foregroundStyle(T.p.text)
+            Text(S.t("offer.less", ["pct": "\(r.offer.cutPctText)%"])).font(T.smallBold).foregroundStyle(T.p.waiting)
+            Text(S.t("offer.diff", ["amount": app.money(r.offer.cut)])).font(T.small).foregroundStyle(T.p.text)
           }
         }
       }
@@ -152,21 +152,21 @@ struct OfferScreen: View {
   private func summaryView(_ s: OfferSummary) -> some View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.pad) {
-        Text("Held back \(app.money(s.heldBack))").font(T.money(20, .semibold)).foregroundStyle(T.p.text)
-        Text("Ask the insurer what explains the difference. Your policy may not pay the full amount.").font(T.small).foregroundStyle(T.p.text)
+        Text("Held back \(app.money(s.heldBack))").font(T.moneyTotal).foregroundStyle(T.p.text)
+        Text(S.t("offer.ask")).font(T.small).foregroundStyle(T.p.text)
         if s.flat {
-          flag("Similar reductions in the compared items", rows: s.flatRows, source: "Often an insurer must apply a depreciation specific to each item (United Policyholders, Depreciation Basics).")
+          flag(S.t("offer.flat"), rows: s.flatRows, source: app.offerSources.cited("flat"))
         }
         if !s.notCut.isEmpty {
-          flag("Often not depreciated: \(s.notCut.count) items", rows: s.notCut, source: "Examples are antiques, fine art and jewelry, computer media and software (United Policyholders, Depreciation Basics).")
+          flag(S.t("offer.not_cut", ["n": s.notCut.count]), rows: s.notCut, source: app.offerSources.cited("not_cut"))
         }
       }
     }
   }
 
   private func flag(_ title: String, rows: [String], source: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Label(title, systemImage: "flag.fill").font(T.smallBold).foregroundStyle(T.p.waiting)
+    VStack(alignment: .leading, spacing: T.space.tight) {
+      Label(title, systemImage: T.icon.flag).font(T.smallBold).foregroundStyle(T.p.waiting)
       Text(rows.compactMap { app.item($0)?.name }.joined(separator: ", ")).font(T.small).foregroundStyle(T.p.text)
       Text(source).font(T.small).foregroundStyle(T.p.secondText)
     }

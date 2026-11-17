@@ -45,7 +45,7 @@ extension AppModel {
   func waitingWords(feature: String) -> String {
     let at = waitingUntil[feature] ?? Self.topOfNextHour()
     log("wait_cloud_shown", ["feature": .word(feature.prefix(2).lowercased())])
-    return "Waiting for the cloud. Next try \(Dates.clock(at))."
+    return S.t("wait.cloud", ["time": Dates.clock(at)])
   }
 
   static func topOfNextHour(from date: Date = Date()) -> Date {
@@ -93,7 +93,7 @@ extension AppModel {
                           "ok": .word(out.plain == nil ? "1" : "0")])
     var note: String?
     if out.failure?.isWaitingForCloud == true { note = waitingWords(feature: "F2_line") }
-    if personal { note = "This line has personal details. It stays on this device." }
+    if personal { note = S.t("line.personal") }
     return .added(rows: rows, putIn: putIn, note: note)
   }
 
@@ -192,7 +192,7 @@ extension AppModel {
 
   func suggestPrices(itemIds: [String], grantSend: Bool = false) async -> PriceResult {
     let rows = itemIds.compactMap(item).filter { $0.confirmed && $0.priceState != .confirmed }
-    guard !rows.isEmpty else { return .message("Every item has your price.") }
+    guard !rows.isEmpty else { return .message(S.t("prices.empty")) }
     let text = rows.map(\.name).joined(separator: ", ")
     let personal = PersonalScan.hit(text, values: page?.values ?? PersonalValues())
     let canCloud = !personal && cloudBlock(text: text) == nil && online
@@ -201,9 +201,9 @@ extension AppModel {
     let numbered = rows.enumerated().map { (n: $0.offset + 1, name: $0.element.name, category: $0.element.category) }
     if !ai.gate.isReady && !cloudText {
       // Offline with no device model, or the cloud has not been asked: a job after the yes.
-      if canCloud { return .needsSend(sendRequest(feature: "F8_price", title: "Suggest prices", text: text)) }
+      if canCloud { return .needsSend(sendRequest(feature: "F8_price", title: S.t("prices.suggest"), text: text)) }
       if !online, consent.cloudHelpOn, cloudBlock(text: text) == nil || cloudBlock(text: text) == .offline {
-        return .message("Send when connected")
+        return .message(S.t("prices.when_connected"))
       }
       return .message(cloudBlock(text: text)?.words ?? "No on device model here. Type the prices.")
     }
@@ -214,7 +214,7 @@ extension AppModel {
     switch result {
     case let .failure(f):
       if f.isWaitingForCloud { return .waiting(waitingWords(feature: "F8_price")) }
-      return .message(f.isModelMissing ? "No on device model here. Type the prices." : "No price found. Type one.")
+      return .message(f.isModelMissing ? "No on device model here. Type the prices." : S.t("prices.error"))
     case let .success(p):
       var put: [(kind: String, id: String, value: any Encodable)] = []
       for (n, range) in p.ranges {
@@ -302,9 +302,9 @@ extension AppModel {
       log("photo_read_end", ["source": .word("cloud"), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
       return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil)
     case let .failure(f):
-      log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
+      log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")]) // theme-ok: a log count, not a design value
       if f.isWaitingForCloud { return .failed(waitingWords(feature: "F1_photo")) }
-      return .failed("Could not read this photo.")
+      return .failed(S.t("photo.error"))
     }
   }
 }

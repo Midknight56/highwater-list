@@ -14,7 +14,7 @@ struct WhatElseScreen: View {
   @State private var asked = 0
 
   var body: some View {
-    ScreenFrame(title: "What else was here?", close: { finish() }, closeLabel: "Done") {
+    ScreenFrame(title: S.t("else.title"), close: { finish() }, closeLabel: S.t("common.done")) {
       if busy {
         ReadingMark()
       } else {
@@ -23,12 +23,12 @@ struct WhatElseScreen: View {
           ForEach(pills, id: \.name) { p in
             let on = added[p.name] != nil
             Button { toggle(p) } label: {
-              HStack(spacing: 6) {
-                Image(systemName: on ? "checkmark" : "plus").font(.system(size: 12, weight: .bold))
+              HStack(spacing: T.space.snug) {
+                Image(systemName: on ? T.icon.check : T.icon.plus).font(T.glyph.chip)
                 Text(p.name).font(T.smallBold)
               }
               .foregroundStyle(on ? T.p.mainText : T.p.text)
-              .padding(.horizontal, 14).frame(minHeight: 44)
+              .padding(.horizontal, T.space.choice).frame(minHeight: T.size.touch)
               .background(Capsule().fill(on ? T.p.main : T.p.surface))
               .overlay(Capsule().stroke(on ? Color.clear : T.p.line))
             }
@@ -37,9 +37,9 @@ struct WhatElseScreen: View {
           }
         }
         if pills.isEmpty { Text("No more ideas for this room.").font(T.body).foregroundStyle(T.p.secondText) }
-        Button("More") { load() }.buttonStyle(.sandbagSecond)
+        Button(S.t("else.more")) { load() }.buttonStyle(.sandbagSecond)
       }
-      Button("Done") { finish() }.buttonStyle(.sandbag)
+      Button(S.t("common.done")) { finish() }.buttonStyle(.sandbag)
     }
     .onAppear { if asked == 0 { load() } }
     .sheet(item: $request) { req in

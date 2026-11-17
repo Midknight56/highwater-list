@@ -9,27 +9,27 @@ struct SendScreen: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text("Send").font(T.title).foregroundStyle(T.p.text)
+        Text(S.t("tab.send")).font(T.title).foregroundStyle(T.p.text)
         readyCard
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
-            Text("Letter").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(S.t("send.letter")).font(T.bodyBold).foregroundStyle(T.p.text)
             Text(app.letter == nil ? "Not written yet" : "A draft is saved").font(T.small).foregroundStyle(T.p.secondText)
-            Button("Letter") { nav.sheet = .letter }.buttonStyle(.sandbagSecond)
+            Button(S.t("send.letter")) { nav.sheet = .letter }.buttonStyle(.sandbagSecond)
           }
         }
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
-            Text("Export").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(S.t("send.export")).font(T.bodyBold).foregroundStyle(T.p.text)
             Text("PDF, CSV or both").font(T.small).foregroundStyle(T.p.secondText)
-            Button("Export") { nav.sheet = .export }.buttonStyle(.sandbag)
+            Button(S.t("send.export")) { nav.sheet = .export }.buttonStyle(.sandbag)
           }
         }
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
-            Text("Offer check").font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(S.t("send.offer")).font(T.bodyBold).foregroundStyle(T.p.text)
             Text("After the insurer answers").font(T.small).foregroundStyle(T.p.secondText)
-            Button("Offer check") { nav.sheet = .offer }.buttonStyle(.sandbagSecond)
+            Button(S.t("send.offer")) { nav.sheet = .offer }.buttonStyle(.sandbagSecond)
           }
         }
       }
@@ -44,15 +44,15 @@ struct SendScreen: View {
     return CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.pad) {
         if r.empty {
-          Label("Add an item first.", systemImage: "plus.circle").font(T.bodyBold).foregroundStyle(T.p.text)
+          Label(S.t("send.add_first"), systemImage: T.icon.addCircle).font(T.bodyBold).foregroundStyle(T.p.text)
         } else if r.ready {
-          Label("Ready to send.", systemImage: "checkmark.circle.fill").font(T.bodyBold).foregroundStyle(T.p.deviceChip)
+          Label(S.t("send.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
         } else {
           Text("Not ready yet").font(T.bodyBold).foregroundStyle(T.p.text)
         }
-        if r.uncheckedPrice > 0 { fix("\(counted(r.uncheckedPrice, "item")) \(r.uncheckedPrice == 1 ? "has" : "have") no checked price") { nav.sheet = .prices(nil) } }
-        if r.noAge > 0 { fix("\(counted(r.noAge, "item")) \(r.noAge == 1 ? "has" : "have") no age") { openFirst { $0.ageYears == nil } } }
-        if r.unconfirmed > 0 { fix("\(counted(r.unconfirmed, "item")) \(r.unconfirmed == 1 ? "is" : "are") not confirmed") { openRoom { !$0.confirmed } } }
+        if r.uncheckedPrice > 0 { fix(S.t("send.no_price", ["n": r.uncheckedPrice])) { nav.sheet = .prices(nil) } }
+        if r.noAge > 0 { fix(S.t("send.no_age", ["n": r.noAge])) { openFirst { $0.ageYears == nil } } }
+        if r.unconfirmed > 0 { fix(S.t("send.unconfirmed", ["n": r.unconfirmed])) { openRoom { !$0.confirmed } } }
         if r.pairs > 0 { fix("\(counted(r.pairs, "pair")) of doubles to check") { nav.sheet = .doubles } }
         if r.noCondition > 0 { Text("\(counted(r.noCondition, "item")) \(r.noCondition == 1 ? "has" : "have") no condition").font(T.small).foregroundStyle(T.p.secondText) }
         if r.noPhoto > 0 { Text("\(counted(r.noPhoto, "item")) \(r.noPhoto == 1 ? "has" : "have") no photo").font(T.small).foregroundStyle(T.p.secondText) }
@@ -65,9 +65,9 @@ struct SendScreen: View {
       HStack {
         Text(text).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
         Spacer()
-        Image(systemName: "chevron.right").foregroundStyle(T.p.main)
+        Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main)
       }
-      .frame(minHeight: 44)
+      .frame(minHeight: T.size.touch)
     }
     .buttonStyle(.plain)
   }
@@ -100,23 +100,23 @@ struct LetterScreen: View {
   @State private var comparing = false
 
   var body: some View {
-    ScreenFrame(title: "Letter", close: { task?.cancel(); save(); nav.close() }, closeLabel: "Done") {
+    ScreenFrame(title: S.t("send.letter"), close: { task?.cancel(); save(); nav.close() }, closeLabel: S.t("common.done")) {
       SectionTitle("Asks")
       ForEach(Letter.Ask.allCases, id: \.self) { a in
         Button { if asks.contains(a) { asks.remove(a) } else { asks.insert(a) } } label: {
           HStack(spacing: T.gap) {
-            Image(systemName: asks.contains(a) ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(T.p.main)
+            Image(systemName: asks.contains(a) ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
             Text(label(a)).font(T.body).foregroundStyle(T.p.text)
           }
-          .frame(minHeight: 44, alignment: .leading)
+          .frame(minHeight: T.size.touch, alignment: .leading)
         }
         .buttonStyle(.plain).accessibilityAddTraits(asks.contains(a) ? .isSelected : [])
       }
       if busy {
-        ReadingMark(word: "Writing")
-        Button("Stop") { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
+        ReadingMark(word: S.t("common.writing"))
+        Button(S.t("common.stop")) { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
       } else {
-        Button("Write it") { write(grant: false) }.buttonStyle(.sandbag)
+        Button(S.t("letter.write")) { write(grant: false) }.buttonStyle(.sandbag)
       }
       if let note { Text(note).font(T.small).foregroundStyle(T.p.text) }
       if app.missingPolicyNumber { ErrorLine(text: "Add your policy number before you export.") }
@@ -133,9 +133,9 @@ struct LetterScreen: View {
 
   private func label(_ a: Letter.Ask) -> String {
     switch a {
-    case .advance: "Ask for an advance"
-    case .adjusterVisit: "Ask for an adjuster visit"
-    case .moreTime: "Ask for more time"
+    case .advance: S.t("letter.advance")
+    case .adjusterVisit: S.t("letter.visit")
+    case .moreTime: S.t("letter.time")
     }
   }
 
@@ -157,7 +157,7 @@ struct LetterScreen: View {
       Button(editing ? "Done editing" : "Edit the words") { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
       if editing {
         FieldBox(label: "Words (the {{SLOTS}} refill from your list)") {
-          TextEditor(text: $body_).font(T.body).frame(minHeight: 200).scrollContentBackground(.hidden)
+          TextEditor(text: $body_).font(T.body).frame(minHeight: T.size.editorMin).scrollContentBackground(.hidden)
         }
       }
     }
@@ -178,10 +178,10 @@ struct LetterScreen: View {
       VStack(alignment: .leading, spacing: T.gap) {
         Text("A new draft is ready").font(T.bodyBold).foregroundStyle(T.p.text)
         if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
-        Button(comparing ? "Hide it" : "See it") { comparing.toggle() }.buttonStyle(.sandbagSecond)
+        Button(comparing ? "Hide it" : S.t("letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)
         HStack(spacing: T.gap) {
-          Button("Use draft") { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
-          Button("Keep mine") { draft = nil }.buttonStyle(.sandbagSecond)
+          Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
+          Button(S.t("letter.keep_mine")) { draft = nil }.buttonStyle(.sandbagSecond)
         }
       }
     }
@@ -211,7 +211,7 @@ struct LetterScreen: View {
       busy = false
       switch r {
       case let .draft(b, s, _): apply(b, side: s, builtin: false)
-      case let .builtin(b): note = "Used the standard letter."; apply(b, side: nil, builtin: true)
+      case let .builtin(b): note = S.t("letter.standard"); apply(b, side: nil, builtin: true)
       case let .needsSend(req): request = req
       }
     }

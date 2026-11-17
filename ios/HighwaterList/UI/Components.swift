@@ -48,22 +48,22 @@ struct Waterline: View {
       TimelineView(.animation) { ctx in
         let t = ctx.date.timeIntervalSinceReferenceDate
         WaveShape(phase: CGFloat((t / 1.2).truncatingRemainder(dividingBy: 1)))
-          .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-          .frame(width: width, height: 8)
+          .stroke(color, style: StrokeStyle(lineWidth: T.stroke.edge, lineCap: .round))
+          .frame(width: width, height: T.size.waveHeight)
       }
     } else {
-      WaveShape().stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round)).frame(width: width, height: 8)
+      WaveShape().stroke(color, style: StrokeStyle(lineWidth: T.stroke.edge, lineCap: .round)).frame(width: width, height: T.size.waveHeight)
     }
   }
 }
 
 /// "Reading" and "Writing": the line drifts while a model works.
 struct ReadingMark: View {
-  var word = "Reading"
+  var word = S.t("common.reading")
 
   var body: some View {
     HStack(spacing: T.pad) {
-      Waterline(color: T.p.deviceChip, width: 48, moving: true)
+      Waterline(color: T.p.deviceChip, width: T.size.waveReading, moving: true)
       Text(word).font(T.bodyBold).foregroundStyle(T.p.text)
     }
     .accessibilityElement(children: .combine)
@@ -83,7 +83,7 @@ struct SandbagButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     let fill: Color = kind == .main ? T.p.main : .clear
     let ink: Color = kind == .main ? T.p.mainText : (kind == .danger ? T.p.error : T.p.text)
-    let edge: Color = kind == .main ? T.p.main.opacity(0.55) : (kind == .danger ? T.p.error.opacity(0.7) : T.p.line)
+    let edge: Color = kind == .main ? T.p.main.opacity(T.fade.mainEdge) : (kind == .danger ? T.p.error.opacity(T.fade.dangerEdge) : T.p.line)
     configuration.label
       .font(T.button)
       .foregroundStyle(ink)
@@ -94,17 +94,17 @@ struct SandbagButtonStyle: ButtonStyle {
       .frame(maxWidth: .infinity)
       .background(
         ZStack {
-          if kind == .main { RoundedRectangle(cornerRadius: T.corner).fill(Color.black.opacity(0.35)).offset(y: 2) }
-          else { RoundedRectangle(cornerRadius: T.corner).stroke(edge, lineWidth: 2).offset(y: 2) }
-          RoundedRectangle(cornerRadius: T.corner).fill(configuration.isPressed ? fill.opacity(0.85) : fill)
+          if kind == .main { RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.buttonShadow).offset(y: T.size.buttonFoot) }
+          else { RoundedRectangle(cornerRadius: T.radius.card).stroke(edge, lineWidth: T.stroke.edge).offset(y: T.size.buttonFoot) }
+          RoundedRectangle(cornerRadius: T.radius.card).fill(configuration.isPressed ? fill.opacity(T.fade.pressed) : fill)
         }
       )
       .overlay(
-        RoundedRectangle(cornerRadius: T.corner)
-          .stroke(kind == .main ? Color.clear : edge, lineWidth: 2)
+        RoundedRectangle(cornerRadius: T.radius.card)
+          .stroke(kind == .main ? Color.clear : edge, lineWidth: T.stroke.edge)
       )
-      .opacity(enabled ? 1 : 0.45)
-      .padding(.bottom, 2)
+      .opacity(enabled ? 1 : T.fade.off)
+      .padding(.bottom, T.size.buttonFoot)
   }
 }
 
@@ -120,8 +120,8 @@ struct QuietButtonStyle: ButtonStyle {
     configuration.label
       .font(T.bodyBold)
       .foregroundStyle(T.p.main)
-      .frame(minWidth: 44, minHeight: 44)
-      .opacity(configuration.isPressed ? 0.7 : 1)
+      .frame(minWidth: T.size.touch, minHeight: T.size.touch)
+      .opacity(configuration.isPressed ? T.fade.quietPressed : 1)
   }
 }
 
@@ -143,12 +143,12 @@ struct ChipView: View {
     case .error: (T.p.error, T.p.background)
     case .plain: (T.p.raised, T.p.text)
     }
-    HStack(spacing: 4) {
-      if let icon { Image(systemName: icon).font(.system(size: 12, weight: .bold)) }
+    HStack(spacing: T.space.tight) {
+      if let icon { Image(systemName: icon).font(T.glyph.chip) }
       Text(text).font(T.smallBold).lineLimit(1)
     }
     .foregroundStyle(fg)
-    .padding(.horizontal, 12)
+    .padding(.horizontal, T.space.chip)
     .frame(minHeight: T.chipHeight)
     .background(Capsule().fill(bg))
     .accessibilityElement(children: .combine)
@@ -162,9 +162,9 @@ struct SourceChip: View {
 
   var body: some View {
     switch side {
-    case .device: ChipView(text: "On this device", kind: .device, icon: "iphone")
-    case .cloud: ChipView(text: "In the cloud", kind: .cloud, icon: "cloud")
-    case .unknown: ChipView(text: "Source not reported", kind: .plain)
+    case .device: ChipView(text: S.t("chip.device"), kind: .device, icon: T.icon.device)
+    case .cloud: ChipView(text: S.t("chip.cloud"), kind: .cloud, icon: T.icon.cloud)
+    case .unknown: ChipView(text: S.t("chip.unknown"), kind: .plain)
     }
   }
 }
@@ -179,8 +179,8 @@ struct CardBox<Content: View>: View {
     content()
       .padding(T.gap)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(RoundedRectangle(cornerRadius: T.corner).fill(raised ? T.p.raised : T.p.surface))
-      .overlay(RoundedRectangle(cornerRadius: T.corner).stroke(T.p.line, lineWidth: 1))
+      .background(RoundedRectangle(cornerRadius: T.radius.card).fill(raised ? T.p.raised : T.p.surface))
+      .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line, lineWidth: T.stroke.hairline))
   }
 }
 
@@ -190,14 +190,14 @@ struct WaitCard: View {
   var line: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: T.space.tight) {
       Text(title).font(T.bodyBold)
       if let line { Text(line).font(T.small) }
     }
     .foregroundStyle(T.p.waitingText)
     .padding(T.gap)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.waiting))
+    .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.waiting))
     .accessibilityElement(children: .combine)
   }
 }
@@ -207,7 +207,7 @@ struct ErrorLine: View {
   var text: String
 
   var body: some View {
-    Label { Text(text).font(T.small) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+    Label { Text(text).font(T.small) } icon: { Image(systemName: T.icon.warning) }
       .foregroundStyle(T.p.error)
       .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityAddTraits(.isStaticText)
@@ -233,7 +233,7 @@ struct EmptyStateView<Picture: View>: View {
 
   var body: some View {
     VStack(spacing: T.gap) {
-      picture().frame(height: 120)
+      picture().frame(height: T.size.emptyPicture)
       Text(line).font(T.bodyBold).foregroundStyle(T.p.text).multilineTextAlignment(.center)
       if let button, let action { Button(button, action: action).buttonStyle(.sandbag) }
     }
@@ -250,16 +250,16 @@ struct FieldBox<Content: View>: View {
   @ViewBuilder var content: () -> Content
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: T.space.snug) {
       Text(label).font(T.smallBold).foregroundStyle(T.p.secondText)
       content()
         .font(T.body)
         .foregroundStyle(T.p.text)
         .padding(.horizontal, T.gap)
-        .frame(minHeight: 48, alignment: .leading)
+        .frame(minHeight: T.size.field, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(T.p.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(error == nil ? T.p.line : T.p.error, lineWidth: error == nil ? 1 : 2))
+        .background(RoundedRectangle(cornerRadius: T.radius.field).fill(T.p.surface))
+        .overlay(RoundedRectangle(cornerRadius: T.radius.field).stroke(error == nil ? T.p.line : T.p.error, lineWidth: error == nil ? T.stroke.hairline : T.stroke.edge))
       if let error { ErrorLine(text: error) }
     }
   }
@@ -290,22 +290,22 @@ struct ChoiceRow<Value: Hashable>: View {
   @Binding var selection: Value?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: T.space.snug) {
       Text(label).font(T.smallBold).foregroundStyle(T.p.secondText)
       FlowLayout(spacing: T.gap) {
         ForEach(options.indices, id: \.self) { i in
           let (value, title) = options[i]
           let chosen = selection == value
           Button { selection = value } label: {
-            HStack(spacing: 4) {
-              if chosen { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
+            HStack(spacing: T.space.tight) {
+              if chosen { Image(systemName: T.icon.check).font(T.glyph.chip) }
               Text(title).font(T.smallBold)
             }
             .foregroundStyle(chosen ? T.p.mainText : T.p.text)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 44)
+            .padding(.horizontal, T.space.choice)
+            .frame(minHeight: T.size.touch)
             .background(Capsule().fill(chosen ? T.p.main : T.p.surface))
-            .overlay(Capsule().stroke(chosen ? Color.clear : T.p.line, lineWidth: 1))
+            .overlay(Capsule().stroke(chosen ? Color.clear : T.p.line, lineWidth: T.stroke.hairline))
           }
           .buttonStyle(.plain)
           .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -358,11 +358,11 @@ struct FlowLayout: Layout {
 struct ScreenFrame<Content: View>: View {
   var title: String
   var close: (() -> Void)?
-  var closeLabel = "Close"
+  var closeLabel = S.t("common.close")
   @ViewBuilder var content: () -> Content
 
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: T.space.none) {
       HStack(spacing: T.gap) {
         Text(title).font(T.title).foregroundStyle(T.p.text).accessibilityAddTraits(.isHeader)
         Spacer(minLength: 0)
@@ -370,7 +370,7 @@ struct ScreenFrame<Content: View>: View {
       }
       .padding(.horizontal, T.edge)
       .padding(.top, T.pad)
-      .frame(minHeight: 52)
+      .frame(minHeight: T.size.titleRow)
       ScrollView {
         VStack(alignment: .leading, spacing: T.gap, content: content)
           .padding(.horizontal, T.edge)

@@ -16,38 +16,38 @@ struct TopBar: View {
       bar(wide: false, iconOnly: true, short: true)
     }
     .padding(.horizontal, T.edge)
-    .padding(.vertical, 6)
+    .padding(.vertical, T.space.snug)
     .background(T.p.background)
   }
 
   /// The full app name stays while it fits; "Highwater" is the last step, at the narrowest width with large text.
   private func bar(wide: Bool, iconOnly: Bool = false, short: Bool = false) -> some View {
     HStack(spacing: T.pad) {
-      VStack(spacing: 0) {
-        AppMark(size: 26)
-        Waterline(color: T.p.main, width: 26)
+      VStack(spacing: T.space.none) {
+        AppMark(size: T.size.markBar)
+        Waterline(color: T.p.main, width: T.size.markBar)
       }
       Text(short ? "Highwater" : (title ?? "Highwater List")).font(T.bodyBold).foregroundStyle(T.p.text).lineLimit(1)
         .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 0)
       if wide {
         ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
-        Button(action: openLedger) { ChipView(text: app.syncWords, kind: .plain, icon: "arrow.triangle.2.circlepath") }
+        Button(action: openLedger) { ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync) }
           .buttonStyle(.plain).accessibilityLabel("Sync: \(app.syncWords). Opens the ledger.")
       } else {
         Button(action: showStatus) {
           if iconOnly {
-            Image(systemName: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash").font(.system(size: 16, weight: .bold))
-              .foregroundStyle(app.online ? T.p.text : T.p.waitingText).frame(width: 44, height: 44)
+            Image(systemName: app.online ? T.icon.sync : T.icon.offline).font(T.glyph.sync)
+              .foregroundStyle(app.online ? T.p.text : T.p.waitingText).frame(width: T.size.touch, height: T.size.touch)
               .background(Capsule().fill(app.online ? T.p.raised : T.p.waiting))
           } else {
-            ChipView(text: app.online ? app.syncWords : "0 bars", kind: app.online ? .plain : .waiting, icon: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash")
+            ChipView(text: app.online ? app.syncWords : S.t("chip.offline"), kind: app.online ? .plain : .waiting, icon: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash")
           }
         }
         .buttonStyle(.plain).accessibilityLabel("Status: \(app.signalWords). \(app.syncWords).")
       }
     }
-    .frame(minHeight: 44)
+    .frame(minHeight: T.size.touch)
     .fixedSize(horizontal: false, vertical: true)
   }
 }
@@ -56,12 +56,14 @@ enum MainTab: String, CaseIterable, Identifiable {
   case list = "List", policy = "Policy", send = "Send", more = "More"
   var id: String { rawValue }
 
+  var title: String { S.t("tab.\(rawValue.lowercased())") }
+
   var icon: String {
     switch self {
-    case .list: "list.bullet.rectangle"
-    case .policy: "doc.text"
-    case .send: "paperplane"
-    case .more: "ellipsis.circle"
+    case .list: T.icon.tabList
+    case .policy: T.icon.tabPolicy
+    case .send: T.icon.tabSend
+    case .more: T.icon.tabMore
     }
   }
 }
@@ -71,24 +73,24 @@ struct BottomBar: View {
   @Binding var tab: MainTab
 
   var body: some View {
-    HStack(spacing: 0) {
+    HStack(spacing: T.space.none) {
       ForEach(MainTab.allCases) { t in
         Button { tab = t } label: {
-          VStack(spacing: 2) {
-            Image(systemName: t.icon).font(.system(size: 20, weight: tab == t ? .bold : .regular))
-            Text(t.rawValue).font(T.smallBold)
-            if tab == t { WaveShape().stroke(T.p.main, lineWidth: 2).frame(width: 24, height: 6) } else { Color.clear.frame(width: 24, height: 6) }
+          VStack(spacing: T.space.hair) {
+            Image(systemName: t.icon).font(T.glyph.tab(selected: tab == t))
+            Text(t.title).font(T.smallBold)
+            if tab == t { WaveShape().stroke(T.p.main, lineWidth: T.stroke.edge).frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) } else { Color.clear.frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) }
           }
           .foregroundStyle(tab == t ? T.p.main : T.p.secondText)
-          .frame(maxWidth: .infinity, minHeight: 56)
+          .frame(maxWidth: .infinity, minHeight: T.size.listRow)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(t.rawValue)
+        .accessibilityLabel(t.title)
         .accessibilityAddTraits(tab == t ? .isSelected : [])
       }
     }
     .padding(.horizontal, T.pad)
-    .background(T.p.surface.overlay(alignment: .top) { Rectangle().fill(T.p.line).frame(height: 1) }.ignoresSafeArea(edges: .bottom))
+    .background(T.p.surface.overlay(alignment: .top) { Rectangle().fill(T.p.line).frame(height: T.size.hairline) }.ignoresSafeArea(edges: .bottom))
   }
 }
 
@@ -103,26 +105,26 @@ struct HeroCard: View {
 
   var body: some View {
     ZStack(alignment: .bottom) {
-      RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface)
+      RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface)
       GeometryReader { g in
         let h = g.size.height * CGFloat(fill)
-        VStack(spacing: 0) {
+        VStack(spacing: T.space.none) {
           Spacer(minLength: 0)
-          WaveShape(filled: true).fill(T.p.heroFill).frame(height: max(0, h) + (fill > 0 ? 6 : 0))
+          WaveShape(filled: true).fill(T.p.heroFill).frame(height: max(0, h) + (fill > 0 ? T.size.heroWaveExtra : 0))
         }
       }
-      .clipShape(RoundedRectangle(cornerRadius: T.corner))
-      VStack(alignment: .leading, spacing: 4) {
-        Text(counted(items, "item")).font(T.hero).foregroundStyle(T.p.text).minimumScaleFactor(0.7).lineLimit(1)
-        Text("\(documented) documented").font(T.money(17, .semibold)).foregroundStyle(T.p.text)
-        Text("\(checked) of \(items) prices checked").font(T.small).foregroundStyle(T.p.text)
-        if let estimated { Text("+ \(estimated) estimated, check me").font(T.small).foregroundStyle(T.p.waiting) }
+      .clipShape(RoundedRectangle(cornerRadius: T.radius.card))
+      VStack(alignment: .leading, spacing: T.space.tight) {
+        Text(S.t("list.items", ["n": items])).font(T.hero).foregroundStyle(T.p.text).minimumScaleFactor(0.7).lineLimit(1)
+        Text(S.t("list.documented", ["amount": documented])).font(T.moneyBody).foregroundStyle(T.p.text)
+        Text(S.t("list.checked", ["a": checked, "b": items])).font(T.small).foregroundStyle(T.p.text)
+        if let estimated { Text(S.t("list.estimated", ["amount": estimated])).font(T.small).foregroundStyle(T.p.waiting) }
       }
-      .padding(T.gap + 4)
+      .padding(T.space.hero)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .frame(minHeight: 150)
-    .overlay(RoundedRectangle(cornerRadius: T.corner).stroke(T.p.line, lineWidth: 1))
+    .frame(minHeight: T.size.heroMin)
+    .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line, lineWidth: T.stroke.hairline))
     .accessibilityElement(children: .combine)
   }
 }
@@ -141,20 +143,20 @@ struct ModelBanner: View {
     case .ready: EmptyView()
     case .missing(.modelDownloading):
       HStack(spacing: T.pad) {
-        ReadingMark(word: app.modelDownloadPercent.map { "Getting the on device model \($0)%" } ?? "Getting the on device model")
+        ReadingMark(word: app.modelDownloadPercent.map { S.t("gate.bar", ["pct": $0]) } ?? "Getting the on device model")
         Spacer(minLength: 0)
       }
-      .padding(.horizontal, T.gap).frame(minHeight: 44)
-      .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface))
+      .padding(.horizontal, T.gap).frame(minHeight: T.size.touch)
+      .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       .padding(.horizontal, T.edge)
     case let .missing(reason):
       CardBox(raised: true) {
         VStack(alignment: .leading, spacing: T.pad) {
-          Text("No on device model here.").font(T.bodyBold).foregroundStyle(T.p.text)
-          Text(ModelGate.defaultSentence(.missing(reason))).font(T.small).foregroundStyle(T.p.secondOnRaised)
+          Text(S.t("gate.missing")).font(T.bodyBold).foregroundStyle(T.p.text)
+          Text(ModelGate.defaultSentence(.missing(reason))).font(T.small).foregroundStyle(T.p.secondText)
           HStack(spacing: T.gap) {
-            if let openType { Button("Type it in", action: openType).buttonStyle(.sandbag) }
-            if app.online, app.cloudBlock(text: "") == nil { Button("Use the cloud") { nav.sheet = .preview }.buttonStyle(.sandbagSecond) }
+            if let openType { Button(S.t("gate.type_it"), action: openType).buttonStyle(.sandbag) }
+            if app.online, app.cloudBlock(text: "") == nil { Button(S.t("gate.use_cloud")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond) }
           }
         }
       }

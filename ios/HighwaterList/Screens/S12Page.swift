@@ -20,18 +20,18 @@ struct PageScreen: View {
   private func money(_ m: Int?) -> String { m.map { Money.plainAmount($0, places: app.places) } ?? "" }
 
   var body: some View {
-    ScreenFrame(title: "Your page", close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: "Back") {
-      Label("This page never leaves this device.", systemImage: "lock.fill").font(T.smallBold).foregroundStyle(T.p.deviceChip)
-      Text("Type it").font(T.bodyBold).foregroundStyle(T.p.text)
-      HintField(label: "Name", hint: "Name on the policy", text: $draft.insuredName)
-      HintField(label: "Address", hint: "Street, town", text: $draft.address)
-      HintField(label: "Policy number", hint: "As printed", text: $draft.policyNumber, error: nil, capitalization: .characters)
-      HintField(label: "Claim number", hint: "If you have one", text: $draft.claimNumber, capitalization: .characters)
-      HintField(label: "Contents limit", hint: "50000.00", text: $limitText, error: errors["limit"], keyboard: .decimalPad)
-      HintField(label: "Deductible", hint: "1000.00", text: $deductibleText, error: errors["deductible"], keyboard: .decimalPad)
+    ScreenFrame(title: S.t("page.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
+      Label(S.t("page.never"), systemImage: T.icon.lockFilled).font(T.smallBold).foregroundStyle(T.p.deviceChip)
+      Text(S.t("page.type_it")).font(T.bodyBold).foregroundStyle(T.p.text)
+      HintField(label: S.t("page.name"), hint: "Name on the policy", text: $draft.insuredName)
+      HintField(label: S.t("page.address"), hint: "Street, town", text: $draft.address)
+      HintField(label: S.t("page.policy_number"), hint: "As printed", text: $draft.policyNumber, error: nil, capitalization: .characters)
+      HintField(label: S.t("page.claim_number"), hint: "If you have one", text: $draft.claimNumber, capitalization: .characters)
+      HintField(label: S.t("page.contents_limit"), hint: "50000.00", text: $limitText, error: errors["limit"], keyboard: .decimalPad)
+      HintField(label: S.t("page.deductible"), hint: "1000.00", text: $deductibleText, error: errors["deductible"], keyboard: .decimalPad)
       HintField(label: "Policy start (YYYY-MM-DD)", hint: "2026-01-01", text: $startText, error: errors["start"])
       HintField(label: "Policy end (YYYY-MM-DD)", hint: "2027-01-01", text: $endText, error: errors["end"])
-      Button("Save") { save() }.buttonStyle(.sandbag)
+      Button(S.t("common.save")) { save() }.buttonStyle(.sandbag)
     }
     .onAppear {
       if let p = app.page { draft = p; original = p }
@@ -42,9 +42,9 @@ struct PageScreen: View {
       if app.page == nil { original = draft }
     }
     .alert("Save changes?", isPresented: $confirmBack) {
-      Button("Save") { save() }
-      Button("Discard", role: .destructive) { nav.close() }
-      Button("Keep editing", role: .cancel) {}
+      Button(S.t("common.save")) { save() }
+      Button(S.t("common.discard"), role: .destructive) { nav.close() }
+      Button(S.t("common.keep_editing"), role: .cancel) {}
     }
   }
 

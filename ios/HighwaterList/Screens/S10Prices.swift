@@ -19,16 +19,16 @@ struct PricesScreen: View {
   private var rows: [Item] { app.confirmedItems.filter { ($0.priceState != .confirmed || !$0.priceChecked) && (roomId == nil || $0.roomId == roomId) } }
 
   var body: some View {
-    ScreenFrame(title: "Prices", close: { nav.close() }, closeLabel: "Done") {
+    ScreenFrame(title: S.t("prices.title"), close: { nav.close() }, closeLabel: S.t("common.done")) {
       if rows.isEmpty {
-        EmptyStateView(picture: { RoomScene() }, line: "Every item has your price.", button: "Done") { nav.close() }
+        EmptyStateView(picture: { RoomScene() }, line: S.t("prices.empty"), button: S.t("common.done")) { nav.close() }
       } else {
-        if !helpSeen { Text("Use the price to buy it new at an ordinary store.").font(T.small).foregroundStyle(T.p.secondText).onAppear { helpSeen = true } }
+        if !helpSeen { Text(S.t("prices.help")).font(T.small).foregroundStyle(T.p.secondText).onAppear { helpSeen = true } }
         if let wait { WaitCard(title: wait) }
         if let message { Text(message).font(T.small).foregroundStyle(T.p.text) }
         if busy { ReadingMark() }
         let needing = rows.filter { $0.priceState == .none }
-        Button(app.online || app.ai.gate.isReady ? "Suggest prices" : "Send when connected") { suggest(needing.map(\.id), grant: false) }
+        Button(app.online || app.ai.gate.isReady ? S.t("prices.suggest") : S.t("prices.when_connected")) { suggest(needing.map(\.id), grant: false) }
           .buttonStyle(.sandbag).disabled(busy || needing.isEmpty)
         ForEach(rows) { item in row(item) }
       }
@@ -43,7 +43,7 @@ struct PricesScreen: View {
       VStack(alignment: .leading, spacing: T.pad) {
         HStack {
           Text(item.name).font(T.bodyBold).foregroundStyle(T.p.text)
-          if item.qty > 1 { Text("x\(item.qty)").font(T.money(14)).foregroundStyle(T.p.secondText) }
+          if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
           Spacer()
           if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
         }
@@ -57,11 +57,11 @@ struct PricesScreen: View {
             TextField("", text: Binding(get: { texts[item.id] ?? "" }, set: { texts[item.id] = $0 }), prompt: Text("0.00").foregroundStyle(T.p.secondText))
               .keyboardType(.decimalPad).onSubmit { commit(item) }
           }
-          Button("Set") { commit(item) }.buttonStyle(.sandbagSecond).frame(width: 90)
+          Button("Set") { commit(item) }.buttonStyle(.sandbagSecond).frame(width: T.size.setButton)
         }
         if let e = rowError(item) { ErrorLine(text: e) }
         if item.priceState == .confirmed, !item.priceChecked {
-          Button("I checked this price") { app.commit([("item", item.id, app.markChecked(item))]) }.buttonStyle(.sandbagSecond)
+          Button(S.t("item.i_checked")) { app.commit([("item", item.id, app.markChecked(item))]) }.buttonStyle(.sandbagSecond)
         }
       }
     }
@@ -78,7 +78,7 @@ struct PricesScreen: View {
       app.commit([("item", item.id, app.setTypedPrice(item, minor: m))])
       texts[item.id] = nil
       rowErrors[item.id] = nil
-    case .failure: rowErrors[item.id] = "Price is more than 0"
+    case .failure: rowErrors[item.id] = S.t("item.price_error")
     }
   }
 

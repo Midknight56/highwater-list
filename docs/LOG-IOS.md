@@ -72,4 +72,52 @@ Not done, for the lead (the brief says so): Firebase config, App Check tokens, R
 the real `FirebaseBackend`, kit changes (see the gaps above), and the film. The fonts' licence files sit in
 `ios/HighwaterList/Resources/Fonts`; `NOTICE` at the repo root is not mine to edit.
 
+## Milestone 4: theme lane (17 Nov)
+
+Ruling: every colour, size, radius, spacing value and icon lives in the theme files, and the redesign is a theme swap.
+
+- Theme check (`tools/ios-theme-check.sh`, run as in the brief): 171 hits before, `PASS` now. The owner tightened the check
+  twice while I worked (it now also reads `systemImage:`, `.number(0)`, and any `size:`, `width:`, `height:` with a digit);
+  the tree passes the last version.
+- Palette B and C, the `-palette` flag and the palette fields only they used are gone. Palette A is the only theme and matches
+  `web/src/ui/tokens.css` (a test reads that file and compares all 16 colours).
+- Theme files: `UI/Theme.swift` now holds `T.space`, `T.size`, `T.radius`, `T.stroke`, `T.fade`, `T.glyph` (icon fonts), the
+  money fonts by role, and `T.paper` (PDF ink and page sizes). `UI/Icon.swift` holds `T.icon` (every symbol name and the
+  category icons). `UI/Pictures.swift` holds `SamplePhoto` (the sample room photo and its colours).
+- Three `// theme-ok` lines, each a log count (`.number(0)`), not a design value.
+- Words: `Data/Words.swift` (`S.t(key, vars)`) reads `shared/tables/strings.en.json`. The brief says `shared/rules/`; the file
+  is in `shared/tables/`. 396 words in views and the model now go through it, including the count forms for items, pairs
+  and the Send checklist. `counted()` moved there from the theme file.
+- Count forms: `Sentences.fill` in the logic package (forms first, then plain names, same as `shared/logic/fill.ts`).
+  Tests for 0, 1 and 2 ("0 items", "1 item", "2 items"), for the real file, and for a bare count before a plural noun.
+- Offer sources: `OfferSources` reads `shared/rules/offer-sources.json`. The offer check flags show the file's quotes with
+  the page title. The About screen takes its words from the strings file and lists the sources from the file.
+- `work.schema.json` without `propertyNames`: a new app test shows the store accepts a good work record and refuses a bad
+  hash, a wrong feature, a wrong phase, a high attempt count, a wrong file path, an extra field and a missing field. The old
+  parity exemption for `propertyNames` is removed, so a shared file that brings it back fails the test.
+- Tests: 67 logic tests (`swift test`) and 69 app tests (simulator `EF1FE33D`), all green. Internal names gate: PASS.
+
+Planted faults:
+
+| Fault planted | Result |
+| --- | --- |
+| `Color(hex: 0xFF0000)` put into `S12Page.swift` | theme check `FAIL (1 hard coded values ...)`, then `PASS` after it was taken out |
+| count form rule changed to "1 or less" in `Sentences.swift` | `countFormTakesOneOnlyForExactlyOne`, `wordsAfterTheCountFollowTheSameRule`, `theSharedFileGivesTheSameWordsAsTheWeb` red, green after |
+
+Pictures: all 31 retaken in `docs/ios-screens/` (the tool script, plus the tour cards, setup, model missing, model
+downloading, offline and 320 wide at text scale 1.3). 20 are byte for byte the same as before the change. I looked at the
+other 11 next to their old versions: same look, nothing clipped, nothing behind the tab bar. Differences that are not from the
+theme: the About screen (new words and the sources link), the rule card (a different seeded card each run, same layout), the
+photo date line, the model states (retaken at width 360 on the room screen, the old ones were at another width). The two
+palette pictures were removed.
+
+For the lead:
+
+- Some words in Swift differ from the strings file and were left as they are, so no behaviour changed: the limit rows
+  (`limitWords`, "Jewelry, 3 items: ..." against the file's `policy.over` and `policy.under`), the booklet outcome line
+  (the file's `booklet.partly` drops the "dropped" count), and the PDF text. Web and iPhone wording differ there.
+- The Send checklist lines "has no condition" and "has no photo" and the held back line have no key in the file.
+- The tour card 2 line for a device model says "This iPhone ..." in Swift and "This device ..." in the file; the Swift
+  text is kept.
+
 DONE

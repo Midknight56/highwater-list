@@ -87,16 +87,16 @@ extension AppModel {
 
   /// "Waiting for the cloud. Next try 3:00 PM." The time is the server's retry time, or the top of the next hour.
   func nextTryWords(_ job: CloudJob) -> String {
-    "Next try \(Dates.clock(job.nextTryAt))"
+    S.t("ledger.next_try", ["time": Dates.clock(job.nextTryAt)])
   }
 
   func jobState(_ j: CloudJob) -> String {
-    if j.deviceId != prefs.deviceId { return "Waiting on your phone" }
+    if j.deviceId != prefs.deviceId { return S.t("ledger.on_phone") }
     return switch j.status {
-    case .waiting: online ? "Waiting to run" : "Waiting for signal"
+    case .waiting: online ? "Waiting to run" : S.t("wait.signal")
     case .running: "Running"
     case .waitingQuota: "Waiting for the cloud. \(nextTryWords(j))"
-    case .done: "Done"
+    case .done: S.t("common.done")
     case .failed: "Failed"
     case .removed: "Cancelled"
     }

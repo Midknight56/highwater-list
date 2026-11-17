@@ -23,7 +23,7 @@ extension AppModel {
 
   func claimErrors(lossDate: String, currency: String, places: Int) -> FieldErrors {
     var e: FieldErrors = [:]
-    if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = "Pick a date that is today or earlier" }
+    if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = S.t("setup.date_error") }
     if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = "Use a 3 letter currency code" }
     if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }
     return e
@@ -98,7 +98,7 @@ extension AppModel {
   /// nil when the room was deleted; else the reason it was refused ("Move or delete its 6 items first").
   func deleteRoom(_ room: Room) -> String? {
     let n = items(in: room.id).count
-    if n > 0 { return "Move or delete its \(counted(n, "item")) first" }
+    if n > 0 { return S.t("room.delete_refused", ["n": n]) }
     commit(remove: [("room", room.id)])
     return nil
   }
@@ -138,16 +138,16 @@ extension AppModel {
   func itemErrors(_ i: Item, priceText: String? = nil) -> FieldErrors {
     var e: FieldErrors = [:]
     let n = i.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if n.isEmpty { e["name"] = "Add a name" } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }
-    if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = "Quantity is 1 to 999" }
-    if i.confirmed, i.damageState == nil { e["state"] = "Pick what happened" }
+    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }
+    if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = S.t("item.qty_error") }
+    if i.confirmed, i.damageState == nil { e["state"] = S.t("item.state_error") }
     if let a = i.ageYears, !(0...99).contains(a) { e["age"] = "Age is 0 to 99 years" }
     if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }
     if let t = priceText, !t.trimmingCharacters(in: .whitespaces).isEmpty {
       switch Money.parse(t, places: places) {
       case .success: break
       case let .failure(f):
-        e["price"] = f == .cap ? "Price is up to \(money(Money.unitMax))" : (f == .decimals ? "Use up to \(places) decimal places" : "Price is more than 0")
+        e["price"] = f == .cap ? "Price is up to \(money(Money.unitMax))" : (f == .decimals ? "Use up to \(places) decimal places" : S.t("item.price_error"))
       }
     }
     return e

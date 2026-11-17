@@ -40,10 +40,10 @@ extension AppModel {
     case tooBig, locked, broken, scan
     var words: String {
       switch self {
-      case .tooBig: "This file is too big. Pick the wording booklet only."
-      case .locked: "This booklet is locked. Save an unlocked copy and pick it again."
-      case .broken: "This file could not be opened."
-      case .scan: "This booklet is a scan, so its rules cannot be checked against its words. Add your limits by hand."
+      case .tooBig: S.t("booklet.too_big")
+      case .locked: S.t("booklet.locked")
+      case .broken: S.t("booklet.broken")
+      case .scan: S.t("booklet.scan")
       }
     }
   }
@@ -83,7 +83,7 @@ extension AppModel {
   /// The text only file that goes up: each selected page headed with its original number, no metadata, links,
   /// pictures or attachments of the original.
   func buildSendFile(_ pages: [BookletPage]) -> (data: Data, pageMap: [Int]) {
-    let rect = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let rect = CGRect(origin: .zero, size: T.paper.letterPage)
     var map: [Int] = []
     let fmt = UIGraphicsPDFRendererFormat()
     fmt.documentInfo = [:]
@@ -100,7 +100,7 @@ extension AppModel {
           ctx.beginPage()
           map.append(p.number)
           (first ? "Page \(p.number)" : "Page \(p.number) (continued)").draw(at: CGPoint(x: 36, y: 30), withAttributes: [.font: head])
-          let area = CGRect(x: 36, y: 54, width: 540, height: 700)
+          let area = T.paper.cardArea
           let storage = NSTextStorage(string: text.substring(from: start), attributes: [.font: font])
           let layout = NSLayoutManager()
           let container = NSTextContainer(size: area.size)
@@ -155,7 +155,7 @@ extension AppModel {
     let payload = try! String(data: JSONSerialization.data(withJSONObject: ["source_id": sourceId, "pages": draft.selected.map(\.number), "work": jobId]), encoding: .utf8)!
     await registerHandlers()
     await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)")
-    log("booklet_start", ["pages": .number(draft.selected.count), "kept": .number(0), "dropped": .number(0), "state": .word("waiting_quota")])
+    log("booklet_start", ["pages": .number(draft.selected.count), "kept": .number(0), "dropped": .number(0), "state": .word("waiting_quota")]) // theme-ok: a log count, not a design value
     await runQueue()
     await applyFinishedJobs()
   }

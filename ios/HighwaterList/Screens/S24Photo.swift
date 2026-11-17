@@ -13,39 +13,39 @@ struct PhotoViewScreen: View {
   @State private var message: String?
 
   var body: some View {
-    ScreenFrame(title: "Photo", close: { nav.close() }, closeLabel: "Back") {
+    ScreenFrame(title: S.t("viewer.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       if let p = app.photo(photoId) {
         if app.hasFile(photoId), let img = UIImage(contentsOfFile: app.photoURL(p.originalFile).path) ?? app.displayImage(photoId) {
           Image(uiImage: img).resizable().scaledToFit().scaleEffect(scale)
             .gesture(MagnificationGesture().onChanged { scale = max(1, min(5, $0)) })
-            .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: T.corner))
+            .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
             .accessibilityLabel("The original photo. Pinch to zoom.")
         } else {
           CardBox {
             VStack(alignment: .leading, spacing: T.gap) {
-              Text("Photo is on another device").font(T.bodyBold).foregroundStyle(T.p.text)
-              PhotosPicker(selection: $pick, matching: .images) { Text("Add it here") }.buttonStyle(.sandbag)
+              Text(S.t("viewer.elsewhere")).font(T.bodyBold).foregroundStyle(T.p.text)
+              PhotosPicker(selection: $pick, matching: .images) { Text(S.t("viewer.add_here")) }.buttonStyle(.sandbag)
             }
           }
         }
         if let message { ErrorLine(text: message) }
-        Text("Added \(Dates.localStamp(p.takenAt))").font(T.money(13)).foregroundStyle(T.p.secondText)
+        Text(S.t("viewer.added", ["date": Dates.localStamp(p.takenAt)])).font(T.moneyNote).foregroundStyle(T.p.secondText)
         let links = app.links(of: photoId)
-        VStack(alignment: .leading, spacing: 4) {
-          SectionTitle("Linked to")
+        VStack(alignment: .leading, spacing: T.space.tight) {
+          SectionTitle(S.t("viewer.linked"))
           Text("Room: \(links.room?.name ?? "none")").font(T.body).foregroundStyle(T.p.text)
           ForEach(links.items) { i in
             HStack {
               Text(i.name).font(T.body).foregroundStyle(T.p.text)
               Spacer()
-              Button("Remove link") { app.unlink(photo: photoId, from: i) }.buttonStyle(QuietButtonStyle())
+              Button(S.t("viewer.unlink")) { app.unlink(photo: photoId, from: i) }.buttonStyle(QuietButtonStyle())
             }
           }
           if links.items.isEmpty { Text("No items yet.").font(T.small).foregroundStyle(T.p.secondText) }
         }
-        ShareLink(item: app.photoURL(p.originalFile)) { Label("Export original", systemImage: "square.and.arrow.up") }.buttonStyle(.sandbagSecond)
-        Text("This file leaves the device when you share it.").font(T.small).foregroundStyle(T.p.secondText)
-        Button("Delete photo") { confirmDelete = true }.buttonStyle(.sandbagDanger)
+        ShareLink(item: app.photoURL(p.originalFile)) { Label(S.t("viewer.export"), systemImage: T.icon.share) }.buttonStyle(.sandbagSecond)
+        Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
+        Button(S.t("viewer.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
       } else {
         Text("This photo is no longer here.").font(T.body).foregroundStyle(T.p.text)
       }
@@ -63,8 +63,8 @@ struct PhotoViewScreen: View {
       }
     }
     .alert("Delete this photo?", isPresented: $confirmDelete) {
-      Button("Delete", role: .destructive) { app.deletePhoto(photoId); nav.close() }
-      Button("Cancel", role: .cancel) {}
+      Button(S.t("common.delete"), role: .destructive) { app.deletePhoto(photoId); nav.close() }
+      Button(S.t("common.cancel"), role: .cancel) {}
     } message: {
       let links = app.links(of: photoId)
       Text(links.items.isEmpty ? "No item links break." : "These links break: " + links.items.map(\.name).joined(separator: ", "))

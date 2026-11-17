@@ -3,7 +3,7 @@ import HighwaterLogic
 import SwiftUI
 
 /// The free service line (S21, E04).
-let freeServiceLine = "Free cloud service. Google may use what is sent to improve its products. Do not send personal or confidential content."
+let freeServiceLine = S.t("up.free_line")
 
 /// S21 before a send: the exact payload and its size, the free service line, and "Send" or "Not now". "Not now" makes
 /// nothing that can send later. Photos and PDFs ask every time; text asks the first time per feature.
@@ -22,64 +22,64 @@ struct SendSheet: View {
   private var canSend: Bool { (!photoTick || checked) && !(needsAnswers && !(adult == true && country != nil)) }
 
   var body: some View {
-    ScreenFrame(title: "What goes up", close: { onNotNow() }, closeLabel: "Not now") {
+    ScreenFrame(title: S.t("up.title"), close: { onNotNow() }, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       HStack(spacing: T.gap) {
-        ChipView(text: request.modelName, kind: .cloud, icon: "cloud")
+        ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
         ChipView(text: Bytes.text(request.payload.bytes), kind: .plain)
       }
       if needsAnswers { eligibility }
       if !request.payload.text.isEmpty {
         SectionTitle("The text, exactly as sent")
-        Text(request.payload.text).font(T.money(14)).foregroundStyle(T.p.text).textSelection(.enabled)
+        Text(request.payload.text).font(T.moneySmall).foregroundStyle(T.p.text).textSelection(.enabled)
           .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
-          .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface))
-          .overlay(RoundedRectangle(cornerRadius: T.corner).stroke(T.p.line))
+          .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
+          .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
       }
       ForEach(request.payload.attachments, id: \.name) { a in
         attachment(a)
       }
       Text(freeServiceLine).font(T.small).foregroundStyle(T.p.waiting)
-      if request.kind == .pdf { Text("Do not send personal or confidential content. Check every page before sending.").font(T.smallBold).foregroundStyle(T.p.text) }
+      if request.kind == .pdf { Text(S.t("booklet.check_every")).font(T.smallBold).foregroundStyle(T.p.text) }
       if photoTick {
         Button { checked.toggle() } label: {
           HStack(alignment: .top, spacing: T.gap) {
-            Image(systemName: checked ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(T.p.main)
-            Text("I checked this image. It has no personal or confidential content.").font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+            Image(systemName: checked ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+            Text(S.t("up.image_tick")).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
           }
-          .frame(minHeight: 44)
+          .frame(minHeight: T.size.touch)
         }
         .buttonStyle(.plain).accessibilityAddTraits(checked ? .isSelected : [])
       }
       if request.kind == .text {
         Button { skipAsking.toggle() } label: {
           HStack(spacing: T.gap) {
-            Image(systemName: skipAsking ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(T.p.main)
-            Text("Do not ask again for this kind of text").font(T.small).foregroundStyle(T.p.text)
+            Image(systemName: skipAsking ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+            Text(S.t("up.dont_ask")).font(T.small).foregroundStyle(T.p.text)
           }
-          .frame(minHeight: 44)
+          .frame(minHeight: T.size.touch)
         }
         .buttonStyle(.plain)
       }
-      Button("Send") { send() }.buttonStyle(.sandbag).disabled(!canSend)
-      Button("Not now") { app.notNow(request); onNotNow() }.buttonStyle(.sandbagSecond)
+      Button(S.t("up.send")) { send() }.buttonStyle(.sandbag).disabled(!canSend)
+      Button(S.t("up.not_now")) { app.notNow(request); onNotNow() }.buttonStyle(.sandbagSecond)
     }
     .interactiveDismissDisabled()
   }
 
   private func attachment(_ a: CloudPayload.Attachment) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
+    VStack(alignment: .leading, spacing: T.space.cozy) {
       SectionTitle(a.kind == "image" ? "The exact picture" : "The exact file")
       HStack(spacing: T.gap) {
-        Image(systemName: a.kind == "image" ? "photo" : "doc.text").font(.system(size: 28)).foregroundStyle(T.p.main)
+        Image(systemName: a.kind == "image" ? T.icon.photo : T.icon.document).font(T.glyph.headline).foregroundStyle(T.p.main)
         VStack(alignment: .leading) {
           Text(a.name).font(T.bodyBold).foregroundStyle(T.p.text)
-          Text(Bytes.text(a.bytes)).font(T.money(14)).foregroundStyle(T.p.secondText)
+          Text(Bytes.text(a.bytes)).font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
       }
       .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
-      .background(RoundedRectangle(cornerRadius: T.corner).fill(T.p.surface))
-      .overlay(RoundedRectangle(cornerRadius: T.corner).stroke(T.p.line))
+      .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
+      .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
     }
   }
 
@@ -87,7 +87,7 @@ struct SendSheet: View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.gap) {
         Text("Before the first send").font(T.bodyBold).foregroundStyle(T.p.text)
-        ChoiceRow(label: "Are you 18 or older?", options: [(true, "Yes"), (false, "No")], selection: $adult)
+        ChoiceRow(label: S.t("up.adult"), options: [(true, S.t("common.yes")), (false, S.t("common.no"))], selection: $adult)
         CountryMenu(country: $country)
         if adult == false { ErrorLine(text: "Cloud help is for people 18 or older. This device keeps working.") }
       }
@@ -108,7 +108,7 @@ struct CountryMenu: View {
   @Binding var country: String?
 
   var body: some View {
-    FieldBox(label: "Where do you live?") {
+    FieldBox(label: S.t("up.country")) {
       Menu {
         ForEach(app.cloudCountries, id: \.self) { c in Button(AppModel.countryName(c)) { country = c } }
         Divider()
@@ -117,11 +117,11 @@ struct CountryMenu: View {
         }
       } label: {
         HStack {
-          Text(country.map(AppModel.countryName) ?? "Pick a country").font(T.bodyBold).foregroundStyle(country == nil ? T.p.secondText : T.p.text)
+          Text(country.map(AppModel.countryName) ?? S.t("up.pick_country")).font(T.bodyBold).foregroundStyle(country == nil ? T.p.secondText : T.p.text)
           Spacer()
-          Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(T.p.main)
+          Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: T.size.touch)
       }
     }
   }
@@ -135,10 +135,10 @@ struct PreviewScreen: View {
   @State private var tab = 0
 
   var body: some View {
-    ScreenFrame(title: "What goes up", close: { nav.close() }) {
+    ScreenFrame(title: S.t("up.title"), close: { nav.close() }) {
       Picker("Tab", selection: $tab) {
-        Text("Model").tag(0)
-        Text("Sync").tag(1)
+        Text(S.t("up.model")).tag(0)
+        Text(S.t("up.tab_sync")).tag(1)
       }
       .pickerStyle(.segmented)
       if tab == 0 { model } else { sync }
@@ -149,10 +149,10 @@ struct PreviewScreen: View {
   private var model: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       CardBox {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("\(app.bytesSentText) sent").font(T.money(20, .semibold)).foregroundStyle(T.p.text)
-          Text("\(app.bytesKeptText) of photos never sent").font(T.money(14)).foregroundStyle(T.p.text)
-          Text("Content size, not total network traffic.").font(T.small).foregroundStyle(T.p.secondText)
+        VStack(alignment: .leading, spacing: T.space.tight) {
+          Text(S.t("up.sent_total", ["n": app.bytesSentText])).font(T.moneyTotal).foregroundStyle(T.p.text)
+          Text("\(app.bytesKeptText) of photos never sent").font(T.moneySmall).foregroundStyle(T.p.text)
+          Text(S.t("up.content_size")).font(T.small).foregroundStyle(T.p.secondText)
         }
       }
       SectionTitle("Last \(AppModel.payloadLimit) sends")
@@ -161,13 +161,13 @@ struct PreviewScreen: View {
       }
       ForEach(app.payloads.prefix(AppModel.payloadLimit)) { p in
         CardBox {
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: T.space.tight) {
             HStack {
               Text(p.feature).font(T.smallBold).foregroundStyle(T.p.text)
               Spacer()
-              Text(Bytes.text(p.contentBytes)).font(T.money(13)).foregroundStyle(T.p.secondText)
+              Text(Bytes.text(p.contentBytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
             }
-            Text(p.at).font(T.money(12)).foregroundStyle(T.p.secondText)
+            Text(p.at).font(T.moneyFine).foregroundStyle(T.p.secondText)
             if !p.displayText.isEmpty { Text(p.displayText).font(T.small).foregroundStyle(T.p.text).lineLimit(3) }
           }
         }
@@ -179,7 +179,7 @@ struct PreviewScreen: View {
     VStack(alignment: .leading, spacing: T.gap) {
       Text(app.consent.syncOn ? "Sync my list is on." : "Sync my list is off. Nothing is written to your account.").font(T.body).foregroundStyle(T.p.text)
       CardBox {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: T.space.snug) {
           syncRow("Claim", app.claim == nil ? 0 : 1)
           syncRow("Rooms", app.rooms.count)
           syncRow("Items", app.items.count)
@@ -194,7 +194,7 @@ struct PreviewScreen: View {
     HStack {
       Text(title).font(T.body).foregroundStyle(T.p.text)
       Spacer()
-      Text(String(n)).font(T.money(15)).foregroundStyle(T.p.text)
+      Text(String(n)).font(T.moneyRow).foregroundStyle(T.p.text)
     }
   }
 }

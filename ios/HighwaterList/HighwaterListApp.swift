@@ -73,7 +73,7 @@ struct MainTabs: View {
 
   var body: some View {
     @Bindable var nav = nav
-    VStack(spacing: 0) {
+    VStack(spacing: T.space.none) {
       TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
       ZStack {
         switch nav.tab {

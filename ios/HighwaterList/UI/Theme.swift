@@ -1,18 +1,15 @@
 import CoreText
 import SwiftUI
 
-/// The three palettes of spec 11b, no grey anywhere. Palette A, High Water, is the default. A swap is this one
-/// file: `T.p` reads the palette named by the `-palette A|B|C` launch flag, or A.
+/// The one palette, High Water: no grey anywhere. It matches `web/src/ui/tokens.css`. A redesign is a swap of the
+/// values in this file; no view holds a colour, a size, a radius, a spacing value or an icon name.
 struct Palette {
-  var name: String
   var dark: Bool
   var background: Color
   var surface: Color
   var raised: Color
   var text: Color
   var secondText: Color
-  /// Second text on the raised surface (palette C needs white there for contrast).
-  var secondOnRaised: Color
   var line: Color
   var main: Color
   var mainText: Color
@@ -23,55 +20,25 @@ struct Palette {
   var waiting: Color
   var waitingText: Color
   var error: Color
-  var errorOnRaised: Color
   var heroFill: Color
+  /// The dark foot of a pressed or resting main button.
+  var buttonShadow: Color
 
   static let highWater = Palette(
-    name: "A", dark: true,
+    dark: true,
     background: Color(hex: 0x0B2233), surface: Color(hex: 0x12384C), raised: Color(hex: 0x1A4A62),
-    text: Color(hex: 0xF3FAFF), secondText: Color(hex: 0xB8D3E0), secondOnRaised: Color(hex: 0xB8D3E0),
+    text: Color(hex: 0xF3FAFF), secondText: Color(hex: 0xB8D3E0),
     line: Color(hex: 0x2C6480), main: Color(hex: 0xFFB020), mainText: Color(hex: 0x0B2233),
     deviceChip: Color(hex: 0x5FE0C0), deviceChipText: Color(hex: 0x0B2233),
     cloudChip: Color(hex: 0x7CC4FF), cloudChipText: Color(hex: 0x0B2233),
     waiting: Color(hex: 0xF2D9A0), waitingText: Color(hex: 0x0B2233),
-    error: Color(hex: 0xFF9A8F), errorOnRaised: Color(hex: 0xFF9A8F), heroFill: Color(hex: 0x2C6480))
-
-  static let dryLand = Palette(
-    name: "B", dark: false,
-    background: Color(hex: 0xFFF6E5), surface: Color(hex: 0xFFFDF7), raised: Color(hex: 0xFFEFD0),
-    text: Color(hex: 0x0E3B43), secondText: Color(hex: 0x3F6A70), secondOnRaised: Color(hex: 0x3F6A70),
-    line: Color(hex: 0xE9D8B8), main: Color(hex: 0xB93819), mainText: Color(hex: 0xFFFDF7),
-    deviceChip: Color(hex: 0x157F73), deviceChipText: Color(hex: 0xFFFDF7),
-    cloudChip: Color(hex: 0x23739A), cloudChipText: Color(hex: 0xFFFDF7),
-    waiting: Color(hex: 0xB57A00), waitingText: Color(hex: 0x071F24),
-    error: Color(hex: 0xB3261E), errorOnRaised: Color(hex: 0xB3261E), heroFill: Color(hex: 0xF7D9A8))
-
-  static let blueTarp = Palette(
-    name: "C", dark: true,
-    background: Color(hex: 0x0A4DA6), surface: Color(hex: 0x0D5FC9), raised: Color(hex: 0x1B6FE0),
-    text: Color(hex: 0xFFFFFF), secondText: Color(hex: 0xCFE3FF), secondOnRaised: Color(hex: 0xFFFFFF),
-    line: Color(hex: 0x3F84E0), main: Color(hex: 0xFFE14D), mainText: Color(hex: 0x06264F),
-    deviceChip: Color(hex: 0x7BF1A8), deviceChipText: Color(hex: 0x06264F),
-    cloudChip: Color(hex: 0xFFFFFF), cloudChipText: Color(hex: 0x0A4DA6),
-    waiting: Color(hex: 0xFFD9A0), waitingText: Color(hex: 0x06264F),
-    error: Color(hex: 0xFFE3DF), errorOnRaised: Color(hex: 0xFFFFFF), heroFill: Color(hex: 0x3F84E0))
-
-  static func named(_ name: String?) -> Palette {
-    switch name?.uppercased() {
-    case "B": .dryLand
-    case "C": .blueTarp
-    default: .highWater
-    }
-  }
+    error: Color(hex: 0xFF9A8F), heroFill: Color(hex: 0x2C6480),
+    buttonShadow: Color.black.opacity(0.35))
 }
 
 /// Type, shape and spacing. Atkinson Hyperlegible Next for words, JetBrains Mono for money, byte counts and dates.
 enum T {
-  static var p: Palette = {
-    let args = ProcessInfo.processInfo.arguments
-    guard let i = args.firstIndex(of: "-palette"), i + 1 < args.count else { return .highWater }
-    return .named(args[i + 1])
-  }()
+  static let p = Palette.highWater
 
   static let edge: CGFloat = 16
   static let gap: CGFloat = 12
@@ -110,13 +77,135 @@ enum T {
   static let button = font(17, .semibold)
 }
 
+/// Ink on the exported PDF pages (white paper, so these are dark on light, unlike the app).
+extension T {
+  enum paper {
+    static let ink = UIColor(red: 0.05, green: 0.15, blue: 0.2, alpha: 1)
+    static let soft = UIColor(red: 0.25, green: 0.4, blue: 0.45, alpha: 1)
+    static let rule = UIColor(red: 0.8, green: 0.85, blue: 0.88, alpha: 1)
+    /// The plain letter text.
+    static let letter = UIColor.black
+    /// Page sizes in points: US Letter and A4.
+    static let letterPage = CGSize(width: 612, height: 792)
+    static let a4Page = CGSize(width: 595, height: 842)
+    /// The area of one rule card page: inset 36 and 54 points on a Letter page.
+    static let cardArea = CGRect(x: 36, y: 54, width: 540, height: 700)
+    /// Room for one block of text when measuring it; far taller than any block.
+    static let measureHeight: CGFloat = 2000
+    /// The hairline under the table header.
+    static let hairline: CGFloat = 0.5
+    /// The height of the table header row.
+    static let headerRow: CGFloat = 12
+  }
+}
+
+/// Spacing and padding, named for the gap they make.
+extension T {
+  enum space {
+    static let none: CGFloat = 0
+    /// A title over its detail line.
+    static let hair: CGFloat = 2
+    static let tight: CGFloat = 4
+    /// A label over its field, a stack of small rows.
+    static let snug: CGFloat = 6
+    static let cozy: CGFloat = 8
+    /// Side padding of a dropdown button.
+    static let menu: CGFloat = 10
+    /// Side padding of a chip.
+    static let chip: CGFloat = 12
+    /// Side padding of a choice pill.
+    static let choice: CGFloat = 14
+    /// Extra padding inside the hero card.
+    static let hero: CGFloat = 16
+  }
+
+  /// Corner radii.
+  enum radius {
+    static let card: CGFloat = T.corner
+    static let field: CGFloat = 10
+    static let control: CGFloat = 8
+    static let tile: CGFloat = 6
+    static let accent: CGFloat = 2
+  }
+
+  /// Line widths.
+  enum stroke {
+    static let hairline: CGFloat = 1
+    static let edge: CGFloat = 2
+    static let dash: [CGFloat] = [5, 4]
+  }
+
+  /// Fixed frame sizes of controls and rows.
+  enum size {
+    static let touch: CGFloat = 44
+    static let field: CGFloat = 48
+    static let titleRow: CGFloat = 52
+    static let toggleRow: CGFloat = 52
+    static let listRow: CGFloat = 56
+    static let itemRow: CGFloat = 60
+    static let pickTile: CGFloat = 52
+    static let photoTile: CGFloat = 64
+    static let iconColumn: CGFloat = 28
+    static let toggleWidth: CGFloat = 52
+    static let toggleHeight: CGFloat = 32
+    static let toggleKnob: CGFloat = 24
+    static let toggleLabel: CGFloat = 28
+    static let qtyLabel: CGFloat = 36
+    static let setButton: CGFloat = 90
+    static let editorMin: CGFloat = 200
+    static let photoPreview: CGFloat = 200
+    static let emptyPicture: CGFloat = 120
+    static let tourPicture: CGFloat = 140
+    static let heroMin: CGFloat = 150
+    static let tabWaveWidth: CGFloat = 24
+    static let tabWaveHeight: CGFloat = 6
+    static let waveHeight: CGFloat = 8
+    static let accentBar: CGFloat = 4
+    static let hairline: CGFloat = 1
+    /// The app mark in the top bar, and the wave line under it.
+    static let markBar: CGFloat = 26
+    static let waveReading: CGFloat = 48
+    static let tourDot: CGFloat = 10
+    static let tourDotCurrent: CGFloat = 24
+    static let heroWaveExtra: CGFloat = 6
+    /// The darker foot under a sandbag button.
+    static let buttonFoot: CGFloat = 2
+  }
+
+  /// Opacity of pressed, off and soft states.
+  enum fade {
+    static let pressed: Double = 0.85
+    static let quietPressed: Double = 0.7
+    static let off: Double = 0.45
+    static let mainEdge: Double = 0.55
+    static let dangerEdge: Double = 0.7
+  }
+
+  /// Fonts of icons, by where the icon sits.
+  enum glyph {
+    static let checkbox = Font.system(size: 22)
+    static let rowIcon = Font.system(size: 20)
+    static let headline = Font.system(size: 28)
+    static let status = Font.system(size: 24)
+    static let back = Font.system(size: 17, weight: .bold)
+    static let disclosure = Font.system(size: 13, weight: .bold)
+    static let dropdown = Font.system(size: 11, weight: .bold)
+    static let chip = Font.system(size: 12, weight: .bold)
+    static let sync = Font.system(size: 16, weight: .bold)
+    static func tab(selected: Bool) -> Font { .system(size: 20, weight: selected ? .bold : .regular) }
+  }
+
+  // Money, byte counts and dates, by role.
+  static let moneyFine = money(12)
+  static let moneyNote = money(13)
+  static let moneySmall = money(14)
+  static let moneyRow = money(15)
+  static let moneyBody = money(17, .semibold)
+  static let moneyTotal = money(20, .semibold)
+}
+
 extension Color {
   init(hex: UInt32) {
     self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
   }
-}
-
-/// "1 item", "2 items".
-func counted(_ n: Int, _ word: String, plural: String? = nil) -> String {
-  n == 1 ? "1 \(word)" : "\(n) \(plural ?? word + "s")"
 }

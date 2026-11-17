@@ -24,6 +24,8 @@ final class AppModel {
   let ai: AIService
   let telemetry = Telemetry()
   let events: EventTable
+  /// The pages and words the offer check cites (`shared/rules/offer-sources.json`).
+  let offerSources: OfferSources
   let _jobStore: FileJobStore
   let queue: CloudQueue
 
@@ -77,6 +79,7 @@ final class AppModel {
     privateStore = LocalStore(file: "private.json", folder: base, guards: guards)
     labels = (try? JSONDecoder().decode(Labels.self, from: Data(contentsOf: sharedURL.appending(path: "tables/labels.json")))) ?? Self.emptyLabels
     events = EventTable(url: sharedURL.appending(path: "tables/events.json"))
+    offerSources = OfferSources(url: sharedURL.appending(path: "rules/offer-sources.json"))
     self.defaults = defaults
     today = now
     flags = AIFlags(online: online, cloudOn: false)
@@ -246,15 +249,15 @@ final class AppModel {
 
   // MARK: Signal and sync words
 
-  var signalWords: String { online ? "Online" : "0 bars" }
+  var signalWords: String { online ? S.t("chip.online") : S.t("chip.offline") }
 
   var pendingSync: Int { consent.syncOn && !signedIn ? (claim == nil ? 0 : 1 + rooms.count + items.count + cards.count) : 0 }
 
   /// "Saved here", "12 waiting" or "All synced". "Saved here" shows only after the local write committed.
   var syncWords: String {
-    if !consent.syncOn || !signedIn && pendingSync == 0 { return "Saved here" }
+    if !consent.syncOn || !signedIn && pendingSync == 0 { return S.t("chip.saved_here") }
     let waiting = pendingSync + jobs.filter(\.isLive).count
-    return waiting == 0 ? "All synced" : "\(waiting) waiting"
+    return waiting == 0 ? S.t("chip.synced") : S.t("chip.waiting", ["n": waiting])
   }
 
   func setOnline(_ value: Bool) {

@@ -13,16 +13,16 @@ struct DoublesScreen: View {
   @State private var picked: Set<String> = []
 
   var body: some View {
-    ScreenFrame(title: "Check doubles", close: { finish() }, closeLabel: "Done") {
+    ScreenFrame(title: S.t("list.check_doubles"), close: { finish() }, closeLabel: S.t("common.done")) {
       let pairs = app.pairs
       if pairs.isEmpty {
-        EmptyStateView(picture: { RoomScene() }, line: "No doubles left", button: "Done") { finish() }
+        EmptyStateView(picture: { RoomScene() }, line: S.t("doubles.empty"), button: S.t("common.done")) { finish() }
       } else if let (a, b) = pairs.first {
-        Text(counted(pairs.count, "pair")).font(T.bodyBold).foregroundStyle(T.p.text)
+        Text(S.t("doubles.pairs", ["n": pairs.count])).font(T.bodyBold).foregroundStyle(T.p.text)
         card(a, b)
       }
     }
-    .onAppear { if startPairs < 0 { startPairs = app.pairs.count; app.log("doubles_start", ["pairs": .number(startPairs), "merged": .number(0)]) } }
+    .onAppear { if startPairs < 0 { startPairs = app.pairs.count; app.log("doubles_start", ["pairs": .number(startPairs), "merged": .number(0)]) } } // theme-ok: a log count, not a design value
   }
 
   private func finish() {
@@ -38,31 +38,31 @@ struct DoublesScreen: View {
       ItemRow(item: a)
       ItemRow(item: b)
       if priceDiffers {
-        ChoiceRow(label: "Which price?", options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 }))
+        ChoiceRow(label: S.t("doubles.pick_price"), options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 }))
       }
       if noteDiffers {
-        ChoiceRow(label: "Which note?", options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 }))
+        ChoiceRow(label: S.t("doubles.pick_note"), options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 }))
       }
       if photoUnion.count > 12 { photoPicker(photoUnion) }
-      Button("Same item") { same(a, b, priceDiffers: priceDiffers, noteDiffers: noteDiffers, union: photoUnion) }
+      Button(S.t("doubles.same")) { same(a, b, priceDiffers: priceDiffers, noteDiffers: noteDiffers, union: photoUnion) }
         .buttonStyle(.sandbag)
         .disabled((priceDiffers && priceFrom == nil) || (noteDiffers && noteFrom == nil) || (photoUnion.count > 12 && picked.count != 12))
-      Button("Two items") { app.keepBoth(a, b); reset() }.buttonStyle(.sandbagSecond)
+      Button(S.t("doubles.two")) { app.keepBoth(a, b); reset() }.buttonStyle(.sandbagSecond)
     }
   }
 
   private func photoPicker(_ ids: [String]) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: T.space.snug) {
       Text("Pick 12 photos to keep on the item (\(picked.count) of 12). The others stay in the room.").font(T.small).foregroundStyle(T.p.text)
-      FlowLayout(spacing: 8) {
+      FlowLayout(spacing: T.space.cozy) {
         ForEach(ids, id: \.self) { id in
           Button { if picked.contains(id) { picked.remove(id) } else if picked.count < 12 { picked.insert(id) } } label: {
             ZStack(alignment: .topTrailing) {
               Group { if let i = app.thumbnail(id) { Image(uiImage: i).resizable().scaledToFill() } else { T.p.raised } }
-                .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 6))
-              if picked.contains(id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(T.p.main) }
+                .frame(width: T.size.pickTile, height: T.size.pickTile).clipShape(RoundedRectangle(cornerRadius: T.radius.tile))
+              if picked.contains(id) { Image(systemName: T.icon.ready).foregroundStyle(T.p.main) }
             }
-            .frame(width: 52, height: 52)
+            .frame(width: T.size.pickTile, height: T.size.pickTile)
           }
           .buttonStyle(.plain)
         }

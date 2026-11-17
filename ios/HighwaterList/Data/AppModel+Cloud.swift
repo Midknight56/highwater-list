@@ -21,13 +21,13 @@ extension AppModel {
     case helpOff, needsAge, needsCountry, notOffered(String), noFreshConfig, personal, offline, noText
     var words: String {
       switch self {
-      case .helpOff: "Cloud help is off"
+      case .helpOff: S.t("booklet.cloud_off")
       case .needsAge: "Cloud help needs an age check first"
       case .needsCountry: "Pick your country to use cloud help"
       case let .notOffered(c): "Not offered in \(AppModel.countryName(c))"
       case .noFreshConfig: "Cloud help is not ready yet. Try again with signal."
-      case .personal: "This line has personal details. It stays on this device."
-      case .offline: "0 bars"
+      case .personal: S.t("line.personal")
+      case .offline: S.t("chip.offline")
       case .noText: "Nothing to send"
       }
     }

@@ -301,7 +301,7 @@ final class AIService {
   func tryDevice() async -> Result<(text: String, ms: Int), AIFailure> {
     let spec = FeatureSpec(id: "F7_room", mode: .onlyOnDevice)
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .onDevice)])
-    let out = await router.run(spec, prompt: "Name three things people keep in a kitchen.")
+    let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
     case let .answer(a): return .success((a.value, a.milliseconds))
     case let .failed(kind, _): return .failure(AIFailure(kind))
@@ -311,7 +311,7 @@ final class AIService {
   func tryCloud() async -> Result<(text: String, ms: Int), AIFailure> {
     let spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: light)
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .inCloud, model: light.first)])
-    let out = await router.run(spec, prompt: "Name three things people keep in a kitchen.")
+    let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
     case let .answer(a): return .success((a.value, a.milliseconds))
     case let .failed(kind, _): return .failure(AIFailure(kind))

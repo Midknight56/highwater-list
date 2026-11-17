@@ -41,40 +41,40 @@ struct ItemScreen: View {
   }
 
   var body: some View {
-    ScreenFrame(title: isNew ? "New item" : "Item", close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: "Back") {
-      HintField(label: "Name", hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
+    ScreenFrame(title: isNew ? "New item" : S.t("item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
+      HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
       HintField(label: "Brand or model (optional)", hint: "Brand and model", text: $draft.brandModel)
       HStack(alignment: .top, spacing: T.gap) {
-        VStack(alignment: .leading, spacing: 6) {
-          Text("Quantity").font(T.smallBold).foregroundStyle(T.p.secondText)
+        VStack(alignment: .leading, spacing: T.space.snug) {
+          Text(S.t("item.qty")).font(T.smallBold).foregroundStyle(T.p.secondText)
           QtyStepper(qty: $draft.qty)
           if let e = errors["qty"] { ErrorLine(text: e) }
         }
-        VStack(alignment: .leading, spacing: 6) {
-          Text("Room").font(T.smallBold).foregroundStyle(T.p.secondText)
+        VStack(alignment: .leading, spacing: T.space.snug) {
+          Text(S.t("item.room")).font(T.smallBold).foregroundStyle(T.p.secondText)
           Menu {
             ForEach(app.rooms) { r in Button(r.name) { draft.roomId = r.id } }
           } label: {
-            HStack { Text(app.room(draft.roomId)?.name ?? "Room").font(T.smallBold).foregroundStyle(T.p.text); Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(T.p.main) }
-              .padding(.horizontal, 10).frame(minHeight: 44).background(RoundedRectangle(cornerRadius: 8).fill(T.p.raised))
+            HStack { Text(app.room(draft.roomId)?.name ?? S.t("item.room")).font(T.smallBold).foregroundStyle(T.p.text); Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main) }
+              .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch).background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
           }
         }
       }
-      VStack(alignment: .leading, spacing: 6) {
-        Text("Category").font(T.smallBold).foregroundStyle(T.p.secondText)
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        Text(S.t("item.category")).font(T.smallBold).foregroundStyle(T.p.secondText)
         CategoryMenu(category: $draft.category)
       }
-      HintField(label: "Age (years)", hint: "0 to 99", text: $ageText, error: errors["age"], keyboard: .numberPad)
-      ChoiceRow(label: "Condition", options: [("new", "New"), ("good", "Good"), ("worn", "Worn")], selection: Binding(get: { draft.condition }, set: { draft.condition = $0 }))
-      ChoiceRow(label: "State", options: [("destroyed", "Destroyed"), ("damaged", "Damaged"), ("missing", "Missing")], selection: Binding(get: { draft.damageState }, set: { draft.damageState = $0 }))
+      HintField(label: S.t("item.age"), hint: "0 to 99", text: $ageText, error: errors["age"], keyboard: .numberPad)
+      ChoiceRow(label: S.t("item.condition"), options: [("new", "New"), ("good", "Good"), ("worn", "Worn")], selection: Binding(get: { draft.condition }, set: { draft.condition = $0 }))
+      ChoiceRow(label: S.t("item.state"), options: [("destroyed", "Destroyed"), ("damaged", "Damaged"), ("missing", "Missing")], selection: Binding(get: { draft.damageState }, set: { draft.damageState = $0 }))
       if let e = errors["state"] { ErrorLine(text: e) }
       priceBlock
       noteBlock
       photosBlock
       HintField(label: "Insurer paid for the whole row (optional)", hint: "0.00", text: $paidText, error: errors["paid"], keyboard: .decimalPad)
       if !errors.isEmpty { ErrorLine(text: "Fix the marked fields to save.") }
-      Button("Save") { save() }.buttonStyle(.sandbag)
-      if !isNew { Button("Delete") { confirmDelete = true }.buttonStyle(.sandbagDanger) }
+      Button(S.t("common.save")) { save() }.buttonStyle(.sandbag)
+      if !isNew { Button(S.t("common.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger) }
     }
     .onAppear {
       priceText = Self.priceString(draft, places: app.places)
@@ -84,13 +84,13 @@ struct ItemScreen: View {
     }
     .onChange(of: scenePhase) { _, p in if p != .active { stash() } }
     .alert("Save changes?", isPresented: $confirmBack) {
-      Button("Save") { save() }
-      Button("Discard", role: .destructive) { Self.clearDraft(original.id); nav.close() }
-      Button("Keep editing", role: .cancel) {}
+      Button(S.t("common.save")) { save() }
+      Button(S.t("common.discard"), role: .destructive) { Self.clearDraft(original.id); nav.close() }
+      Button(S.t("common.keep_editing"), role: .cancel) {}
     }
     .alert("Delete \(draft.name.isEmpty ? "this item" : draft.name)?", isPresented: $confirmDelete) {
-      Button("Delete", role: .destructive) { Self.clearDraft(original.id); app.deleteItem(original); nav.close() }
-      Button("Cancel", role: .cancel) {}
+      Button(S.t("common.delete"), role: .destructive) { Self.clearDraft(original.id); app.deleteItem(original); nav.close() }
+      Button(S.t("common.cancel"), role: .cancel) {}
     }
     .sheet(item: $request) { req in
       SendSheet(request: req, onSend: { request = nil; app.recordSend(req); runNote(grant: true) }, onNotNow: { request = nil; useOwnWords() }).environment(app)
@@ -104,24 +104,24 @@ struct ItemScreen: View {
       if draft.priceState == .estimate, let lo = draft.estLowMinor, let hi = draft.estHighMinor, !typingOwn {
         CardBox(raised: true) {
           VStack(alignment: .leading, spacing: T.pad) {
-            Text("Suggested range \(app.money(lo)) to \(app.money(hi)). Check a store price.").font(T.body).foregroundStyle(T.p.text)
+            Text(S.t("item.suggested", ["low": app.money(lo), "high": app.money(hi)])).font(T.body).foregroundStyle(T.p.text)
             HStack(spacing: T.gap) {
-              Button("Use \(app.money(Sums.mid(lo, hi)))") { draft = app.acceptEstimate(draft); priceText = Self.priceString(draft, places: app.places) }.buttonStyle(.sandbag)
-              Button("Type my own") { typingOwn = true }.buttonStyle(.sandbagSecond)
+              Button(S.t("item.use", ["amount": app.money(Sums.mid(lo, hi))])) { draft = app.acceptEstimate(draft); priceText = Self.priceString(draft, places: app.places) }.buttonStyle(.sandbag)
+              Button(S.t("item.type_own")) { typingOwn = true }.buttonStyle(.sandbagSecond)
             }
           }
         }
       } else {
-        HintField(label: "Price to replace, each", hint: "450.00", text: Binding(get: { priceText }, set: { priceText = $0 }), error: errors["price"], keyboard: .decimalPad)
-        if let minor = lineMinor { Text("Line total \(app.money(minor))").font(T.money(14)).foregroundStyle(T.p.secondText) }
+        HintField(label: S.t("item.price"), hint: "450.00", text: Binding(get: { priceText }, set: { priceText = $0 }), error: errors["price"], keyboard: .decimalPad)
+        if let minor = lineMinor { Text(S.t("item.line_total", ["amount": app.money(minor)])).font(T.moneySmall).foregroundStyle(T.p.secondText) }
         if draft.priceState == .confirmed, draft.priceOrigin != "typed", !draft.priceChecked {
-          Text("Estimate you accepted").font(T.smallBold).foregroundStyle(T.p.waiting)
-          Button("I checked this price") { draft = app.markChecked(draft) }.buttonStyle(.sandbagSecond)
+          Text(S.t("item.accepted")).font(T.smallBold).foregroundStyle(T.p.waiting)
+          Button(S.t("item.i_checked")) { draft = app.markChecked(draft) }.buttonStyle(.sandbagSecond)
         } else if draft.priceState == .confirmed, draft.priceChecked, draft.priceOrigin != "typed" {
-          Label("Price checked", systemImage: "checkmark.circle").font(T.smallBold).foregroundStyle(T.p.deviceChip)
+          Label("Price checked", systemImage: T.icon.checked).font(T.smallBold).foregroundStyle(T.p.deviceChip)
         }
       }
-      if draft.priceState == .none, priceText.isEmpty { Text("Use the price to buy it new at an ordinary store.").font(T.small).foregroundStyle(T.p.secondText) }
+      if draft.priceState == .none, priceText.isEmpty { Text(S.t("prices.help")).font(T.small).foregroundStyle(T.p.secondText) }
     }
   }
 
@@ -136,7 +136,7 @@ struct ItemScreen: View {
   private var noteBlock: some View {
     VStack(alignment: .leading, spacing: T.pad) {
       HStack {
-        Text("What happened").font(T.smallBold).foregroundStyle(T.p.secondText)
+        Text(S.t("setup.cause")).font(T.smallBold).foregroundStyle(T.p.secondText)
         Spacer()
         if let side = noteSide { SourceChip(side: side) }
       }
@@ -145,9 +145,9 @@ struct ItemScreen: View {
       }
       if let e = errors["note"] { ErrorLine(text: e) }
       if noteBusy {
-        ReadingMark(word: "Writing")
+        ReadingMark(word: S.t("common.writing"))
       } else {
-        Button("Write it for me") { noteWords = draft.damageNote; runNote(grant: false) }
+        Button(S.t("item.write_it")) { noteWords = draft.damageNote; runNote(grant: false) }
           .buttonStyle(.sandbagSecond).disabled(draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty)
       }
     }
@@ -173,30 +173,30 @@ struct ItemScreen: View {
 
   private var photosBlock: some View {
     VStack(alignment: .leading, spacing: T.pad) {
-      Text("Photos").font(T.smallBold).foregroundStyle(T.p.secondText)
+      Text(S.t("item.photos")).font(T.smallBold).foregroundStyle(T.p.secondText)
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: T.gap) {
           ForEach(draft.photoIds, id: \.self) { id in
-            VStack(spacing: 4) {
+            VStack(spacing: T.space.tight) {
               Button { nav.sheet = .photoView(id) } label: {
                 Group {
-                  if let img = app.thumbnail(id) { Image(uiImage: img).resizable().scaledToFill() } else { Image(systemName: "photo").foregroundStyle(T.p.main) }
+                  if let img = app.thumbnail(id) { Image(uiImage: img).resizable().scaledToFill() } else { Image(systemName: T.icon.photo).foregroundStyle(T.p.main) }
                 }
-                .frame(width: 64, height: 64).background(T.p.raised).clipShape(RoundedRectangle(cornerRadius: 8))
+                .frame(width: T.size.photoTile, height: T.size.photoTile).background(T.p.raised).clipShape(RoundedRectangle(cornerRadius: T.radius.control))
               }
               .accessibilityLabel("View photo")
-              Button("Remove") { draft.photoIds.removeAll { $0 == id } }.font(T.small).foregroundStyle(T.p.main).frame(minHeight: 44)
+              Button("Remove") { draft.photoIds.removeAll { $0 == id } }.font(T.small).foregroundStyle(T.p.main).frame(minHeight: T.size.touch)
             }
           }
           if draft.photoIds.count < 12 {
             PhotosPicker(selection: $pick, matching: .images) {
-              Image(systemName: "plus").frame(width: 64, height: 64).foregroundStyle(T.p.main)
-                .background(RoundedRectangle(cornerRadius: 8).stroke(T.p.line, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
+              Image(systemName: T.icon.plus).frame(width: T.size.photoTile, height: T.size.photoTile).foregroundStyle(T.p.main)
+                .background(RoundedRectangle(cornerRadius: T.radius.control).stroke(T.p.line, style: StrokeStyle(lineWidth: T.stroke.edge, dash: T.stroke.dash)))
             }
-            .accessibilityLabel("Add photo")
+            .accessibilityLabel(S.t("item.add_photo"))
           }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, T.space.hair)
       }
     }
     .onChange(of: pick) { _, item in

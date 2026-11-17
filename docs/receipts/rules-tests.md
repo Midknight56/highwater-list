@@ -1,7 +1,7 @@
 # Firestore rules tests (T13)
 
 Run on 17 Nov 2026 with the Firestore emulator (Firebase CLI 15.36.0, Java 25 from Android Studio, because
-the CLI answered "firebase-tools no longer supports Java version before 21" with Java 17).
+the CLI refused Java 17 with "no longer supports Java version before 21").
 
 | Run | Rules file | Result |
 | --- | --- | --- |

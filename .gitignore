@@ -34,9 +34,5 @@ emulator-data/
 build/
 firebase-config.local.*
 
-# Tool and planning files never go in this repo
-AGENTS.md
-CLAUDE.md
-.claude/
-.codex/
+# Internal notes
 docs/internal/

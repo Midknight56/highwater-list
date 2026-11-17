@@ -160,7 +160,8 @@ export function canSync() {
 export async function refreshWaiting() {
   const n = await waitingCount(app.store);
   const conflicts = (await changes(app.store)).filter((c) => c.value.state === 'conflict' || c.value.state === 'rejected').map((c) => ({ key: c.key, change: c.value }));
-  const jobs = await app.hybrid.jobs.list();
+  // Writes made while start() runs can land before the hybrid layer exists.
+  const jobs = app.hybrid ? await app.hybrid.jobs.list() : [];
   const open = jobs.filter((j) => j.status !== 'done' && j.status !== 'removed' && j.status !== 'failed').length;
   set({ waiting: n + open, conflicts, jobs });
 }

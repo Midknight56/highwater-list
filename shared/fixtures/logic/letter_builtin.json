@@ -1,0 +1,70 @@
+{
+  "source": "Spec 6l",
+  "cases": [
+    {
+      "name": "no estimates no asks",
+      "input": {
+        "estimates": false,
+        "asks": []
+      },
+      "expect": {
+        "has": [
+          "{{TOTAL_CONFIRMED}}.",
+          "Please confirm"
+        ],
+        "not": [
+          "further",
+          "advance",
+          "adjuster",
+          "more time",
+          "[",
+          "]"
+        ],
+        "paragraphs": 3
+      }
+    },
+    {
+      "name": "estimates and all asks",
+      "input": {
+        "estimates": true,
+        "asks": [
+          "advance",
+          "adjuster_visit",
+          "more_time"
+        ]
+      },
+      "expect": {
+        "has": [
+          "A further {{TOTAL_ESTIMATED}} is estimated",
+          "advance payment",
+          "adjuster can visit",
+          "more time"
+        ],
+        "not": [
+          "[",
+          "]"
+        ],
+        "paragraphs": 4
+      }
+    },
+    {
+      "name": "one ask",
+      "input": {
+        "estimates": false,
+        "asks": [
+          "adjuster_visit"
+        ]
+      },
+      "expect": {
+        "has": [
+          "Please let me know when an adjuster can visit."
+        ],
+        "not": [
+          "advance",
+          "more time"
+        ],
+        "paragraphs": 4
+      }
+    }
+  ]
+}

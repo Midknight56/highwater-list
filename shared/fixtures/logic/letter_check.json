@@ -1,0 +1,77 @@
+{
+  "source": "Spec 5c F6 plain code check",
+  "cases": [
+    {
+      "name": "good draft",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me.",
+        "estimates": false
+      },
+      "expect": "ok"
+    },
+    {
+      "name": "a digit",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me. I called on day 3.",
+        "estimates": false
+      },
+      "expect": "digit"
+    },
+    {
+      "name": "unknown slot",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me. {{CLAIM_TOTAL}}",
+        "estimates": false
+      },
+      "expect": "unknown_slot"
+    },
+    {
+      "name": "missing total slot",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to the sum. Please confirm that you received this letter and tell me if you need anything else from me.",
+        "estimates": false
+      },
+      "expect": "missing_slot"
+    },
+    {
+      "name": "estimate slot with no estimates",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me. More is estimated at {{TOTAL_ESTIMATED}}.",
+        "estimates": false
+      },
+      "expect": "estimate_slot"
+    },
+    {
+      "name": "estimate slot with estimates",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me. More is estimated at {{TOTAL_ESTIMATED}}.",
+        "estimates": true
+      },
+      "expect": "ok"
+    },
+    {
+      "name": "too short",
+      "input": {
+        "text": "Here is my list of {{ITEM_COUNT}} items worth {{TOTAL_CONFIRMED}}.",
+        "estimates": false
+      },
+      "expect": "length"
+    },
+    {
+      "name": "a link",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me. See http colon slash slash for more.",
+        "estimates": false
+      },
+      "expect": "forbidden"
+    },
+    {
+      "name": "five paragraphs",
+      "input": {
+        "text": "I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has\n\nI am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has\n\nI am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has\n\nI am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. The list has\n\n {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. Please confirm that you received this letter and tell me if you need anything else from me.",
+        "estimates": false
+      },
+      "expect": "paragraphs"
+    }
+  ]
+}

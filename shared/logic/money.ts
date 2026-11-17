@@ -18,7 +18,8 @@ function groupsOk(parts: string[]): boolean {
 
 /** Typed price to minor units. `max` defaults to the unit cap. */
 export function parseMoney(text: string, places: number, max: number = UNIT_MAX): MoneyResult {
-  const s = (text ?? '').replace(SIGNS, '');
+  // A booklet may write the currency code: "USD 500.50" or "500.50 USD".
+  const s = (text ?? '').trim().replace(/^[A-Z]{3}(?=[\s\d$€£¥₹¢])|(?<=[\d\s])[A-Z]{3}$/, '').replace(SIGNS, '');
   if (s === '') return { ok: false, reason: 'empty' };
   if (!/^[0-9.,]+$/.test(s) || !/\d/.test(s)) return { ok: false, reason: 'invalid' };
   let int = s;

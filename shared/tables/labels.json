@@ -1,0 +1,40 @@
+{
+  "source": "Spec 3c S7 and 6m. The words every platform shows and exports for each stored value.",
+  "category": {
+    "electronics": "Electronics",
+    "appliances": "Appliances",
+    "furniture": "Furniture",
+    "kitchenware": "Kitchenware",
+    "clothing_shoes": "Clothing and shoes",
+    "bedding_linens": "Bedding and linens",
+    "tools_garden": "Tools and garden",
+    "sports_outdoor": "Sports and outdoor",
+    "toys_games": "Toys and games",
+    "books_media_software": "Books, media and software",
+    "jewelry_watches": "Jewelry and watches",
+    "art_antiques": "Art and antiques",
+    "cash_papers": "Cash and papers",
+    "food_pantry": "Food and pantry",
+    "other": "Other"
+  },
+  "room_kind": {
+    "living_room": "Living room",
+    "kitchen": "Kitchen",
+    "bedroom": "Bedroom",
+    "bathroom": "Bathroom",
+    "dining_room": "Dining room",
+    "office": "Office",
+    "garage": "Garage",
+    "basement": "Basement",
+    "laundry": "Laundry",
+    "outdoor": "Outdoor",
+    "storage": "Storage",
+    "other": "Other"
+  },
+  "condition": { "new": "New", "good": "Good", "worn": "Worn" },
+  "damage_state": { "destroyed": "Destroyed", "damaged": "Damaged", "missing": "Missing" },
+  "cause": { "hurricane": "Hurricane", "flood": "Flood", "wind": "Wind", "fire": "Fire", "other": "Other" },
+  "home_kind": { "house": "House", "apartment": "Apartment", "other": "Other" },
+  "price_is": { "typed": "Mine", "accepted": "Estimate you accepted", "estimate": "Estimate", "none": "" },
+  "yes_no": { "true": "Yes", "false": "No" }
+}

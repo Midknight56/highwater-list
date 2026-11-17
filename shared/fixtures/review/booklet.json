@@ -1,0 +1,55 @@
+{
+  "source": "Spec 16.A12 booklet fixture. App authored test words, not coverage.",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Test wording for software checks. This is not an insurance contract.\nFor this wording, the total limit for the selected furniture items is USD 500.50.\nThis limit applies to those items as a group, not to each item."
+    },
+    {
+      "page": 2,
+      "text": "A proof of loss is due within sixty (60) calendar days after the date of loss.\nThis deadline is for the proof of loss only."
+    },
+    {
+      "page": 3,
+      "text": "A repair report is due within ten (10) business days after a written request.\nThe app must not turn this wording into a calendar date by itself."
+    }
+  ],
+  "cards": [
+    {
+      "quote": "For this wording, the total limit for the selected furniture items is USD 500.50.",
+      "amount_text": "USD 500.50",
+      "expect": {
+        "found": true,
+        "page": 1,
+        "amount_minor": 50050
+      }
+    },
+    {
+      "quote": "A proof of loss is due within sixty (60) calendar days after the date of loss.",
+      "timing_text": "within sixty (60) calendar days",
+      "expect": {
+        "found": true,
+        "page": 2,
+        "days": 60,
+        "date_mode": "calendar_days"
+      }
+    },
+    {
+      "quote": "A repair report is due within ten (10) business days after a written request.",
+      "timing_text": "within ten (10) business days",
+      "expect": {
+        "found": true,
+        "page": 3,
+        "days": null,
+        "date_mode": "quote_only"
+      }
+    },
+    {
+      "quote": "For this wording, the total limit for the selected furniture items is USD 600.50.",
+      "amount_text": "USD 600.50",
+      "expect": {
+        "found": false
+      }
+    }
+  ]
+}

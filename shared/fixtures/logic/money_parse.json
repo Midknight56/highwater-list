@@ -216,6 +216,38 @@
         "places": 2
       },
       "expect": 700
+    },
+    {
+      "name": "2:'USD 500.50'",
+      "input": {
+        "text": "USD 500.50",
+        "places": 2
+      },
+      "expect": 50050
+    },
+    {
+      "name": "2:'500.50 USD'",
+      "input": {
+        "text": "500.50 USD",
+        "places": 2
+      },
+      "expect": 50050
+    },
+    {
+      "name": "2:'JMD 1,500'",
+      "input": {
+        "text": "JMD 1,500",
+        "places": 2
+      },
+      "expect": 150000
+    },
+    {
+      "name": "2:'US 500'",
+      "input": {
+        "text": "US 500",
+        "places": 2
+      },
+      "expect": null
     }
   ]
 }

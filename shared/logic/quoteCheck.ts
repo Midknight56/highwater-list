@@ -144,6 +144,7 @@ export function timingDays(text: string): { days: number | null; date_mode: 'cal
     if (Number(t[i].slice(1, -1)) !== r.value) return none;
     i++;
   }
+  if (t[i] === 'calendar') i++;
   if (t[i] !== 'days' && t[i] !== 'day') return none;
   return { days: r.value, date_mode: 'calendar_days' };
 }

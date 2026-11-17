@@ -21,7 +21,8 @@ for places, text, minor in [
     (2, '', None), (2, 'abc', None), (2, '1,2345', None), (2, '999999.99', 99999999), (2, '1000000', None),
     (2, '0.01', 1), (0, '1,500', 1500), (0, '1.5', None), (0, '99999999', 99999999), (0, '100000000', None),
     (3, '1.250', 1250), (3, '12', 12000), (2, '12abc', None), (2, '1,234,567', None), (2, '12.345.678', None),
-    (2, '€1.234,5', 123450), (2, ' 7 ', 700),
+    (2, '€1.234,5', 123450), (2, ' 7 ', 700), (2, 'USD 500.50', 50050), (2, '500.50 USD', 50050),
+    (2, 'JMD 1,500', 150000), (2, 'US 500', None),
 ]:
     m.append({'name': f'{places}:{text!r}', 'input': {'text': text, 'places': places}, 'expect': minor})
 write('money_parse', 'Spec 6a', m)
@@ -164,7 +165,8 @@ tm = []
 for text, days, mode in [('within sixty (60) days', 60, 'calendar_days'), ('within sixty days', 60, 'calendar_days'),
                          ('within 60 business days', None, 'quote_only'), ('60 days', 60, 'calendar_days'),
                          ('within one year', None, 'quote_only'), ('within 30 days after our request', 30, 'calendar_days'),
-                         ('within six months', None, 'quote_only')]:
+                         ('within six months', None, 'quote_only'),
+                         ('within sixty (60) calendar days', 60, 'calendar_days'), ('within ten (10) business days', None, 'quote_only')]:
     tm.append({'name': text, 'input': text, 'expect': {'days': days, 'date_mode': mode}})
 write('timing_days', 'Spec 6g', tm)
 
@@ -216,3 +218,30 @@ rc = [
      'expect': {'unconfirmed': 1, 'unchecked_price': 2, 'no_age': 1, 'pairs': 2, 'no_condition': 1, 'no_photo': 1, 'ready': False, 'empty': False}},
 ]
 write('ready_check', 'Spec 6i', rc)
+
+# 6l built in letter: which bracketed parts stay. Expect: substrings present and absent in the body.
+lt = [
+    {'name': 'no estimates no asks', 'input': {'estimates': False, 'asks': []},
+     'expect': {'has': ['{{TOTAL_CONFIRMED}}.', 'Please confirm'], 'not': ['further', 'advance', 'adjuster', 'more time', '[', ']'], 'paragraphs': 3}},
+    {'name': 'estimates and all asks', 'input': {'estimates': True, 'asks': ['advance', 'adjuster_visit', 'more_time']},
+     'expect': {'has': ['A further {{TOTAL_ESTIMATED}} is estimated', 'advance payment', 'adjuster can visit', 'more time'], 'not': ['[', ']'], 'paragraphs': 4}},
+    {'name': 'one ask', 'input': {'estimates': False, 'asks': ['adjuster_visit']},
+     'expect': {'has': ['Please let me know when an adjuster can visit.'], 'not': ['advance', 'more time'], 'paragraphs': 4}},
+]
+write('letter_builtin', 'Spec 6l', lt)
+
+good = ('I am writing about the loss at my home on {{LOSS_DATE}}. I am sending an itemized list of what was damaged. '
+        'The list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms, and the items I have priced so far come to {{TOTAL_CONFIRMED}}. '
+        'Please confirm that you received this letter and tell me if you need anything else from me.')
+lc = [
+    {'name': 'good draft', 'input': {'text': good, 'estimates': False}, 'expect': 'ok'},
+    {'name': 'a digit', 'input': {'text': good + ' I called on day 3.', 'estimates': False}, 'expect': 'digit'},
+    {'name': 'unknown slot', 'input': {'text': good + ' {{CLAIM_TOTAL}}', 'estimates': False}, 'expect': 'unknown_slot'},
+    {'name': 'missing total slot', 'input': {'text': good.replace('{{TOTAL_CONFIRMED}}', 'the sum'), 'estimates': False}, 'expect': 'missing_slot'},
+    {'name': 'estimate slot with no estimates', 'input': {'text': good + ' More is estimated at {{TOTAL_ESTIMATED}}.', 'estimates': False}, 'expect': 'estimate_slot'},
+    {'name': 'estimate slot with estimates', 'input': {'text': good + ' More is estimated at {{TOTAL_ESTIMATED}}.', 'estimates': True}, 'expect': 'ok'},
+    {'name': 'too short', 'input': {'text': 'Here is my list of {{ITEM_COUNT}} items worth {{TOTAL_CONFIRMED}}.', 'estimates': False}, 'expect': 'length'},
+    {'name': 'a link', 'input': {'text': good + ' See http colon slash slash for more.', 'estimates': False}, 'expect': 'forbidden'},
+    {'name': 'five paragraphs', 'input': {'text': '\n\n'.join([good[:120]] * 4 + [good[120:]]), 'estimates': False}, 'expect': 'paragraphs'},
+]
+write('letter_check', 'Spec 5c F6 plain code check', lc)

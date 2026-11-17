@@ -1,0 +1,7 @@
+{
+  "id": "R33",
+  "trigger": "Letter contains unknown slot or literal digits; Stop before validation",
+  "required": "No final invalid letter or saved cancelled response.",
+  "layer": "app",
+  "data": null
+}

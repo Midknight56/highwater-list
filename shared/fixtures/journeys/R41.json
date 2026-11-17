@@ -1,0 +1,7 @@
+{
+  "id": "R41",
+  "trigger": "A card has a real quote but edited amount",
+  "required": "Original text match preserved; edited value clearly separate.",
+  "layer": "app",
+  "data": null
+}

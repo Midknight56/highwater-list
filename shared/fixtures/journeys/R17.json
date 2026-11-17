@@ -1,0 +1,13 @@
+{
+  "id": "R17",
+  "trigger": "Unit 99999999, qty 999, 2000 rows",
+  "required": "Total exactly 199799998002000; next unit amount or row exceeds its cap.",
+  "layer": "logic",
+  "data": {
+    "check": "caps",
+    "unit": 99999999,
+    "qty": 999,
+    "rows": 2000,
+    "expect": 199799998002000
+  }
+}

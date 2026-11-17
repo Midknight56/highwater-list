@@ -1,0 +1,7 @@
+{
+  "id": "R02",
+  "trigger": "Remote config cached true; current country blocked or unknown",
+  "required": "Zero cloud model sends.",
+  "layer": "app",
+  "data": null
+}

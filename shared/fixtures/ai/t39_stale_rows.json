@@ -1,0 +1,41 @@
+{
+  "test": "T39",
+  "feature": "f8",
+  "input": {
+    "rows": [
+      {
+        "n": 1,
+        "name": "kettle",
+        "qty": 1
+      },
+      {
+        "n": 2,
+        "name": "toaster",
+        "qty": 1
+      },
+      {
+        "n": 3,
+        "name": "blender",
+        "qty": 1
+      }
+    ],
+    "before_answer": {
+      "rename": 2,
+      "delete": 3
+    },
+    "currency": "USD",
+    "country": "US"
+  },
+  "answers": [
+    {
+      "text": "{\"estimates\":[{\"n\":1,\"low\":20,\"high\":40},{\"n\":2,\"low\":25,\"high\":50},{\"n\":3,\"low\":30,\"high\":80}]}",
+      "source": "cloud"
+    }
+  ],
+  "expect": {
+    "priced": [
+      1
+    ],
+    "words": "Some items changed. Review the remaining prices."
+  }
+}

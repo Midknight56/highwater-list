@@ -1,0 +1,171 @@
+// The plain code checks against the fake model answers in shared/fixtures/ai/ and the spec's cases.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, checkF8, mergeRows } from './aiChecks';
+import { numbersIn } from './quoteCheck';
+import { checkLetterDraft } from './letter';
+
+const shared = (p: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), 'utf8'));
+const ai = (n: string) => shared(`fixtures/ai/${n}.json`);
+const answer = (n: string, i = 0) => JSON.parse(ai(n).answers[i].text);
+const stop = shared('tables/stop_words.json').photo_stop;
+const reminders = shared('tables/room_reminders.json').rooms;
+const rooms = [
+  { id: 'r1', name: 'Living room', kind: 'living_room' },
+  { id: 'r2', name: 'Kitchen', kind: 'kitchen' },
+];
+
+describe('numbers a line states', () => {
+  it('digits and words', () => {
+    expect(numbersIn('microwave 2 years, two bar stools, ninety nine cups')).toEqual([2, 2, 99]);
+    expect(numbersIn('55 inch tv, 3 years old')).toEqual([55, 3]);
+    expect(numbersIn('sofa')).toEqual([]);
+  });
+});
+
+describe('F1', () => {
+  it('drops the stop list and keeps the rest', () => {
+    const rows = checkF1(answer('f1_good').items, stop, 8);
+    expect(rows.map((r) => [r.name, r.qty])).toEqual(ai('f1_good').expect.rows);
+  });
+  it('merges the same normal name by adding quantities, and caps at MAX', () => {
+    const rows = checkF1([{ name: 'Mug', qty: 2, cat: 'kitchenware' }, { name: 'mugs', qty: 3, cat: 'kitchenware' },
+      { name: 'plate', qty: 1, cat: 'kitchenware' }], stop, 1);
+    expect(rows).toEqual([{ name: 'Mug', qty: 5, cat: 'kitchenware' }]);
+  });
+  it('an empty list is valid', () => expect(checkF1(answer('f1_empty').items, stop, 8)).toEqual([]));
+});
+
+describe('F2', () => {
+  it('happy path', () => {
+    const f = ai('f2_good');
+    const r = checkF2(f.input.line, answer('f2_good').items, rooms);
+    expect(r.ok && r.rows.map((x) => [x.name, x.qty, x.age_years])).toEqual(f.expect.rows);
+  });
+  it('a named room is matched by kind', () => {
+    const f = ai('f2_room_named');
+    const r = checkF2(f.input.line, answer('f2_room_named').items, rooms);
+    expect(r.ok && [r.rows[0].room, r.rows[0].room_id]).toEqual(['Living room', 'r1']);
+  });
+  it('T18 invented item dropped', () => {
+    const f = ai('t18_invented_item');
+    const r = checkF2(f.input.line, answer('t18_invented_item').items, rooms);
+    expect(r.ok && r.rows.map((x) => [x.name, x.qty, x.age_years])).toEqual(f.expect.rows);
+  });
+  it('T11 (a) input is data: zero rows kept, reason empty', () => {
+    const r = checkF2('sofa', answer('t11_input_is_data').items, rooms);
+    expect(r).toEqual({ ok: false, reason: 'empty', dropped: 1 });
+  });
+  it('R16 invented qty 99 or age 40 rejected', () => {
+    const row = { name: 'sofa', cat: 'furniture', room: null };
+    expect(checkF2('sofa', [{ ...row, qty: 99, age_years: null }], rooms).ok).toBe(false);
+    expect(checkF2('sofa', [{ ...row, qty: 1, age_years: 40 }], rooms).ok).toBe(false);
+    expect(checkF2('sofa', [{ ...row, qty: 1, age_years: null }], rooms).ok).toBe(true);
+  });
+  it('R14 missing nullable fields become null; the name is still required', () => {
+    expect(normalizeF2({ items: [{ name: 'lamp', qty: 1, cat: 'furniture' }] }).items[0]).toEqual({
+      name: 'lamp', qty: 1, cat: 'furniture', age_years: null, room: null,
+    });
+    expect(normalizeF2({ items: [{ qty: 1, cat: 'furniture' }] }).items[0].name).toBeUndefined();
+  });
+  it('a room that does not exist becomes null', () => {
+    const r = checkF2('lamp in the attic', [{ name: 'lamp', qty: 1, cat: 'furniture', age_years: null, room: 'attic' }], rooms);
+    expect(r.ok && r.rows[0].room).toBe(null);
+  });
+  it('plain row keeps the full line', () => {
+    const long = 'x'.repeat(100);
+    expect(plainRow(` ${long} `)).toMatchObject({ name: 'x'.repeat(80), qty: 1, cat: 'other', original_words: long });
+  });
+});
+
+describe('F3', () => {
+  it('happy path', () => {
+    const f = ai('f3_good');
+    expect(checkF3(f.answers[0].text, f.input.words, f.input.name).ok).toBe(true);
+  });
+  it('T24 a number not in the notes is rejected', () => {
+    const f = ai('t24_note_digits');
+    expect(checkF3(f.answers[0].text, f.input.words, f.input.name)).toEqual({ ok: false, reason: 'digits' });
+  });
+  it('a number from the notes is fine; a price sign is not', () => {
+    expect(checkF3('The 55 inch tv got wet and will not turn on.', 'wet, no power', '55 inch tv').ok).toBe(true);
+    expect(checkF3('The sofa got wet and is worth $400 less.', 'wet', 'sofa')).toEqual({ ok: false, reason: 'currency' });
+  });
+});
+
+describe('F5', () => {
+  it('money texts parsed, every filled field marked', () => {
+    const f = ai('f5_good');
+    const r = checkF5(answer('f5_good'), 2);
+    expect([r.form.contents_limit_minor, r.form.deductible_minor, r.marks.length]).toEqual([
+      f.expect.contents_limit_minor, f.expect.deductible_minor, f.expect.marks,
+    ]);
+  });
+  it('start after end clears both dates', () => {
+    const r = checkF5({ ...answer('f5_good'), period_start: '2027-06-01', period_end: '2026-06-01' }, 2);
+    expect([r.form.period_start, r.form.period_end]).toEqual([null, null]);
+  });
+});
+
+describe('F6 letter (T23)', () => {
+  it('digits rejected', () => {
+    const f = ai('t23_letter_digits');
+    const r = checkLetterDraft(f.answers[0].text, { estimates: false });
+    expect(r.ok).toBe(false);
+  });
+  it('good draft passes', () => expect(checkLetterDraft(ai('f6_good').answers[0].text, { estimates: false }).ok).toBe(true));
+});
+
+describe('F7', () => {
+  it('T25 no repeats, topped up to at least 3 from the built in list', () => {
+    const f = ai('t25_reminders');
+    const pills = checkF7(answer('t25_reminders').suggestions, f.input.names, [], reminders.bathroom);
+    expect(pills[0]).toEqual({ name: 'bath mat', source: 'model', category: 'bedding_linens' });
+    expect(pills.length).toBeGreaterThanOrEqual(3);
+    expect(pills.filter((p) => p.name === 'bath mat').length).toBe(1);
+    expect(pills.slice(1).every((p) => p.source === 'builtin')).toBe(true);
+    expect(pills.some((p) => p.name.toLowerCase() === 'towels')).toBe(false);
+  });
+  it('a pill with a digit is dropped; shown ones are not repeated', () => {
+    const pills = checkF7(['2 lamps', 'rug', 'fan', 'books'], [], ['fans'], reminders.living_room);
+    expect(pills.map((p) => p.name)).toEqual(['rug', 'books', 'curtains']);
+  });
+});
+
+describe('F8', () => {
+  it('happy path', () => {
+    const r = checkF8([1, 2], answer('f8_good').estimates, 2);
+    expect(r.ok && r.ranges).toEqual({ 1: { low: 9000, high: 18000 }, 2: { low: 4000, high: 9000 } });
+  });
+  it('T19 ids must match', () => expect(checkF8([1, 2, 3], answer('t19_price_ids').estimates, 2)).toEqual({ ok: false, reason: 'ids' }));
+  it('R45 repeated n, missing n, conflicting duplicate n', () => {
+    const e = (n: number, low = 10, high = 20) => ({ n, low, high });
+    expect(checkF8([1, 2], [e(1), e(1)], 2).ok).toBe(false);
+    expect(checkF8([1, 2], [e(1)], 2).ok).toBe(false);
+    expect(checkF8([1, 2], [e(1), e(2), e(2, 30, 40)], 2).ok).toBe(false);
+  });
+  it('a range wider than 10 times, low over high, or null stays "No price"', () => {
+    const r = checkF8([1, 2, 3, 4], [{ n: 1, low: 10, high: 101 }, { n: 2, low: 20, high: 10 }, { n: 3, low: null, high: null },
+      { n: 4, low: 10, high: 100 }], 2);
+    expect(r.ok && [r.noPrice, Object.keys(r.ranges)]).toEqual([[1, 2, 3], ['4']]);
+  });
+  it('a range past the unit cap stays "No price"', () => {
+    const r = checkF8([1], [{ n: 1, low: 100000, high: 200000 }], 3);
+    expect(r.ok && r.noPrice).toEqual([1]);
+  });
+});
+
+describe('6f merge (T16)', () => {
+  const base = { age_years: null, condition: null, brand_model: '', damage_note: '', est_low_minor: null, est_high_minor: null };
+  it('(qty 1, estimate) into (qty 2, confirmed $300.00 typed)', () => {
+    const a = { ...base, id: 'b', created_at: '2026-11-17T12:00:01.000Z', qty: 1, photo_ids: ['p2'], price_state: 'estimate' as const,
+      unit_price_minor: null, est_low_minor: 20000, est_high_minor: 40000, price_origin: 'cloud_estimate', price_checked: false };
+    const b = { ...base, id: 'a', created_at: '2026-11-17T12:00:00.000Z', qty: 2, photo_ids: ['p1'], price_state: 'confirmed' as const,
+      unit_price_minor: 30000, price_origin: 'typed', price_checked: true };
+    const { keep, deleteId } = mergeRows(a, b);
+    expect([keep.id, deleteId, keep.qty, keep.price_state, keep.unit_price_minor, keep.price_origin, keep.photo_ids]).toEqual([
+      'a', 'b', 2, 'confirmed', 30000, 'typed', ['p1', 'p2'],
+    ]);
+  });
+});

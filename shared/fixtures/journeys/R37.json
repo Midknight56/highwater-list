@@ -1,0 +1,7 @@
+{
+  "id": "R37",
+  "trigger": "Production URL includes ?fake=1",
+  "required": "No test model activation.",
+  "layer": "app",
+  "data": null
+}

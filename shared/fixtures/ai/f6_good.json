@@ -1,0 +1,21 @@
+{
+  "test": "happy path",
+  "feature": "f6",
+  "input": {
+    "cause": "a hurricane",
+    "asks": [
+      "advance"
+    ],
+    "estimates": false,
+    "over_limit": false
+  },
+  "answers": [
+    {
+      "text": "I am writing about the loss at my home on {{LOSS_DATE}}. With this letter I send an itemized list of the personal property that was damaged.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease tell me how to receive an advance payment on my contents claim. Please confirm that you received this letter and the list.",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "ok": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "R07",
+  "trigger": "Cloud help off during backoff",
+  "required": "No later attempts. Job cancelled or paused without losing its input.",
+  "layer": "app",
+  "data": null
+}

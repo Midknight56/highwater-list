@@ -1,0 +1,7 @@
+{
+  "id": "R38",
+  "trigger": "Unknown event or personal parameter in release",
+  "required": "Event dropped. No network Analytics request for it.",
+  "layer": "app",
+  "data": null
+}

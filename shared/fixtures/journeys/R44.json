@@ -1,0 +1,15 @@
+{
+  "id": "R44",
+  "trigger": "Ready check on an empty claim",
+  "required": "\"Add an item first\", not \"Ready to send\".",
+  "layer": "logic",
+  "data": {
+    "check": "ready",
+    "items": [],
+    "pairs": 0,
+    "expect": {
+      "ready": false,
+      "empty": true
+    }
+  }
+}

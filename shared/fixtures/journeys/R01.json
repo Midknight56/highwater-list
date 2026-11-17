@@ -1,0 +1,7 @@
+{
+  "id": "R01",
+  "trigger": "First online start; failed Remote Config fetch; cloud help requested",
+  "required": "Zero model sends. Manual and device paths work.",
+  "layer": "app",
+  "data": null
+}

@@ -1,0 +1,56 @@
+{
+  "id": "R45",
+  "trigger": "F8 repeated n, missing n or conflicting duplicate n",
+  "required": "Reject the whole batch before applying prices. Set equality alone is insufficient.",
+  "layer": "logic",
+  "data": {
+    "check": "f8",
+    "sent": [
+      1,
+      2
+    ],
+    "answers": [
+      [
+        {
+          "n": 1,
+          "low": 10,
+          "high": 20
+        },
+        {
+          "n": 1,
+          "low": 10,
+          "high": 20
+        }
+      ],
+      [
+        {
+          "n": 1,
+          "low": 10,
+          "high": 20
+        }
+      ],
+      [
+        {
+          "n": 1,
+          "low": 10,
+          "high": 20
+        },
+        {
+          "n": 2,
+          "low": 10,
+          "high": 20
+        },
+        {
+          "n": 2,
+          "low": 30,
+          "high": 40
+        }
+      ]
+    ],
+    "expect": [
+      "ids",
+      "ids",
+      "ids"
+    ]
+  }
+}

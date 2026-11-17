@@ -1,0 +1,20 @@
+{
+  "id": "R24",
+  "trigger": "Repair deadline earlier than proof deadline",
+  "required": "Letter uses only proof_of_loss.",
+  "layer": "logic",
+  "data": {
+    "check": "proof_due",
+    "cards": [
+      {
+        "deadline_task": "repair",
+        "due": "2026-11-20"
+      },
+      {
+        "deadline_task": "proof_of_loss",
+        "due": "2026-12-27"
+      }
+    ],
+    "expect": "2026-12-27"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "R14",
+  "trigger": "Native F2 omits age_years and room",
+  "required": "Normalize to null; missing name still fails.",
+  "layer": "logic",
+  "data": {
+    "check": "normalize_f2",
+    "input": {
+      "items": [
+        {
+          "name": "lamp",
+          "qty": 1,
+          "cat": "furniture"
+        }
+      ]
+    },
+    "expect": {
+      "items": [
+        {
+          "name": "lamp",
+          "qty": 1,
+          "cat": "furniture",
+          "age_years": null,
+          "room": null
+        }
+      ]
+    }
+  }
+}

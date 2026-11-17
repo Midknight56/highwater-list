@@ -1,0 +1,7 @@
+{
+  "id": "R28",
+  "trigger": "Delete offline or after one failed cloud batch",
+  "required": "No false success; credentials and deletion progress remain recoverable.",
+  "layer": "app",
+  "data": null
+}

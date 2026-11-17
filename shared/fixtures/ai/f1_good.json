@@ -1,0 +1,32 @@
+{
+  "test": "happy path",
+  "feature": "f1",
+  "input": {
+    "room_kind": "kitchen"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"kettle\",\"qty\":1,\"cat\":\"appliances\"},{\"name\":\"toaster\",\"qty\":1,\"cat\":\"appliances\"},{\"name\":\"mug\",\"qty\":4,\"cat\":\"kitchenware\"},{\"name\":\"wall\",\"qty\":1,\"cat\":\"other\"}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "rows": [
+      [
+        "kettle",
+        1
+      ],
+      [
+        "toaster",
+        1
+      ],
+      [
+        "mug",
+        4
+      ]
+    ],
+    "dropped": [
+      "wall"
+    ]
+  }
+}

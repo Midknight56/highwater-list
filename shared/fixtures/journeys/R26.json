@@ -1,0 +1,7 @@
+{
+  "id": "R26",
+  "trigger": "Owner A signs out, owner B signs in",
+  "required": "B sees no private A data or pending A writes.",
+  "layer": "app",
+  "data": null
+}

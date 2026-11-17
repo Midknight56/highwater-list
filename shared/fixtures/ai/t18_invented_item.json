@@ -1,0 +1,23 @@
+{
+  "test": "T18",
+  "feature": "f2",
+  "input": {
+    "line": "2 bar stools"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"bar stool\",\"qty\":2,\"cat\":\"furniture\",\"age_years\":null,\"room\":null},{\"name\":\"dining table\",\"qty\":1,\"cat\":\"furniture\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "kept": 1,
+    "rows": [
+      [
+        "bar stool",
+        2,
+        null
+      ]
+    ]
+  }
+}

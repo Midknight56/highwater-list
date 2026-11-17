@@ -1,0 +1,18 @@
+{
+  "test": "happy path, device only",
+  "feature": "f5",
+  "input": {
+    "page_text": "the declarations page photo"
+  },
+  "answers": [
+    {
+      "text": "{\"insured_name\":\"Pat Doe\",\"address\":\"1 Shore Road\",\"policy_number\":\"HL 2201 77\",\"contents_limit_text\":\"$40,000\",\"deductible_text\":\"$1,000\",\"period_start\":\"2026-06-01\",\"period_end\":\"2027-06-01\"}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "contents_limit_minor": 4000000,
+    "deductible_minor": 100000,
+    "marks": 7
+  }
+}

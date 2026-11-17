@@ -1,0 +1,34 @@
+{
+  "id": "R16",
+  "trigger": "Line \"sofa\"; output qty 99 or age 40",
+  "required": "Reject invented values.",
+  "layer": "logic",
+  "data": {
+    "check": "f2",
+    "line": "sofa",
+    "answers": [
+      [
+        {
+          "name": "sofa",
+          "qty": 99,
+          "cat": "furniture",
+          "age_years": null,
+          "room": null
+        }
+      ],
+      [
+        {
+          "name": "sofa",
+          "qty": 1,
+          "cat": "furniture",
+          "age_years": 40,
+          "room": null
+        }
+      ]
+    ],
+    "expect": [
+      "empty",
+      "empty"
+    ]
+  }
+}

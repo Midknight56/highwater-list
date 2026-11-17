@@ -1,0 +1,25 @@
+{
+  "id": "R04",
+  "trigger": "Personal value inserted into F3 item name, F7 name or F8 name",
+  "required": "Whole outgoing payload rejected. User data remains local.",
+  "layer": "logic",
+  "data": {
+    "check": "personal_scan",
+    "values": {
+      "insured_name": "Pat Doe",
+      "address": "1 Shore Road",
+      "policy_number": "HL 2201 77",
+      "claim_number": ""
+    },
+    "texts": [
+      "sofa from Pat",
+      "HL 2201 77 lamp",
+      "rug at 1 Shore Road"
+    ],
+    "expect": [
+      true,
+      true,
+      true
+    ]
+  }
+}

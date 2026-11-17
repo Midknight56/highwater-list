@@ -1,0 +1,7 @@
+{
+  "id": "R06",
+  "trigger": "Sync off; save five items; model cloud help on",
+  "required": "No Firestore row uploads. Model consent remains independent.",
+  "layer": "app",
+  "data": null
+}

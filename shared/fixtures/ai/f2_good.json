@@ -1,0 +1,31 @@
+{
+  "test": "happy path",
+  "feature": "f2",
+  "input": {
+    "line": "microwave 2 years, 2 bar stools",
+    "rooms": [
+      "Living room",
+      "Kitchen"
+    ]
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"microwave\",\"qty\":1,\"cat\":\"appliances\",\"age_years\":2,\"room\":null},{\"name\":\"bar stool\",\"qty\":2,\"cat\":\"furniture\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "rows": [
+      [
+        "microwave",
+        1,
+        2
+      ],
+      [
+        "bar stool",
+        2,
+        null
+      ]
+    ]
+  }
+}

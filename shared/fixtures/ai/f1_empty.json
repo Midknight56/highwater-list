@@ -1,0 +1,17 @@
+{
+  "test": "F1 empty list is valid",
+  "feature": "f1",
+  "input": {
+    "room_kind": "garage"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "rows": [],
+    "words": "Nothing listed. Type the items."
+  }
+}

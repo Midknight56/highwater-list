@@ -1,0 +1,23 @@
+{
+  "id": "R22",
+  "trigger": "Source pages 1 and 3 sent; quote spans their join",
+  "required": "Reject false adjacency. Display original page numbers.",
+  "layer": "logic",
+  "data": {
+    "check": "quote",
+    "pages": [
+      {
+        "page": 1,
+        "text": "The limit is set out"
+      },
+      {
+        "page": 3,
+        "text": "in the schedule below."
+      }
+    ],
+    "quote": "The limit is set out in the schedule below.",
+    "expect": {
+      "found": false
+    }
+  }
+}

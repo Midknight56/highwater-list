@@ -1,0 +1,38 @@
+{
+  "test": "happy path, cloud after the yes",
+  "feature": "f8",
+  "input": {
+    "rows": [
+      {
+        "n": 1,
+        "name": "microwave",
+        "qty": 1
+      },
+      {
+        "n": 2,
+        "name": "bar stool",
+        "qty": 2
+      }
+    ],
+    "currency": "USD",
+    "country": "US"
+  },
+  "answers": [
+    {
+      "text": "{\"estimates\":[{\"n\":1,\"low\":90,\"high\":180},{\"n\":2,\"low\":40,\"high\":90}]}",
+      "source": "cloud"
+    }
+  ],
+  "expect": {
+    "ranges": {
+      "1": [
+        9000,
+        18000
+      ],
+      "2": [
+        4000,
+        9000
+      ]
+    }
+  }
+}

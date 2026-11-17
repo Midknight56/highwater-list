@@ -53,11 +53,11 @@ describe('tables', () => {
     expect(Object.keys(r).sort()).toEqual([...enums.room_kind.enum].sort());
     for (const list of Object.values(r) as any[]) for (const i of list) expect(enums.category.enum).toContain(i.category);
   });
-  it('events carry only enums and counts, never text', () => {
-    const e = json('tables/events.json').events;
-    expect(Object.keys(e).length).toBeGreaterThan(50);
+  it('events carry only enums and counts, never text (kit telemetry format)', () => {
+    const e = json('tables/events.json');
+    expect(Object.keys(e).length).toBe(63);
     for (const params of Object.values(e) as any[])
-      for (const v of Object.values(params)) expect(Array.isArray(v) || v === 'count' || v === 'enum').toBe(true);
+      for (const v of Object.values(params)) expect(v === 'int' || (Array.isArray(v) && v.every((x) => typeof x === 'string'))).toBe(true);
   });
   it('currencies list has 0 to 3 places', () => {
     const c = json('tables/currencies.json');
@@ -83,6 +83,38 @@ describe('cloud regions (lead ruling 3)', () => {
     expect(codes).toEqual([...regions.codes].sort());
   });
   it('cloud_enabled defaults to false', () => expect(rc.parameters.cloud_enabled.defaultValue.value).toBe('false'));
+});
+
+describe('ai fixtures', () => {
+  const dir = join(here, 'fixtures/ai');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  const schemaFor: Record<string, string> = {
+    f1: 'ai/f1_photo_items.schema.json', f2: 'ai/f2_line_items.schema.json', f4: 'ai/f4_rule_cards.schema.json',
+    f5: 'ai/f5_personal_page.schema.json', f7: 'ai/f7_room_prompts.schema.json', f8: 'ai/f8_prices.schema.json',
+  };
+  const ajv = new Ajv2020({ strict: true, allErrors: true });
+  addFormats(ajv);
+  for (const f of walk(join(here, 'schemas')).filter((p) => p.endsWith('.json'))) ajv.addSchema(JSON.parse(readFileSync(f, 'utf8')));
+  it('there are 24, each with answers and an expect', () => {
+    expect(files.length).toBe(24);
+    for (const f of files) {
+      const x = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      expect(x.answers.length).toBeGreaterThan(0);
+      expect(x.expect).toBeTruthy();
+    }
+  });
+  for (const f of files.filter((n) => n.endsWith('_good.json'))) {
+    it(`${f} answers pass their schema`, () => {
+      const x = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      const id = schemaFor[x.feature];
+      if (!id) return; // text features (f3, f6)
+      for (const a of x.answers) expect(ajv.validate(id, JSON.parse(a.text)), JSON.stringify(ajv.errors)).toBe(true);
+    });
+  }
+  it('T01 answer fails its schema', () => {
+    const x = JSON.parse(readFileSync(join(dir, 't01_no_name.json'), 'utf8'));
+    expect(ajv.validate(schemaFor.f2, JSON.parse(x.answers[0].text))).toBe(false);
+  });
 });
 
 describe('fixtures', () => {

@@ -1,0 +1,22 @@
+{
+  "test": "T24",
+  "feature": "f3",
+  "input": {
+    "name": "sofa",
+    "damage_state": "damaged",
+    "words": "wet, swollen"
+  },
+  "answers": [
+    {
+      "text": "Soaked for 3 days and swollen.",
+      "source": "device"
+    },
+    {
+      "text": "Soaked for 3 days and swollen.",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "reason": "digits"
+  }
+}

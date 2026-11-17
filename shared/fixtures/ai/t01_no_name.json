@@ -1,0 +1,23 @@
+{
+  "test": "T01",
+  "feature": "f2",
+  "input": {
+    "line": "one chair"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"qty\":1,\"cat\":\"furniture\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    },
+    {
+      "text": "{\"items\":[{\"qty\":1,\"cat\":\"furniture\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "reason": "schema",
+    "retries": 1,
+    "plain_row": "one chair",
+    "rejected": 2
+  }
+}

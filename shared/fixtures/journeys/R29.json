@@ -1,0 +1,7 @@
+{
+  "id": "R29",
+  "trigger": "Google credential belongs to another account",
+  "required": "Neither list erased or merged; counts shown for choice.",
+  "layer": "app",
+  "data": null
+}

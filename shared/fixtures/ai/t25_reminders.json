@@ -1,0 +1,21 @@
+{
+  "test": "T25",
+  "feature": "f7",
+  "input": {
+    "room_kind": "bathroom",
+    "names": [
+      "towels"
+    ]
+  },
+  "answers": [
+    {
+      "text": "{\"suggestions\":[\"Towels\",\"bath mat\",\"bath mat\"]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "first": "bath mat",
+    "at_least": 3,
+    "no_repeat": true
+  }
+}

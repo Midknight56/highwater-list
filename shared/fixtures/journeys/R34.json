@@ -1,0 +1,86 @@
+{
+  "id": "R34",
+  "trigger": "Same row id created at same time in deterministic export",
+  "required": "Stable id tie break gives identical CSV on all platforms.",
+  "layer": "logic",
+  "data": {
+    "check": "csv_order",
+    "rooms": [
+      {
+        "id": "00000000-0000-4000-8000-000000000101",
+        "name": "Kitchen",
+        "order": 0
+      }
+    ],
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000203",
+        "room_id": "00000000-0000-4000-8000-000000000101",
+        "name": "Kettle",
+        "brand_model": "",
+        "qty": 1,
+        "category": "other",
+        "age_years": 1,
+        "condition": "good",
+        "damage_state": "damaged",
+        "damage_note": "",
+        "unit_price_minor": 3500,
+        "price_state": "confirmed",
+        "est_low_minor": null,
+        "est_high_minor": null,
+        "price_origin": "typed",
+        "price_checked": true,
+        "confirmed": true,
+        "photo_ids": [],
+        "created_at": "2026-11-17T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000201",
+        "room_id": "00000000-0000-4000-8000-000000000101",
+        "name": "Toaster",
+        "brand_model": "",
+        "qty": 1,
+        "category": "other",
+        "age_years": 1,
+        "condition": "good",
+        "damage_state": "damaged",
+        "damage_note": "",
+        "unit_price_minor": 3000,
+        "price_state": "confirmed",
+        "est_low_minor": null,
+        "est_high_minor": null,
+        "price_origin": "typed",
+        "price_checked": true,
+        "confirmed": true,
+        "photo_ids": [],
+        "created_at": "2026-11-17T12:00:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000202",
+        "room_id": "00000000-0000-4000-8000-000000000101",
+        "name": "Plate",
+        "brand_model": "",
+        "qty": 2,
+        "category": "other",
+        "age_years": 1,
+        "condition": "good",
+        "damage_state": "damaged",
+        "damage_note": "",
+        "unit_price_minor": 500,
+        "price_state": "confirmed",
+        "est_low_minor": null,
+        "est_high_minor": null,
+        "price_origin": "typed",
+        "price_checked": true,
+        "confirmed": true,
+        "photo_ids": [],
+        "created_at": "2026-11-17T12:00:00.000Z"
+      }
+    ],
+    "expect_names": [
+      "Toaster",
+      "Plate",
+      "Kettle"
+    ]
+  }
+}

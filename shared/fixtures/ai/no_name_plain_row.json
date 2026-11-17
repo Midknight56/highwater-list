@@ -1,0 +1,20 @@
+{
+  "test": "web bad path",
+  "feature": "f2",
+  "input": {
+    "line": "old sofa from the den"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[]}",
+      "source": "device"
+    },
+    {
+      "text": "{\"items\":[]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "plain_row": "old sofa from the den"
+  }
+}

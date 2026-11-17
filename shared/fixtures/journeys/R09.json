@@ -1,0 +1,7 @@
+{
+  "id": "R09",
+  "trigger": "App dies after result save, before apply",
+  "required": "Restart applies once using stored result ids.",
+  "layer": "app",
+  "data": null
+}

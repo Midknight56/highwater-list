@@ -1,0 +1,33 @@
+{
+  "id": "R18",
+  "trigger": "USD 1500.50 policy amount",
+  "required": "150050 minor units; no rounding or digit substring acceptance.",
+  "layer": "logic",
+  "data": {
+    "check": "money",
+    "cases": [
+      [
+        "USD 1500.50",
+        2,
+        150050
+      ],
+      [
+        "1500.505",
+        2,
+        null
+      ]
+    ],
+    "amount_in_quote": [
+      [
+        "USD 1500.50",
+        "limit USD 11500.50 total",
+        false
+      ],
+      [
+        "USD 1500.50",
+        "limit USD 1500.50 total",
+        true
+      ]
+    ]
+  }
+}

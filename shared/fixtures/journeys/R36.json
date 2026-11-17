@@ -1,0 +1,7 @@
+{
+  "id": "R36",
+  "trigger": "Small viewport, text scale 1.3, keyboard open, screen reader",
+  "required": "Every field and action reachable; no overlap; focus and names correct.",
+  "layer": "platform",
+  "data": null
+}

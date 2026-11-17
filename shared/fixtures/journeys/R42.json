@@ -1,0 +1,7 @@
+{
+  "id": "R42",
+  "trigger": "Archive contains ../ path, bad hash or oversized content",
+  "required": "Import rejected before any owner file is overwritten.",
+  "layer": "app",
+  "data": null
+}

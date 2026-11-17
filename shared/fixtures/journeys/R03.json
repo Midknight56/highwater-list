@@ -1,0 +1,7 @@
+{
+  "id": "R03",
+  "trigger": "No text consent; device mode falls back",
+  "required": "Router constructs device only. S21 appears before any cloud send.",
+  "layer": "app",
+  "data": null
+}

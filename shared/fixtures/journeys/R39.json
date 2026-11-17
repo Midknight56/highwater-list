@@ -1,0 +1,7 @@
+{
+  "id": "R39",
+  "trigger": "19 cloud attempts followed by one retry",
+  "required": "Attempt 20 allowed; attempt 21 requires a new explicit action.",
+  "layer": "app",
+  "data": null
+}

@@ -1,0 +1,7 @@
+{
+  "id": "R12",
+  "trigger": "Price result arrives after user confirms a price",
+  "required": "User price unchanged; stale proposal marked skipped.",
+  "layer": "app",
+  "data": null
+}

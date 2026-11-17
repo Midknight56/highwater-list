@@ -1,0 +1,16 @@
+{
+  "id": "R19",
+  "trigger": "3 decimal Other currency; input 1.234",
+  "required": "Requires decimal or grouping choice; chosen decimal gives 1234 units.",
+  "layer": "logic",
+  "data": {
+    "check": "money",
+    "cases": [
+      [
+        "1.234",
+        3,
+        1234
+      ]
+    ]
+  }
+}

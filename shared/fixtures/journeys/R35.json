@@ -1,0 +1,7 @@
+{
+  "id": "R35",
+  "trigger": "New palette colors",
+  "required": "B main 5.668:1; B waiting 4.672:1; C white on raised 4.776:1. All pass 4.5:1.",
+  "layer": "app",
+  "data": null
+}

@@ -1,0 +1,7 @@
+{
+  "id": "R11",
+  "trigger": "Two tabs and repeated Try now",
+  "required": "Only one owned runner dispatches; pace and retry delay hold.",
+  "layer": "app",
+  "data": null
+}

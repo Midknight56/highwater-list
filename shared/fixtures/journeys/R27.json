@@ -1,0 +1,7 @@
+{
+  "id": "R27",
+  "trigger": "Same item changed on two devices offline",
+  "required": "Conflict retained; no silent overwrite of the losing edit.",
+  "layer": "rules",
+  "data": null
+}

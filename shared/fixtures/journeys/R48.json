@@ -1,0 +1,7 @@
+{
+  "id": "R48",
+  "trigger": "2,000 row PDF with long names and non ASCII text",
+  "required": "No lost rows, clipped money, missing glyphs or wrong page count.",
+  "layer": "app",
+  "data": null
+}

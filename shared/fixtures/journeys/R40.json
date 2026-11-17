@@ -1,0 +1,7 @@
+{
+  "id": "R40",
+  "trigger": "Returned cloud source missing",
+  "required": "Unknown source label; no local success claim.",
+  "layer": "app",
+  "data": null
+}

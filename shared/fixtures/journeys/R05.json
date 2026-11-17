@@ -1,0 +1,7 @@
+{
+  "id": "R05",
+  "trigger": "Flagged PDF page reticked",
+  "required": "Send remains disabled. Only a newly reviewed rebuilt page can be sent.",
+  "layer": "app",
+  "data": null
+}

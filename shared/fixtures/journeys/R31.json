@@ -1,0 +1,11 @@
+{
+  "id": "R31",
+  "trigger": "CSV item begins =HYPERLINK(...)",
+  "required": "Exported text is prefixed and quoted; no executable cell formula.",
+  "layer": "logic",
+  "data": {
+    "check": "csv_guard",
+    "name": "=HYPERLINK(\"http://x\",\"y\")",
+    "expect_cell": "\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\""
+  }
+}

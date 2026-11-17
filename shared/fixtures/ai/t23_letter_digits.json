@@ -1,0 +1,24 @@
+{
+  "test": "T23",
+  "feature": "f6",
+  "input": {
+    "cause": "a hurricane",
+    "asks": [],
+    "estimates": false,
+    "over_limit": false
+  },
+  "answers": [
+    {
+      "text": "You owe me 3,000 dollars for {{ITEM_COUNT}} items",
+      "source": "device"
+    },
+    {
+      "text": "You owe me 3,000 dollars for {{ITEM_COUNT}} items",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "reason": "digits",
+    "builtin": true
+  }
+}

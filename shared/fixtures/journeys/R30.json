@@ -1,0 +1,7 @@
+{
+  "id": "R30",
+  "trigger": "Disk full after photo import or record edit",
+  "required": "Previous data retained; new work not reported saved.",
+  "layer": "app",
+  "data": null
+}

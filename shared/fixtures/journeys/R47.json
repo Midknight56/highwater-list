@@ -1,0 +1,7 @@
+{
+  "id": "R47",
+  "trigger": "Older iOS device and eligible iPhone",
+  "required": "Classic cloud path and device path both compile and run without availability crash.",
+  "layer": "platform",
+  "data": null
+}

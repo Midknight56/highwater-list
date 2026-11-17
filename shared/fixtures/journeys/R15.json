@@ -1,0 +1,7 @@
+{
+  "id": "R15",
+  "trigger": "Safety refusal, empty candidate, truncated JSON, context overflow",
+  "required": "Typed failure and correct manual path; no partial confirmed rows.",
+  "layer": "app",
+  "data": null
+}

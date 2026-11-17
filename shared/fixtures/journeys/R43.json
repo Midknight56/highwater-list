@@ -1,0 +1,7 @@
+{
+  "id": "R43",
+  "trigger": "Account deleted remotely; old device returns online",
+  "required": "Old pending data is not uploaded under a new anonymous user.",
+  "layer": "app",
+  "data": null
+}

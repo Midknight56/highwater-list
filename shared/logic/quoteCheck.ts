@@ -132,6 +132,25 @@ export function numberFromWords(s: string): number | null {
   return r.value;
 }
 
+/** Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine"). */
+export function numbersIn(text: string): number[] {
+  const out: number[] = [];
+  const t = tokens(text.replace(/[^\p{L}\p{N}\s-]/gu, ' '));
+  for (let i = 0; i < t.length; ) {
+    if (/^\d+$/.test(t[i])) {
+      out.push(Number(t[i]));
+      i++;
+      continue;
+    }
+    const r = readNumber(t.slice(i));
+    if (r && r.used > 0 && !/^\d/.test(t[i])) {
+      out.push(r.value);
+      i += r.used;
+    } else i++;
+  }
+  return out;
+}
+
 /** Days only for a plain count of calendar days. Business days, months and years stay quote only. */
 export function timingDays(text: string): { days: number | null; date_mode: 'calendar_days' | 'quote_only' } {
   const none = { days: null, date_mode: 'quote_only' as const };

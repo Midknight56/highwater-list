@@ -1,0 +1,7 @@
+{
+  "id": "R13",
+  "trigger": "Concurrent duplicate AddItemTool calls",
+  "required": "One unconfirmed proposal per item clause; no Firestore side effect.",
+  "layer": "platform",
+  "data": null
+}

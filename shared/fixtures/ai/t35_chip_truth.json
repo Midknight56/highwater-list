@@ -1,0 +1,18 @@
+{
+  "test": "T35",
+  "feature": "f2",
+  "input": {
+    "line": "lamp",
+    "mode": "prefer_on_device"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"lamp\",\"qty\":1,\"cat\":\"furniture\",\"age_years\":null,\"room\":null}]}",
+      "source": "cloud"
+    }
+  ],
+  "expect": {
+    "chip": "In the cloud",
+    "ledger": "cloud"
+  }
+}

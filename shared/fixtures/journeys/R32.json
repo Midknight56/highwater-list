@@ -1,0 +1,7 @@
+{
+  "id": "R32",
+  "trigger": "First visit, offline asset cache complete, then no network",
+  "required": "Fresh navigation to Policy and Export works without downloading fonts or modules.",
+  "layer": "platform",
+  "data": null
+}

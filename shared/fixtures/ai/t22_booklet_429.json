@@ -1,0 +1,24 @@
+{
+  "test": "T22",
+  "feature": "f4",
+  "input": {
+    "job": "booklet",
+    "list": [
+      "gemini-4-hydrogen"
+    ]
+  },
+  "answers": [
+    {
+      "error": {
+        "status": 429,
+        "message": "Quota exceeded. Please retry in 11h24m11.89s.",
+        "retryAfterMs": 41051890
+      }
+    }
+  ],
+  "expect": {
+    "state": "waiting_quota",
+    "next_try_after_ms": 41051890,
+    "words": "Waiting for the cloud. Next try"
+  }
+}

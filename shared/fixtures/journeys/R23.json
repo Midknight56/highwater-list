@@ -1,0 +1,7 @@
+{
+  "id": "R23",
+  "trigger": "Verified quote says theft only; storm claim",
+  "required": "Rule starts inactive; no category based coverage conclusion.",
+  "layer": "app",
+  "data": null
+}

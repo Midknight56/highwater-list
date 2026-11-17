@@ -1,0 +1,19 @@
+{
+  "test": "happy path",
+  "feature": "f7",
+  "input": {
+    "room_kind": "bathroom",
+    "names": [
+      "towel"
+    ]
+  },
+  "answers": [
+    {
+      "text": "{\"suggestions\":[\"bath mat\",\"hair dryer\",\"shower curtain\",\"scale\"]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "shown": 4
+  }
+}

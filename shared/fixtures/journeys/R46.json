@@ -1,0 +1,7 @@
+{
+  "id": "R46",
+  "trigger": "Invalid stored estimate range or server record over unit cap",
+  "required": "Reject on local read and server write; no unsafe total.",
+  "layer": "rules",
+  "data": null
+}

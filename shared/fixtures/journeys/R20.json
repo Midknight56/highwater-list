@@ -1,0 +1,23 @@
+{
+  "id": "R20",
+  "trigger": "Estimate endpoints 100 and 101, qty 3",
+  "required": "Rounded midpoint 101; estimate total 303.",
+  "layer": "logic",
+  "data": {
+    "check": "totals",
+    "rows": [
+      {
+        "qty": 3,
+        "confirmed": true,
+        "price_state": "estimate",
+        "unit_price_minor": null,
+        "est_low_minor": 100,
+        "est_high_minor": 101,
+        "price_checked": false
+      }
+    ],
+    "expect": {
+      "estimated": 303
+    }
+  }
+}

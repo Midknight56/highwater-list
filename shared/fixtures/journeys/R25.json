@@ -1,0 +1,7 @@
+{
+  "id": "R25",
+  "trigger": "New booklet completes before old job",
+  "required": "Old result cannot activate or replace new source cards.",
+  "layer": "app",
+  "data": null
+}

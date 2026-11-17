@@ -1,0 +1,28 @@
+{
+  "test": "S6 a line naming a room",
+  "feature": "f2",
+  "input": {
+    "line": "55 inch tv, 3 years old, living room",
+    "rooms": [
+      "Living room",
+      "Kitchen"
+    ]
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"55 inch tv\",\"qty\":1,\"cat\":\"electronics\",\"age_years\":3,\"room\":\"living room\"}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "rows": [
+      [
+        "55 inch tv",
+        1,
+        3
+      ]
+    ],
+    "room": "Living room",
+    "words": "Put in Living room. Undo"
+  }
+}

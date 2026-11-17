@@ -1,0 +1,7 @@
+{
+  "id": "R10",
+  "trigger": "App dies after dispatch with no saved response",
+  "required": "Shows uncertain prior attempt. No automatic duplicate commit.",
+  "layer": "app",
+  "data": null
+}

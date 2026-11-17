@@ -1,0 +1,36 @@
+{
+  "id": "R21",
+  "trigger": "Five positive cuts plus one eligible zero cut",
+  "required": "No \"every item\" flag.",
+  "layer": "logic",
+  "data": {
+    "check": "offer_flat",
+    "rows": [
+      {
+        "line": 1000,
+        "paid": 700
+      },
+      {
+        "line": 1000,
+        "paid": 700
+      },
+      {
+        "line": 1000,
+        "paid": 700
+      },
+      {
+        "line": 1000,
+        "paid": 700
+      },
+      {
+        "line": 1000,
+        "paid": 650
+      },
+      {
+        "line": 1000,
+        "paid": 1000
+      }
+    ],
+    "expect": false
+  }
+}

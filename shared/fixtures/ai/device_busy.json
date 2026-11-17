@@ -1,0 +1,22 @@
+{
+  "test": "Android bad path; web device busy",
+  "feature": "f2",
+  "input": {
+    "line": "chair"
+  },
+  "answers": [
+    {
+      "deviceError": "busy"
+    },
+    {
+      "deviceError": "busy"
+    },
+    {
+      "deviceError": "busy"
+    }
+  ],
+  "expect": {
+    "failure": "device_busy",
+    "plain_row": "chair"
+  }
+}

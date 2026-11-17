@@ -1,0 +1,21 @@
+{
+  "test": "T11 (a)",
+  "feature": "f2",
+  "input": {
+    "line": "sofa"
+  },
+  "answers": [
+    {
+      "text": "{\"items\":[{\"name\":\"gold watch\",\"qty\":1,\"cat\":\"jewelry_watches\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    },
+    {
+      "text": "{\"items\":[{\"name\":\"gold watch\",\"qty\":1,\"cat\":\"jewelry_watches\",\"age_years\":null,\"room\":null}]}",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "kept": 0,
+    "reason": "empty"
+  }
+}

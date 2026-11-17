@@ -1,0 +1,18 @@
+{
+  "test": "happy path",
+  "feature": "f3",
+  "input": {
+    "name": "sofa",
+    "damage_state": "damaged",
+    "words": "wet, swollen, smells of mould"
+  },
+  "answers": [
+    {
+      "text": "The sofa got wet, swelled and now smells of mould.",
+      "source": "device"
+    }
+  ],
+  "expect": {
+    "ok": true
+  }
+}

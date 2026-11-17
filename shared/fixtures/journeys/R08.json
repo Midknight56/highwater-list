@@ -1,0 +1,7 @@
+{
+  "id": "R08",
+  "trigger": "Two jobs built from different booklet files",
+  "required": "Each payload retains its own hash, bytes and page map.",
+  "layer": "app",
+  "data": null
+}

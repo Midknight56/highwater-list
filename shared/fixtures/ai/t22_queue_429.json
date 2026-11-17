@@ -1,0 +1,33 @@
+{
+  "test": "T22",
+  "feature": "f8",
+  "input": {
+    "job": "prices",
+    "list": [
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash"
+    ]
+  },
+  "answers": [
+    {
+      "error": {
+        "status": 429,
+        "message": "Resource exhausted"
+      }
+    },
+    {
+      "error": {
+        "status": 429,
+        "message": "Resource exhausted"
+      }
+    },
+    {
+      "text": "{\"estimates\":[{\"n\":1,\"low\":20,\"high\":40}]}",
+      "source": "cloud"
+    }
+  ],
+  "expect": {
+    "model_index": 1,
+    "state": "done"
+  }
+}

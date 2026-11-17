@@ -8,7 +8,7 @@ import { doc, setDoc, getDoc, updateDoc, deleteDoc, type Firestore } from 'fireb
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const rulesPath = process.env.RULES_FILE ?? `${root}firebase/firestore.rules`;
-const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
+const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8081').split(':');
 
 const CLAIM = '00000000-0000-4000-8000-000000000001';
 const ROOM = '00000000-0000-4000-8000-000000000101';

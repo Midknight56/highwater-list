@@ -51,13 +51,18 @@
   },
   "emulators": {
     "firestore": {
-      "port": 8080
+      "host": "127.0.0.1",
+      "port": 8081
     },
-    "auth": {
-      "port": 9099
+    "hub": {
+      "port": 4400
+    },
+    "logging": {
+      "port": 4501
     },
     "ui": {
       "enabled": false
-    }
+    },
+    "singleProjectMode": true
   }
 }

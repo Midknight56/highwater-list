@@ -81,6 +81,9 @@ final class AppModel {
   var gateState: ModelGate.State
   var modelDownloadPercent: Int?
   var signedIn = false
+  /// S19 Link Google (AppModel+Link.swift): the Google side, and the other sign in while the person picks a list.
+  var linker: (any GoogleLinker)?
+  var linkHandle: LinkHandle?
   /// True only after a Remote Config fetch in this session (`connectCloud`); until then the cloud stays off.
   var remoteFresh = false
   /// `cloud_enabled` from the last fetch: on only in the allowed regions (condition `cloud_allow_region`).
@@ -174,6 +177,7 @@ final class AppModel {
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
     if firebase {
       localCache = FirebaseLocalCache()
+      linker = FirebaseGoogleLinker()
       // The real app follows the phone's signal (before this, it always thought it had signal).
       let path = PathSignal()
       path.onChange = { [weak self] on in Task { @MainActor in self?.setOnline(on) } }

@@ -7,6 +7,9 @@ packages:
     path: Kit
   HighwaterLogic:
     path: HighwaterLogic
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 10.1.0
 targets:
   HighwaterList:
     type: application
@@ -54,9 +57,14 @@ targets:
         product: HybridKitTesting
       - package: HighwaterLogic
         product: HighwaterLogic
+      - package: GoogleSignIn
+        product: GoogleSignIn
     postBuildScripts:
       - name: Copy the Firebase config into the built app
         script: sh "$SRCROOT/Kit/tools/copy-firebase-config.sh" highwater-list
+        basedOnDependencyAnalysis: false
+      - name: Google sign in return address from the copied config
+        script: sh "$SRCROOT/tools/google-url-scheme.sh"
         basedOnDependencyAnalysis: false
   HighwaterListTests:
     type: bundle.unit-test

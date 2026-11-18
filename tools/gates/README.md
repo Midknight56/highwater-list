@@ -260,3 +260,10 @@ the cloud. `PREFER_ON_DEVICE` falls back to the cloud inside the SDK, with no as
 
 A registration whose mode is `ONLY_ON_DEVICE`, or switches on the yes (`if (yes) ... else Mode.ONLY_ON_DEVICE`,
 `yes ? .preferOnDevice : .onlyOnDevice`), passes. Every entry needs a `why`.
+
+## The saved yes counts only where it guards (cloud-no-consent)
+
+A read of the saved yes (`consent.textFeatures`, `standingConsent`) counts as consent only where it guards the cloud:
+an `if`, `guard`, `when`, `require` or `check` condition, a ternary that picks the mode, a name that one of those reads,
+or, inside the call, the value of a cloud switch argument (`cloudOnSecondFail = ...`, `consentGiven: ...`). A read used
+as any other value (a count, a log line) is not consent.

@@ -337,4 +337,35 @@ class HybridRouterTest {
         assertEquals(2000, FirebaseEngine.deviceTokens(spec.copy(deviceAnswerTokens = null)))
         assertNull(FirebaseEngine.deviceTokens(spec.copy(maxOutputTokens = null, deviceAnswerTokens = null)))
     }
+
+    // Spec B 3.8: the card says "Trying another cloud model." while the router steps down after a 429, so the app
+    // must hear of each step before the next model runs. Not when no other cloud model is left.
+    @Test fun eachStepDownToAnotherCloudModelIsToldBeforeItRuns() = runTest {
+        val steps = mutableListOf<String>()
+        val listener = object : RunListener {
+            override suspend fun onRun(record: RunRecord) { records += record }
+            override suspend fun onStepDown(feature: String, fromModel: String, toModel: String) {
+                steps += "$feature:$fromModel>$toModel after ${fake.calls.size} calls"
+            }
+        }
+        val router = HybridRouter(
+            engine = fake, gate = gate, signal = signal, cloud = CloudSwitch { cloudOn }, clock = TestClock(),
+            sleeper = { sleeps += it }, listener = listener,
+        ).apply {
+            register(feature("f", Mode.ONLY_IN_CLOUD))
+            register(feature("g", Mode.ONLY_IN_CLOUD))
+            register(feature("h", Mode.ONLY_IN_CLOUD, list = listOf("gemini-a")))
+        }
+        fake.script(
+            FakeAnswer("f", model = "gemini-a", error = "rate_limited", http = 429),
+            FakeAnswer("f", model = "gemini-b", text = "fine"),
+            FakeAnswer("g", model = "gemini-a", error = "server_busy", http = 503),
+            FakeAnswer("g", model = "gemini-b", text = "fine"),
+            FakeAnswer("h", error = "rate_limited", http = 429),
+        )
+        ok(router.text("f", KitPrompt("x")))
+        ok(router.text("g", KitPrompt("x")))
+        failed(router.text("h", KitPrompt("x")))
+        assertEquals(listOf("f:gemini-a>gemini-b after 1 calls", "g:gemini-a>gemini-b after 6 calls"), steps)
+    }
 }

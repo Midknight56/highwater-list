@@ -264,7 +264,7 @@ struct PolicyExportTests {
     let url = try #require(r.app.makeArchive())
     let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     #expect(root["format"] as? String == "highwater-list-copy")
-    #expect((root["photos"] as? [String: String])?.count == 1)
+    #expect((root["photos"] as? [[String: Any]])?.count == 1)
     #expect(String(data: try Data(contentsOf: url), encoding: .utf8)?.contains("Pat Doe") == true)
   }
 }

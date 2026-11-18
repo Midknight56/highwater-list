@@ -205,6 +205,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .pane-right { position: sticky; top: calc(var(--bar-h) + 8px); }
 .addbar.big { position: static; }
 .proposal .row-line .input { min-width: 0; }
+.proposal .row-line.wrap select.grow { min-width: 140px; }
 
 /* File pickers are opened by their buttons; the input itself is never shown. */
 input[type='file'] { display: none; }

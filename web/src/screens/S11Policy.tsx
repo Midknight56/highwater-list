@@ -87,7 +87,6 @@ export function Policy() {
   return (
     <section data-screen="S11" class="stack">
       <h1 class="title">{t('tab.policy')}</h1>
-      {emptyAll && <p>{t('policy.empty')}</p>}
       <button class="card rowcard" data-card="page" onClick={() => go('page')}>
         <strong>{t('policy.page')}</strong>
         <span>{s.personal ? `${s.personal.insured_name || ''} ${s.personal.policy_number || ''}`.trim() || t('policy.page') : t('policy.add_page')}</span>

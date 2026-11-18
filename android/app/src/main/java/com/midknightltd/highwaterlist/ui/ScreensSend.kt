@@ -200,13 +200,14 @@ private fun FixRow(
             .heightIn(min = Tokens.touch)
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = Tokens.inner),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = text,
             style = AppType.body,
             color = AppTheme.pal.text,
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = ">",

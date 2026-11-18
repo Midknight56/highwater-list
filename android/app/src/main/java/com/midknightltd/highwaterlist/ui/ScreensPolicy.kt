@@ -89,7 +89,7 @@ fun ScreensPolicy(
         }
 
         CardBox {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text = S("policy.booklet"), style = AppType.title, color = AppTheme.pal.text)
                 BookletStateLine(core)
                 SandbagButton(text = S("policy.add_booklet"), primary = true, onClick = onOpenBooklet)
@@ -234,12 +234,15 @@ fun BookletStateLine(core: Core) {
     if (left.isEmpty()) {
         Text(text = text, style = AppType.small, color = color, modifier = Modifier.testTag("booklet-state"))
     } else {
-        Text(
-            text = text,
-            style = AppType.small,
-            color = color,
-            modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch).clickable { showLeft = true }.padding(vertical = 12.dp).testTag("booklet-state"),
-        )
+        // A row that opens the list, marked like the other rows that open something.
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch).clickable { showLeft = true }.padding(horizontal = 12.dp, vertical = 12.dp).testTag("booklet-state"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = text, style = AppType.small, color = color, modifier = Modifier.weight(1f))
+            Text(text = ">", style = AppType.title, color = AppTheme.pal.main)
+        }
     }
     if (showLeft) {
         androidx.compose.material3.AlertDialog(

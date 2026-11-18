@@ -157,6 +157,8 @@ class Core(val env: Env) {
 
     data class SheetRequest(val payload: com.midknightltd.hybridkit.preview.Payload, val answer: CompletableDeferred<com.midknightltd.hybridkit.preview.Decision>)
     val sheetFlow = MutableStateFlow<SheetRequest?>(null)
+    /** One What goes up sheet at a time: a second ask waits its turn (a second sheet overwrote the first, which waited forever). */
+    private val sheetTurn = kotlinx.coroutines.sync.Mutex()
 
     val whatGoesUp = WhatGoesUp(
         prefs = env.prefs,
@@ -168,7 +170,7 @@ class Core(val env: Env) {
         ),
         log = PayloadLog(env.prefs),
         clock = env.clock,
-        presenter = PreviewPresenter { payload ->
+        presenter = PreviewPresenter { payload -> sheetTurn.withLock {
             val req = SheetRequest(payload, CompletableDeferred())
             sheetFlow.value = req
             try {
@@ -178,7 +180,7 @@ class Core(val env: Env) {
                         mapOf("feature" to featureCode(payload.feature), "kind" to kind))
                 }
             } finally { sheetFlow.value = null }
-        },
+        } },
     )
 
     val queue = CloudQueue(
@@ -190,15 +192,16 @@ class Core(val env: Env) {
     )
 
     init {
-        // The mode is the one used after the per feature yes (web AFTER_YES); a call pins the device side first.
+        // F2, F3, F6 and F7 start device only (spec A "Consent before the instance"): PREFER_ON_DEVICE falls back to the
+        // cloud inside the SDK, so it is set only for a call that has the text yes (Features.kt textCall).
         val light = { config.models("cloud_models_light") }
         router.register(Feature(FeatureIds.F1, Mode.PREFER_ON_DEVICE, light))
-        router.register(Feature(FeatureIds.F2, Mode.PREFER_ON_DEVICE, light))
-        router.register(Feature(FeatureIds.F3, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F2, Mode.ONLY_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F3, Mode.ONLY_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F4, Mode.ONLY_IN_CLOUD, { config.models("cloud_models_heavy") }, cloudTimeoutMs = 120_000))
         router.register(Feature(FeatureIds.F5, Mode.ONLY_ON_DEVICE, { emptyList() }))
-        router.register(Feature(FeatureIds.F6, Mode.PREFER_ON_DEVICE, light))
-        router.register(Feature(FeatureIds.F7, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F6, Mode.ONLY_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F7, Mode.ONLY_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
         registerBookletJob()
     }

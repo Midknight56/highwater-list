@@ -43,7 +43,16 @@ struct RootView: View {
   var body: some View {
     @Bindable var nav = nav
     Group {
-      if !app.prefs.tourDone {
+      if app.storeUnreadable {
+        // A damaged or locked file: say so and save nothing until it reads (never start empty over it).
+        VStack(alignment: .leading, spacing: T.gap) {
+          ErrorLine(text: S.t("err.load"))
+          Button(S.t("common.retry")) { app.retryLoad() }.buttonStyle(.sandbag).accessibilityIdentifier("store-retry")
+        }
+        .padding(T.pad)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(T.p.background)
+      } else if !app.prefs.tourDone {
         TourScreen { app.finishTour() }
       } else if app.claim == nil {
         SetupScreen { nav.tab = .list }

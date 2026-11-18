@@ -28,6 +28,8 @@ final class Nav {
     case addRoom
     case typedRule(String)
     case saveCopy
+    case restore
+    case older
     case sendDemo
     #if DEBUG
     /// `-screen Sdamage`: the "what happened" choice on its own, for a test of its greyed Keep.
@@ -59,6 +61,8 @@ final class Nav {
       case .addRoom: "addroom"
       case let .typedRule(k): "typed-\(k)"
       case .saveCopy: "savecopy"
+      case .restore: "restore"
+      case .older: "older"
       case .sendDemo: "senddemo"
       #if DEBUG
       case .damageDemo: "damagedemo"

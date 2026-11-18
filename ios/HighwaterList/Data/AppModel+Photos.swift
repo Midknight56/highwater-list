@@ -35,6 +35,10 @@ extension AppModel {
   /// 2048, quality 85) and the thumbnail (320, quality 70) as separate files. A failure shows "Photo was
   /// not saved" and nothing is linked.
   func addPhoto(data: Data, roomId: String) -> Result<PhotoRec, PhotoError> {
+    act("photo_action", ["action": "attach"], { addPhotoNow(data: data, roomId: roomId) }) { if case .success = $0 { "success" } else { "failed" } }
+  }
+
+  private func addPhotoNow(data: Data, roomId: String) -> Result<PhotoRec, PhotoError> {
     guard let kind = Self.sniff(data), let image = UIImage(data: data) else { return .failure(.notAnImage) }
     let id = Dates.newId()
     let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -78,7 +82,12 @@ extension AppModel {
 
   /// Delete shows every link it breaks first; the file goes only after the link changes are saved.
   func deletePhoto(_ photoId: String) {
-    guard let p = photo(photoId) else { return }
+    act("photo_action", ["action": "remove"]) { deletePhotoNow(photoId) }
+  }
+
+  @discardableResult
+  private func deletePhotoNow(_ photoId: String) -> Bool {
+    guard let p = photo(photoId) else { return false }
     let now = Dates.stamp()
     let put: [(kind: String, id: String, value: any Encodable)] = items.filter { $0.photoIds.contains(photoId) }.map { item in
       var i = item
@@ -87,8 +96,9 @@ extension AppModel {
       i.updatedAt = now
       return ("item", i.id, i)
     }
-    guard commit(put, remove: [("photo", photoId)]) else { return }
+    guard commit(put, remove: [("photo", photoId)]) else { return false }
     for rel in [p.originalFile, p.file, p.thumbFile] { try? FileManager.default.removeItem(at: photoURL(rel)) }
+    return true
   }
 
   /// A photo made in code, for screens and tests with no camera: a simple room scene.

@@ -5,46 +5,72 @@ import HybridKit
 /// The cloud jobs of S22: the booklet read and price ranges that had to wait for signal or quota. The kit's queue
 /// runs them one at a time; this store keeps them on the device so they survive a restart.
 actor FileJobStore: JobStore {
+  enum StoreError: Error, Equatable {
+    /// The file is there but could not be read: nothing is written over it until it reads.
+    case unreadable(String)
+  }
+
   private let url: URL
   private var jobs: [String: CloudJob] = [:]
+  private(set) var loadError: String?
 
   init(url: URL) {
     self.url = url
-    if let data = try? Data(contentsOf: url) {
+    (jobs, loadError) = Self.read(url)
+  }
+
+  /// Reads the file again (the Try again button). A damaged file is copied beside itself once and kept as it is.
+  func load() {
+    (jobs, loadError) = Self.read(url)
+  }
+
+  private static func read(_ url: URL) -> ([String: CloudJob], String?) {
+    guard FileManager.default.fileExists(atPath: url.path) else { return ([:], nil) }
+    do {
       let decoder = JSONDecoder()
       decoder.dateDecodingStrategy = .iso8601
-      if let list = try? decoder.decode([CloudJob].self, from: data) { for j in list { jobs[j.id] = j } }
+      let list = try decoder.decode([CloudJob].self, from: Data(contentsOf: url))
+      return (Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }), nil)
+    } catch {
+      let copy = url.appendingPathExtension("damaged")
+      if !FileManager.default.fileExists(atPath: copy.path) { try? FileManager.default.copyItem(at: url, to: copy) }
+      return ([:], String(describing: error))
     }
   }
 
   func all() -> [CloudJob] { jobs.values.sorted { $0.createdAt < $1.createdAt } }
 
-  func save(_ job: CloudJob) {
+  func save(_ job: CloudJob) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
     jobs[job.id] = job
-    persist()
+    try persist()
   }
 
-  func claim(id: String, by device: String, now: Date, until: Date) -> Bool {
+  func claim(id: String, by device: String, now: Date, until: Date) throws -> Bool {
+    if let loadError { throw StoreError.unreadable(loadError) }
     guard var j = jobs[id], j.isLive, j.claimUntil.map({ $0 < now }) ?? true || j.claimedBy == device else { return false }
     j.status = .running
     j.claimedBy = device
     j.claimUntil = until
     jobs[id] = j
-    persist()
+    try persist()
     return true
   }
 
-  func clear() {
+  /// Delete my data: the queue and its damaged copy go, even when the file did not read.
+  func clearLocal() {
     jobs = [:]
-    persist()
+    loadError = nil
+    try? FileManager.default.removeItem(at: url)
+    try? FileManager.default.removeItem(at: url.appendingPathExtension("damaged"))
   }
 
-  private func persist() {
+  private func persist() throws {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .iso8601
-    guard let data = try? encoder.encode(Array(jobs.values)) else { return }
-    try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    let data = try encoder.encode(Array(jobs.values))
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 }
 
@@ -52,7 +78,16 @@ extension AppModel {
   var jobStore: FileJobStore { _jobStore }
 
   func refreshJobs() async {
+    jobsUnreadable = await jobStore.loadError != nil
     jobs = await jobStore.all().filter { $0.status != .removed }
+    // Each job's move to a spent quota or to failed, once (web events.ts logJobChanges). Done is logged where the answer is used.
+    for j in jobs {
+      let was = jobStatusSeen[j.id]
+      jobStatusSeen[j.id] = j.status
+      guard let was, was != j.status else { continue }
+      if j.status == .waitingQuota { log("job_wait", ["kind": .word(j.kind), "reason": .word(reasonWord("job_wait", j.lastError?.rawValue))]) }
+      if j.status == .failed { log("job_fail", ["kind": .word(j.kind), "reason": .word(reasonWord("job_fail", j.lastError?.rawValue))]) }
+    }
     ledgerCounts = await ai.ledger.counts(waiting: (try? await queue.waitingCounts()) ?? [:])
     bytesUp = await ai.ledger.bytesUp()
   }
@@ -73,16 +108,23 @@ extension AppModel {
   }
 
   func cancelJob(_ id: String) {
+    let p: [String: TelemetryValue] = ["action": .word("cancel"), "kind": .word(jobs.first { $0.id == id }?.kind ?? "")]
+    log("job_action_start", p)
     Task {
-      try? await queue.remove(id: id)
+      let ok = (try? await queue.remove(id: id)) != nil
+      log("job_action_end", p.merging(["result": .word(ok ? "success" : "failed")]) { $1 })
       await refreshJobs()
     }
   }
 
   /// A failed job is retried as a new job with the same payload (S22).
   func retryJob(_ job: CloudJob) async {
+    let p: [String: TelemetryValue] = ["action": .word("retry"), "kind": .word(job.kind)]
+    log("job_action_start", p)
     try? await queue.remove(id: job.id)
-    await enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)
+    let ok = (try? await queue.enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)) != nil
+    await refreshJobs()
+    log("job_action_end", p.merging(["result": .word(ok ? "success" : "failed")]) { $1 })
   }
 
   func jobState(_ j: CloudJob) -> String {

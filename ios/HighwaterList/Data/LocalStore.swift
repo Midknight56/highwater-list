@@ -27,18 +27,39 @@ final class LocalStore {
   enum StoreError: Error, Equatable {
     case schema(String, [String])
     case disk(String)
+    /// The file is there but could not be read: nothing is written over it until it reads.
+    case unreadable(String)
   }
 
   let url: URL
   private(set) var records: [String: JSONValue] = [:]
   private let guards: [String: SchemaGuard]
+  /// Set when the file is there but could not be read or is damaged. Saves are refused until `load()` reads it, so a
+  /// damaged file is never written over with an empty store (lane B, 18 Nov). Delete my data may still clear it.
+  private(set) var loadError: String?
 
   init(file: String, folder: URL? = nil, guards: [String: SchemaGuard]) {
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
     url = base.appending(path: file)
     self.guards = guards
-    if let data = try? Data(contentsOf: url), let value = try? JSONValue(data: data), let object = value.objectValue {
+    load()
+  }
+
+  /// Reads the file. No file yet is an empty store; a file that cannot be read keeps `loadError`.
+  func load() {
+    guard FileManager.default.fileExists(atPath: url.path) else {
+      loadError = nil
+      return
+    }
+    do {
+      guard let object = try JSONValue(data: Data(contentsOf: url)).objectValue else { throw StoreError.unreadable("not an object") }
       records = object
+      loadError = nil
+    } catch {
+      loadError = String(describing: error)
+      // A copy beside it first, so the damaged bytes survive whatever comes next. The first copy is kept.
+      let copy = url.appendingPathExtension("damaged")
+      if !FileManager.default.fileExists(atPath: copy.path) { try? FileManager.default.copyItem(at: url, to: copy) }
     }
   }
 
@@ -52,6 +73,7 @@ final class LocalStore {
 
   /// Checks every record against its schema, then writes them all in one file write.
   func put(_ items: [(kind: String, id: String, value: any Encodable)]) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
     var next = records
     for item in items {
       var json = try encode(item.value)
@@ -71,15 +93,44 @@ final class LocalStore {
   }
 
   func remove(_ items: [(kind: String, id: String)]) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
     var next = records
     for item in items { next.removeValue(forKey: "\(item.kind)/\(item.id)") }
     try write(next)
     records = next
   }
 
+  /// Checks one record against its shared schema and writes nothing: a saved copy is checked before any of it lands.
+  func passes(_ schema: String, _ json: JSONValue) -> Bool {
+    guard let g = guards[schema] else { return false }
+    let v = Self.withNulls(json, schema: g.schema)
+    return (g.validate(v) + Self.conditionalIssues(v, schema: g.schema, guardFor: g)).isEmpty
+  }
+
+  /// Opening an older list: every record of these kinds goes and the new ones come in, each checked, in one file write.
+  func replace(kinds: [String], with items: [(kind: String, id: String, value: JSONValue)]) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
+    var next = records.filter { r in !kinds.contains { r.key.hasPrefix($0 + "/") } }
+    for item in items {
+      var json = item.value
+      if let g = guards["\(item.kind).schema.json"] {
+        json = Self.withNulls(json, schema: g.schema)
+        let issues = g.validate(json) + Self.conditionalIssues(json, schema: g.schema, guardFor: g)
+        if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
+      }
+      next["\(item.kind)/\(item.id)"] = json
+    }
+    try write(next)
+    records = next
+  }
+
+  /// Delete my data: the file and any damaged copy of it go.
   func clear() throws {
-    try write([:])
+    loadError = nil
     records = [:]
+    for file in [url, url.appendingPathExtension("damaged")] where FileManager.default.fileExists(atPath: file.path) {
+      try FileManager.default.removeItem(at: file)
+    }
   }
 
   /// The schemas list every nullable field under `required`, and Swift leaves a nil out; a missing key becomes null.

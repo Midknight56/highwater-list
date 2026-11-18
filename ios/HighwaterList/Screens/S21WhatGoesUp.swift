@@ -31,7 +31,7 @@ struct SendSheet: View {
   }
 
   var body: some View {
-    ScreenFrame(title: S.t("up.title"), close: { onNotNow() }, closeLabel: S.t("up.not_now")) {
+    ScreenFrame(title: S.t("up.title"), close: { app.log("consent_end", consentParams.merging(["result": .word("not_now")]) { $1 }); onNotNow() }, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       HStack(spacing: T.gap) {
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
@@ -81,6 +81,7 @@ struct SendSheet: View {
       .frame(maxWidth: .infinity)
       .background(T.p.background)
     }
+    .onAppear { app.log("consent_start", consentParams) }
     .interactiveDismissDisabled()
   }
 
@@ -111,10 +112,14 @@ struct SendSheet: View {
     }
   }
 
+  private var consentParams: [String: TelemetryValue] {
+    ["feature": .word(request.feature.prefix(2).lowercased()), "kind": .word(request.kind == .text ? "text" : (request.kind == .photo ? "photo" : "pdf"))]
+  }
+
   private func send() {
     if needsAnswers { app.answerEligibility(adult: adult == true, country: country) }
     if skipAsking, request.kind == .text { app.grantText(request.feature) }
-    app.log("consent_end", ["feature": .word(request.feature.prefix(2).lowercased()), "kind": .word(request.kind == .text ? "text" : (request.kind == .photo ? "photo" : "pdf")), "result": .word("send")])
+    app.log("consent_end", consentParams.merging(["result": .word("send")]) { $1 })
     onSend()
   }
 }

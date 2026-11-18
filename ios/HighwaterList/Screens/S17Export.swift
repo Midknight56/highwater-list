@@ -82,14 +82,14 @@ struct ExportScreen: View {
         var urls: [URL] = []
         if pdf {
           app.log("export_start", ["format": .word("pdf"), "rows": .number(rows), "ok": .word("1")])
-          urls.append(try Exporter.write(Exporter.contentsPDF(snap), localDate: date, kind: .pdf))
+          urls.append(try Exporter.write(Exporter.contentsPDF(snap), localDate: date, kind: .pdf, folder: app.exportFolder))
         }
         if csv {
           let text = Csv.build(snap.items, rooms: snap.rooms.map(\.csv), places: claim.currencyPlaces, labels: snap.labels)
-          urls.append(try Exporter.write(Data(text.utf8), localDate: date, kind: .csv))
+          urls.append(try Exporter.write(Data(text.utf8), localDate: date, kind: .csv, folder: app.exportFolder))
         }
         if let letterText {
-          urls.append(try Exporter.write(Exporter.letterPDF(text: letterText, paper: paper, exportDate: date, locale: .current), localDate: date, kind: .letter))
+          urls.append(try Exporter.write(Exporter.letterPDF(text: letterText, paper: paper, exportDate: date, locale: .current), localDate: date, kind: .letter, folder: app.exportFolder))
         }
         try Task.checkCancellation()
         app.log("export_end", ["format": .word(pdf ? "pdf" : (csv ? "csv" : "letter")), "rows": .number(rows), "ok": .word("1")])
@@ -122,6 +122,9 @@ struct OfferScreen: View {
     .onAppear {
       app.log("offer_check_start", ["rows_with_paid": .number(app.items.filter { $0.insurerPaidMinor != nil }.count), "flat_flag": .word("0")])
       for i in app.items { if let p = i.insurerPaidMinor { texts[i.id] = Money.plainAmount(p, places: app.places) } }
+    }
+    .onDisappear {
+      app.log("offer_check_end", ["rows_with_paid": .number(app.items.filter { $0.insurerPaidMinor != nil }.count), "flat_flag": .word("0")])
     }
   }
 

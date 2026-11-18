@@ -24,6 +24,17 @@ final class AppModel {
   let privateStore: LocalStore
   let labels: Labels
   let defaults: UserDefaults
+  /// Firestore's offline cache and this install's id; nil with no Firebase (tests, debug runs).
+  @ObservationIgnored var localCache: (any LocalCache)?
+  /// What the events already told: ledger rows read, and each job's last state.
+  @ObservationIgnored var ledgerRowsSeen = 0
+  @ObservationIgnored var jobStatusSeen: [String: CloudJob.Status] = [:]
+  /// Files made for the share sheet ("Save a copy", the export PDFs and CSV) and booklet copies picked to import.
+  var exportFolder: URL {
+    try? FileManager.default.createDirectory(at: exportsURL, withIntermediateDirectories: true)
+    return exportsURL
+  }
+  private let exportsURL: URL
   let flags: AIFlags
   let ai: AIService
   /// The kit's settings: model lists and the cloud switch from Remote Config, in app defaults until a fetch worked.
@@ -48,6 +59,10 @@ final class AppModel {
   var prefs: Prefs
   var consent: Consent
   var payloads: [PayloadLogRec] = []
+  /// The owner store or the cloud job queue did not read: the app shows the error and Try again, and writes nothing.
+  var storeUnreadable: Bool { localUnreadable || jobsUnreadable }
+  var localUnreadable = false
+  var jobsUnreadable = false
   var lastError: String?
   var today: () -> String = { Dates.today() }
 
@@ -84,6 +99,7 @@ final class AppModel {
     self.shared = sharedURL
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
     self.folder = base
+    exportsURL = folder == nil ? FileManager.default.temporaryDirectory.appending(path: "exports") : base.appending(path: "exports")
     guards = Schemas.load(shared: sharedURL)
     store = LocalStore(file: "workspace.json", folder: base, guards: guards)
     privateStore = LocalStore(file: "private.json", folder: base, guards: guards)
@@ -134,9 +150,13 @@ final class AppModel {
     queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
                        models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) })
     reload()
+    Task { await refreshJobs() }
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
-    if firebase { Task { await connectCloud() } }
+    if firebase {
+      localCache = FirebaseLocalCache()
+      Task { await connectCloud() }
+    }
   }
 
   /// Signs in and fetches Remote Config. When the fetch worked the cloud follows the live `cloud_enabled`.
@@ -152,7 +172,19 @@ final class AppModel {
 
   // MARK: Loading
 
+  /// A local file could not be read (damaged or locked): the screen says so, and nothing is saved over it until
+  /// Try again reads it.
+  func retryLoad() {
+    for s in [store, privateStore] { s.load() }
+    reload()
+    Task {
+      await jobStore.load()
+      await refreshJobs()
+    }
+  }
+
   func reload() {
+    localUnreadable = [store, privateStore].contains { $0.loadError != nil }
     claim = store.all("claim", as: Claim.self).first
     rooms = store.all("room", as: Room.self).sorted { ($0.order, $0.id) < ($1.order, $1.id) }
     items = store.all("item", as: Item.self).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
@@ -181,6 +213,7 @@ final class AppModel {
       return true
     } catch {
       lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it
+      log("error_shown", ["code": .word("save_failed")])
       return false
     }
   }
@@ -324,6 +357,22 @@ final class AppModel {
 
   // MARK: Telemetry
 
+  /// Spec A 16.A9, web act.ts: `<base>_start`, the action, then exactly one `<base>_end` with its result (success,
+  /// failed, cancelled or blocked). The same parameters go on both.
+  @discardableResult
+  func act<T>(_ base: String, _ params: [String: String] = [:], _ run: () -> T, result: (T) -> String) -> T {
+    let p = params.mapValues { TelemetryValue.word($0) }
+    log("\(base)_start", p)
+    let out = run()
+    log("\(base)_end", p.merging(["result": .word(result(out))]) { $1 })
+    return out
+  }
+
+  @discardableResult
+  func act(_ base: String, _ params: [String: String] = [:], _ run: () -> Bool) -> Bool {
+    act(base, params, run) { $0 ? "success" : "failed" }
+  }
+
   func log(_ name: String, _ params: [String: TelemetryValue] = [:]) {
     guard events.allows(name, params) else {
       lastError = nil
@@ -346,6 +395,8 @@ struct EventTable {
     let any = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
     table = any.compactMapValues { $0 as? [String: Any] }
   }
+
+  var names: Set<String> { Set(table.keys) }
 
   /// The name is in the table.
   func knows(_ name: String) -> Bool { table[name] != nil }

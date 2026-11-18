@@ -32,6 +32,8 @@ struct SheetHost: View {
     case .addRoom: AddRoomSheet()
     case let .typedRule(k): TypedRuleSheet(kind: k)
     case .saveCopy: SaveCopyScreen()
+    case .restore: RestoreScreen()
+    case .older: OlderListsScreen()
     case .sendDemo:
       SendSheet(request: app.sendRequest(feature: "F2_line", text: S.t("line.hint")), onSend: { nav.close() }, onNotNow: { nav.close() })
     #if DEBUG
@@ -79,6 +81,10 @@ enum Launcher {
     case "status": nav.sheet = .status
     case "claim": nav.sheet = .claimDetails
     case "account": nav.sheet = .account
+    case "restore": nav.sheet = .restore
+    case "older":
+      if app.olderLists().isEmpty, let u = app.makeArchive() { _ = app.restore(from: u) }
+      nav.sheet = .older
     default: break
     }
   }

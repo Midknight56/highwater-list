@@ -14,7 +14,6 @@ struct EventsTests {
     "model_get_start": "no model download on iPhone", "model_get_end": "no model download on iPhone",
     "link_start": "account linking comes with 7.3", "link_end": "account linking comes with 7.3",
     "sign_out_start": "account linking comes with 7.3", "sign_out_end": "account linking comes with 7.3",
-    "restore_start": "account linking comes with 7.3", "restore_end": "account linking comes with 7.3",
     "page_read_start": "spec A line 438: the personal page is typed on iPhone", "page_read_end": "spec A line 438: the personal page is typed on iPhone",
   ]
 

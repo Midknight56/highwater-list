@@ -67,6 +67,8 @@ struct MoreScreen: View {
         link(S.t("more.claim"), app.claim.map { Dates.medium($0.lossDate) } ?? "", icon: T.icon.claim) { nav.sheet = .claimDetails }
         link(S.t("more.account"), app.syncWords, icon: T.icon.account) { nav.sheet = .account }
         link(S.t("more.copy"), S.t("more.copy_line"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
+        link(S.t("more.restore"), "", icon: T.icon.openCopy) { nav.sheet = .restore }
+        link(S.t("more.older"), "", icon: T.icon.older) { nav.sheet = .older }
         VStack(alignment: .leading, spacing: T.space.tight) {
           Button(S.t("more.walkthrough")) { app.loadWalkthrough() }.buttonStyle(.sandbagSecond).disabled(app.claim != nil)
           if app.claim != nil { Text(S.t("more.walkthrough_full")).font(T.small).foregroundStyle(T.p.secondText) }
@@ -102,7 +104,7 @@ struct MoreScreen: View {
         Image(systemName: icon).font(T.glyph.rowIcon).foregroundStyle(T.p.main).frame(width: T.size.iconColumn)
         VStack(alignment: .leading, spacing: T.space.hair) {
           Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
-          Text(sub).font(T.small).foregroundStyle(T.p.secondText)
+          if !sub.isEmpty { Text(sub).font(T.small).foregroundStyle(T.p.secondText) }
         }
         Spacer()
         Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main)
@@ -278,6 +280,87 @@ struct SaveCopyScreen: View {
         .buttonStyle(.sandbag)
       }
     }
+  }
+}
+
+/// S19 "Open a saved copy" (16.A8): pick the file; a good copy waits as an older list until the person picks.
+struct RestoreScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var picking = false
+  @State private var error: String?
+  @State private var ready: (key: String, date: String, n: Int)?
+
+  var body: some View {
+    ScreenFrame(title: S.t("more.restore"), close: { nav.close() }, closeLabel: S.t("common.back")) {
+      if let ready {
+        Text(S.t("restore.ready", ["date": Dates.medium(ready.date), "n": ready.n])).font(T.body).foregroundStyle(T.p.text)
+          .accessibilityIdentifier("restore.ready")
+        OpenOlderButtons(key: ready.key, cancel: S.t("restore.keep"))
+      } else {
+        if let error { ErrorLine(text: error).accessibilityIdentifier("restore.error") }
+        Button(S.t("more.restore")) { picking = true }.buttonStyle(.sandbag)
+      }
+    }
+    .fileImporter(isPresented: $picking, allowedContentTypes: [.json]) { r in
+      guard case let .success(url) = r else { return }
+      let scoped = url.startAccessingSecurityScopedResource()
+      defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+      switch app.restore(from: url) {
+      case let .ready(key, madeOn, n): error = nil; ready = (key, madeOn, n)
+      case .failed(.tooBig): error = S.t("restore.too_big")
+      case .failed(.bad): error = S.t("restore.bad")
+      }
+    }
+  }
+}
+
+/// S19 "Older lists": the lists kept on this device. Opening one keeps the list in use as an older list.
+struct OlderListsScreen: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  @State private var rows: [AppModel.OlderList] = []
+  @State private var picked: AppModel.OlderList?
+
+  var body: some View {
+    ScreenFrame(title: S.t("more.older"), close: { nav.close() }, closeLabel: S.t("common.back")) {
+      if let picked {
+        Text(row(picked)).font(T.bodyBold).foregroundStyle(T.p.text)
+        OpenOlderButtons(key: picked.key, cancel: S.t("common.cancel")) { self.picked = nil }
+      } else if rows.isEmpty {
+        Text(S.t("more.copy_none")).font(T.small).foregroundStyle(T.p.secondText)
+      } else {
+        ForEach(rows) { r in
+          Button { picked = r } label: {
+            HStack { Text(row(r)).font(T.body).foregroundStyle(T.p.text); Spacer(); Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main) }.frame(minHeight: T.size.touch)
+          }
+          .buttonStyle(.plain).accessibilityIdentifier("older.\(r.key)")
+        }
+      }
+    }
+    .onAppear { rows = app.olderLists() }
+  }
+
+  private func row(_ r: AppModel.OlderList) -> String { S.t("more.older_row", ["date": Dates.medium(r.date), "n": r.items]) }
+}
+
+/// "Open this copy" and the way back, under the line that says the list in use is kept as an older list.
+struct OpenOlderButtons: View {
+  @Environment(AppModel.self) private var app
+  @Environment(Nav.self) private var nav
+  let key: String
+  let cancel: String
+  var onCancel: (() -> Void)?
+  @State private var failed = false
+
+  var body: some View {
+    Text(S.t("restore.kept")).font(T.small).foregroundStyle(T.p.secondText)
+    if failed { ErrorLine(text: S.t("restore.bad")) }
+    Button(S.t("restore.open")) {
+      if app.openOlderList(key) { nav.close(); nav.tab = .list; nav.listPath = [] } else { failed = true }
+    }
+    .buttonStyle(.sandbag).accessibilityIdentifier("restore.open")
+    Button(cancel) { if let onCancel { onCancel() } else { nav.close() } }.buttonStyle(.sandbagSecond)
   }
 }
 

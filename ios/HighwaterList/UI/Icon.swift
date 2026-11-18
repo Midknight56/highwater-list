@@ -32,6 +32,8 @@ extension T {
     static let claim = "house"
     static let account = "person.crop.circle"
     static let saveCopy = "externaldrive"
+    static let openCopy = "tray.and.arrow.down"
+    static let older = "clock.arrow.circlepath"
     static let about = "info.circle"
     static let privacy = "hand.raised"
     static let fallbackItem = "shippingbox"

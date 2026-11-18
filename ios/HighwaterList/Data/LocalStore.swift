@@ -100,6 +100,30 @@ final class LocalStore {
     records = next
   }
 
+  /// Checks one record against its shared schema and writes nothing: a saved copy is checked before any of it lands.
+  func passes(_ schema: String, _ json: JSONValue) -> Bool {
+    guard let g = guards[schema] else { return false }
+    let v = Self.withNulls(json, schema: g.schema)
+    return (g.validate(v) + Self.conditionalIssues(v, schema: g.schema, guardFor: g)).isEmpty
+  }
+
+  /// Opening an older list: every record of these kinds goes and the new ones come in, each checked, in one file write.
+  func replace(kinds: [String], with items: [(kind: String, id: String, value: JSONValue)]) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
+    var next = records.filter { r in !kinds.contains { r.key.hasPrefix($0 + "/") } }
+    for item in items {
+      var json = item.value
+      if let g = guards["\(item.kind).schema.json"] {
+        json = Self.withNulls(json, schema: g.schema)
+        let issues = g.validate(json) + Self.conditionalIssues(json, schema: g.schema, guardFor: g)
+        if !issues.isEmpty { throw StoreError.schema(item.kind, issues.map(\.description)) }
+      }
+      next["\(item.kind)/\(item.id)"] = json
+    }
+    try write(next)
+    records = next
+  }
+
   /// Delete my data: the file and any damaged copy of it go.
   func clear() throws {
     loadError = nil

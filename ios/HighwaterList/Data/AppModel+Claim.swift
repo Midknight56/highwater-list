@@ -415,10 +415,8 @@ extension AppModel {
     act("archive", ["action": "save"], { makeArchiveNow() }) { $0 == nil ? "failed" : "success" }
   }
 
-  /// Format 2, the file web `buildCopy()` and Android write: the claim, rooms, items, rule cards, the personal page and
-  /// each photo with its original, display and thumbnail bytes. Never consent or preferences: those stay with this
-  /// device, so a copy opened later never brings a yes (row 7.7).
-  private func makeArchiveNow() -> URL? {
+  /// The copy of the list in use, as one JSON value (Save a copy writes it; opening an older list keeps it first).
+  func copyJSON() -> JSONValue? {
     func object(_ v: JSONValue) -> Any? { try? JSONSerialization.jsonObject(with: Data(v.serialized().utf8), options: [.fragmentsAllowed]) }
     func rows(_ kind: String) -> [Any] {
       store.records.filter { $0.key.hasPrefix(kind + "/") }.sorted { $0.key < $1.key }.compactMap { object($0.value) }
@@ -434,7 +432,15 @@ extension AppModel {
       "claim": rows("claim").first ?? NSNull(), "rooms": rows("room"), "items": rows("item"), "cards": rows("rule_card"),
       "personal": privateStore.records["personal_page/page"].flatMap(object) ?? NSNull(), "photos": photosOut,
     ]
-    guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys]) else { return nil }
+    return try? JSONValue(any: root)
+  }
+
+  /// Format 2, the file web `buildCopy()` and Android write: the claim, rooms, items, rule cards, the personal page and
+  /// each photo with its original, display and thumbnail bytes. Never consent or preferences: those stay with this
+  /// device, so a copy opened later never brings a yes (row 7.7).
+  private func makeArchiveNow() -> URL? {
+    guard let copy = copyJSON() else { return nil }
+    let data = Data(copy.serialized().utf8)
     let name = "highwater-copy-\(today()).json"
     let url = exportFolder.appending(path: name)
     do { try data.write(to: url, options: .atomic); return url } catch { return nil }

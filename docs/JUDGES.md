@@ -48,7 +48,8 @@ needed.
 
 Turn on Chrome's model (the app's own help text, **More**, **On device model**):
 1. Update Chrome: `chrome://settings/help`.
-2. Open `chrome://flags`. Turn on "Prompt API for Gemini Nano with Multimodal Input" and "Gemma 4 for Built-in AI".
+2. Open `chrome://flags`. Turn on "Prompt API", "Prompt API Multimodal Input" and "Gemma 4 for Built-in AI"
+   (the names in Chrome 157).
 3. Restart Chrome.
 4. Come back and press **Get the model**.
 

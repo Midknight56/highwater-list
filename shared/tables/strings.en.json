@@ -339,7 +339,7 @@
   "gate.use_cloud": "Use the cloud",
   "gate.took": "Took {ms}",
   "gate.test_prompt": "Name three things people keep in a kitchen.",
-  "gate.help": "1. Update Chrome: chrome://settings/help. 2. Open chrome://flags, turn on 'Prompt API for Gemini Nano with Multimodal Input' and 'Gemma 4 for Built-in AI'. 3. Restart Chrome. 4. Come back and tap Get the model. Needs: a computer, 22 GB free, and more than 4 GB of video memory or 16 GB of memory.",
+  "gate.help": "1. Update Chrome: chrome://settings/help. 2. Open chrome://flags, turn on 'Prompt API', 'Prompt API Multimodal Input' and 'Gemma 4 for Built-in AI'. 3. Restart Chrome. 4. Come back and tap Get the model. Needs: a computer, 22 GB free, and more than 4 GB of video memory or 16 GB of memory.",
   "gate.copy": "Copy",
   "up.title": "What goes up",
   "up.adult": "Are you 18 or older?",

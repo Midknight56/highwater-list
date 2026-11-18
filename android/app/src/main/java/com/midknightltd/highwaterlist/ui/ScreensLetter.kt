@@ -61,6 +61,7 @@ fun ScreensLetter(
     val priv by core.privateData.collectAsState()
     val letter = priv.letter
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val asks = remember { mutableStateListOf<String>().apply { letter?.let { addAll(it.asks.filter { a -> ASKS.any { x -> x.first == a } }) } } }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -75,7 +76,7 @@ fun ScreensLetter(
         val claim = core.claim ?: return
         busy = true
         note = null
-        scope.launch {
+        readJob = scope.launch {
             val t = core.totals
             val limit = core.page?.contentsLimitMinor
             val input = LetterIn(
@@ -124,7 +125,7 @@ fun ScreensLetter(
             }
 
             if (busy) {
-                ReadingMark(word = S("common.writing"))
+                ReadingMark(word = S("common.writing"), onStop = { readJob?.cancel(); busy = false })
             } else {
                 SandbagButton(text = if (letter != null) S("common.retry") else S("letter.write"), primary = true, modifier = Modifier.testTag("letter-write"), onClick = { write() })
             }

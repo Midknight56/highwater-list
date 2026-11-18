@@ -54,6 +54,7 @@ fun ScreensWhatElse(
     val ws by core.workspace.collectAsState()
     val room = ws.rooms[roomId]
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val addedMap = remember { mutableStateMapOf<String, String>() }
     var pills by remember { mutableStateOf<List<Pill>>(emptyList()) }
     var side by remember { mutableStateOf<Side?>(null) }
@@ -62,7 +63,7 @@ fun ScreensWhatElse(
     fun ask() {
         val r = room ?: return
         busy = true
-        scope.launch {
+        readJob = scope.launch {
             val onList = ws.itemsIn(roomId).map { it.name }
             val shown = core.prefs.shownPrompts[roomId].orEmpty()
             val out = core.whatElse(r, onList, shown)
@@ -87,7 +88,7 @@ fun ScreensWhatElse(
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             if (busy) {
-                ReadingMark(word = S("common.reading"))
+                ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); busy = false })
             } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),

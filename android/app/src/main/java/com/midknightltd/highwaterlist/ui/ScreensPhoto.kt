@@ -48,6 +48,7 @@ fun PhotoScreen(
 ) {
     val ws by core.workspace.collectAsState()
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var picked by remember { mutableStateOf<PickedPhoto?>(null) }
     var photoId by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
@@ -60,7 +61,7 @@ fun PhotoScreen(
     fun read(p: PickedPhoto, id: String, cloud: Boolean) {
         reading = true
         note = null
-        scope.launch {
+        readJob = scope.launch {
             val out = core.readPhoto(p.bitmap, p.jpeg.size, kind, cloud)
             reading = false
             noModel = out.why == Why.NO_MODEL
@@ -113,7 +114,7 @@ fun PhotoScreen(
             )
 
             if (reading) {
-                ReadingMark(word = S("common.reading"))
+                ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); reading = false })
             } else if (noModel) {
                 Text(text = S("photo.saved"), style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.testTag("photo-saved"))
                 Text(text = S("gate.missing"), style = Type.small, color = Tokens.p.secondText)

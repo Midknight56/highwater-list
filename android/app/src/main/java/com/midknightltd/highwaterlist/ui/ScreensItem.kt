@@ -80,6 +80,7 @@ fun ItemScreen(
     var noteRead by remember { mutableStateOf(true) }
     var noting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val startPrice = remember { item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "" }
     val startPaid = remember { item.insurerPaidMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "" }
     var priceText by remember { mutableStateOf(startPrice) }
@@ -312,7 +313,7 @@ fun ItemScreen(
             modifier = Modifier.testTag("note-words"),
         )
         if (noting) {
-            ReadingMark(word = S("common.writing"))
+            ReadingMark(word = S("common.writing"), onStop = { readJob?.cancel(); noting = false })
         } else {
             SandbagButton(
                 text = S("item.write_it"),
@@ -321,7 +322,7 @@ fun ItemScreen(
                 enabled = noteWords.isNotBlank(),
                 onClick = {
                     noting = true
-                    scope.launch {
+                    readJob = scope.launch {
                         val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = damageState), noteWords.trim())
                         damageNote = out.text
                         noteSide = out.side

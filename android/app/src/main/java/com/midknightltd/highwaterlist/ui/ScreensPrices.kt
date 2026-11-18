@@ -56,6 +56,7 @@ fun ScreensPrices(
     val priceTexts = remember { mutableStateMapOf<String, String>() }
     val rowErrors = remember { mutableStateMapOf<String, String>() }
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
 
@@ -83,7 +84,7 @@ fun ScreensPrices(
                 )
 
                 val needingEstimate = rows.filter { it.priceState == "none" }
-                if (busy) ReadingMark(word = S("common.reading"))
+                if (busy) ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); busy = false })
                 note?.let { Text(text = it, style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("prices-note")) }
                 SandbagButton(
                     text = S("prices.suggest"),
@@ -92,7 +93,7 @@ fun ScreensPrices(
                     onClick = {
                         busy = true
                         note = null
-                        scope.launch {
+                        readJob = scope.launch {
                             val out = core.suggestPrices(needingEstimate)
                             needingEstimate.forEach { item ->
                                 val r = out.ranges[item.id] ?: return@forEach

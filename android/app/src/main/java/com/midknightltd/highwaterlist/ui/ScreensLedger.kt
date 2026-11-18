@@ -44,6 +44,7 @@ private fun stateKey(s: JobStatus) = when (s) {
     JobStatus.RUNNING -> "common.reading"
     JobStatus.DONE -> "common.done"
     JobStatus.FAILED -> "ledger.failed"
+    JobStatus.BLOCKED -> "ledger.blocked"
 }
 
 /** S22 Ledger: per feature counts (device, cloud, waiting, rejected) from the run ledger, then the jobs. */
@@ -120,7 +121,8 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
             if (!here && j.status != JobStatus.DONE) Text(text = S("ledger.on_phone"), style = AppType.small, color = AppTheme.pal.secondText)
             if (here) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                    if (waiting && online && !early) SandbagButton(text = S("ledger.try_now"), primary = false, onClick = onTryNow)
+                    // A blocked job (sign in again) has no wait time: Try now runs it again once access is back.
+                    if (((waiting && !early) || j.status == JobStatus.BLOCKED) && online) SandbagButton(text = S("ledger.try_now"), primary = false, onClick = onTryNow)
                     if (waiting) SandbagButton(text = S("common.cancel"), primary = false, onClick = onCancel)
                     if (j.status == JobStatus.FAILED) SandbagButton(text = S("ledger.retry"), primary = false, onClick = onTryNow)
                 }

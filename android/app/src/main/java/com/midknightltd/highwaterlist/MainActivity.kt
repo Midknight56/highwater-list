@@ -20,6 +20,8 @@ import com.midknightltd.hybridkit.core.Clock
 import com.midknightltd.hybridkit.core.PrefsKeyValueStore
 import com.midknightltd.hybridkit.gate.FirebaseDeviceControl
 import com.midknightltd.hybridkit.ledger.FileLedgerStore
+import com.google.firebase.appcheck.appCheck
+import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.util.UUID
 import kotlinx.serialization.json.jsonObject
@@ -60,6 +62,8 @@ class MainActivity : ComponentActivity() {
                     strictEvents = BuildConfig.DEBUG,
                     shareDir = cacheDir,
                     localCache = kit,
+                    // Kit V48: one fresh App Check token before a refused job is tried once more.
+                    refreshAppCheck = { com.google.firebase.Firebase.appCheck.getAppCheckToken(true).await() },
                 ),
             ).also { app.core = it }
         }

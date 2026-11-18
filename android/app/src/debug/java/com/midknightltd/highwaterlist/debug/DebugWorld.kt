@@ -55,6 +55,8 @@ class DebugWorld(
     jobStore: com.midknightltd.hybridkit.queue.JobStore? = null,
     /** Tests only: the folder that stands in for the app's cache folder (shared PDFs, copies, camera shots). */
     shareDir: java.io.File? = null,
+    /** Tests only: stands in for the App Check token refresh, so a test can count it. */
+    refreshAppCheck: (suspend () -> Unit)? = null,
 ) {
     val engine = FakeEngine(world, answers)
     val signal = FixedSignal(online)
@@ -64,6 +66,7 @@ class DebugWorld(
     val env = Env(
         store = deviceStore ?: store,
         localCache = localCache,
+        refreshAppCheck = refreshAppCheck,
         account = account,
         engine = engine,
         deviceControl = device,

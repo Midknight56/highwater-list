@@ -5,7 +5,7 @@ import { rowValue } from '@shared/logic/totals';
 import { dueFor, startFor } from '@shared/logic/dueDates';
 import { t, Button, Empty, Sheet } from '../ui/parts';
 import { Booklet } from '../ui/art';
-import { app, useApp } from '../app/core';
+import { app, useApp, refreshWaiting } from '../app/core';
 import { go } from '../app/route';
 import { money, dateText, todayIso, time } from '../app/format';
 import type { Card } from '../data/repo';
@@ -28,6 +28,13 @@ export function BookletState() {
       if (pl) setProg({ a: (p?.length ?? 0) + (job.status === 'running' ? 1 : 0), b: pl.parts.length });
     });
   }, [s.jobs, s.snap.cards.length]);
+  // Still refused by sign in or App Check after the one refresh (kit V48): the person signs in again, then Try now.
+  if (job?.status === 'blocked') return (
+    <div class="row-line">
+      <span class="err grow" data-booklet="blocked">{t('ledger.blocked')}</span>
+      <Button small disabled={!s.online} onClick={async () => { await app.hybrid.queue.runNow(job.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>
+    </div>
+  );
   if (job && job.status !== 'done' && job.status !== 'removed' && job.status !== 'failed') {
     if (!s.online) return <span class="chip wait" data-booklet="signal">{t('wait.signal')}</span>;
     if (job.status === 'waiting_quota') return <span class="chip wait" data-booklet="quota">{t('wait.cloud_saved', { time: time(job.nextTryAt ?? Date.now()) })}</span>;

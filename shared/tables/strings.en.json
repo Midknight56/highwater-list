@@ -495,6 +495,7 @@
   "more.cloud_reason_empty": "Nothing to send",
   "ledger.failed": "Failed",
   "ledger.cancelled": "Cancelled",
+  "ledger.blocked": "Sign in again",
   "booklet.page_cont": "Page {n} (continued)",
   "line.settled": "All rows are settled.",
   "tour.card": "Card {n} of {total}",

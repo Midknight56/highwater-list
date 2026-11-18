@@ -450,6 +450,32 @@ private suspend fun Core.suggestPricesInner(rows: List<Item>): PricesOut {
     return PricesOut(ranges, noPrice, why, nextTry)
 }
 
+/**
+ * Saves each range on the row it was asked for. Returns how many ranges were not saved because the row changed (spec
+ * T39: "Some items changed. Review the remaining prices.").
+ */
+fun Core.applyPrices(asked: List<Item>, out: PricesOut): Int {
+    var skipped = 0
+    asked.forEach { asked1 ->
+        val r = out.ranges[asked1.id] ?: return@forEach
+        // The row as it is now, not as it was asked: a deleted row stays deleted, and a renamed, recategorised or
+        // already priced row keeps what the person did (web jobs.ts: rowHash of name, category and price state).
+        val item = workspace.value.items[asked1.id]
+        if (item == null || item.name != asked1.name || item.category != asked1.category || item.priceState != asked1.priceState) {
+            skipped++
+            return@forEach
+        }
+        saveItem(item.copy(
+            priceState = "estimate",
+            estLowMinor = r.low,
+            estHighMinor = r.high,
+            priceOrigin = if (r.side == Side.CLOUD) "cloud_estimate" else "device_estimate",
+            updatedAt = now(),
+        ))
+    }
+    return skipped
+}
+
 // ---------- F1 photo ----------
 
 data class PhotoOut(val rows: List<PhotoRow>, val side: Side?, val cut: Boolean, val why: Why? = null)

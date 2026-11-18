@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.highwaterlist.data.suggestPrices
+import com.midknightltd.highwaterlist.data.applyPrices
 import com.midknightltd.hybridkit.core.Side
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
@@ -95,18 +96,10 @@ fun ScreensPrices(
                         note = null
                         readJob = scope.launch {
                             val out = core.suggestPrices(needingEstimate)
-                            needingEstimate.forEach { item ->
-                                val r = out.ranges[item.id] ?: return@forEach
-                                core.saveItem(item.copy(
-                                    priceState = "estimate",
-                                    estLowMinor = r.low,
-                                    estHighMinor = r.high,
-                                    priceOrigin = if (r.side == Side.CLOUD) "cloud_estimate" else "device_estimate",
-                                    updatedAt = core.now(),
-                                ))
-                            }
+                            val skipped = core.applyPrices(needingEstimate, out)
                             note = when {
                                 out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
+                                skipped > 0 -> S("prices.changed")
                                 out.noPrice.isNotEmpty() -> S("prices.error")
                                 else -> null
                             }

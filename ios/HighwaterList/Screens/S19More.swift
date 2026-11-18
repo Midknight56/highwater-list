@@ -41,6 +41,7 @@ struct MoreScreen: View {
   @State private var askSync = false
   @State private var confirmDelete = false
   @State private var confirmDeleteAgain = false
+  @State private var deleteStopped = false
 
   var body: some View {
     ScrollView {
@@ -89,9 +90,20 @@ struct MoreScreen: View {
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: { Text(app.deleteScopeWords()) }
     .alert(S.t("delete.step1"), isPresented: $confirmDeleteAgain) {
-      Button(S.t("delete.go"), role: .destructive) { Task { await app.deleteAllData() }; nav.tab = .list }
+      Button(S.t("delete.go"), role: .destructive) { deleteNow() }
       Button(S.t("common.keep"), role: .cancel) {}
     } message: { Text(S.t("delete.last_step")) }
+    // The account part stopped (no signal or a failed step): the list and the sign in stay; Try again runs it again.
+    .alert(S.t("delete.step1"), isPresented: $deleteStopped) {
+      Button(S.t("common.retry"), role: .destructive) { deleteNow() }
+      Button(S.t("common.cancel"), role: .cancel) {}
+    } message: { Text(app.lastError ?? S.t("delete.failed")) }
+  }
+
+  private func deleteNow() {
+    Task {
+      if await app.deleteMyData() { nav.tab = .list } else { deleteStopped = true }
+    }
   }
 
   private func cloud(_ on: Bool) {

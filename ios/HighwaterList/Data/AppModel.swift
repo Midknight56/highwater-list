@@ -12,7 +12,7 @@ import os
 import UIKit
 
 /// The app's state and its acts. Every write goes to the local store first; "Saved here" shows only after the file
-/// write commits. Firebase sync is wired last by the lead: until then the sync switch only counts what waits.
+/// write commits. With sync on, each saved record then goes up to the account (AppModel+Sync.swift).
 @MainActor @Observable
 final class AppModel {
   static let claimId = "00000000-0000-4000-8000-000000000001"
@@ -49,6 +49,14 @@ final class AppModel {
   let _jobStore: FileJobStore
   let standing = StandingYes()
   let queue: CloudQueue
+  /// The kit's account sync; nil with no Firebase and no test account (most tests, debug runs).
+  @ObservationIgnored var accountSync: AccountSync?
+  @ObservationIgnored let syncFlag = SyncFlag()
+  /// Journal writes in the order the saves were made.
+  @ObservationIgnored var syncChain: Task<Void, Never>?
+  /// Changes not yet in the account, and the ones that wait on a problem (path: reason).
+  var syncWaiting = 0
+  var syncProblems: [String: String] = [:]
 
   var claim: Claim?
   var rooms: [Room] = []
@@ -96,7 +104,7 @@ final class AppModel {
   }
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard, backend: (any ModelBackend)? = nil, online: Bool = true,
-       now: @escaping () -> String = { Dates.today() }) {
+       account: (any AccountRemote)? = nil, now: @escaping () -> String = { Dates.today() }) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     self.shared = sharedURL
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
@@ -152,6 +160,13 @@ final class AppModel {
     queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
                        models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) },
                        hasStandingYes: { [standing] in standing.has($0) })
+    // Account sync: the test account when one is passed, else Firestore when the app runs on Firebase.
+    var remote: (any AccountRemote)? = account
+    if remote == nil, firebase { remote = FirestoreAccountRemote() }
+    if let remote {
+      accountSync = AccountSync(remote: remote, journal: FileSyncJournal(url: base.appending(path: "sync-journal.json")),
+                                schemas: Self.syncSchemas(guards), signal: flags, syncOn: { [syncFlag] in syncFlag.isOn })
+    }
     reload()
     refreshStandingYes()
     Task { await refreshJobs() }
@@ -175,6 +190,7 @@ final class AppModel {
     remoteCloudEnabled = config.bool(KitConfig.cloudEnabledKey)
     remoteFresh = true
     refreshCloudFlag()
+    await syncAccount()
   }
 
   static let emptyLabels = Labels()
@@ -205,6 +221,7 @@ final class AppModel {
     if let p = privateStore.get("prefs", "self", as: Prefs.self) { prefs = p }
     if let c = privateStore.get("consent", "self", as: Consent.self) { consent = c }
     payloads = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }
+    syncFlag.set(consent.syncOn)
     gateState = ai.gate.state
     refreshCloudFlag()
   }
@@ -219,6 +236,7 @@ final class AppModel {
       if !put.isEmpty { try store.put(put) }
       if !remove.isEmpty { try store.remove(remove) }
       reload()
+      journalSync(put: put.map { ($0.kind, $0.id) }, remove: remove)
       return true
     } catch {
       lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it
@@ -346,7 +364,7 @@ final class AppModel {
 
   var signalWords: String { online ? S.t("chip.online") : S.t("chip.offline") }
 
-  var pendingSync: Int { consent.syncOn && !signedIn ? (claim == nil ? 0 : 1 + rooms.count + items.count + cards.count) : 0 }
+  var pendingSync: Int { consent.syncOn ? syncWaiting : 0 }
 
   /// "Saved here", "12 waiting" or "All synced". "Saved here" shows only after the local write committed.
   var syncWords: String {
@@ -359,7 +377,7 @@ final class AppModel {
     online = value
     flags.set(online: value)
     refreshCloudFlag()
-    if value { Task { await retryInstallationDelete() } }
+    if value { Task { await retryInstallationDelete(); await syncAccount() } }
   }
 
   /// A Delete my data whose Firebase install id step failed with no signal tries that step again at start and when

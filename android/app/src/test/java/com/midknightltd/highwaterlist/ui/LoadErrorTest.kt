@@ -25,7 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * A saved list that cannot be read: the app opens on the List with "Your list could not load. Nothing was changed."
+ * A saved list that cannot be read: the app opens on the List with "Your saved work on this device could not be read. Nothing was changed."
  * and "Try again", never the tour or setup (which would make a new empty claim), and writes nothing (lane B's
  * Signed First fix, same sentence shape).
  */
@@ -43,18 +43,18 @@ class LoadErrorTest {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), deviceStore = FileStore(tmp.root))
         rule.setContent { HighwaterListApp(core = w.core) }
         rule.waitForIdle()
-        assertTrue(has(S("list.load_error")), "the load error shows")
+        assertTrue(has(S("err.load")), "the load error shows")
         assertTrue(has(S("common.retry")))
         assertFalse(has(S("setup.start")), "no setup: it would start a new empty list")
         assertFalse(has(S("common.skip")), "no tour")
         assertEquals("{broken", f.readText(), "nothing was written")
         // Try again while the file is still damaged: still the error, still nothing written.
         rule.onNodeWithText(S("common.retry")).performClick(); rule.waitForIdle()
-        assertTrue(has(S("list.load_error")))
+        assertTrue(has(S("err.load")))
         assertEquals("{broken", f.readText())
         // The file is readable again: Try again loads it and the error goes.
         f.writeText(StoreJson.encodeToString(Workspace.serializer(), Workspace(tourDone = true)))
         rule.onNodeWithText(S("common.retry")).performClick(); rule.waitForIdle()
-        assertFalse(has(S("list.load_error")))
+        assertFalse(has(S("err.load")))
     }
 }

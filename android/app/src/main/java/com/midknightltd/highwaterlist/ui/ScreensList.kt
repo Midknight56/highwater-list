@@ -62,7 +62,7 @@ fun ListScreen(
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             CardBox(modifier = Modifier.fillMaxWidth().testTag("load-error")) {
-                Text(text = S("list.load_error"), style = Type.body, color = Tokens.p.text)
+                Text(text = S("err.load"), style = Type.body, color = Tokens.p.text)
             }
             SandbagButton(text = S("common.retry"), onClick = { core.reload() })
         }

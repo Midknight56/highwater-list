@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import com.midknightltd.highwaterlist.data.proofDue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -103,6 +104,16 @@ fun ListScreen(
                 text = if (kept > 0) S("list.bytes", "kept" to bytesText(kept), "sent" to bytesText(sent)) else S("list.bytes_no_photos", "sent" to bytesText(sent)),
                 style = Type.small,
                 color = Tokens.p.secondText
+            )
+        }
+
+        // Due line, only when a due date exists: amber at 14 days or fewer, flare at 3 or fewer (spec A S3).
+        core.proofDue()?.let { d ->
+            Text(
+                text = S("list.due", "words" to d.words),
+                style = if (d.tone == "normal") Type.small else Type.smallBold,
+                color = when (d.tone) { "flare" -> Tokens.p.error; "amber" -> Tokens.p.waitingText; else -> Tokens.p.secondText },
+                modifier = Modifier.padding(horizontal = Tokens.edge).testTag("list-due"),
             )
         }
 

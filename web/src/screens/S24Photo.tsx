@@ -52,7 +52,7 @@ export function PhotoViewer({ id }: { id: string }) {
       <Button small class="backbtn" onClick={backTo}>{t('common.back')}</Button>
       <h1 class="title">{t('viewer.title')}</h1>
       <div class="zoomwrap" onWheel={(e) => { e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, z - e.deltaY / 500))); }}>
-        {url ? <img src={url} alt={t('viewer.title')} style={{ '--zoom': String(zoom) }} /> : (
+        {url ? <img src={url} alt={t('viewer.zoom_label')} style={{ '--zoom': String(zoom) }} /> : (
           <div class="card">
             <span>{t('viewer.elsewhere')}</span>
             <Button onClick={() => fileRef.current?.click()}>{t('viewer.add_here')}</Button>
@@ -70,6 +70,7 @@ export function PhotoViewer({ id }: { id: string }) {
       <div class="field"><span class="label">{t('viewer.linked')}</span>
         <div class="list" role="list">
           {room && <span role="listitem" class="small">{room.name}</span>}
+          {links.length === 0 && <span role="listitem" class="small">{t('viewer.no_items')}</span>}
           {links.map((l) => (
             <div key={l.id} role="listitem" class="rowlink">
               <button class="plainbtn grow" onClick={() => go(`item/${l.id}`)}>{l.name}</button>

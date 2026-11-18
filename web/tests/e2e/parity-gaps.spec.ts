@@ -50,3 +50,36 @@ test('S4 a row that did not save shows Not saved, retry, and the retry saves it'
   await retry.click();
   await expect(page.locator(`[data-item="${name}"]`)).toHaveCount(0);
 });
+
+test('S22 job state words say Failed and Cancelled', async ({ page }) => {
+  await page.goto('/?fake=1&seed=walkthrough#/ledger');
+  await page.evaluate(async () => {
+    const h = (window as any).__hl.hybrid;
+    h.queue.stop();
+    for (const status of ['failed', 'removed']) {
+      const j = await h.queue.enqueue('prices', 'F8_price', { work_id: crypto.randomUUID(), rows: [], country: 'US', currency: 'USD' }, { private: true, bytes: 1 });
+      await h.jobs.update(j.id, { status });
+    }
+  });
+  await page.goto('/?fake=1&seed=walkthrough#/ledger');
+  await expect(page.locator('[data-job="failed"] .chip')).toHaveText('Failed');
+  await expect(page.locator('[data-job="removed"] .chip')).toHaveText('Cancelled');
+});
+
+test('S24 the photo says what it is and that no items link to it', async ({ page }) => {
+  await page.goto(`/?fake=1&seed=walkthrough&device=unavailable#/capture/${ROOM}`);
+  const jpeg = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 40; c.height = 30;
+    c.getContext('2d')!.fillRect(0, 0, 40, 30);
+    return c.toDataURL('image/jpeg').split(',')[1]!;
+  });
+  await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
+  await expect(page.locator('[data-step="saved"]')).toBeVisible();
+  const before = new Set<string>(await page.evaluate(() => (window as any).__hl.state.snap.items.flatMap((i: any) => i.photo_ids)));
+  const id = await page.evaluate((linked) => (window as any).__hl.state.photos.map((p: any) => p.id).find((x: string) => !linked.includes(x)), [...before]);
+  expect(id).toBeTruthy();
+  // A reload starts the test store empty, so move by the address hash, as a tap would.
+  await page.evaluate((x) => { location.hash = `#/photo/${x}`; }, id);
+  await expect(page.getByRole('img', { name: 'The original photo. Pinch to zoom.' })).toBeVisible();
+  await expect(page.getByText('No items yet.', { exact: true })).toBeVisible();
+});

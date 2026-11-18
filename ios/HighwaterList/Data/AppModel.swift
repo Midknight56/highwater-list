@@ -48,6 +48,7 @@ final class AppModel {
   var prefs: Prefs
   var consent: Consent
   var payloads: [PayloadLogRec] = []
+  var storeUnreadable = false
   var lastError: String?
   var today: () -> String = { Dates.today() }
 
@@ -152,7 +153,15 @@ final class AppModel {
 
   // MARK: Loading
 
+  /// A local file could not be read (damaged or locked): the screen says so, and nothing is saved over it until
+  /// Try again reads it.
+  func retryLoad() {
+    for s in [store, privateStore] { s.load() }
+    reload()
+  }
+
   func reload() {
+    storeUnreadable = [store, privateStore].contains { $0.loadError != nil }
     claim = store.all("claim", as: Claim.self).first
     rooms = store.all("room", as: Room.self).sorted { ($0.order, $0.id) < ($1.order, $1.id) }
     items = store.all("item", as: Item.self).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }

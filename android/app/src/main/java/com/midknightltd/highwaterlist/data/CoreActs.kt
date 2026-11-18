@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import java.io.File
 import com.midknightltd.highwaterlist.logic.CsvItem
 import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.highwaterlist.logic.CsvRoom
@@ -783,7 +784,12 @@ suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
         if (acc.listIds(claims)?.isEmpty() != true) return false
         if (!acc.deleteUser()) return false
     }
+    // The queue's jobs hold the exact text that would go up (payloads): they go with the list. As iPhone's fix.
+    for (j in env.jobStore.all()) env.jobStore.remove(j.id)
     deleteAllData()
+    // Shared copies the app made (PDFs, saved copies, exported photos, the last camera shot) and the device id.
+    env.shareDir?.let { dir -> listOf("export", "camera").forEach { File(dir, it).deleteRecursively() } }
+    env.prefs.putString("device.id", null)
     return true
 }
 

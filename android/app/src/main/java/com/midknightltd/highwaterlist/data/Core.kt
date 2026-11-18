@@ -68,6 +68,8 @@ class Env(
     val today: () -> String = { java.time.LocalDate.now().toString() },
     /** Debug builds and tests refuse an event or value not in shared/tables/events.json; a release drops it. */
     val strictEvents: Boolean = true,
+    /** The app's cache folder: export/ (shared PDFs, saved copies, photos) and camera/ (the last shot) live here. */
+    val shareDir: java.io.File? = null,
 )
 
 class Core(val env: Env) {

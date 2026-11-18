@@ -103,7 +103,7 @@ async function firestoreDelete(): Promise<CloudDelete | null> {
  * Firestore cache), then the local copy (16.A4). The deletion record is kept until the end, so a restart resumes at the
  * saved phase and rechecks the server rather than trusting an earlier call.
  */
-export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p: DeleteProgress['phase']) => void, o: { resume?: DeleteProgress; cloud?: CloudDelete | null } = {}) {
+export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p: DeleteProgress['phase']) => void, o: { resume?: DeleteProgress; cloud?: CloudDelete | null; dropDb?: (ownerKey: string) => Promise<void> } = {}) {
   const rec: DeleteProgress = o.resume ? { ...o.resume } : { schema_version: 1, owner_key: app.store.ownerKey, scope, phase: 'requested', started_at: new Date().toISOString() };
   const from = ORDER.indexOf(rec.phase === 'failed' ? 'requested' : rec.phase);
   const todo = (p: DeleteProgress['phase']) => ORDER.indexOf(p) >= from;
@@ -135,7 +135,12 @@ export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p
   // Every table is emptied first, so the owner store is empty even where its files cannot be removed at once.
   for (const tb of TABLES) for (const { key: k } of await app.store.all(tb)) await app.store.del(tb, k);
   app.store.close();
-  if (!app.state.fake) await deleteOwnerDb(key).catch(() => undefined);
+  // The active owner and this device's own older lists (kept as archives by "Use account list", 16.A4) go. Another
+  // account's list on a shared device stays: spec 16.A4 deletes "that owner's local files" and Sign out keeps data.
+  const drop = o.dropDb ?? (async (k: string) => { if (!app.state.fake) await deleteOwnerDb(k).catch(() => undefined); });
+  const archives = (await app.boot.get<string[]>('archives')) ?? [];
+  for (const k of [key, ...archives.filter((a) => a !== key)]) await drop(k);
+  await app.boot.delete('archives');
   const install = crypto.randomUUID();
   await app.boot.set('install', install);
   await app.boot.set('owner', `local/${install}`);

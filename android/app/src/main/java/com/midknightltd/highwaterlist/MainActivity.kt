@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                     deviceId = deviceId,
                     scope = app.scope,
                     strictEvents = BuildConfig.DEBUG,
+                    shareDir = cacheDir,
                 ),
             ).also { app.core = it }
         }

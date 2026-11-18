@@ -39,6 +39,7 @@ class ParityScreensTest(private val phone: Phone) {
     @Before fun setUp() {
         TestShared.install()
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
+        RuntimeEnvironment.setFontScale(phone.fontScale)
     }
 
     private fun world(populated: Boolean = true): DebugWorld {

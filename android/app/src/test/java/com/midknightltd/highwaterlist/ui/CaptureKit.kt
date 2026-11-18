@@ -13,12 +13,14 @@ import androidx.compose.ui.test.onRoot
 import java.io.File
 
 /** The phones the screens must fit: small and common sizes from the last five years, in dp. */
-data class Phone(val name: String, val w: Int, val h: Int)
+/** fontScale 2.0 is the largest font size in Android settings: no text may be cut there either. */
+data class Phone(val name: String, val w: Int, val h: Int, val fontScale: Float = 1f)
 
 val PHONES = listOf(
     Phone("small-360x640", 360, 640),
     Phone("pixel4a-393x851", 393, 851),
     Phone("galaxyA51-412x915", 412, 915),
+    Phone("small-360x640-font200", 360, 640, 2f),
 )
 
 object CaptureKit {
@@ -81,7 +83,53 @@ object CaptureKit {
         // No raw date on screen: every date reads like "Tue 17 Nov".
         fun allText(n: SemanticsNode): List<String> = listOfNotNull(textOf(n)) + n.children.flatMap { allText(it) }
         for (t in allText(root)) if (Regex("""\b\d{4}-\d{2}-\d{2}""").containsMatchIn(t)) out += "raw date on screen: \"$t\""
+        // No cut text: a line that ends in an ellipsis, or text that does not fit its box, loses words.
+        fun allNodes(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { allNodes(it) }
+        for (n in allNodes(root)) {
+            val get = n.config.getOrNull(SemanticsActions.GetTextLayoutResult) ?: continue
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            get.action?.invoke(results)
+            for (r in results) {
+                val cut = r.multiParagraph.didExceedMaxLines || (0 until r.lineCount).any { r.isLineEllipsized(it) }
+                if (cut) out += "cut text: \"${r.layoutInput.text}\""
+                // A word broken in two across lines ("Trou / sers") is as bad as a cut one.
+                val t = r.layoutInput.text.text
+                for (line in 0 until r.lineCount - 1) {
+                    val end = r.getLineEnd(line)
+                    if (end !in 1 until t.length || !t[end - 1].isLetterOrDigit() || !t[end].isLetterOrDigit()) continue
+                    // An id of 14 or more characters (a model name, a job id) is not a word and may break anywhere.
+                    val word = Regex("""\S+""").findAll(t).first { end in it.range }.value
+                    if (word.length < 14) out += "word split across lines: \"$t\""
+                }
+            }
+        }
+        out += a11yProblems(rule, density)
         return out.distinct()
+    }
+
+    /**
+     * TalkBack, on the merged tree (what TalkBack reads): every control and text field says something (its text or a
+     * contentDescription), and moving to the next control never jumps to one wholly above it.
+     */
+    fun a11yProblems(rule: ComposeContentTestRule, density: Float): List<String> {
+        val out = mutableListOf<String>()
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+        val controls = all(rule.onRoot().fetchSemanticsNode()).filter {
+            (it.config.contains(SemanticsActions.OnClick) || it.config.contains(SemanticsActions.SetText)) &&
+                it.boundsInRoot.width > 0f && it.boundsInRoot.height > 0f
+        }
+        fun said(n: SemanticsNode): String = (n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ").trim()
+        fun where(n: SemanticsNode): String = n.config.getOrNull(SemanticsProperties.TestTag)
+            ?: said(n).ifEmpty { "${n.config.getOrNull(SemanticsProperties.Role) ?: "control"} at ${(n.boundsInRoot.left / density).toInt()},${(n.boundsInRoot.top / density).toInt()} dp (${n.config.map { it.key.name }.joinToString()})" }
+        for (n in controls) if (said(n).isEmpty()) out += "${where(n)}: no TalkBack name (no text and no contentDescription)"
+        for (i in 1 until controls.size) {
+            val a = controls[i - 1]; val b = controls[i]
+            // Back up = the next control sits wholly above this one, not beside it on the same row.
+            val up = (a.boundsInRoot.top - b.boundsInRoot.bottom) / density
+            if (up > 0f) out += "focus goes back up: ${where(b)} after ${where(a)} (${(up + b.boundsInRoot.height / density).toInt()} dp up)"
+        }
+        return out
     }
 
     /** True inside a row that scrolls sideways, where a control may run past the edge on purpose. */

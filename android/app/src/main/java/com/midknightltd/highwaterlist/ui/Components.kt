@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -240,17 +241,17 @@ fun ChipView(
 
     Box(
         modifier = modifier
-            .height(Tokens.chipHeight)
-            .clip(CircleShape)
+            .heightIn(min = Tokens.chipHeight)
+            .clip(RoundedCornerShape(Tokens.chipHeight / 2))
             .background(bg)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             style = Type.smallBold,
             color = fg,
-            maxLines = 1
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -484,7 +485,9 @@ fun HintField(
             keyboardOptions = keyboardOptions,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = Tokens.touch),
+                .heightIn(min = Tokens.touch)
+                // The label sits above the box, outside the field: TalkBack reads it only from here.
+                .semantics { contentDescription = label },
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier
@@ -639,7 +642,8 @@ fun PalSwitch(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(onClick = onToggle)
+            // toggleable, not clickable: TalkBack says "switch, on" (the drawn switch has no state of its own).
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = 12.dp, vertical = Tokens.inner),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -677,7 +681,7 @@ fun PalSwitch(
                 text = if (on) "On" else "Off",
                 style = Type.smallBold,
                 color = Tokens.p.text,
-                modifier = Modifier.width(28.dp)
+                modifier = Modifier.widthIn(min = 28.dp)
             )
         }
     }
@@ -733,10 +737,10 @@ fun HeroCard(
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
+            // A FlowRow: at the largest font the amount goes under the count instead of breaking in the middle.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
             ) {
                 // As web S03 Hero: the item count, the documented amount, and how many prices are checked.
                 Column {

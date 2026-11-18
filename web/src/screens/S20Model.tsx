@@ -38,8 +38,8 @@ export function ModelScreen() {
       <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
       <h1 class="title">{t('more.model')}</h1>
       <div class="card" data-gate={g.kind}>
-        <strong>{t(WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
-        {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
+        <strong id="gate-words">{t(WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
+        {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <span class="small">{t('gate.help').split('Needs:')[1] ? `Needs:${t('gate.help').split('Needs:')[1]}` : ''}</span>}
         {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}

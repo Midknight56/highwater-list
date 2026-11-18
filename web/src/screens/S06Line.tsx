@@ -19,6 +19,7 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const [note, setNote] = useState<'personal' | 'error' | 'wait' | null>(null);
   const [next, setNext] = useState<number | undefined>();
   const stop = useRef<AbortController | null>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [damage, setDamage] = useState<Item['damage_state']>(null);
   const [askFor, setAskFor] = useState<string | null>(null);
   const [left, setLeft] = useState<LeftRow[]>([]);
@@ -41,6 +42,8 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     setRows((old) => [...made, ...old]);
     setLeft(out.left);
     setText('');
+    // Add turns off while it reads, which drops focus to the page; it comes back to the field for the next line.
+    field.current?.focus();
   };
 
   const keep = (key: string) => (damage ? keepAs(key, damage) : setAskFor(key));
@@ -61,7 +64,7 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   return (
     <Sheet title={t('line.title')} onClose={onClose} screen="S6">
       <div class="row-line">
-        <input class="input grow" aria-label={t('line.title')} placeholder={t('line.hint')} maxLength={300} value={text}
+        <input ref={field} class="input grow" aria-label={t('line.title')} placeholder={t('line.hint')} maxLength={300} value={text}
           onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
         <Button kind="main" disabled={!text.trim() || busy} onClick={add}>{t('line.add')}</Button>
       </div>

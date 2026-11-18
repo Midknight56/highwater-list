@@ -3,105 +3,132 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.midknightltd.highwaterlist.data.BOOKLET_JOB
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.FeatureIds
+import com.midknightltd.highwaterlist.data.Format
+import com.midknightltd.hybridkit.queue.CloudJob
+import com.midknightltd.hybridkit.queue.JobStatus
+import kotlinx.coroutines.launch
 
-private val FEATURES = listOf(
-    "F1 Photo",
-    "F2 Line",
-    "F3 Note",
-    "F4 Booklet",
-    "F5 Page",
-    "F6 Letter",
-    "F7 Room",
-    "F8 Price",
+/** The feature names web S22 shows, in its order. */
+private val NAMES = listOf(
+    FeatureIds.F1 to "F1 Photo",
+    FeatureIds.F2 to "F2 Typed line",
+    FeatureIds.F3 to "F3 Note",
+    FeatureIds.F4 to "F4 Booklet",
+    FeatureIds.F5 to "F5 Your page",
+    FeatureIds.F6 to "F6 Letter",
+    FeatureIds.F7 to "F7 What else",
+    FeatureIds.F8 to "F8 Prices",
 )
 
+private fun featureOfKind(kind: String) = if (kind == BOOKLET_JOB) FeatureIds.F4 else FeatureIds.F8
+
+private fun stateKey(s: JobStatus) = when (s) {
+    JobStatus.WAITING, JobStatus.WAITING_QUOTA -> "ledger.waiting"
+    JobStatus.RUNNING -> "common.reading"
+    JobStatus.DONE -> "common.done"
+    JobStatus.FAILED -> "ledger.failed"
+}
+
+/** S22 Ledger: per feature counts (device, cloud, waiting, rejected) from the run ledger, then the jobs. */
 @Composable
 fun ScreensLedger(
     core: Core,
     onBack: () -> Unit,
 ) {
+    val qc by core.queue.counts.collectAsState()
+    val online by core.env.signal.online.collectAsState()
+    val jobs by core.env.jobStore.observe().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val counts by produceState(emptyList<com.midknightltd.hybridkit.ledger.FeatureCounts>(), qc, jobs) {
+        val waiting = jobs.filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA || it.status == JobStatus.RUNNING }
+            .groupingBy { featureOfKind(it.kind) }.eachCount()
+        value = core.ledger.counts(NAMES.map { it.first }, waiting)
+    }
     ScreenFrame(
-        title = "Ledger",
+        title = S("ledger.title"),
         onBack = onBack,
-        backLabel = "Back",
+        backLabel = S("common.back"),
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            FEATURES.forEach { feat ->
-                CardBox {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = feat,
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            CountCell(count = 0, label = "On this device")
-                            CountCell(count = 0, label = "In the cloud")
-                            CountCell(count = 0, label = "Waiting")
-                            CountCell(count = 0, label = "Rejected")
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            NAMES.forEach { (id, name) ->
+                val c = counts.firstOrNull { it.feature == id }
+                CardBox(modifier = Modifier.testTag("ledger-$id")) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(text = name, style = AppType.title, color = AppTheme.pal.text)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            CountCell(count = c?.onDevice ?: 0, label = S("ledger.device"), tag = "ledger-$id-device")
+                            CountCell(count = c?.inCloud ?: 0, label = S("ledger.cloud"), tag = "ledger-$id-cloud")
+                            CountCell(count = c?.waiting ?: 0, label = S("ledger.waiting"), tag = "ledger-$id-waiting")
+                            CountCell(count = c?.rejected ?: 0, label = S("ledger.rejected"), tag = "ledger-$id-rejected")
                         }
                     }
                 }
             }
+            Text(text = S("ledger.unreported"), style = AppType.small, color = AppTheme.pal.secondText)
 
-            Text(
-                text = "An answer with no reported source counts in none of the columns.",
-                style = AppType.small,
-                color = AppTheme.pal.secondText,
-            )
-
-            SectionTitle("Jobs")
-
-            Text(
-                text = "No jobs.",
-                style = AppType.body,
-                color = AppTheme.pal.secondText,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            SectionTitle(S("ledger.jobs"))
+            val sorted = jobs.sortedByDescending { it.createdAt }
+            if (sorted.isEmpty()) {
+                Text(text = S("ledger.none"), style = AppType.body, color = AppTheme.pal.secondText)
+            }
+            sorted.forEach { j -> JobCard(core, j, online, onTryNow = { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online) } }, onCancel = { scope.launch { core.queue.remove(j.id) } }) }
         }
     }
 }
 
 @Composable
-private fun CountCell(
-    count: Int,
-    label: String,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = count.toString(),
-            style = AppType.money,
-            color = AppTheme.pal.text,
-        )
-        Text(
-            text = label,
-            style = AppType.small,
-            color = AppTheme.pal.secondText,
-        )
+private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Unit, onCancel: () -> Unit) {
+    val here = j.deviceId == null || j.deviceId == core.env.deviceId
+    val now = core.env.clock.nowMs()
+    val early = j.nextTryAt > now
+    val waiting = j.status == JobStatus.WAITING || j.status == JobStatus.WAITING_QUOTA
+    CardBox(modifier = Modifier.testTag("job-${j.status.name.lowercase()}")) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = NAMES.first { it.first == featureOfKind(j.kind) }.second, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                ChipView(text = S(stateKey(j.status)), kind = ChipKind.Plain)
+            }
+            if (j.nextTryAt > 0 && j.status != JobStatus.DONE && early) {
+                Text(text = S("ledger.next_try", "time" to Format.clock(j.nextTryAt)), style = AppType.small, color = AppTheme.pal.secondText)
+            }
+            j.lastError?.let { e ->
+                val words = when (e) {
+                    "rate_limited" -> S("wait.cloud", "time" to Format.clock(if (j.nextTryAt > 0) j.nextTryAt else now))
+                    "offline" -> S("wait.signal")
+                    else -> S("err.cloud_refused")
+                }
+                Text(text = words, style = AppType.small, color = AppTheme.pal.error)
+            }
+            if (!here && j.status != JobStatus.DONE) Text(text = S("ledger.on_phone"), style = AppType.small, color = AppTheme.pal.secondText)
+            if (here) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    if (waiting && online && !early) SandbagButton(text = S("ledger.try_now"), primary = false, onClick = onTryNow)
+                    if (waiting) SandbagButton(text = S("common.cancel"), primary = false, onClick = onCancel)
+                    if (j.status == JobStatus.FAILED) SandbagButton(text = S("ledger.retry"), primary = false, onClick = onTryNow)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountCell(count: Int, label: String, tag: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = count.toString(), style = AppType.money, color = AppTheme.pal.text, modifier = Modifier.testTag(tag))
+        Text(text = label, style = AppType.small, color = AppTheme.pal.secondText)
     }
 }

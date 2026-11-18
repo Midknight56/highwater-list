@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -193,6 +194,18 @@ class ScreenCallsTest {
         w.setOnline(true)
         rule.waitForIdle()
         rule.onNodeWithText("Online", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theLedgerShowsTheRealCountsAndJobs() {
+        val w = world()
+        runBlocking {
+            w.core.ledger.note(FeatureIds.F3, com.midknightltd.hybridkit.core.Side.CLOUD, true)
+            w.core.ledger.note(FeatureIds.F3, com.midknightltd.hybridkit.core.Side.CLOUD, true)
+            w.core.ledger.note(FeatureIds.F2, com.midknightltd.hybridkit.core.Side.DEVICE, false, "schema")
+        }
+        show(w, Screen.LedgerScreen)
+        rule.onNodeWithTag("ledger-F3_note-cloud", useUnmergedTree = true).assertTextEquals("2")
+        rule.onNodeWithTag("ledger-F2_line-rejected", useUnmergedTree = true).assertTextEquals("1")
     }
 
     @Test fun modelScreenTryItRunsOnTheDevice() {

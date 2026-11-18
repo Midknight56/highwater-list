@@ -96,7 +96,8 @@ struct AccountSyncWireTests {
       let kind = path.contains("/items/") ? "item" : path.contains("/rooms/") ? "room" : "claim"
       let schema = try #require(w.app.guards["\(kind).schema.json"])
       let props = Set(schema.schema["properties"]?.objectValue?.keys.map { $0 } ?? [])
-      #expect(Set(data.objectValue?.keys.map { $0 } ?? []).isSubset(of: props), "\(path) holds only schema fields")
+      let fields = Set(data.objectValue?.keys.map { $0 } ?? [])
+      #expect(fields.isSubset(of: props), "\(path) holds only schema fields")
       #expect(schema.validate(data) == [], "\(path) fits \(kind).schema.json")
     }
   }

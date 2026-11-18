@@ -3,7 +3,7 @@ import HybridKit
 import HybridKitFirebase
 
 /// The sync switch as the kit's sync engine reads it, from any thread.
-final class SyncFlag: @unchecked Sendable {
+nonisolated final class SyncFlag: @unchecked Sendable {
   private let lock = NSLock()
   private var on = false
   var isOn: Bool { lock.withLock { on } }

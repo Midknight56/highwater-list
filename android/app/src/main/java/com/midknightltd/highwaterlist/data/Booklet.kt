@@ -290,6 +290,8 @@ sealed interface BookletStatus {
     data class Quota(val nextTryAt: Long) : BookletStatus
     /** Reading part [a] of [b]. */
     data class Reading(val a: Int, val b: Int) : BookletStatus
+    /** Sign in or App Check still refused after the one refresh (kit V48): "Sign in again" with Try now. */
+    data class Blocked(val jobId: String) : BookletStatus
     /** The job failed, or no rule came back. [left] are the rules left out, each with its why. */
     data class Failed(val left: List<LeftCard>) : BookletStatus
     /** Finished: the result line, with the page counts when the source is this booklet. */
@@ -299,6 +301,8 @@ sealed interface BookletStatus {
 /** Web BookletState: the newest booklet job first, then the saved result of the booklet now in use. Null shows nothing. */
 fun Core.bookletStatus(jobs: List<CloudJob>, online: Boolean): BookletStatus? {
     val job = jobs.filter { it.kind == BOOKLET_JOB }.maxByOrNull { it.createdAt }
+    // Still refused by sign in or App Check after the one refresh: not waiting, not failed; the person signs in again.
+    if (job?.status == JobStatus.BLOCKED) return BookletStatus.Blocked(job.id)
     if (job != null && job.status != JobStatus.DONE && job.status != JobStatus.FAILED) {
         if (!online) return BookletStatus.Signal
         if (job.status == JobStatus.WAITING_QUOTA) return BookletStatus.Quota(job.nextTryAt.takeIf { it > 0 } ?: env.clock.nowMs())

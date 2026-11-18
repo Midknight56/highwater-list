@@ -11,7 +11,7 @@ import { enqueue, type BookletPayload, type PricesPayload, grantFor } from '../a
 
 const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6_letter', 'F7_room', 'F8_price'];
 const NAMES: Record<string, string> = { F1_photo: 'F1 Photo', F2_line: 'F2 Typed line', F3_note: 'F3 Note', F4_booklet: 'F4 Booklet', F5_page: 'F5 Your page', F6_letter: 'F6 Letter', F7_room: 'F7 What else', F8_price: 'F8 Prices' };
-const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled' };
+const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked' };
 
 export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): string {
   const lines = [`Feature\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
@@ -66,7 +66,7 @@ export function Ledger() {
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
                 {here && (
                   <div class="row-btns">
-                    {(j.status === 'waiting' || j.status === 'waiting_quota') && s.online && !early && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}
+                    {(((j.status === 'waiting' || j.status === 'waiting_quota') && !early) || j.status === 'blocked') && s.online && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}
                     {(j.status === 'waiting' || j.status === 'waiting_quota') && <Button small onClick={async () => { await act('job_action', { action: 'cancel', kind: j.kind }, () => app.hybrid.queue.remove(j.id)); await refreshWaiting(); }}>{t('common.cancel')}</Button>}
                     {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, () => retry(j))}>{t('ledger.retry')}</Button>}
                   </div>

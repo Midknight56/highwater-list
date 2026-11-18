@@ -72,6 +72,8 @@ class Env(
     val shareDir: java.io.File? = null,
     /** The kit's cloud cache on this device (Firestore's offline cache); Delete my data clears it. */
     val localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
+    /** Gets a fresh App Check token (kit V48: one refresh, then the job is tried once more). */
+    val refreshAppCheck: (suspend () -> Unit)? = null,
 )
 
 class Core(val env: Env) {
@@ -193,6 +195,8 @@ class Core(val env: Env) {
         clock = env.clock,
         // 16.A2: the booklet asks every time (alwaysAsk), so no saved yes covers a booklet job; only its Send does.
         hasStandingYes = { false },
+        // Kit V48: after an App Check or sign in failure, a fresh App Check token and sign in, then one more try.
+        refreshAuth = { runCatching { env.refreshAppCheck?.invoke() }; env.account.ensure(true) },
     )
 
     init {

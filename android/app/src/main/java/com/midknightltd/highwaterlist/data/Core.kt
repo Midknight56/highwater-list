@@ -191,6 +191,8 @@ class Core(val env: Env) {
         models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,
+        // 16.A2: the booklet asks every time (alwaysAsk), so no saved yes covers a booklet job; only its Send does.
+        hasStandingYes = { false },
     )
 
     init {

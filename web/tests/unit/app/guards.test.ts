@@ -18,7 +18,7 @@ describe('T07 fetched name off the allow list', () => {
   it('Remote Config says gemini-4-carbon for the light list: the in app default is used and a log line is written', async () => {
     const backend = createFakeBackend();
     const source = { fetchAndActivate: async () => true, getString: (k: string) => (k === 'cloud_models_light' ? 'gemini-4-carbon' : k === 'cloud_enabled' ? 'true' : undefined), hasFetched: () => true };
-    const h = createHybrid({ backend, source, kv: createMemoryStore(), signal: createManualSignal(true), deviceId: 'd', ask: async () => 'send', isCloudOn: () => true, handlers: {}, languageModel: backend.languageModel });
+    const h = createHybrid({ backend, source, kv: createMemoryStore(), signal: createManualSignal(true), deviceId: 'd', ask: async () => 'send', isCloudOn: () => true, hasStandingYes: () => false, handlers: {}, languageModel: backend.languageModel });
     await h.config.fetch();
     expect(h.config.modelList('cloud_models_light')).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
     expect(h.log.some((l) => l.includes('ignored cloud_models_light') && l.includes('gemini-4-carbon'))).toBe(true);

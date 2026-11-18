@@ -64,9 +64,11 @@ describe('a queued job sends only with a yes that still stands', () => {
     await core.app.store.put('work', `work/${p.work_id}/payload.json`, p);
     const j = await core.app.hybrid.queue.enqueue('booklet', 'F4_booklet', p as never, { private: true, bytes: 5 });
     await core.saveConsent({ cloud_help_on: true });
-    await runOnce();
+    for (let i = 0; i < 3; i++) { await core.app.hybrid.jobs.update(j.id, { nextTryAt: 0 }); await core.app.hybrid.queue.tick(); }
+    // The kit runs only an approved job or one a standing yes covers (kit 882ee5a); the handler's grant check is the
+    // second guard. Either way it never sends.
     expect(sends()).toBe(0);
-    expect((await jobOf(j.id))?.status).toBe('failed');
+    expect((await jobOf(j.id))?.status).not.toBe('done');
   });
 
   it('a retry of the same content keeps its yes only while the yes stands', async () => {

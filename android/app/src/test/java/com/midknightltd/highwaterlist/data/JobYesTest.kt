@@ -93,4 +93,13 @@ class JobYesTest {
             assertEquals(0, w.sends())
         }
     }
+
+    @Test fun anApprovedJobIsStillApprovedAfterARestart() = runTest {
+        val f = java.io.File(kotlin.io.path.createTempDirectory().toFile(), "local/jobs.json")
+        FileJobStore(f).put(com.midknightltd.hybridkit.queue.CloudJob(id = "j1", kind = BOOKLET_JOB, status = JobStatus.WAITING, payloadRef = "work/j1/payload.json",
+            deviceId = "d", createdAt = 1, updatedAt = 1, approved = true))
+        FileJobStore(f).put(com.midknightltd.hybridkit.queue.CloudJob(id = "j2", kind = BOOKLET_JOB, status = JobStatus.WAITING, deviceId = "d", createdAt = 2, updatedAt = 2))
+        val back = FileJobStore(f).all().associate { it.id to it.approved }
+        assertEquals(mapOf("j1" to true, "j2" to false), back)
+    }
 }

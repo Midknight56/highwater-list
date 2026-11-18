@@ -176,7 +176,7 @@ export async function mirror(job: Job, workId: string) {
 export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' | 'F8_price', payload: BookletPayload | PricesPayload, bytes: number) {
   await grantJob(payload);
   await app.store.put('work', `work/${payload.work_id}/payload.json`, payload);
-  const job = await app.hybrid.queue.enqueue(kind, feature, payload as unknown as Json, { private: true, bytes });
+  const job = await app.hybrid.queue.enqueue(kind, feature, payload as unknown as Json, { private: true, bytes, approved: true });
   await app.store.put('work', `workid:${job.id}`, payload.work_id);
   await app.store.put('work', `work/${payload.work_id}/payload.json`, payload);
   await mirror(job, payload.work_id);

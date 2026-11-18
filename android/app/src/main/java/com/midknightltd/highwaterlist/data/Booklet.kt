@@ -126,7 +126,7 @@ suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: I
     env.store.putFile("work/$workId/payload.json", StoreJson.encodeToString(BookletPayload.serializer(), payload).toByteArray())
     savePrivate { it.copy(policySource = BookletSource(sourceId, leftOut, unreadable, allPages)) }
     grantJob(payload)
-    queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId)
+    queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId, approved = true)
     telemetry.log("booklet_start", mapOf("pages" to com.midknightltd.hybridkit.telemetry.capCount(allPages), "kept" to 0, "dropped" to 0, "state" to "waiting_quota"))
     return SendOut.Queued
 }

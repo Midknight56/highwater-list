@@ -110,12 +110,13 @@ fun ScreensMore(
                     title = S("more.cloud"),
                     line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } else S("more.cloud_line_off"),
                     on = consent?.cloudHelpOn ?: false,
-                    onToggle = {
-                        val next = !(consent?.cloudHelpOn ?: false)
-                        val c = core.consent
-                        if (next && (c.adult == "unknown" || c.currentCountry == null)) onOpenWhatGoesUp(true) else core.setCloudHelp(next)
-                    },
+                    // As web: the switch only turns cloud help on or off; the questions wait behind the Continue below.
+                    onToggle = { core.setCloudHelp(!(consent?.cloudHelpOn ?: false)) },
                 )
+                val why = if (consent?.cloudHelpOn == true) core.closedReason() else null
+                if (why == "questions" || why == "age") {
+                    SandbagButton(text = S("up.continue"), primary = true, modifier = Modifier.testTag("more-cloud-continue"), onClick = { onOpenWhatGoesUp(true) })
+                }
                 Text(text = S("more.models", "list" to core.config.models("cloud_models_light").joinToString(", ")), style = AppType.small, color = AppTheme.pal.secondText)
                 Text(text = S("more.cloud_off"), style = AppType.small, color = AppTheme.pal.secondText)
                 if (consent?.textFeatures?.isNotEmpty() == true) {

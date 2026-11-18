@@ -56,7 +56,9 @@ interface DeviceStore {
     fun getFile(path: String): ByteArray?
     fun deleteFile(path: String)
     /** Older lists kept on this device (archive/, "Use my account"); Delete my data names and removes them. */
-    fun archiveCount(): Int = 0
+    fun archiveCount(): Int = archiveLists().size
+    /** The older lists' names (archive/<name>.json; their photos and personal page sit in archive/<name>/). */
+    fun archiveLists(): List<String> = emptyList()
 }
 
 /** The only folders a store keeps files in. FileStore and the tests' MemoryStore both use this rule, so a test can
@@ -126,7 +128,8 @@ class FileStore(private val dir: File) : DeviceStore {
         File(dir, "archive").deleteRecursively()
     }
 
-    override fun archiveCount(): Int = File(dir, "archive").listFiles()?.count { it.isFile } ?: 0
+    override fun archiveLists(): List<String> =
+        File(dir, "archive").listFiles()?.filter { it.isFile && it.name.endsWith(".json") }?.map { it.name.removeSuffix(".json") }?.sorted().orEmpty()
 
     private fun safe(path: String): File {
         val f = File(dir, path).canonicalFile
@@ -187,5 +190,6 @@ class MemoryStore(
     }
     override fun getFile(path: String): ByteArray? = files[path]
     override fun deleteFile(path: String) { files.remove(path) }
-    override fun archiveCount(): Int = files.keys.count { it.startsWith("archive/") }
+    override fun archiveLists(): List<String> =
+        files.keys.mapNotNull { Regex("""^archive/([^/]+)\.json$""").find(it)?.groupValues?.get(1) }.sorted()
 }

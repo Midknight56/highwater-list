@@ -74,8 +74,7 @@ class EventsTest {
         val src = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.joinToString(" ") { it.readText() }
         val literal = Regex("\"([a-z_]+)\"").findAll(src).map { it.groupValues[1] }.toSet()
         val pairs = Regex("""logged\(\s*"([a-z_]+)"""").findAll(src).flatMap { listOf(it.groupValues[1] + "_start", it.groupValues[1] + "_end") }.toSet()
-        // restore_start and restore_end come with the restore of a saved copy (16.A8), the next branch.
-        val missing = events - literal - pairs - setOf("restore_start", "restore_end")
+        val missing = events - literal - pairs
         assertEquals(emptySet(), missing, "events the Android app never logs")
     }
 

@@ -93,16 +93,16 @@ async function bootStore(): Promise<KeyValueStore> {
   try { return createIdbStore('hl-boot', 'kv'); } catch { return createMemoryStore(); }
 }
 
-async function openOwner(key: string, memory: boolean): Promise<OwnerStore> {
+export async function openOwner(key: string, memory: boolean): Promise<OwnerStore> {
   return memory ? createMemoryOwnerStore(key) : createIdbOwnerStore(key);
 }
 
 /** Copies every table of one owner store into another (account adoption, 16.A4). */
-async function copyStore(from: OwnerStore, to: OwnerStore) {
+export async function copyStore(from: OwnerStore, to: OwnerStore) {
   for (const t of TABLES) for (const { key, value } of await from.all(t)) await to.put(t, key, value);
 }
 
-async function loadPrivate() {
+export async function loadPrivate() {
   const s = app.store;
   const prefs = (await s.get<Prefs>('private', 'prefs')) ?? app.state.prefs;
   const consent = (await s.get<Consent>('private', 'consent')) ?? defaultConsent(s.ownerKey, nowIso());

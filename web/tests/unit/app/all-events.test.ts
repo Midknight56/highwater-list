@@ -24,8 +24,7 @@ describe('every event is logged', () => {
     const src = source(fileURLToPath(new URL('../../../src', import.meta.url)));
     const literal = new Set([...src.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]));
     const pairs = new Set([...src.matchAll(/\bact\('([a-z_]+)'/g)].flatMap((m) => [`${m[1]}_start`, `${m[1]}_end`]));
-    // restore_start and restore_end come with the restore of a saved copy (16.A8), the next branch.
-    const missing = Object.keys(events).filter((k) => !literal.has(k) && !pairs.has(k) && k !== 'restore_start' && k !== 'restore_end');
+    const missing = Object.keys(events).filter((k) => !literal.has(k) && !pairs.has(k));
     expect(missing).toEqual([]);
   });
 

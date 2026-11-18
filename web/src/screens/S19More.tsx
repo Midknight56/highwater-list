@@ -1,5 +1,5 @@
 // S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
 import { t, Button, Sheet, Field } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
@@ -9,6 +9,7 @@ import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
 import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
+import { restoreFromFile, olderLists, openOlderList, type OlderList } from '../app/lists';
 import type { Cause, HomeKind } from '../data/repo';
 
 const REASON: Record<string, string> = {
@@ -166,6 +167,8 @@ export function More({ sheet }: { sheet: string | null }) {
         <button class="rowlink" onClick={() => open('claim')}><span class="grow">{t('more.claim')}</span></button>
         <button class="rowlink" onClick={() => open('account')}><span class="grow">{t('more.account')}</span></button>
         <button class="rowlink" onClick={() => open('copy')}><span class="grow">{t('more.copy')}</span></button>
+        <button class="rowlink" onClick={() => open('restore')}><span class="grow">{t('more.restore')}</span></button>
+        <button class="rowlink" onClick={() => open('older')}><span class="grow">{t('more.older')}</span></button>
         <button class="rowlink" onClick={() => open('walkthrough')}><span class="grow">{t('more.walkthrough')}</span></button>
         <button class="rowlink" onClick={() => open('delete')}><span class="grow err">{t('more.delete')}</span></button>
         <a class="rowlink" href="/privacy" target="_blank" rel="noopener"><span class="grow">{t('more.privacy')}</span></a>
@@ -189,6 +192,8 @@ export function More({ sheet }: { sheet: string | null }) {
           <Button kind="main" onClick={async () => { await exportCopy(); close(); }}>{t('export.make')}</Button>
         </Sheet>
       )}
+      {sheet === 'restore' && <RestoreSheet onClose={close} />}
+      {sheet === 'older' && <OlderSheet onClose={close} />}
       {sheet === 'walkthrough' && (
         <Sheet title={t('more.walkthrough')} onClose={close}>
           <p>{s.snap.items.length > 0 ? t('more.walkthrough_full') : t('more.walkthrough_line')}</p>
@@ -196,5 +201,70 @@ export function More({ sheet }: { sheet: string | null }) {
         </Sheet>
       )}
     </section>
+  );
+}
+
+/** S19 "Open a saved copy" (16.A8): pick the file; a good copy waits as an older list until the person picks. */
+function RestoreSheet({ onClose }: { onClose: () => void }) {
+  const [err, setErr] = useState<string | null>(null);
+  const [ready, setReady] = useState<{ key: string; date: string; n: number } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const pick = async (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    setErr(null);
+    const r = await restoreFromFile(f);
+    if (!r.ok) { setErr(t(r.why === 'too_big' ? 'restore.too_big' : 'restore.bad')); return; }
+    setReady({ key: r.key, date: dateText(r.copy.made_on), n: r.copy.items.length });
+  };
+  return (
+    <Sheet title={t('more.restore')} onClose={onClose}>
+      {ready ? (
+        <>
+          <p data-restore="ready">{t('restore.ready', { date: ready.date, n: ready.n })}</p>
+          <p class="small">{t('restore.kept')}</p>
+          <div class="row-btns">
+            <Button kind="main" onClick={async () => { if (await guarded(() => openOlderList(ready.key))) { toast(t('common.done')); go('list'); } }}>{t('restore.open')}</Button>
+            <Button onClick={onClose}>{t('restore.keep')}</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          {err && <p class="err" role="alert" data-restore="error">{err}</p>}
+          <Button kind="main" onClick={() => fileRef.current?.click()}>{t('more.restore')}</Button>
+          <input ref={fileRef} type="file" accept="application/json,.json" class="sr-only" tabIndex={-1} aria-hidden="true" data-restore="file" onChange={pick} />
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** S19 "Older lists": the lists kept on this device. Opening one keeps the list in use as an older list. */
+function OlderSheet({ onClose }: { onClose: () => void }) {
+  const [rows, setRows] = useState<OlderList[] | null>(null);
+  const [picked, setPicked] = useState<OlderList | null>(null);
+  useEffect(() => { void olderLists().then(setRows); }, []);
+  return (
+    <Sheet title={t('more.older')} onClose={onClose}>
+      {picked ? (
+        <>
+          <p>{t('more.older_row', { date: dateText(picked.date), n: picked.items })}</p>
+          <p class="small">{t('restore.kept')}</p>
+          <div class="row-btns">
+            <Button kind="main" onClick={async () => { if (await guarded(() => openOlderList(picked.key))) { toast(t('common.done')); go('list'); } }}>{t('restore.open')}</Button>
+            <Button onClick={() => setPicked(null)}>{t('common.cancel')}</Button>
+          </div>
+        </>
+      ) : (
+        <div class="list">
+          {(rows ?? []).length === 0 && rows !== null && <p class="small">{t('more.copy_none')}</p>}
+          {(rows ?? []).map((r) => (
+            <button key={r.key} class="rowlink" data-older={r.key} onClick={() => setPicked(r)}>
+              <span class="grow">{t('more.older_row', { date: dateText(r.date), n: r.items })}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </Sheet>
   );
 }

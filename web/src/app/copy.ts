@@ -1,7 +1,7 @@
-// "Save a copy" (16.A8): a local archive file with the validated records and private fields. Photos stay here.
-import appInfo from '@shared/tables/app.json';
+// "Save a copy" (16.A8): a local file with the validated records, the personal page and the photos (lists.ts).
 import { app } from './core';
 import { act } from './act';
+import { buildCopy } from './lists';
 import { todayIso } from './format';
 
 export async function exportCopy(): Promise<void> {
@@ -10,12 +10,7 @@ export async function exportCopy(): Promise<void> {
 
 async function exportCopy0(): Promise<void> {
   app.telemetry.log('save_copy_start');
-  const s = app.state;
-  const archive = {
-    format: 'highwater-list-copy', version: 1, app_version: appInfo.version, made_on: todayIso(),
-    claim: s.snap.claim, rooms: s.snap.rooms, items: s.snap.items, cards: s.snap.cards,
-    personal: s.personal, consent: { adult: s.consent.adult, current_country: s.consent.current_country },
-  };
+  const archive = await buildCopy();
   const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

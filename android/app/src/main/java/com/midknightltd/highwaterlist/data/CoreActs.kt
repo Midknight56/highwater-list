@@ -630,8 +630,15 @@ fun Core.loadWalkthrough(): Boolean {
         val roomsArray = root.getValue("rooms").jsonArray
         val itemsArray = root.getValue("items").jsonArray
 
-        val c = StoreJson.decodeFromJsonElement(Claim.serializer(), claimJson)
-        val rMap = roomsArray.map { StoreJson.decodeFromJsonElement(Room.serializer(), it) }.associateBy { it.id }
+        // As web walkthroughRecords (bb51f54): over a record already made at the same id, keep its created_at and step
+        // its revision, or the rules refuse the update and the sync holds it for good.
+        val ws = workspace.value
+        val c = StoreJson.decodeFromJsonElement(Claim.serializer(), claimJson).let { f ->
+            ws.claim?.takeIf { it.id == f.id }?.let { old -> f.copy(createdAt = old.createdAt, revision = old.revision + 1) } ?: f
+        }
+        val rMap = roomsArray.map { StoreJson.decodeFromJsonElement(Room.serializer(), it) }
+            .map { f -> ws.rooms[f.id]?.let { old -> f.copy(createdAt = old.createdAt, revision = old.revision + 1) } ?: f }
+            .associateBy { it.id }
         val iMap = itemsArray.map { StoreJson.decodeFromJsonElement(Item.serializer(), it) }.associateBy { it.id }
 
         val dirty = listOf("claim") + (oldRooms + rMap.keys).map { "room/$it" } + iMap.keys.map { "item/$it" }

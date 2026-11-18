@@ -50,8 +50,30 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
 
     override suspend fun write(path: String, data: JsonObject): Boolean {
         if (!acceptWrites) return false
+        if (!rulesAllow(path, data)) return false
         written[path] = data
         return true
+    }
+
+    /**
+     * The two checks of firebase/firestore.rules that a client can break by itself, so tests meet them as a phone does:
+     * an update keeps id, schema_version and created_at and steps revision by exactly one (stepped), and a room, item
+     * or card needs its claim, an item its room (existsAfter).
+     */
+    private fun rulesAllow(path: String, d: JsonObject): Boolean {
+        val m = Regex("""^(users/[^/]+/claims/[^/]+)(?:/(rooms|items|cards)/[^/]+)?$""").matchEntire(path) ?: return true
+        val claim = m.groupValues[1]
+        val kind = m.groupValues[2]
+        if (kind.isNotEmpty() && claim !in written) return false
+        if (kind == "items") {
+            val room = (d["room_id"] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: return false
+            if ("$claim/rooms/$room" !in written) return false
+        }
+        val old = written[path] ?: return true
+        fun v(o: JsonObject, k: String) = o[k]?.toString()
+        val step = (old["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()?.plus(1)?.toString()
+        return v(d, "id") == v(old, "id") && v(d, "schema_version") == v(old, "schema_version") &&
+            v(d, "created_at") == v(old, "created_at") && (d["revision"] as? kotlinx.serialization.json.JsonPrimitive)?.content == step
     }
 
     override suspend fun delete(path: String): Boolean {

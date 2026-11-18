@@ -113,6 +113,27 @@ struct AccountSyncWireTests {
     #expect(w.app.syncProblems.isEmpty, "\(w.app.syncProblems)")
   }
 
+  /// Opening an older list puts its records in the journal: the restored list reaches the account, and the rows of the
+  /// list it replaced go from the account.
+  @Test func anOpenedOlderListSyncs() async throws {
+    let w = SyncWire()
+    let sofa = w.addItem("Sofa")
+    await w.app.syncAccount()
+    let copy = try #require(w.app.makeArchive())
+    w.app.deleteItem(sofa)
+    let lamp = w.addItem("Lamp")
+    await w.app.syncAccount()
+    #expect(w.fake.stored["\(SyncWire.claimPath)/items/\(sofa.id)"] == nil)
+    guard case let .ready(key, _, _) = w.app.restore(from: copy) else { Issue.record("the copy did not open"); return }
+    #expect(w.app.openOlderList(key))
+    #expect(w.app.items.map(\.name) == ["Sofa"])
+    await w.app.syncAccount()
+    #expect(w.fake.stored["\(SyncWire.claimPath)/items/\(sofa.id)"]?["name"] == .string("Sofa"), "the restored row is in the account")
+    #expect(w.fake.stored["\(SyncWire.claimPath)/items/\(lamp.id)"] == nil, "the replaced row is gone from the account")
+    #expect(w.app.syncProblems.isEmpty, "\(w.app.syncProblems)")
+    #expect(w.app.pendingSync == 0)
+  }
+
   @Test func withNoSignalItWaitsAndGoesUpWhenTheSignalComesBack() async {
     let w = SyncWire()
     w.fake.set(online: false)
@@ -124,6 +145,28 @@ struct AccountSyncWireTests {
     await w.app.syncAccount()
     #expect(w.app.pendingSync == 0)
     #expect(w.fake.stored[SyncWire.claimPath] != nil)
+  }
+
+  /// 3.4: a synced list with no signal offers only the local copy; that leaves the account copy and the sign in.
+  @Test func withNoSignalASyncedListOffersOnlyTheLocalCopy() async {
+    let w = SyncWire()
+    _ = w.addItem("Sofa")
+    await w.app.syncAccount()
+    #expect(w.app.deleteNeedsSignal == false, "with signal the cloud delete is offered")
+    w.app.setOnline(false)
+    #expect(w.app.deleteNeedsSignal, "no signal: only Delete local copy")
+    #expect(await w.app.deleteMyData() == false, "the cloud delete needs a connection")
+    #expect(w.app.lastError == S.t("delete.needs_signal"))
+    #expect(await w.app.deleteMyData(withCloud: false))
+    #expect(w.app.claim == nil, "the phone copy went")
+    #expect(w.fake.stored[SyncWire.claimPath] != nil, "the account copy stays")
+    #expect(w.fake.userDeleted == false)
+  }
+
+  @Test func withSyncOffTheDeleteNeverAsksForSignal() {
+    let w = SyncWire(syncOn: false)
+    w.app.setOnline(false)
+    #expect(w.app.deleteNeedsSignal == false)
   }
 
   /// Section 3: the marker first, then every record, then the user, then the phone copy.

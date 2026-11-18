@@ -88,11 +88,16 @@ extension AppModel {
     await run.value
   }
 
+  /// A synced list with no signal: the delete card offers only the local copy (`delete.local_only`) and says
+  /// `delete.needs_signal` (Android `DeleteCard`, HW-IOS-GAPS 3.4).
+  var deleteNeedsSignal: Bool { consent.syncOn && accountSync != nil && signedIn && !online }
+
   /// Delete my data (16.A4). With sync on and an account, the account copy goes first, in the order web and Android use
   /// (the deletion marker once, then every record, then the sign in); only then the phone copy. False when the account
   /// part stopped or there is no signal: the list and the sign in stay, and Try again runs it again from the top.
-  func deleteMyData() async -> Bool {
-    if consent.syncOn, let accountSync {
+  /// `withCloud: false` is the no signal choice: only this iPhone's copy goes, the account copy stays.
+  func deleteMyData(withCloud: Bool = true) async -> Bool {
+    if withCloud, consent.syncOn, let accountSync {
       guard online else {
         lastError = S.t("delete.needs_signal")
         return false

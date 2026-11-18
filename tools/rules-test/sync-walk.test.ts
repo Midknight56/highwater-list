@@ -15,10 +15,13 @@ const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8081').s
 const walk = JSON.parse(readFileSync(`${root}shared/fixtures/walkthrough/claim.json`, 'utf8'));
 let env: RulesTestEnvironment;
 
-/** The app's own firebase copy (web/node_modules), signed in as `uid` with an emulator token. */
+/** The same firebase copy the app code loads, signed in as `uid` with an emulator token. A path into one
+ *  node_modules folder loaded a second copy once the root packages were installed too, and Firestore then refused the
+ *  app's references: "Type does not match the expected instance. Did you pass a reference from a different Firestore
+ *  SDK?". replay() keeps such a record pending, so the test failed with every record left waiting. */
 async function appDb(uid: string): Promise<Firestore> {
-  const { initializeApp } = await import('../../web/node_modules/firebase/app/dist/index.mjs' as string);
-  const fs = await import('../../web/node_modules/firebase/firestore/dist/index.mjs' as string);
+  const { initializeApp } = await import('firebase/app');
+  const fs = await import('firebase/firestore');
   const app = initializeApp({ projectId: 'demo-highwater-list', apiKey: 'x' }, `${uid}-${Date.now()}-${Math.random()}`);
   const db = fs.getFirestore(app) as Firestore;
   fs.connectFirestoreEmulator(db, host!, Number(port), { mockUserToken: { user_id: uid, sub: uid } });

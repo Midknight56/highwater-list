@@ -40,6 +40,9 @@ class DeleteLeavesNothingTest {
         w.env.store.putFile("work/job-1/payload.json", "{\"page\":\"policy words\"}".toByteArray())
         jobs.put(CloudJob(id = "job-1", kind = "booklet", status = JobStatus.WAITING, payload = "{\"page\":\"policy words\"}", deviceId = "dev", createdAt = 1, updatedAt = 1))
         File(local, "local/workspace.json.damaged").writeText("{old")
+        // An older list kept by "Use my account" (archive/).
+        w.env.store.putFile("archive/list-1.json", "{\"claim\":{}}".toByteArray())
+        assertEquals(1, w.env.store.archiveCount())
         // Shared copies the app made: a PDF, a saved copy and a camera shot.
         File(cache, "export").mkdirs(); File(cache, "export/claim.pdf").writeText("pdf"); File(cache, "export/highwater-list-copy.json").writeText("{}")
         File(cache, "camera").mkdirs(); File(cache, "camera/shot.jpg").writeText("jpg")

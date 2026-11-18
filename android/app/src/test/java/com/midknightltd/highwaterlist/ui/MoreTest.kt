@@ -224,6 +224,20 @@ class MoreTest {
         assertTrue("walkthrough_load_end" in names(w))
     }
 
+    @Test fun deleteShowsNoOlderListsLineWithoutThem() {
+        world()
+        tap("more-delete")
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasText("older list", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty(), "no line without older lists")
+    }
+
+    @Test fun deleteNamesTheOlderListsItRemoves() {
+        val w = world()
+        w.env.store.putFile("archive/list-1.json", "{}".toByteArray())
+        w.env.store.putFile("archive/list-2.json", "{}".toByteArray())
+        tap("more-delete")
+        rule.onNodeWithText(S("delete.scope_archives", "n" to 2), useUnmergedTree = true).performScrollTo().assertExists()
+    }
+
     @Test fun deleteNeedsTheTypedPhraseThenClearsEverything() {
         val w = world()
         tap("more-delete")

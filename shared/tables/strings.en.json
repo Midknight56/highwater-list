@@ -314,6 +314,7 @@
   "delete.step1": "Delete your list",
   "delete.scope_local": "On this device: {items} {items|item|items}, {photos} {photos|photo|photos}, your policy page.",
   "delete.scope_cloud": "In your account: the synced list.",
+  "delete.scope_archives": "{n} older {n|list|lists} kept on this device.",
   "delete.export_first": "Export first",
   "delete.type": "Type: Delete this list",
   "delete.phrase": "Delete this list",

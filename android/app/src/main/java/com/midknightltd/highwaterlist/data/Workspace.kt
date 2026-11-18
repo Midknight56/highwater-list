@@ -55,6 +55,8 @@ interface DeviceStore {
     fun putFile(path: String, bytes: ByteArray)
     fun getFile(path: String): ByteArray?
     fun deleteFile(path: String)
+    /** Older lists kept on this device (archive/, "Use my account"); Delete my data names and removes them. */
+    fun archiveCount(): Int = 0
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -109,11 +111,14 @@ class FileStore(private val dir: File) : DeviceStore {
         privateFile.delete()
         File(dir, "photos").deleteRecursively()
         File(dir, "work").deleteRecursively()
+        File(dir, "archive").deleteRecursively()
     }
+
+    override fun archiveCount(): Int = File(dir, "archive").listFiles()?.count { it.isFile } ?: 0
 
     private fun safe(path: String): File {
         val f = File(dir, path).canonicalFile
-        require(listOf("photos", "work").any { f.path.startsWith(File(dir, it).canonicalPath) }) { "file path outside photos and work" }
+        require(listOf("photos", "work", "archive").any { f.path.startsWith(File(dir, it).canonicalPath) }) { "file path outside photos, work and archive" }
         return f
     }
 
@@ -169,4 +174,5 @@ class MemoryStore(
     }
     override fun getFile(path: String): ByteArray? = files[path]
     override fun deleteFile(path: String) { files.remove(path) }
+    override fun archiveCount(): Int = files.keys.count { it.startsWith("archive/") }
 }

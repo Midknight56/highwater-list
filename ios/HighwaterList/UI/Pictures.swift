@@ -109,7 +109,7 @@ struct PhotoWithRows: View {
   var body: some View {
     VStack(spacing: 8) {
       RoomScene().frame(width: 150, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).scaleEffect(0.9)
-      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in  // words-ok: picture sample
+      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in  // words-ok: picture text
         HStack {
           Text(n).font(T.smallBold).foregroundStyle(T.p.text)
           Spacer()
@@ -134,7 +134,7 @@ struct RowsAndPhotos: View {
           .overlay(VStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(T.p.background).frame(width: 34, height: 4) } })
       }
       VStack(spacing: 4) {
-        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)  // words-ok: picture sample
+        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)  // words-ok: picture text
         RoundedRectangle(cornerRadius: 8).fill(T.p.deviceChip).frame(width: 130, height: 96)
           .overlay(RoomScene().scaleEffect(0.55).clipped())
       }
@@ -144,8 +144,8 @@ struct RowsAndPhotos: View {
   }
 }
 
-/// The sample room photo drawn in code, for screens and tests with no camera. Its colours are part of the theme.
-enum SamplePhoto {
+/// The walkthrough room photo drawn in code, for screens and tests with no camera. Its colours are part of the theme.
+enum WalkthroughPhoto {
   static let size = CGSize(width: 1200, height: 900)
   static let walls: [UIColor] = [UIColor(red: 0.93, green: 0.82, blue: 0.62, alpha: 1), UIColor(red: 0.74, green: 0.86, blue: 0.9, alpha: 1)]
   static let floor = UIColor(red: 0.45, green: 0.3, blue: 0.2, alpha: 1)

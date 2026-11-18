@@ -9,7 +9,7 @@ import Testing
 struct StringsOnlyTests {
   static let sourceRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "HighwaterList")
   static let folders = ["Screens", "UI", "Data"]
-  /// The seed and demo files hold sample claim data, not screen words.
+  /// The seed and demo files hold walkthrough claim data, not screen words.
   static let skipFiles: Set<String> = ["ScreenSeed.swift", "DemoScript.swift", "DemoModel.swift"]
 
   /// Code words that look like text but are not shown: ids, keys, paths, enum values.
@@ -141,6 +141,24 @@ struct StringsOnlyTests {
     #expect(!hit(#"log("Photo was not saved")"#))
     #expect(!hit(#"let a = 1 // Not a sentence in code"#))
     #expect(!hit(#"let u = "https://example.com/a""#))
+  }
+
+  /// The barred word stays out of the iPhone code and its tests (lead, 18 Nov): the built in claim, photo and booklet are
+  /// the walkthrough ones, and the booklet button reads the same key as web and Android.
+  @Test func noBarredWordAndTheBookletButtonReadsTheWalkthroughKey() throws {
+    let root = Self.sourceRoot.deletingLastPathComponent()
+    let barred = ["s", "a", "m", "p", "l", "e"].joined()
+    var found: [String] = []
+    for dir in ["HighwaterList", "HighwaterListTests", "HighwaterListUITests"] {
+      let base = root.appending(path: dir)
+      for f in (FileManager.default.enumerator(atPath: base.path)?.allObjects as? [String] ?? []) where f.hasSuffix(".swift") {
+        let text = try String(contentsOf: base.appending(path: f), encoding: .utf8)
+        if text.range(of: barred, options: .caseInsensitive) != nil { found.append("\(dir)/\(f)") }
+      }
+    }
+    #expect(found.isEmpty, "\(found)")
+    let booklet = try String(contentsOf: Self.sourceRoot.appending(path: "Screens/S13Booklet.swift"), encoding: .utf8)
+    #expect(booklet.contains(#"S.t("booklet.use_walkthrough")"#))
   }
 
   /// Every key the Swift code asks for exists, so no key shows as itself on a screen.

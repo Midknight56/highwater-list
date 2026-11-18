@@ -9,6 +9,16 @@ import Testing
 struct AITests {
   static func lines(_ items: [[String: Any]]) -> String { Rig.json(["items": items]) }
 
+  /// More names each cloud model once, light first (the two lists share names; the screen showed each twice).
+  @Test func theModelListNamesEachModelOnce() {
+    let r = Rig()
+    let names = r.app.ai.modelNames
+    #expect(names == Array(NSOrderedSet(array: r.app.ai.light + r.app.ai.heavy)) as? [String])
+    #expect(Set(names).count == names.count && !names.isEmpty)
+    let more = try! String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "HighwaterList/Screens/S19More.swift"), encoding: .utf8)
+    #expect(more.contains("app.ai.modelNames.joined") && !more.contains("(app.ai.light + app.ai.heavy)"))
+  }
+
   @Test func theDeviceModelCallsAddItemForTheLine() async {
     let args = Rig.json(["name": "microwave", "qty": 1, "cat": "appliances", "age_years": 2, "room": NSNull()])
     let r = Rig(steps: [.callTools(args, then: "done", source: .onDevice)])
@@ -196,7 +206,7 @@ struct AITests {
   @Test func photoRowsOnIPhoneAreCloudOnlyAndNeedAllTheChecks() async {
     let json = Rig.json(["items": [["name": "sofa", "qty": 1, "cat": "furniture"], ["name": "floor", "qty": 1, "cat": "other"]]])
     let r = Rig(steps: [.answer(json, source: .inCloud, model: "gemini-3.5-flash-lite")])
-    guard case let .success(p) = r.app.addPhoto(data: AppModel.sampleRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
+    guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("cloud is off, expected a refusal"); return }
     #expect(r.fake.requests.isEmpty)
     r.cloudOn()
@@ -207,7 +217,7 @@ struct AITests {
 
   @Test func theCropIsAFreshJPEGWithItsSize() {
     let r = Rig()
-    guard case let .success(p) = r.app.addPhoto(data: AppModel.sampleRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
+    guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     guard let crop = r.app.makeCrop(photoId: p.id, crop: .left) else { Issue.record("no crop"); return }
     #expect(max(crop.width, crop.height) <= 1024 && crop.data.count > 0)
     #expect(AppModel.sniff(crop.data)?.mime == "image/jpeg")

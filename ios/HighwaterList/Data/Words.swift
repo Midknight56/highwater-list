@@ -24,6 +24,8 @@ nonisolated enum AppInfo {
 
   static var name: String { values["app_name"] ?? "app_name" }
   static var shortName: String { values["short_name"] ?? "short_name" }
+  /// The policy page the web build makes from PRIVACY.md.
+  static var privacyURL: URL? { values["privacy_url"].flatMap(URL.init(string:)) }
 }
 
 /// "1 item", "2 items".

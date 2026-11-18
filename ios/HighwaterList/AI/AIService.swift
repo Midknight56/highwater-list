@@ -70,6 +70,11 @@ final class AIService {
   /// Cloud models from Remote Config, kept to the allow list (`ModelLists`).
   var heavy: [String] { config.modelList(ModelLists.heavyKey) }
   var light: [String] { config.modelList(ModelLists.lightKey) }
+  /// Each cloud model once, light first: the two lists may share names.
+  var modelNames: [String] {
+    var seen = Set<String>()
+    return (light + heavy).filter { seen.insert($0).inserted }
+  }
   #if DEBUG
   /// When on, a scripted answer is pushed before each call (screens and tests run with `-fakeModel`).
   var autoScript = false

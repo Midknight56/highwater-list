@@ -36,6 +36,7 @@ struct PalSwitch: View {
 struct MoreScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
+  @Environment(\.openURL) private var openURL
   @State private var askEligibility = false
   @State private var askSync = false
   @State private var confirmDelete = false
@@ -51,7 +52,7 @@ struct MoreScreen: View {
             PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : S.t("more.cloud_line_off")),
                       on: Binding(get: { app.consent.cloudHelpOn }, set: { cloud($0) }))
             if app.consent.cloudHelpOn || app.consent.cloudHelpOn == false {
-              Text(S.t("more.models", ["list": (app.ai.light + app.ai.heavy).joined(separator: ", ")])).font(T.moneyFine).foregroundStyle(T.p.secondText)
+              Text(S.t("more.models", ["list": app.ai.modelNames.joined(separator: ", ")])).font(T.moneyFine).foregroundStyle(T.p.secondText)
               Text(S.t("more.cloud_off")).font(T.small).foregroundStyle(T.p.secondText)
             }
             Button(S.t("up.title")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond)
@@ -71,6 +72,8 @@ struct MoreScreen: View {
           if app.claim != nil { Text(S.t("more.walkthrough_full")).font(T.small).foregroundStyle(T.p.secondText) }
         }
         Button(S.t("more.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
+        // The policy page, opened in the browser (shared/tables/app.json privacy_url, as Android and web).
+        link(S.t("more.privacy"), "", icon: T.icon.privacy) { if let u = AppInfo.privacyURL { openURL(u) } }
         link(S.t("more.about"), S.t("about.version", ["v": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"]), icon: T.icon.about) { nav.sheet = .about }
       }
       .padding(.horizontal, T.edge)
@@ -137,7 +140,7 @@ struct EligibilitySheet: View {
   }
 }
 
-/// The first time sync is enabled: the categories and a sample of the person's own rows.
+/// The first time sync is enabled: the categories and a few of the person's own rows.
 struct SyncSheet: View {
   @Environment(AppModel.self) private var app
   var done: () -> Void

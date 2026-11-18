@@ -77,7 +77,7 @@ struct PhotoScreen: View {
     }
     .onAppear {
       #if DEBUG
-      if Launch.demo, photoId == nil { add(AppModel.sampleRoomPhoto(seed: 1)) }
+      if Launch.demo, photoId == nil { add(AppModel.walkthroughRoomPhoto(seed: 1)) }
       #endif
     }
     .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0) }.ignoresSafeArea() }
@@ -97,7 +97,7 @@ struct PhotoScreen: View {
       PhotosPicker(selection: $pickerItem, matching: .images) { Label(S.t("photo.pick"), systemImage: T.icon.pickPhoto) }
         .buttonStyle(.sandbagSecond)
       #if DEBUG
-      Button(S.t("photo.try_ours")) { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
+      Button(S.t("photo.try_ours")) { add(AppModel.walkthroughRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
       #endif
     }
   }

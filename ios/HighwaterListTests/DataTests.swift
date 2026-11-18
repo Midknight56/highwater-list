@@ -204,7 +204,7 @@ struct DataTests {
 
   @Test func photosAreSavedOriginalFirstAndNeverSentCountsThem() throws {
     let r = Rig()
-    let data = AppModel.sampleRoomPhoto()
+    let data = AppModel.walkthroughRoomPhoto()
     guard case let .success(p) = r.app.addPhoto(data: data, roomId: r.living.id) else { Issue.record("not saved: \(r.app.lastError ?? "")"); return }
     #expect(try Data(contentsOf: r.app.photoURL(p.originalFile)) == data)
     #expect(p.originalBytes == data.count && r.app.bytesKept == data.count)
@@ -213,7 +213,7 @@ struct DataTests {
 
   @Test func deletingAPhotoUnlinksItsRowsFirst() {
     let r = Rig()
-    guard case let .success(p) = r.app.addPhoto(data: AppModel.sampleRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
+    guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     var i = r.add("Sofa")
     i.photoIds = [p.id]
     r.app.commit([("item", i.id, i)])
@@ -229,8 +229,24 @@ struct DataTests {
     #expect(!r.app.events.allows("item_keep", ["made_by": .word("robot")]))
     #expect(!r.app.events.allows("item_keep", ["name": .word("Sofa")]))
     #expect(!r.app.events.allows("secret_event", [:]))
+    let before = r.app.telemetry.ring.count
     r.app.log("secret_event", ["name": .word("Sofa")])
-    #expect(r.app.telemetry.ring.last?.name == "event_rejected")
-    #expect(r.app.telemetry.ring.allSatisfy { $0.params["name"] != .word("Sofa") })
+    // A refused event sends nothing: no event_rejected either (it is not in events.json); a DEBUG log line only.
+    #expect(r.app.telemetry.ring.count == before)
+    #expect(r.app.telemetry.ring.allSatisfy { $0.name != "event_rejected" && $0.params["name"] != .word("Sofa") })
+  }
+
+  /// Every event name the iPhone code sends is in shared/tables/events.json (and so in PRIVACY.md).
+  @Test func everySentEventNameIsInTheTable() throws {
+    let r = Rig()
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "HighwaterList")
+    var missing: [String] = []
+    for f in (FileManager.default.enumerator(atPath: root.path)?.allObjects as? [String] ?? []) where f.hasSuffix(".swift") {
+      let text = try String(contentsOf: root.appending(path: f), encoding: .utf8)
+      for m in text.matches(of: /\blog\("([a-z0-9_]+)"/) where !r.app.events.knows(String(m.1)) {
+        missing.append("\(f): \(m.1)")
+      }
+    }
+    #expect(missing.isEmpty, "\(missing)")
   }
 }

@@ -41,7 +41,7 @@ extension AppModel {
     let living = rooms.first!
     var photoIds: [String] = []
     for n in 0..<3 {
-      if case let .success(p) = addPhoto(data: Self.sampleRoomPhoto(seed: n), roomId: living.id) { photoIds.append(p.id) }
+      if case let .success(p) = addPhoto(data: Self.walkthroughRoomPhoto(seed: n), roomId: living.id) { photoIds.append(p.id) }
     }
     if var first = rows.first, let p = photoIds.first { first.photoIds = [p]; put.append(("item", first.id, first)) }
     if rows.count > 3, let p = photoIds.last { var x = rows[3]; x.photoIds = [p]; put.append(("item", x.id, x)) }

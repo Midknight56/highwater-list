@@ -341,14 +341,32 @@ extension AppModel {
     switch c.kind {
     case "sub_limit": return c.amountMinor != nil && c.scope != "quote_only" && (c.scope == "whole_claim" || !c.itemIds.isEmpty)
     case "deadline":
-      guard c.deadlineTask != nil else { return false }
       return c.dateMode == "exact_date" ? DueDates.isRealDate(c.exactDueDate) : (c.dateMode == "calendar_days" && c.days != nil && DueDates.isRealDate(DueDates.startFor(countsFrom: c.countsFrom, startDate: c.startDate, lossDate: claim?.lossDate ?? "")))
     default: return true
     }
   }
 
-  func useRule(_ c: RuleCard) {
+  /// The reason under a greyed Use this rule.
+  func ruleWhyKey(_ c: RuleCard, read: Bool, ticked: Bool) -> String? {
+    if !read { return "card.why_read" }
+    if !ticked { return "card.why_tick" }
+    if c.kind == "sub_limit" { return "card.why_limit" }
+    if c.kind == "deadline" { return ruleNoMath(c) ? "card.no_math" : "card.why_date" }
+    return nil
+  }
+
+  /// The card shows "the app does no date math".
+  func ruleNoMath(_ c: RuleCard) -> Bool { c.kind == "deadline" && c.dateMode == "quote_only" }
+
+  /// "What is due" shows Other while nothing is picked: a deadline saves what it shows.
+  private func shownTask(_ c: RuleCard) -> RuleCard {
     var x = c
+    if x.kind == "deadline", x.deadlineTask == nil { x.deadlineTask = "other" }
+    return x
+  }
+
+  func useRule(_ c: RuleCard) {
+    var x = shownTask(c)
     x.inUse = true
     x.scopeConfirmed = true
     saveCard(x)
@@ -356,7 +374,7 @@ extension AppModel {
   }
 
   func notMine(_ c: RuleCard) {
-    var x = c
+    var x = shownTask(c)
     x.inUse = false
     x.scopeConfirmed = false
     saveCard(x)

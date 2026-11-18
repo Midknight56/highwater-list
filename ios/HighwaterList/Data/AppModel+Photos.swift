@@ -52,7 +52,6 @@ extension AppModel {
       return .failure(.disk)
     }
     guard commit([("photo", rec.id, rec)]) else { return .failure(.disk) }
-    log("photo_action_start", [:])
     return .success(rec)
   }
 
@@ -93,5 +92,5 @@ extension AppModel {
   }
 
   /// A photo made in code, for screens and tests with no camera: a simple room scene.
-  static func sampleRoomPhoto(seed: Int = 0) -> Data { SamplePhoto.room(seed: seed) }
+  static func walkthroughRoomPhoto(seed: Int = 0) -> Data { WalkthroughPhoto.room(seed: seed) }
 }

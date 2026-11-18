@@ -8,6 +8,7 @@ import HybridKitFirebase
 import HybridKitTesting
 #endif
 import Observation
+import os
 import UIKit
 
 /// The app's state and its acts. Every write goes to the local store first; "Saved here" shows only after the file
@@ -326,7 +327,10 @@ final class AppModel {
   func log(_ name: String, _ params: [String: TelemetryValue] = [:]) {
     guard events.allows(name, params) else {
       lastError = nil
-      telemetry.log("event_rejected", ["name": .word(name)])
+      // A refused event sends nothing; only events.json names go out. A debug build notes it here.
+      #if DEBUG
+      os_log("event refused: %{public}@", name)
+      #endif
       return
     }
     telemetry.log(name, params)
@@ -343,8 +347,10 @@ struct EventTable {
     table = any.compactMapValues { $0 as? [String: Any] }
   }
 
+  /// The name is in the table.
+  func knows(_ name: String) -> Bool { table[name] != nil }
+
   func allows(_ name: String, _ params: [String: TelemetryValue]) -> Bool {
-    if name == "event_rejected" { return true }
     guard let spec = table[name] else { return false }
     for (key, value) in params {
       guard let rule = spec[key] else { return false }

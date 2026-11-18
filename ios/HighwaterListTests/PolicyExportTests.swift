@@ -176,6 +176,42 @@ struct PolicyExportTests {
     #expect(r.app.dueChange(newLossDate: "2026-11-01").first?.after == Dates.medium("2026-12-31"))
   }
 
+  /// "What is due" shows Other while nothing is picked, and the card saves what it shows (Android ScreensCard.kt store).
+  @Test func aDeadlineWithNothingPickedForWhatIsDueSavesOther() async {
+    let r = Rig(steps: [.answer(Self.cards(), source: .inCloud, model: "gemini-4-hydrogen")])
+    r.cloudOn()
+    await sent(r)
+    var proof = r.app.cards.first { $0.title == "Proof of loss" }!
+    proof.deadlineTask = nil; proof.dateMode = "calendar_days"; proof.days = 60; proof.countsFrom = "loss_date"
+    #expect(r.app.canUse(proof, ticked: true))
+    r.app.useRule(proof)
+    #expect(r.app.card(proof.id)?.deadlineTask == "other")
+    var other = r.app.cards.first { $0.kind == "deadline" && $0.id != proof.id } ?? proof
+    other.deadlineTask = nil
+    r.app.notMine(other)
+    #expect(r.app.card(other.id)?.deadlineTask == "other")
+  }
+
+  /// The reason under a greyed Use this rule (Android ScreensCard.kt :226 to :228, web S14Card.tsx :112 to :114).
+  @Test func theGreyedReasonNamesWhatIsMissing() async {
+    let r = Rig(steps: [.answer(Self.cards(), source: .inCloud, model: "gemini-4-hydrogen")])
+    r.cloudOn()
+    await sent(r)
+    var limit = r.app.cards.first { $0.kind == "sub_limit" }!
+    var date = r.app.cards.first { $0.kind == "deadline" }!
+    #expect(r.app.ruleWhyKey(limit, read: false, ticked: true) == "card.why_read")
+    #expect(r.app.ruleWhyKey(limit, read: true, ticked: false) == "card.why_tick")
+    limit.scope = "quote_only"
+    #expect(r.app.ruleWhyKey(limit, read: true, ticked: true) == "card.why_limit")
+    date.dateMode = nil
+    #expect(r.app.ruleWhyKey(date, read: true, ticked: true) == "card.why_date")
+    date.dateMode = "quote_only"
+    #expect(r.app.ruleWhyKey(date, read: true, ticked: true) == "card.no_math")
+    #expect(r.app.ruleNoMath(date))
+    date.dateMode = nil
+    #expect(!r.app.ruleNoMath(date), "no mode picked: why_date, not no_math")
+  }
+
   @Test func theCsvIsTheGoldenByteForByte() throws {
     let r = Rig(claim: false)
     #expect(r.app.loadWalkthrough())
@@ -224,7 +260,7 @@ struct PolicyExportTests {
     let r = Rig()
     r.add("Sofa")
     _ = r.app.savePage(PersonalPage(insuredName: "Pat Doe", updatedAt: Dates.stamp()))
-    _ = r.app.addPhoto(data: AppModel.sampleRoomPhoto(), roomId: r.living.id)
+    _ = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id)
     let url = try #require(r.app.makeArchive())
     let root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     #expect(root["format"] as? String == "highwater-list-copy")

@@ -33,6 +33,7 @@ extension T {
     static let account = "person.crop.circle"
     static let saveCopy = "externaldrive"
     static let about = "info.circle"
+    static let privacy = "hand.raised"
     static let fallbackItem = "shippingbox"
     static let share = "square.and.arrow.up"
     static let flag = "flag.fill"

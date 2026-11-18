@@ -117,7 +117,7 @@ final class GreyedTests: XCTestCase {
   func testBookletBuildWithNoPageKeptPointsToThePages() {
     let app = launch("S13", ["-demo"])
     let build = app.buttons["booklet.build"]
-    XCTAssertTrue(build.waitForExistence(timeout: 20), "no sample booklet")
+    XCTAssertTrue(build.waitForExistence(timeout: 20), "no walkthrough booklet")
     let kept = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Page ' AND label CONTAINS 'Selected'"))
     for _ in 0..<5 where kept.firstMatch.exists { kept.firstMatch.tap(); Thread.sleep(forTimeInterval: 0.5) }
     XCTAssertFalse(kept.firstMatch.exists, "a page is still kept")

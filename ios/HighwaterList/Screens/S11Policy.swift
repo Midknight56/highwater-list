@@ -271,11 +271,7 @@ struct RuleCardScreen: View {
   }
 
   private func whyNot(_ c: RuleCard) -> String {
-    if !read { return S.t("card.why_read") }
-    if !ticked { return S.t("card.why_tick") }
-    if c.kind == "sub_limit" { return S.t("card.why_limit") }
-    if c.kind == "deadline" { return S.t("card.why_date") }
-    return ""
+    app.ruleWhyKey(c, read: read, ticked: ticked).map { S.t($0) } ?? ""
   }
 
   // MARK: Limit
@@ -336,7 +332,7 @@ struct RuleCardScreen: View {
     VStack(alignment: .leading, spacing: T.gap) {
       if let t = c.timingText { Text(S.t("card.wrote", ["text": t])).font(T.small).foregroundStyle(T.p.secondText) }
       ChoiceRow(label: S.t("card.due_what"), options: [("proof_of_loss", S.t("card.task_proof_of_loss")), ("inventory", S.t("card.task_inventory")), ("repair", S.t("card.task_repair")), ("other", S.t("card.task_other"))],
-                selection: Binding(get: { c.deadlineTask }, set: { var x = c; x.deadlineTask = $0; app.saveCard(x) })).pointTarget("card.date")
+                selection: Binding(get: { c.deadlineTask ?? "other" }, set: { var x = c; x.deadlineTask = $0; app.saveCard(x) })).pointTarget("card.date")
       ChoiceRow(label: S.t("card.how"), options: [("calendar_days", S.t("card.calendar")), ("exact_date", S.t("card.exact")), ("quote_only", S.t("card.words"))],
                 selection: Binding(get: { c.dateMode }, set: { var x = c; x.dateMode = $0; if $0 == "calendar_days", x.countsFrom == nil { x.countsFrom = "loss_date" }; app.saveCard(x) }))
       if c.dateMode == "calendar_days" {
@@ -350,7 +346,7 @@ struct RuleCardScreen: View {
         HintField(label: S.t("card.exact"), hint: Dates.example(daysFromToday: 30), text: Binding(get: { dateText }, set: { dateText = $0; var x = c; x.exactDueDate = $0; app.saveCard(x) }),
                   error: dateText.isEmpty || DueDates.isRealDate(dateText) ? nil : S.t("common.real_date"))
       }
-      if c.dateMode == "quote_only" || c.dateMode == nil { Text(S.t("card.no_math")).font(T.small).foregroundStyle(T.p.secondText) }
+      if app.ruleNoMath(c) { Text(S.t("card.no_math")).font(T.small).foregroundStyle(T.p.secondText) }
     }
   }
 

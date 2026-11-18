@@ -4,7 +4,7 @@
   "modelScan": ["web/src", "android/app/src", "ios", "shared", "firebase/remoteconfig.template.json"],
   "cloudRegions": "shared/rules/cloud-regions.json",
   "rcTemplate": "firebase/remoteconfig.template.json",
-  "publicText": ["README.md", "NOTICE", "docs"],
+  "publicText": ["README.md", "NOTICE", "PRIVACY.md", "docs"],
   "publicTextAllow": ["Gemma 4 for Built-in AI"],
   "receipts": "docs/receipts",
   "releaseScan": ["web/dist"],

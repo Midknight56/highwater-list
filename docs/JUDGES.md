@@ -8,7 +8,7 @@ typed line becomes rows you review. Code checks every row against your own words
 ## Open it
 
 - Web: `https://highwater-list.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
-- Android: `highwater-list.apk` on an Android phone (Android 8 or newer). See **Install on Android** below. **OWED: the download link.**
+- Android: `highwater-list.apk` on an Android phone (Android 8 or newer), from this repo's latest GitHub release and the Devpost upload. Link added at submit. The release notes give the file's SHA-256. See **Install on Android** below.
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app. The app needs iOS 26.
 

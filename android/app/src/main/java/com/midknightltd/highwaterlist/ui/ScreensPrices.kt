@@ -100,7 +100,7 @@ fun ScreensPrices(
                                     priceState = "estimate",
                                     estLowMinor = r.low,
                                     estHighMinor = r.high,
-                                    priceOrigin = if (r.side == Side.CLOUD) "cloud" else "device",
+                                    priceOrigin = if (r.side == Side.CLOUD) "cloud_estimate" else "device_estimate",
                                     updatedAt = core.now(),
                                 ))
                             }
@@ -143,7 +143,7 @@ fun ScreensPrices(
                                     }
                                 }
                                 if (item.priceState == "estimate") {
-                                    SourceChip(side = item.priceOrigin)
+                                    SourceChip(side = if (item.priceOrigin == "cloud_estimate") "cloud" else "device")
                                 }
                             }
 

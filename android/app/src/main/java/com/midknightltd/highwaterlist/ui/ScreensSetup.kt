@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.claimErrors
@@ -33,6 +36,7 @@ fun SetupScreen(
     var currencyPlaces by remember { mutableIntStateOf(2) }
     var home by remember { mutableStateOf<String?>("house") }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val privateData by core.privateData.collectAsState()
 
     fun onStart() {
         val errs = core.claimErrors(lossDateText, currency, currencyPlaces)
@@ -111,6 +115,16 @@ fun SetupScreen(
             selection = home,
             onSelect = { home = it }
         )
+
+        // As web S02: with Sync my list on, setup says where the list goes.
+        if (privateData.consent?.syncOn ?: core.consent.syncOn) {
+            Text(
+                text = S("setup.sync_line"),
+                style = AppType.small,
+                color = AppTheme.pal.secondText,
+                modifier = Modifier.testTag("setup-sync-line"),
+            )
+        }
 
         // Action buttons
         Column(

@@ -7,6 +7,10 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// After every release build: the APK holds every shared file the app reads, and the Google sign in client id.
+apply(from = "../kit/release-check.gradle.kts")
+
+
 // The Firebase config file is never committed. It is copied in from the private configs folder when present.
 val firebaseConfig = file("google-services.json")
 val privateConfig = File(
@@ -22,6 +26,10 @@ val sharedAssets = layout.buildDirectory.dir("generated/sharedAssets")
 val syncShared by tasks.registering(Sync::class) {
     from(sharedDir) {
         exclude("fixtures/**", "logic/**")
+    }
+    // "Walkthrough claim" (More) reads the built in claim at run time; it is product data. Other fixtures are test data.
+    from(sharedDir) {
+        include("fixtures/walkthrough/claim.json")
     }
     into(sharedAssets.map { it.dir("shared") })
 }

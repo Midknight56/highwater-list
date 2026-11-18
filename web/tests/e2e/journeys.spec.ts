@@ -266,6 +266,10 @@ test.describe('journey 1: happy path', () => {
     const card = page.locator('[data-screen="S14"]');
     await expect(card.locator('[data-quote]')).toContainText('USD 500.50');
     await card.getByLabel('I read the quote').check();
+    // Bad path: no scope picked yet (the booklet card is "quote only"), so Use stays off and says why.
+    await card.locator('[data-tick]').check();
+    await expect(card.getByRole('button', { name: 'Use this rule' })).toBeDisabled();
+    await expect(card.locator('[data-why="limit"]')).toBeVisible();
     await card.getByRole('button', { name: 'Select items', exact: true }).click();
     await card.locator('[data-select-items]').getByLabel('microwave', { exact: true }).check();
     await card.locator('[data-select-items]').getByLabel('bar stool', { exact: true }).check();

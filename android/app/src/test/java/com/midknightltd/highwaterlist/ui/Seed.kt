@@ -41,7 +41,9 @@ object Seed {
             damageState = "destroyed",
             priceState = "confirmed",
             unitPriceMinor = 22000L,
-            priceOrigin = "device",
+            estLowMinor = 18000L,
+            estHighMinor = 26000L,
+            priceOrigin = "device_estimate",
             priceChecked = true,
             insurerPaidMinor = 15000L,
         )
@@ -52,7 +54,7 @@ object Seed {
             priceState = "estimate",
             estLowMinor = 40000L,
             estHighMinor = 60000L,
-            priceOrigin = "device",
+            priceOrigin = "device_estimate",
             priceChecked = false,
         )
         core.saveItem(tv)
@@ -72,6 +74,7 @@ object Seed {
             damageState = "damaged",
             priceState = "confirmed",
             unitPriceMinor = 12000L,
+            priceOrigin = "typed",
             priceChecked = true,
             ageYears = 3,
         )
@@ -81,6 +84,7 @@ object Seed {
             damageState = "damaged",
             priceState = "confirmed",
             unitPriceMinor = 45000L,
+            priceOrigin = "typed",
             priceChecked = true,
         )
         core.saveItem(bed)
@@ -90,6 +94,8 @@ object Seed {
             title = "Jewelry limit",
             kind = "sub_limit",
             amountMinor = 150000L,
+            scope = "whole_claim",
+            scopeConfirmed = true,
             quote = "We pay up to $1,500 for jewelry.",
             page = 14,
             inUse = true,
@@ -103,6 +109,9 @@ object Seed {
             title = "Proof of loss deadline",
             kind = "deadline",
             timingText = "60 days",
+            dateMode = "calendar_days",
+            deadlineTask = "proof_of_loss",
+            scopeConfirmed = true,
             days = 60,
             countsFrom = "loss_date",
             quote = "Send your sworn proof of loss within 60 days.",

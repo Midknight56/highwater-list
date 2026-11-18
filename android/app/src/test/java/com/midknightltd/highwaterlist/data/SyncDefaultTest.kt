@@ -27,6 +27,7 @@ class SyncDefaultTest {
         try {
             w.core.start()
             assertTrue(w.core.consent.syncOn, "a new install has Sync my list on, as web")
+            assertEquals(true, w.core.privateData.value.consent?.syncOn, "the saved record the screens read says on too")
             w.core.startClaim("2026-11-17", "flood", "USD", 2, "house")
             val room = w.core.workspace.value.orderedRooms.first().id
             w.core.saveItem(w.core.makeItem(room, "Chair"))

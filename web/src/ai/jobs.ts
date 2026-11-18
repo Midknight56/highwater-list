@@ -127,6 +127,9 @@ export async function onJobFinished(job: Job) {
   const workId = await app.store.get<string>('work', `workid:${job.id}`);
   const payload = workId ? await app.store.get<Json>('work', `work/${workId}/payload.json`) : null;
   if (!payload) return;
+  // R09: each result is applied once, whether the finish step or the restart sweep gets there first.
+  if (await app.store.get<boolean>('work', `applied:${job.id}`)) return;
+  if (job.status === 'done') await app.store.put('work', `applied:${job.id}`, true);
   if (job.status === 'done' && job.kind === 'booklet') {
     const p = payload as unknown as BookletPayload;
     const places = app.state.snap.claim?.currency_places ?? 2;
@@ -209,4 +212,12 @@ export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' 
   app.hybrid.queue.tick();
   await refreshWaiting();
   return job;
+}
+
+/**
+ * R09: a job saved as done before the app died was never applied. At start every done job is applied, each once:
+ * onJobFinished marks a job applied, so a second pass or a late finish step adds nothing.
+ */
+export async function applyUnfinished() {
+  for (const job of await app.hybrid.jobs.list()) if (job.status === 'done') await onJobFinished(job);
 }

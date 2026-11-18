@@ -20,18 +20,20 @@ needed.
 ## Test steps (web)
 
 1. The tour has three cards. Press **Next**, **Next**, then **Start**.
-2. **Your claim** asks the date of loss, what happened and the money. Press **Start my list**.
+2. **Your claim** asks the date of loss, what happened, the money and the home. Press **Start my list**.
 3. To see a full list at once: **More**, **Walkthrough claim**. It loads the built in claim into an empty list.
    Or build your own from step 4.
 4. On **List**, press **Add items**. It opens the first room. Press **Photo** or **Type**.
-   - **Type**: write `55 inch tv, 3 years old` and press **Add**. The row keeps your own words beside it.
+   - **Type**: write `55 inch tv, 3 years old` and press **Add**. Rows show for review with **Keep** and **Drop**.
+     If no model can read the line, it is saved as one row with your own words beside it.
    - **Photo**: **Take photo** or **Pick photo**. Rows found in the photo show for review. Press **Keep all**, or
      drop the ones you do not want.
 5. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
    out, and **Left out** lists each one with why.
 6. **Policy**: **Add the policy booklet (PDF)**, then **Pick the PDF**. A booklet for testing is in the repo at
    `shared/fixtures/walkthrough/policy-wording.pdf`. The cloud reads it. Each rule must quote the booklet's own
-   words, or it is left out. The screen says "N rules found, D dropped."
+   words, or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule
+   and why. The first cloud send asks the two Cloud help questions and shows **What goes up** before anything leaves.
 7. **Send**, **Export**: make the **Contents list (PDF)** or **(CSV)**, or the **Letter (PDF)**.
 
 ## What each AI path shows
@@ -42,7 +44,7 @@ needed.
 | In the cloud | No model, and you said yes to Cloud help | Rows carry the chip **In the cloud**. Before the first send, **What goes up** shows the feature, the model and the size, and asks your yes. |
 | No model and no signal | Nothing can read the line | The line is saved as one plain row. Photos are kept as proof. |
 | Cloud busy | The free cloud limit is used up for now | "Waiting for the cloud. Next try" with the time. The job is kept and runs later. |
-| Ledger | Any time | **More**, **Ledger** shows each job, which side answered it, and any "Rejected by checks". |
+| Ledger | Any time | **More**, **Ledger** counts, for each feature, the answers made on this device, in the cloud, still waiting, and rejected by checks. |
 
 Turn on Chrome's model (the app's own help text, **More**, **On device model**):
 1. Update Chrome: `chrome://settings/help`.
@@ -54,7 +56,9 @@ Needs: a computer, 22 GB free, and more than 4 GB of video memory or 16 GB of me
 
 **Cloud help** asks two questions first: "Are you 18 or older?" and "Where do you live?". It is offered in the United
 States, Canada, Australia, New Zealand and Jamaica. Everything else works without it. Free cloud limits are shared by
-everyone testing. **OWED: the booklet's daily number; the code does not state one.**
+everyone testing. The booklet read of the 3 page test booklet allows at least 20 and at most 540 reads a day for
+everyone together: its three models allow 500, 20 and 20 requests a day, and the first and last are shared with
+prices and photo crops (`shared/logic/freeTier.ts`, limits read 17 Nov 2026).
 
 ## More
 

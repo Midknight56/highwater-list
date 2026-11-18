@@ -8,7 +8,7 @@ typed line becomes rows you review. Code checks every row against your own words
 ## Open it
 
 - Web: `https://highwater-list.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
-- Android: **OWED: the test build link.**
+- Android: `highwater-list.apk` on an Android phone (Android 8 or newer). See **Install on Android** below. **OWED: the download link.**
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app. The app needs iOS 26.
 
@@ -16,6 +16,22 @@ typed line becomes rows you review. Code checks every row against your own words
 
 None. The app signs you in by itself with a guest account the first time it opens. No account, key or payment is
 needed.
+
+## Install on Android
+
+1. Download `highwater-list.apk` on the phone. Open it from the download notice, or from **Files**, **Downloads**.
+2. Android says "For your security, your phone currently isn't allowed to install unknown apps from this source."
+   Press **Settings**, turn on **Allow from this source**, then go back. Some phone makers word this a little
+   differently.
+3. "Do you want to install this app?" Press **Install**.
+4. "App installed." Press **Open**.
+5. The first card reads "Storm hit your home?" The test steps below are the same on Android.
+6. For the **Policy** step, save the test booklet on the phone first:
+   `https://github.com/Midknight56/highwater-list/raw/main/shared/fixtures/walkthrough/policy-wording.pdf`.
+   **Pick the PDF** then opens the phone's files.
+
+The cloud steps check that the app runs on a real phone with Google Play services (Firebase App Check with Play
+Integrity). They do not run on an Android emulator. Everything on the phone itself still works there.
 
 ## Test steps (web)
 
@@ -77,7 +93,7 @@ prices and photo crops (`shared/logic/freeTier.ts`, limits read 17 Nov 2026).
 
 ## Android and iPhone
 
-- Android: **OWED.** The Android code is not on GitHub yet.
+- Android: on a phone on Google's Gemini Nano list, press **Get the model** on the model screen (**More**, **On device model**); typed lines are then read on the phone, with no signal too. On any other phone that screen says "No on device model here." and lines are read in the cloud with your yes.
 - iPhone: **OWED: the TestFlight link.** With Apple Intelligence on, typed lines run on the iPhone. A photo is read
   in the cloud only, one reviewed crop at a time, with your yes. Without Apple Intelligence, typed lines use the
   cloud with your yes.

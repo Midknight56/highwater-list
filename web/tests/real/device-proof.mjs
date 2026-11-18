@@ -3,7 +3,8 @@
 //
 // Usage (from web/):
 //   npx vite build --mode proof --outDir dist-proof
-//   node tests/real/device-proof.mjs --profile <test profile dir> [--state reused|clean|fresh] [--runs 5]
+//   node tests/real/device-proof.mjs --profile <test profile dir> [--state reused|clean|fresh] [--runs 5] [--url https://...]
+// --url runs on a deployed build (a Hosting preview channel) instead of a local preview of dist-proof.
 // reused: the profile and the app's saved data as they are. clean: the same Chrome profile (model kept), the app's
 // site data wiped first. fresh: a new empty Chrome profile each run (Chrome downloads the model again).
 // Every run, pass or fail, writes a receipt to tests/real/.receipts/ (git ignored): the raw model answers and router
@@ -24,6 +25,8 @@ const STATE = flag('state', 'reused');
 const RUNS = Number(flag('runs', '1'));
 const PORT_APP = 4194;
 const PORT_CDP = 4195;
+const URL_FLAG = flag('url', null);
+const BASE = (URL_FLAG ?? `http://127.0.0.1:${PORT_APP}`).replace(/\/$/, '');
 const LINE = '55 inch tv, 3 years old';
 const RECEIPTS = join(here, '.receipts');
 mkdirSync(RECEIPTS, { recursive: true });
@@ -60,11 +63,11 @@ async function oneRun(n) {
     page.on('console', (m) => receipt.console.push(`${m.type()}: ${m.text().slice(0, 400)}`));
     page.on('pageerror', (e) => receipt.console.push(`pageerror: ${String(e).slice(0, 400)}`));
     log('chrome', browser.version(), 'profile', STATE);
-    await page.goto(`http://127.0.0.1:${PORT_APP}/`);
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     if (STATE === 'clean') {
       const s = await ctx.newCDPSession(page);
-      await s.send('Storage.clearDataForOrigin', { origin: `http://127.0.0.1:${PORT_APP}`, storageTypes: 'all' });
-      await page.reload();
+      await s.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'all' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
       log('site data wiped');
     }
     const lm = () => page.evaluate(async () => (globalThis.LanguageModel ? LanguageModel.availability({ expectedInputs: [{ type: 'image' }] }) : 'no api'));
@@ -77,7 +80,7 @@ async function oneRun(n) {
       const end = Date.now() + 20 * 60_000;
       while (avail !== 'available' && Date.now() < end) { await page.waitForTimeout(10_000); avail = await lm(); }
       log('model after download', avail);
-      await page.reload();
+      await page.reload({ waitUntil: 'domcontentloaded' });
     }
     const by = (name) => page.getByRole('button', { name, exact: true });
     await page.locator('main [data-screen]').first().waitFor();
@@ -85,7 +88,7 @@ async function oneRun(n) {
     log('first screen', first);
     if (first === 'S1') { await by('Next').click(); await by('Next').click(); await by('Start').click(); }
     if (first === 'S1' || first === 'S2') { await page.locator('[data-screen="S2"]').waitFor(); await page.getByRole('button', { name: 'Start my list' }).click(); }
-    if (first !== 'S1' && first !== 'S2' && first !== 'S3') await page.goto(`http://127.0.0.1:${PORT_APP}/#/list`);
+    if (first !== 'S1' && first !== 'S2' && first !== 'S3') await page.goto(`${BASE}/#/list`, { waitUntil: 'domcontentloaded' });
     await page.locator('[data-screen="S3"]').waitFor();
     await ctx.setOffline(true);
     await page.waitForTimeout(1000);
@@ -128,12 +131,13 @@ async function oneRun(n) {
   return receipt.pass;
 }
 
-const server = await serve();
+const server = URL_FLAG ? null : await serve();
+console.log('app at', BASE);
 let passed = 0;
 try {
   for (let n = 1; n <= RUNS; n++) { if (await oneRun(n)) passed++; }
 } finally {
-  server.kill();
+  server?.kill();
 }
 console.log(`device-proof [${STATE}]: ${passed} of ${RUNS} pass`);
 process.exitCode = passed === RUNS ? 0 : 1;

@@ -26,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.midknightltd.highwaterlist.data.BookletStatus
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.bookletStatus
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.RuleCard
 import com.midknightltd.highwaterlist.data.card
@@ -87,8 +89,9 @@ fun ScreensPolicy(
         }
 
         CardBox {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text = S("policy.booklet"), style = AppType.title, color = AppTheme.pal.text)
+                BookletStateLine(core)
                 SandbagButton(text = S("policy.add_booklet"), primary = true, onClick = onOpenBooklet)
                 if (cards.any { it.origin == "cloud" }) {
                     Text(text = S("policy.review_booklet"), style = AppType.small, color = AppTheme.pal.secondText)
@@ -201,4 +204,65 @@ private fun dateRow(c: RuleCard, loss: String): String {
     if (d.due != null) return "${c.title}: ${S("policy.left", "date" to Format.date(d.due), "days" to (d.left ?: 0L))}"
     val words = when (c.dateMode) { "exact_date" -> S("policy.needs_date"); "calendar_days" -> S("policy.needs_start"); else -> S("policy.read_rule") }
     return "${c.title}: $words"
+}
+
+/**
+ * Web S11 BookletState: waiting for signal, waiting for the cloud with the next try, reading a of b parts, then the
+ * result line (rules found and dropped, or partly, or failed). When rules were left out the line opens their list.
+ */
+@Composable
+fun BookletStateLine(core: Core) {
+    val jobs by remember(core) { core.env.jobStore.observe() }.collectAsState(initial = emptyList())
+    val online by core.env.signal.online.collectAsState()
+    val priv by core.privateData.collectAsState()
+    var showLeft by remember { mutableStateOf(false) }
+    // Reading priv here makes the line follow the saved result.
+    val status = priv.let { core.bookletStatus(jobs, online) } ?: return
+    val (text, left, error) = when (status) {
+        BookletStatus.Signal -> Triple(S("wait.signal"), emptyList(), false)
+        is BookletStatus.Quota -> Triple(S("wait.cloud_saved", "time" to Format.clock(status.nextTryAt)), emptyList(), false)
+        is BookletStatus.Reading -> Triple(S("policy.reading_parts", "a" to status.a, "b" to status.b), emptyList(), false)
+        is BookletStatus.Failed -> Triple(S("booklet.failed"), status.left, true)
+        is BookletStatus.Done -> {
+            val r = status.result
+            val main = if (r.failedParts > 0) S("booklet.partly", "n" to r.found, "p" to r.failedParts) else S("policy.rules_found", "n" to r.found, "d" to r.dropped)
+            val extra = status.source?.let { " " + S("booklet.pages_line", "read" to r.pagesSent, "left" to it.leftOut, "bad" to it.unreadable) }.orEmpty()
+            Triple(main + extra, r.left, false)
+        }
+    }
+    val color = if (error) AppTheme.pal.error else AppTheme.pal.secondText
+    if (left.isEmpty()) {
+        Text(text = text, style = AppType.small, color = color, modifier = Modifier.testTag("booklet-state"))
+    } else {
+        // A row that opens the list, marked like the other rows that open something.
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch).clickable { showLeft = true }.padding(horizontal = 12.dp, vertical = 12.dp).testTag("booklet-state"),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = text, style = AppType.small, color = color, modifier = Modifier.weight(1f))
+            Text(text = ">", style = AppType.title, color = AppTheme.pal.main)
+        }
+    }
+    if (showLeft) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showLeft = false },
+            title = { Text(text = S("booklet.left_title"), style = AppType.title, color = AppTheme.pal.text) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    for (c in left) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(text = c.title, style = Type.bodyBold, color = AppTheme.pal.text)
+                            Text(text = S("booklet.why_${c.why}"), style = AppType.body, color = AppTheme.pal.text)
+                            Text(text = c.quote, style = AppType.small, color = AppTheme.pal.secondText)
+                        }
+                    }
+                }
+            },
+            confirmButton = { SandbagButton(text = S("common.close"), primary = false, onClick = { showLeft = false }) },
+        )
+    }
 }

@@ -163,14 +163,12 @@ fun ScreensBooklet(
             if (step == "sent") {
                 CardBox(modifier = Modifier.testTag("booklet-sent")) {
                     Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                        val res = priv.bookletResult?.takeIf { it.sourceId == priv.policySource?.sourceId }
-                        val words = when {
-                            res != null && res.failed -> S("booklet.failed")
-                            res != null -> S("policy.rules_found", "n" to res.found, "d" to res.dropped)
-                            !core.online -> S("booklet.saved_signal")
-                            else -> S("chip.waiting", "n" to (counts.waiting + counts.running + counts.waitingQuota).coerceAtLeast(1))
+                        // As web S13: with no signal it says the file waits for signal; else the Policy tab's booklet state.
+                        if (!core.online) {
+                            Text(text = S("booklet.saved_signal"), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("booklet-state"))
+                        } else {
+                            BookletStateLine(core)
                         }
-                        Text(text = words, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("booklet-state"))
                         SandbagButton(text = S("common.done"), primary = false, onClick = onBack)
                     }
                 }

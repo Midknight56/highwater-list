@@ -1,0 +1,361 @@
+package com.midknightltd.highwaterlist.logic
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+
+data class PhotoRow(
+    val name: String,
+    val qty: Long,
+    val cat: String,
+)
+
+data class LineRow(
+    val name: String,
+    val qty: Long,
+    val cat: String,
+    val age_years: Int? = null,
+    val room: String? = null,
+    val original_words: String? = null,
+)
+
+data class RoomRef(
+    val id: String,
+    val name: String,
+    val kind: String,
+)
+
+data class F2Row(
+    val name: String,
+    val qty: Long,
+    val cat: String,
+    val age_years: Int? = null,
+    val room: String? = null,
+    val room_id: String? = null,
+)
+
+/** A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen). */
+data class LeftRow(val name: String, val qty: Long, val age_years: Int?, val why: String)
+
+data class F2Result(
+    val ok: Boolean,
+    val rows: List<F2Row> = emptyList(),
+    val reason: String? = null,
+    val dropped: Int = 0,
+    val left: List<LeftRow> = emptyList(),
+)
+
+data class NoteCheck(
+    val ok: Boolean,
+    val text: String? = null,
+    val reason: String? = null,
+)
+
+data class PageAnswer(
+    val insured_name: String? = null,
+    val address: String? = null,
+    val policy_number: String? = null,
+    val contents_limit_text: String? = null,
+    val deductible_text: String? = null,
+    val period_start: String? = null,
+    val period_end: String? = null,
+)
+
+data class PageForm(
+    val insured_name: String = "",
+    val address: String = "",
+    val policy_number: String = "",
+    val contents_limit_minor: Long? = null,
+    val deductible_minor: Long? = null,
+    val period_start: String? = null,
+    val period_end: String? = null,
+)
+
+data class F5Result(
+    val form: PageForm,
+    val marks: List<String>,
+)
+
+data class BuiltinReminder(val name: String, val category: String)
+
+data class Pill(
+    val name: String,
+    val source: String,
+    val category: String,
+)
+
+data class PriceEntry(val n: Int, val low: Long?, val high: Long?)
+
+data class PriceRange(val low: Long, val high: Long)
+
+data class F8Result(
+    val ok: Boolean,
+    val ranges: Map<Int, PriceRange> = emptyMap(),
+    val noPrice: List<Int> = emptyList(),
+    val reason: String? = null,
+)
+
+data class MergeRow(
+    val id: String,
+    val created_at: String,
+    val qty: Long,
+    val photo_ids: List<String> = emptyList(),
+    val price_state: String = "none",
+    val unit_price_minor: Long? = null,
+    val est_low_minor: Long? = null,
+    val est_high_minor: Long? = null,
+    val price_origin: String = "",
+    val price_checked: Boolean = false,
+    val age_years: Int? = null,
+    val condition: String? = null,
+    val brand_model: String = "",
+    val damage_note: String = "",
+)
+
+data class MergeResult(
+    val keep: MergeRow,
+    val deleteId: String,
+)
+
+private fun aiWords(s: String): List<String> = normal(s).split(" ").filter { it.isNotEmpty() }
+
+fun checkF1(items: List<PhotoRow>, stop: List<String>, max: Int): List<PhotoRow> {
+    val stopSet = stop.toSet()
+    val merged = LinkedHashMap<String, PhotoRow>()
+    for (r in items) {
+        val name = r.name.trim()
+        if (name.isEmpty() || stopSet.contains(name.lowercase())) continue
+        val key = normal(name)
+        val prev = merged[key]
+        if (prev != null) {
+            val newQty = kotlin.math.min(99L, prev.qty + r.qty)
+            merged[key] = prev.copy(qty = newQty)
+        } else {
+            merged[key] = PhotoRow(name = name, qty = r.qty, cat = r.cat)
+        }
+    }
+    return merged.values.take(max)
+}
+
+fun normalizeF2(obj: JsonObject): JsonObject {
+    val items = obj["items"]?.let { it as? JsonArray } ?: return obj
+    val newItems = items.map { rEl ->
+        if (rEl is JsonObject) {
+            val map = rEl.toMutableMap()
+            if (!map.containsKey("age_years")) map["age_years"] = JsonNull
+            if (!map.containsKey("room")) map["room"] = JsonNull
+            JsonObject(map)
+        } else {
+            rEl
+        }
+    }
+    val newObj = obj.toMutableMap()
+    newObj["items"] = JsonArray(newItems)
+    return JsonObject(newObj)
+}
+
+fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result {
+    val lineWords = aiWords(line).toSet()
+    val stated = numbersIn(line).map { it.toLong() }.toSet()
+    val rows = mutableListOf<F2Row>()
+    val left = mutableListOf<LeftRow>()
+    for (r in items) {
+        // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
+        val content = aiWords(r.name)
+        val invented = content.isEmpty() || content.any { !lineWords.contains(it) }
+        val badQty = r.qty != 1L && !stated.contains(r.qty)
+        val badAge = r.age_years != null && !stated.contains(r.age_years.toLong())
+        if (invented || badQty || badAge) {
+            left += LeftRow(r.name.trim(), r.qty, r.age_years, if (invented) "name" else if (badQty) "qty" else "age")
+            continue
+        }
+        val want = r.room?.trim()?.lowercase()
+        val room = if (want != null) {
+            rooms.find {
+                it.name.lowercase() == want || it.kind.replace("_", " ") == want.replace("_", " ")
+            }
+        } else {
+            null
+        }
+        rows.add(
+            F2Row(
+                name = r.name.trim(),
+                qty = r.qty,
+                cat = r.cat,
+                age_years = r.age_years,
+                room = room?.name,
+                room_id = room?.id,
+            )
+        )
+    }
+    return if (rows.isNotEmpty()) {
+        F2Result(ok = true, rows = rows, dropped = left.size, left = left)
+    } else {
+        F2Result(ok = false, reason = "empty", dropped = left.size, left = left)
+    }
+}
+
+fun plainRow(line: String): LineRow {
+    val t = line.trim()
+    return LineRow(
+        name = t.take(80),
+        qty = 1L,
+        cat = "other",
+        age_years = null,
+        room = null,
+        original_words = t,
+    )
+}
+
+private val LEADING_QUOTES = Regex("^[\"'“‘]+")
+private val TRAILING_QUOTES = Regex("[\"'”’]+$")
+private val DIGIT_RUN = Regex("\\d+")
+
+fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
+    var t = (answer ?: "").trim()
+    t = t.replace(LEADING_QUOTES, "").replace(TRAILING_QUOTES, "").trim()
+    if (t.contains("\r") || t.contains("\n")) return NoteCheck(ok = false, reason = "lines")
+    if (t.length < 10 || t.length > 200) return NoteCheck(ok = false, reason = "length")
+    val words = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    if (words.size > 25) return NoteCheck(ok = false, reason = "words")
+    if (Regex("[$€£¥₹¢]").containsMatchIn(t)) return NoteCheck(ok = false, reason = "currency")
+    if (Regex("http", RegexOption.IGNORE_CASE).containsMatchIn(t)) return NoteCheck(ok = false, reason = "forbidden")
+    val allowed = "$notes $itemName"
+    val allowedDigits = DIGIT_RUN.findAll(allowed).map { it.value }.toSet()
+    for (m in DIGIT_RUN.findAll(t)) {
+        if (!allowedDigits.contains(m.value)) return NoteCheck(ok = false, reason = "digits")
+    }
+    return NoteCheck(ok = true, text = t)
+}
+
+fun checkF5(a: PageAnswer, places: Int): F5Result {
+    var start = a.period_start
+    var end = a.period_end
+    if (start == null || end == null || !isRealDate(start) || !isRealDate(end) || !(start < end)) {
+        start = null
+        end = null
+    }
+    fun money(t: String?): Long? {
+        if (t.isNullOrEmpty()) return null
+        val r = parseMoney(t, places, Long.MAX_VALUE)
+        return if (r is MoneyResult.Ok) r.minor else null
+    }
+    val form = PageForm(
+        insured_name = a.insured_name?.trim() ?: "",
+        address = a.address?.trim() ?: "",
+        policy_number = a.policy_number?.trim() ?: "",
+        contents_limit_minor = money(a.contents_limit_text),
+        deductible_minor = money(a.deductible_text),
+        period_start = start,
+        period_end = end,
+    )
+    val entries: List<Pair<String, Any?>> = listOf(
+        "insured_name" to form.insured_name,
+        "address" to form.address,
+        "policy_number" to form.policy_number,
+        "contents_limit_minor" to form.contents_limit_minor,
+        "deductible_minor" to form.deductible_minor,
+        "period_start" to form.period_start,
+        "period_end" to form.period_end,
+    )
+    val marks = entries.filter { (_, v) -> v != null && v != "" }.map { it.first }
+    return F5Result(form, marks)
+}
+
+fun checkF7(
+    suggestions: List<String>,
+    onList: List<String>,
+    shown: List<String>,
+    builtin: List<BuiltinReminder>,
+    max: Int = 8,
+): List<Pill> {
+    val taken = (onList + shown).map { normal(it) }.toMutableSet()
+    val catOf = builtin.associate { normal(it.name) to it.category }
+    val out = mutableListOf<Pill>()
+    val digitOrCurrency = Regex("[\\d$€£¥₹¢]")
+    for (s in suggestions) {
+        val k = normal(s)
+        if (k.isEmpty() || taken.contains(k) || digitOrCurrency.containsMatchIn(s)) continue
+        taken.add(k)
+        out.add(Pill(name = s.trim(), source = "model", category = catOf[k] ?: "other"))
+    }
+    if (out.size < 3) {
+        for (b in builtin) {
+            if (out.size >= 3) break
+            val k = normal(b.name)
+            if (taken.contains(k)) continue
+            taken.add(k)
+            out.add(Pill(name = b.name, source = "builtin", category = b.category))
+        }
+    }
+    return out.take(max)
+}
+
+fun builtinPills(
+    onList: List<String>,
+    shown: List<String>,
+    builtin: List<BuiltinReminder>,
+    max: Int = 8,
+): List<Pill> {
+    if (checkF7(emptyList(), onList, shown, builtin, max).size < 3 && builtin.isEmpty()) {
+        return emptyList()
+    }
+    val taken = (onList + shown).map { normal(it) }.toSet()
+    return builtin
+        .filter { !taken.contains(normal(it.name)) }
+        .take(max)
+        .map { Pill(name = it.name, source = "builtin", category = it.category) }
+}
+
+fun checkF8(sent: List<Int>, estimates: List<PriceEntry>, places: Int): F8Result {
+    val seen = estimates.map { it.n }
+    val unique = seen.toSet()
+    val sentSet = sent.toSet()
+    if (unique.size != seen.size || seen.size != sent.size || seen.any { !sentSet.contains(it) }) {
+        return F8Result(ok = false, reason = "ids")
+    }
+    val ranges = mutableMapOf<Int, PriceRange>()
+    val noPrice = mutableListOf<Int>()
+    for (e in estimates) {
+        val ok = e.low != null && e.high != null && e.low <= e.high && e.high <= 10L * e.low
+        val low = if (ok) majorToMinor(e.low, places) else null
+        val high = if (ok) majorToMinor(e.high, places) else null
+        if (low == null || high == null || high > UNIT_MAX) {
+            noPrice.add(e.n)
+        } else {
+            ranges[e.n] = PriceRange(low, high)
+        }
+    }
+    return F8Result(ok = true, ranges = ranges, noPrice = noPrice)
+}
+
+private fun priceRank(state: String): Int = when (state) {
+    "confirmed" -> 2
+    "estimate" -> 1
+    else -> 0
+}
+
+fun mergeRows(a: MergeRow, b: MergeRow): MergeResult {
+    val aIsOlder = a.created_at < b.created_at || (a.created_at == b.created_at && a.id <= b.id)
+    val older = if (aIsOlder) a else b
+    val newer = if (aIsOlder) b else a
+
+    val price = if (priceRank(newer.price_state) > priceRank(older.price_state)) newer else older
+
+    val combinedPhotos = (older.photo_ids + newer.photo_ids).distinct().take(12)
+    val keep = older.copy(
+        qty = maxOf(older.qty, newer.qty),
+        photo_ids = combinedPhotos,
+        price_state = price.price_state,
+        unit_price_minor = price.unit_price_minor,
+        est_low_minor = price.est_low_minor,
+        est_high_minor = price.est_high_minor,
+        price_origin = price.price_origin,
+        price_checked = price.price_checked,
+        age_years = older.age_years ?: newer.age_years,
+        condition = older.condition ?: newer.condition,
+        brand_model = if (older.brand_model.isNotEmpty()) older.brand_model else newer.brand_model,
+        damage_note = if (newer.damage_note.length > older.damage_note.length) newer.damage_note else older.damage_note,
+    )
+    return MergeResult(keep = keep, deleteId = newer.id)
+}

@@ -1,0 +1,131 @@
+package com.midknightltd.highwaterlist.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.midknightltd.highwaterlist.data.Core
+
+@Composable
+fun HighwaterListApp(
+    core: Core,
+    initialScreen: Screen? = null,
+) {
+    val ws by core.workspace.collectAsState()
+    val privateData by core.privateData.collectAsState()
+
+    val defaultScreen = when {
+        !ws.tourDone -> Screen.Tour
+        ws.claim == null -> Screen.Setup
+        else -> Screen.Main(MainTab.List)
+    }
+
+    val nav = rememberNavState(initialScreen ?: defaultScreen)
+    val online by core.env.signal.online.collectAsState()
+    val sheetOpen = core.sheetFlow.collectAsState().value != null
+    LaunchedEffect(Unit) { core.start() }
+    LaunchedEffect(online) { if (online) core.onSignal() }
+    val currentScreen = nav.current.value
+
+    Box(modifier = Modifier.fillMaxSize().background(Tokens.p.background)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            // While the What goes up sheet is open, the screen behind it is hidden from the screen reader.
+            .then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier),
+    ) {
+        val isMainTab = currentScreen is Screen.Main
+        val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
+
+        if (!isFirstRun) {
+            TopBar(
+                online = online,
+                syncWords = if (privateData.consent?.syncOn == true) S("chip.synced") else S("chip.saved_here"),
+                onOpenLedger = { nav.to(Screen.LedgerScreen) },
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(bottom = if (isMainTab) Tokens.gap else 0.dp),
+        ) {
+            when (currentScreen) {
+                is Screen.Tour -> TourScreen(core = core, nav = nav)
+                is Screen.Setup -> SetupScreen(core = core, nav = nav)
+                is Screen.Main -> {
+                    when (currentScreen.tab) {
+                        MainTab.List -> ListScreen(core = core, nav = nav)
+                        MainTab.Policy -> ScreensPolicy(
+                            core = core,
+                            onOpenPage = { nav.to(Screen.PersonalPageScreen) },
+                            onOpenBooklet = { nav.to(Screen.Booklet) },
+                            onOpenCard = { cardId -> nav.to(Screen.RuleCardDetail(cardId)) },
+                            onAddLimit = { nav.to(Screen.RuleCardDetail(NEW_CARD, "sub_limit")) },
+                            onAddDate = { nav.to(Screen.RuleCardDetail(NEW_CARD, "deadline")) },
+                        )
+                        MainTab.Send -> ScreensSend(
+                            core = core,
+                            onOpenLetter = { nav.to(Screen.LetterScreen) },
+                            onOpenExport = { nav.to(Screen.ExportScreen) },
+                            onOpenOfferCheck = { nav.to(Screen.OfferCheckScreen) },
+                            onOpenPrices = { nav.to(Screen.Prices) },
+                            onOpenDoubles = { nav.to(Screen.Doubles) },
+                            onOpenRoom = { roomId -> nav.to(Screen.RoomDetail(roomId)) },
+                            onOpenItem = { itemId -> nav.to(Screen.ItemDetail(itemId)) },
+                        )
+                        MainTab.More -> ScreensMore(
+                            core = core,
+                            onOpenGate = { nav.to(Screen.GateScreen) },
+                            onOpenLedger = { nav.to(Screen.LedgerScreen) },
+                            onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
+                            onOpenAbout = { nav.to(Screen.AboutScreen) },
+                            onOpenExport = { nav.to(Screen.ExportScreen) },
+                            onOpenList = { nav.to(Screen.Main(MainTab.List)) },
+                        )
+                    }
+                }
+                is Screen.RoomDetail -> RoomScreen(core = core, roomId = currentScreen.roomId, nav = nav)
+                is Screen.PhotoReview -> PhotoScreen(core = core, roomId = currentScreen.roomId, nav = nav)
+                is Screen.LineScreen -> LineScreen(core = core, roomId = currentScreen.roomId, nav = nav)
+                is Screen.ItemDetail -> ItemScreen(core = core, itemId = currentScreen.itemId, nav = nav)
+                is Screen.Doubles -> DoublesScreen(core = core, nav = nav)
+                is Screen.WhatElse -> ScreensWhatElse(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })
+                is Screen.Prices -> ScreensPrices(core = core, onDone = { nav.back() })
+                is Screen.PersonalPageScreen -> ScreensPage(core = core, onBack = { nav.back() })
+                is Screen.Booklet -> ScreensBooklet(core = core, onBack = { nav.back() })
+                is Screen.RuleCardDetail -> ScreensCard(core = core, cardId = currentScreen.cardId, kind = currentScreen.kind, onBack = { nav.back() })
+                is Screen.LetterScreen -> ScreensLetter(core = core, onBack = { nav.back() })
+                is Screen.ExportScreen -> ScreensExport(core = core, onBack = { nav.back() }, onOpenPage = { nav.to(Screen.PersonalPageScreen) })
+                is Screen.OfferCheckScreen -> ScreensOffer(core = core, onBack = { nav.back() }, onOpenAbout = { nav.to(Screen.AboutScreen) })
+                is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
+                is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
+                is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
+                is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
+                is Screen.PhotoScreen -> ScreensPhotoView(core = core, photoId = currentScreen.photoId, onBack = { nav.back() })
+            }
+        }
+
+        if (isMainTab) {
+            val mainScreen = currentScreen as Screen.Main
+            BottomBar(
+                current = mainScreen.tab,
+                onSelect = { tab -> nav.replace(Screen.Main(tab)) },
+            )
+        }
+    }
+    UpSheetHost(core)
+    }
+}

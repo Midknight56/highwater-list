@@ -1,0 +1,246 @@
+package com.midknightltd.highwaterlist.data
+
+import com.midknightltd.highwaterlist.logic.SentPage
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.amountInQuote
+import com.midknightltd.highwaterlist.logic.buildSendPdf
+import com.midknightltd.highwaterlist.logic.findQuote
+import com.midknightltd.highwaterlist.logic.norm
+import com.midknightltd.highwaterlist.logic.parseMoney
+import com.midknightltd.highwaterlist.logic.parts
+import com.midknightltd.highwaterlist.logic.timingDays
+import com.midknightltd.hybridkit.ai.KitPrompt
+import com.midknightltd.hybridkit.ai.RunResult
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.preview.Attachment
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.PersonalDataLeak
+import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.queue.CloudJob
+import com.midknightltd.hybridkit.queue.HandlerResult
+import com.midknightltd.hybridkit.queue.JobStatus
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import java.security.MessageDigest
+
+// F4 booklet, the same flow as web ai/jobs.ts and screens/S13Booklet.tsx: the selected pages' text becomes a text only
+// PDF, split into parts of at most 20 pages with one page of overlap; one cloud request per part, as a queued job whose
+// payload never leaves this device; each rule's quote is checked against the sent text before it becomes a card.
+
+@Serializable
+data class BookletSource(
+    @SerialName("source_id") val sourceId: String,
+    @SerialName("left_out") val leftOut: Int,
+    val unreadable: Int,
+    val pages: Int,
+)
+
+@Serializable
+data class LeftCard(val kind: String, val title: String, val quote: String, val why: String)
+
+@Serializable
+data class BookletResult(
+    @SerialName("source_id") val sourceId: String,
+    val found: Int,
+    val dropped: Int,
+    val left: List<LeftCard> = emptyList(),
+    @SerialName("failed_parts") val failedParts: Int = 0,
+    @SerialName("pages_sent") val pagesSent: Int,
+    val at: String,
+    val failed: Boolean = false,
+)
+
+@Serializable
+data class BookletPage(val page: Int, val text: String)
+
+@Serializable
+data class BookletPartRef(val file: String, val bytes: Int, val map: List<Int>)
+
+@Serializable
+data class BookletPayload(
+    @SerialName("work_id") val workId: String,
+    @SerialName("source_id") val sourceId: String,
+    @SerialName("source_sha256") val sourceSha256: String,
+    val pages: List<BookletPage>,
+    val parts: List<BookletPartRef>,
+)
+
+@Serializable
+data class RawCard(
+    val kind: String,
+    val title: String,
+    val quote: String,
+    val page: Int,
+    @SerialName("amount_text") val amountText: String? = null,
+    @SerialName("timing_text") val timingText: String? = null,
+)
+
+@Serializable
+data class PartDone(val i: Int, val cards: List<RawCard> = emptyList(), val model: String? = null, val failed: Boolean = false)
+
+const val BOOKLET_JOB = "booklet"
+
+private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+private fun bookletPrompt(map: List<Int>): String {
+    val pageMap = map.mapIndexed { n, orig -> """{"file_page":${n + 1},"original_page":$orig}""" }.joinToString(",", "[", "]")
+    return Shared.text("prompts/f4_booklet.txt").replace("{page_map_json}", pageMap).trimEnd()
+}
+
+sealed interface SendOut {
+    data object Queued : SendOut
+    data object NotSent : SendOut
+    data object Closed : SendOut
+}
+
+/**
+ * Builds the send file from the selected pages, shows it on the What goes up sheet (asked every time), and on Send
+ * queues the job. Returns [SendOut.Closed] when the cloud is closed.
+ */
+suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: Int, unreadable: Int, sourceSha256: String): SendOut {
+    if (selected.isEmpty()) return SendOut.NotSent
+    if (!cloudOpen()) return SendOut.Closed
+    val whole = buildSendPdf(selected)
+    val label = "${com.midknightltd.highwaterlist.ui.S("up.pages", "n" to selected.size)}: ${selected.joinToString(", ") { it.page.toString() }}"
+    val decision = try {
+        whatGoesUp.ask(Payload(FeatureIds.F4, bookletPrompt(whole.map), listOf(Attachment("pdf", whole.bytes.size, label))), alwaysAsk = true)
+    } catch (e: PersonalDataLeak) {
+        return SendOut.NotSent
+    }
+    telemetry.log("consent_end", mapOf("feature" to "f4", "kind" to "pdf", "result" to if (decision == Decision.SEND) "send" else "not_now"))
+    if (decision != Decision.SEND) return SendOut.NotSent
+    if (!cloudOpen()) return SendOut.Closed
+
+    val workId = newId()
+    val refs = parts(selected).mapIndexed { i, group ->
+        val built = buildSendPdf(group)
+        val file = "work/$workId/part-$i.pdf"
+        env.store.putFile(file, built.bytes)
+        BookletPartRef(file, built.bytes.size, built.map)
+    }
+    val sourceId = newId()
+    val payload = BookletPayload(workId, sourceId, sourceSha256, selected.map { BookletPage(it.page, it.text) }, refs)
+    env.store.putFile("work/$workId/payload.json", StoreJson.encodeToString(BookletPayload.serializer(), payload).toByteArray())
+    savePrivate { it.copy(policySource = BookletSource(sourceId, leftOut, unreadable, allPages)) }
+    queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId)
+    telemetry.log("booklet_start", mapOf("pages" to com.midknightltd.hybridkit.telemetry.capCount(allPages), "kept" to 0, "dropped" to 0, "state" to "waiting_quota"))
+    return SendOut.Queued
+}
+
+private fun Core.loadPayload(ref: String?): BookletPayload? =
+    ref?.let { env.store.getFile(it) }?.let { runCatching { StoreJson.decodeFromString(BookletPayload.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
+
+private val partsSerializer = ListSerializer(PartDone.serializer())
+
+/** The job handler: one request per part not yet done; progress is kept so a retry never repeats a finished part. */
+fun Core.registerBookletJob() {
+    queue.register(BOOKLET_JOB) { job, _ -> runBooklet(job) }
+}
+
+internal suspend fun Core.runBooklet(job: CloudJob): HandlerResult {
+    val p = loadPayload(job.payloadRef) ?: return HandlerResult.Fail("payload_missing")
+    val progressFile = "work/${p.workId}/progress.json"
+    val done = env.store.getFile(progressFile)?.let { runCatching { StoreJson.decodeFromString(partsSerializer, it.toString(Charsets.UTF_8)) }.getOrNull() }
+        .orEmpty().toMutableList()
+    for ((i, part) in p.parts.withIndex()) {
+        if (done.any { it.i == i }) continue
+        val pdf = env.store.getFile(part.file) ?: return HandlerResult.Fail("payload_missing")
+        when (val r = router.obj(FeatureIds.F4, KitPrompt(bookletPrompt(part.map), pdf = pdf), bookletSchema, Side.CLOUD)) {
+            is RunResult.Ok -> {
+                val cards = r.reply.value.cards.map { c ->
+                    RawCard(c.kind, c.title, c.quote, part.map.getOrNull(c.page - 1) ?: c.page, c.amount_text, c.timing_text)
+                }
+                done += PartDone(i, cards, r.reply.cloudModel)
+            }
+            is RunResult.Failed -> {
+                if (r.failure.kind == FailureKind.BAD_OUTPUT) {
+                    done += PartDone(i, failed = true)
+                } else {
+                    env.store.putFile(progressFile, StoreJson.encodeToString(partsSerializer, done).toByteArray())
+                    return HandlerResult.Retry(r.failure)
+                }
+            }
+        }
+        env.store.putFile(progressFile, StoreJson.encodeToString(partsSerializer, done).toByteArray())
+    }
+    return HandlerResult.Done(StoreJson.encodeToString(partsSerializer, done))
+}
+
+/** The quote check on F4 cards (web checkCards): a rule whose quote, amount or time limit is not in the sent text is kept as "left out" with its reason. */
+fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String, newId: () -> String): Triple<List<RuleCard>, List<LeftCard>, Int> {
+    val pages = p.pages.map { SentPage(it.page, it.text) }
+    val kept = mutableListOf<RuleCard>()
+    val left = mutableListOf<LeftCard>()
+    val seen = mutableSetOf<String>()
+    for (part in done) {
+        for (c in part.cards) {
+            val q = findQuote(pages, c.quote)
+            val amountOk = c.amountText.isNullOrEmpty() || amountInQuote(c.amountText, c.quote)
+            val timingOk = c.timingText.isNullOrEmpty() || norm(c.quote).contains(norm(c.timingText))
+            if (!q.found || !amountOk || !timingOk) {
+                left += LeftCard(c.kind, c.title.take(80), c.quote, if (!q.found) "quote" else if (!amountOk) "amount" else "timing")
+                continue
+            }
+            val key = "${c.kind}|${q.page}|${norm(c.quote)}"
+            if (!seen.add(key)) continue
+            val td = if (c.kind == "deadline" && !c.timingText.isNullOrEmpty()) timingDays(c.timingText) else null
+            kept += RuleCard(
+                id = newId(),
+                kind = c.kind,
+                title = c.title.take(80),
+                quote = c.quote,
+                page = q.page,
+                endPage = q.endPage?.takeIf { it != q.page },
+                origin = "cloud",
+                sourceId = p.sourceId,
+                sourceSha256 = p.sourceSha256,
+                quoteSha256 = sha256(c.quote.toByteArray()),
+                amountText = c.amountText,
+                timingText = c.timingText,
+                amountMinor = c.amountText?.let { parseMoney(it, places, 199_799_998_002_000L) }?.takeIf { it.ok }?.minor,
+                dateMode = td?.date_mode,
+                days = td?.days?.toLong(),
+                countsFrom = td?.let { "loss_date" },
+                deadlineTask = if (c.kind != "deadline") null else when {
+                    Regex("proof of loss", RegexOption.IGNORE_CASE).containsMatchIn(c.quote) -> "proof_of_loss"
+                    Regex("inventory|list", RegexOption.IGNORE_CASE).containsMatchIn(c.title) -> "inventory"
+                    else -> "other"
+                },
+                model = part.model,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+    }
+    return Triple(kept, left, done.count { it.failed })
+}
+
+/** Runs due jobs now (when online) and applies what finished. The screen calls it after Send; onSignal also runs it. */
+suspend fun Core.runJobsNow() {
+    queue.runDue(online)
+    applyFinishedBooklets()
+}
+
+/** Applies every finished booklet job once: cards in, the result line saved, the job and its files removed. */
+suspend fun Core.applyFinishedBooklets() {
+    val jobs = env.jobStore.all().filter { it.kind == BOOKLET_JOB && (it.status == JobStatus.DONE || it.status == JobStatus.FAILED) }
+    for (job in jobs) {
+        val p = loadPayload(job.payloadRef)
+        if (p != null && job.status == JobStatus.DONE) {
+            val done = job.result?.let { runCatching { StoreJson.decodeFromString(partsSerializer, it) }.getOrNull() }.orEmpty()
+            val (kept, left, failedParts) = checkCards(p, done, claim?.currencyPlaces ?: 2, now(), ::newId)
+            // A newer booklet's cards are never replaced by an older job's result.
+            if (privateData.value.policySource?.sourceId == p.sourceId) {
+                save({ w -> w.copy(ruleCards = w.ruleCards + kept.associateBy { it.id }) }, *kept.map { "rule_card/${it.id}" }.toTypedArray())
+                savePrivate {
+                    it.copy(bookletResult = BookletResult(p.sourceId, kept.size, left.size, left, failedParts, p.pages.size, now(), failed = kept.isEmpty()))
+                }
+            }
+        } else if (p != null && privateData.value.policySource?.sourceId == p.sourceId) {
+            savePrivate { it.copy(bookletResult = BookletResult(p.sourceId, 0, 0, emptyList(), p.parts.size, p.pages.size, now(), failed = true)) }
+        }
+        queue.remove(job.id)
+    }
+}

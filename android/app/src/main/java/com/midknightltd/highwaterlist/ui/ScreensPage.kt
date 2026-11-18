@@ -58,9 +58,7 @@ fun ScreensPage(
         backLabel = "Back",
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ChipView(
@@ -127,18 +125,18 @@ fun ScreensPage(
             )
 
             HintField(
-                label = "Policy start (YYYY-MM-DD)",
+                label = "Policy start",
                 value = startText,
                 onValueChange = { startText = it },
-                placeholder = "2026-01-01",
+                placeholder = "1 Jan 2026",
                 error = errors["start"],
             )
 
             HintField(
-                label = "Policy end (YYYY-MM-DD)",
+                label = "Policy end",
                 value = endText,
                 onValueChange = { endText = it },
-                placeholder = "2027-01-01",
+                placeholder = "1 Jan 2027",
                 error = errors["end"],
             )
 

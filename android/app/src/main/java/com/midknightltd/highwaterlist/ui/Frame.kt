@@ -114,7 +114,7 @@ fun BottomBar(
             .border(width = 1.dp, color = Tokens.p.line)
             .padding(horizontal = Tokens.edge)
             .height(56.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MainTab.entries.forEach { tab ->
@@ -221,6 +221,7 @@ fun ScreenFrame(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Tokens.edge)
+                .padding(top = Tokens.inner)
                 .padding(bottom = Tokens.edge),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {

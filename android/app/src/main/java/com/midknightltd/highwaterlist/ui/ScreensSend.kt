@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -52,7 +53,7 @@ fun ScreensSend(
         CardBox(raised = true) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             ) {
                 if (r.empty) {
                     Row(
@@ -232,8 +233,9 @@ private fun FixRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = Tokens.touch)
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = Tokens.inner),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

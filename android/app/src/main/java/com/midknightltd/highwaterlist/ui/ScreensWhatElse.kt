@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -57,9 +59,7 @@ fun ScreensWhatElse(
         backLabel = "Done",
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SourceChip(side = "device")
@@ -73,8 +73,8 @@ fun ScreensWhatElse(
             } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 ) {
                     pills.forEach { pill ->
                         val isAdded = addedMap.containsKey(pill.name)
@@ -84,6 +84,8 @@ fun ScreensWhatElse(
 
                         Box(
                             modifier = Modifier
+                                .heightIn(min = Tokens.touch)
+                                .widthIn(min = Tokens.touch)
                                 .clip(CircleShape)
                                 .background(bg)
                                 .border(1.dp, border, CircleShape)

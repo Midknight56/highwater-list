@@ -90,19 +90,11 @@ fun RoomScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f, fill = false),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(Tokens.touch)
-                        .clip(CircleShape)
-                        .semantics { role = Role.Button }
-                        .clickable { nav.back() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("<", style = Type.title, color = Tokens.p.text)
-                }
+                QuietButton(text = "<", onClick = { nav.back() })
 
                 Text(
                     text = room?.name ?: "Room",
@@ -112,12 +104,7 @@ fun RoomScreen(
                 )
             }
 
-            // Room actions: Move up, Move down, Rename, Delete
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                QuietButton(text = "^", onClick = { core.moveRoom(roomId, -1) })
-                QuietButton(text = "v", onClick = { core.moveRoom(roomId, 1) })
-                QuietButton(text = "...", onClick = { renaming = !renaming })
-            }
+            QuietButton(text = "Edit", onClick = { renaming = !renaming })
         }
 
         if (refusal != null) {
@@ -211,7 +198,8 @@ fun RoomScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Tokens.edge),
+                .padding(horizontal = Tokens.edge)
+                .padding(top = Tokens.inner),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             val unconfirmed = items.filter { !it.confirmed }
@@ -238,7 +226,7 @@ fun RoomScreen(
                 EmptyStateView(line = "What was in this room?")
             } else {
                 items.forEach { item ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                         CardBox(
                             modifier = Modifier
                                 .fillMaxWidth()

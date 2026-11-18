@@ -1,6 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +56,7 @@ fun ListScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = Tokens.edge, vertical = Tokens.inner),
         verticalArrangement = Arrangement.spacedBy(Tokens.gap)
     ) {
@@ -73,7 +76,7 @@ fun ListScreen(
                 .heightIn(min = Tokens.touch)
                 .semantics { role = Role.Button }
                 .clickable { nav.to(Screen.WhatGoesUpScreen) }
-                .padding(vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = Tokens.inner),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
@@ -110,7 +113,7 @@ fun ListScreen(
                 picture = { RoomScene() }
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 ws.orderedRooms.forEach { room ->
                     val itemsInRoom = ws.itemsIn(room.id).filter { it.confirmed }
                     val roomAmt = core.roomTotal(room.id)
@@ -163,7 +166,7 @@ fun ListScreen(
                     .heightIn(min = Tokens.touch)
                     .semantics { role = Role.Button }
                     .clickable { nav.to(Screen.Doubles) }
-                    .padding(vertical = Tokens.inner),
+                    .padding(horizontal = 12.dp, vertical = Tokens.inner),
                 contentAlignment = Alignment.CenterStart
             ) {
                 ChipView(text = "Check doubles ($pairsCount)", kind = ChipKind.Waiting)

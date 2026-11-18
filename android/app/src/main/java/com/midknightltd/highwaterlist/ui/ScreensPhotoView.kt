@@ -44,9 +44,7 @@ fun ScreensPhotoView(
         backLabel = "Back",
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(
@@ -72,7 +70,7 @@ fun ScreensPhotoView(
             CardBox {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 ) {
                     SectionTitle("Linked to")
                     Text(

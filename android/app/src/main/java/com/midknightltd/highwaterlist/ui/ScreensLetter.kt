@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -82,17 +84,15 @@ fun ScreensLetter(
         backLabel = "Back",
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SectionTitle("Asks to include")
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             ) {
                 ASK_OPTIONS.forEach { (key, label) ->
                     val isSelected = selectedAsks.contains(key)
@@ -102,6 +102,8 @@ fun ScreensLetter(
 
                     Box(
                         modifier = Modifier
+                            .heightIn(min = Tokens.touch)
+                            .widthIn(min = Tokens.touch)
                             .clip(CircleShape)
                             .background(bg)
                             .border(1.dp, border, CircleShape)

@@ -206,7 +206,7 @@ fun QuietButton(
             .widthIn(min = Tokens.touch)
             .semantics { role = Role.Button }
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = Tokens.inner, vertical = Tokens.inner),
+            .padding(horizontal = 12.dp, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -287,6 +287,7 @@ fun SyncChip(
 ) {
     val m = if (onClick != null) {
         modifier
+            .widthIn(min = Tokens.touch)
             .heightIn(min = Tokens.touch)
             .semantics { role = Role.Button }
             .clickable(onClick = onClick)
@@ -475,19 +476,30 @@ fun HintField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     FieldBox(label = label, error = error, modifier = modifier) {
-        Box(contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) {
-                Text(text = hint, style = Type.body, color = Tokens.p.secondText)
+        BasicTextField(
+            value = text,
+            onValueChange = onValueChange,
+            textStyle = Type.body,
+            cursorBrush = SolidColor(Tokens.p.main),
+            keyboardOptions = keyboardOptions,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Tokens.touch),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Tokens.touch)
+                        .padding(horizontal = Tokens.inner),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (text.isEmpty()) {
+                        Text(text = hint, style = Type.body, color = Tokens.p.secondText)
+                    }
+                    innerTextField()
+                }
             }
-            BasicTextField(
-                value = text,
-                onValueChange = onValueChange,
-                textStyle = Type.body,
-                cursorBrush = SolidColor(Tokens.p.main),
-                keyboardOptions = keyboardOptions,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        )
     }
 }
 
@@ -509,7 +521,7 @@ fun <T> ChoiceRow(
         Text(text = label, style = Type.smallBold, color = Tokens.p.secondText)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-            verticalArrangement = Arrangement.spacedBy(Tokens.inner),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             modifier = Modifier.fillMaxWidth()
         ) {
             options.forEach { (value, title) ->
@@ -517,6 +529,7 @@ fun <T> ChoiceRow(
                 Box(
                     modifier = Modifier
                         .heightIn(min = Tokens.touch)
+                        .widthIn(min = Tokens.touch)
                         .clip(CircleShape)
                         .background(if (chosen) Tokens.p.main else Tokens.p.surface)
                         .border(1.dp, if (chosen) Color.Transparent else Tokens.p.line, CircleShape)
@@ -627,7 +640,7 @@ fun PalSwitch(
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = Tokens.inner),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

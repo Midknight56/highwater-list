@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.claimErrors
 import com.midknightltd.highwaterlist.data.loadWalkthrough
 import com.midknightltd.highwaterlist.data.startClaim
@@ -58,8 +59,8 @@ fun SetupScreen(
         // Date of loss
         HintField(
             label = S("setup_loss_date"),
-            hint = core.today(),
-            text = lossDateText,
+            hint = Format.date(core.today()),
+            text = Format.date(lossDateText),
             onValueChange = {
                 lossDateText = it
                 errors = errors - "date"

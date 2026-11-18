@@ -25,36 +25,31 @@ fun DoublesScreen(
     val pairs = core.pairs
 
     ScreenFrame(
-        title = S("doubles_title"),
+        // S8, as web S08Doubles.tsx: the title counts the pairs left; one pair per card.
+        title = S("doubles.pairs", "n" to pairs.size),
         modifier = modifier,
         onClose = { nav.back() },
-        closeLabel = "Done"
+        closeLabel = S("common.back")
     ) {
         if (pairs.isEmpty()) {
             EmptyStateView(
-                line = "No doubles left",
-                button = "Done",
+                line = S("doubles.empty"),
+                button = S("common.done"),
                 action = { nav.back() }
             )
         } else {
             val (a, b) = pairs.first()
-            Text(
-                text = "${counted(pairs.size, "pair")} to check",
-                style = Type.bodyBold,
-                color = Tokens.p.text
-            )
-
             CardBox(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                     Text(text = a.name, style = Type.bodyBold, color = Tokens.p.text)
-                    Text(text = "Qty: ${a.qty}  •  ${a.damageState ?: "damaged"}", style = Type.small, color = Tokens.p.secondText)
+                    Text(text = "x${a.qty}", style = Type.small, color = Tokens.p.secondText)
                 }
             }
 
             CardBox(modifier = Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                     Text(text = b.name, style = Type.bodyBold, color = Tokens.p.text)
-                    Text(text = "Qty: ${b.qty}  •  ${b.damageState ?: "damaged"}", style = Type.small, color = Tokens.p.secondText)
+                    Text(text = "x${b.qty}", style = Type.small, color = Tokens.p.secondText)
                 }
             }
 
@@ -65,12 +60,12 @@ fun DoublesScreen(
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
                 SandbagButton(
-                    text = "Same item",
+                    text = S("doubles.same"),
                     modifier = Modifier.weight(1f),
                     onClick = { core.merge(a, b) }
                 )
                 SandbagButton(
-                    text = "Two items",
+                    text = S("doubles.two"),
                     modifier = Modifier.weight(1f),
                     kind = SandbagKind.Second,
                     onClick = { core.keepBoth(a, b) }

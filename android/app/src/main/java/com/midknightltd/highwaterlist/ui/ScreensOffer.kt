@@ -19,120 +19,107 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.money
 import com.midknightltd.highwaterlist.data.offerCheckSummary
-import com.midknightltd.highwaterlist.logic.offerRow
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.KeyboardType
+import com.midknightltd.highwaterlist.data.Item
+import com.midknightltd.highwaterlist.data.saveItem
+import com.midknightltd.highwaterlist.logic.LINE_MAX
+import com.midknightltd.highwaterlist.logic.OfferRowDetail
+import com.midknightltd.highwaterlist.logic.parseMoney
+import com.midknightltd.highwaterlist.logic.plainAmount
 
 @Composable
 fun ScreensOffer(
     core: Core,
     onBack: () -> Unit,
+    onOpenAbout: (() -> Unit)? = null,
 ) {
+    // S18, as web S18Offer.tsx: each kept row with a checked price takes what the insurer paid for the whole row;
+    // the summary shows the amount held back and the 6h flags with the rows they compared.
     val ws by core.workspace.collectAsState()
-    val itemsWithPaid = ws.items.values.filter { it.insurerPaidMinor != null && it.confirmed }
+    val rows = ws.items.values.filter { it.confirmed && it.priceState == "confirmed" && it.unitPriceMinor != null }
     val summary = core.offerCheckSummary
+    val byId = summary.rows.associateBy { it.id }
+    fun name(id: String) = ws.items[id]?.name.orEmpty()
 
     ScreenFrame(
-        title = "Offer check",
+        title = S("offer.title"),
         onBack = onBack,
-        backLabel = "Done",
+        backLabel = S("common.back"),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "Information, not advice. Your policy's words decide.",
-                style = AppType.small,
-                color = AppTheme.pal.secondText,
-            )
-
-            if (itemsWithPaid.isEmpty()) {
-                EmptyStateView(
-                    picture = { VectorScenes.Room(Modifier.padding(16.dp)) },
-                    line = "Type what the insurer paid for an item to see the cut.",
-                    button = "Done",
-                    onAction = onBack,
-                )
+            if (summary.rows.isEmpty()) {
+                Text(text = S("offer.empty"), style = AppType.body, color = AppTheme.pal.text)
             } else {
                 CardBox(raised = true) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = "Offer summary",
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
-                        Text(
-                            text = "Difference: ${core.money(summary.heldBack)}",
-                            style = AppType.money,
-                            color = AppTheme.pal.warning,
-                        )
-                    }
-                }
-
-                if (summary.flat) {
-                    CardBox {
-                        Text(
-                            text = "The insurer cut every item by the same percentage. Ask for the line by line adjuster sheet.",
-                            style = AppType.small,
-                            color = AppTheme.pal.warning,
-                        )
-                    }
-                }
-
-                if (summary.notCut.isNotEmpty()) {
-                    CardBox {
-                        Text(
-                            text = "Items like food, medicine or standard clothing are not usually cut. Ask why.",
-                            style = AppType.small,
-                            color = AppTheme.pal.warning,
-                        )
-                    }
-                }
-
-                SectionTitle("Items compared")
-
-                itemsWithPaid.forEach { item ->
-                    val line = (item.unitPriceMinor ?: 0L) * item.qty
-                    val paid = item.insurerPaidMinor ?: 0L
-                    val rowResult = offerRow(line, paid)
-
-                    CardBox {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = item.name,
-                                    style = AppType.title,
-                                    color = AppTheme.pal.text,
-                                )
-                                if (rowResult.paidInFull) {
-                                    ChipView(text = "Paid in full", kind = ChipKind.Device)
-                                } else {
-                                    ChipView(text = "${rowResult.cutPctText}% less", kind = ChipKind.Waiting)
-                                }
-                            }
-
-                            if (!rowResult.paidInFull) {
-                                Text(
-                                    text = "Difference from your listed price: ${core.money(rowResult.cut)}",
-                                    style = AppType.small,
-                                    color = AppTheme.pal.secondText,
-                                )
-                            }
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(text = S("offer.held_back", "amount" to core.money(summary.heldBack)), style = AppType.money, color = AppTheme.pal.text)
+                        if (summary.flat) {
+                            Text(text = S("offer.flat"), style = AppType.bodyBold, color = AppTheme.pal.warning)
+                            Text(text = summary.flatRows.joinToString(", ") { name(it) }, style = AppType.small, color = AppTheme.pal.secondText)
                         }
+                        if (summary.notCut.isNotEmpty()) {
+                            Text(text = S("offer.not_cut", "n" to summary.notCut.size), style = AppType.bodyBold, color = AppTheme.pal.warning)
+                            Text(text = summary.notCut.joinToString(", ") { name(it) }, style = AppType.small, color = AppTheme.pal.secondText)
+                        }
+                        if (onOpenAbout != null) QuietButton(text = S("about.sources"), onClick = onOpenAbout)
                     }
                 }
             }
 
+            rows.forEach { item -> PaidRow(core, item, byId[item.id]) }
+
+            Text(text = S("offer.foot"), style = AppType.small, color = AppTheme.pal.secondText)
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun PaidRow(core: Core, item: Item, cut: OfferRowDetail?) {
+    val places = core.workspace.value.claim?.currencyPlaces ?: 2
+    var text by remember(item.id) { mutableStateOf(item.insurerPaidMinor?.let { plainAmount(it, places) } ?: "") }
+    var bad by remember(item.id) { mutableStateOf(false) }
+    // Saved when the field loses focus, as web saves on blur: empty clears it, a bad amount is marked and not saved.
+    fun save() {
+        if (text.isBlank()) {
+            if (item.insurerPaidMinor != null) core.saveItem(item.copy(insurerPaidMinor = null))
+            bad = false
+            return
+        }
+        val r = parseMoney(text, places, LINE_MAX)
+        bad = !r.ok
+        if (r.ok && r.minor != item.insurerPaidMinor) core.saveItem(item.copy(insurerPaidMinor = r.minor))
+    }
+    CardBox {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(text = item.name, style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                Text(text = core.money(item.qty * (item.unitPriceMinor ?: 0L)), style = AppType.money, color = AppTheme.pal.text)
+            }
+            HintField(
+                label = S("offer.paid_row"),
+                hint = "",
+                text = text,
+                onValueChange = { text = it },
+                error = if (bad) "" else null, // marked, no words, as web aria-invalid
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.onFocusChanged { if (!it.hasFocus) save() },
+            )
+            if (cut != null && cut.cut > 0) {
+                Text(
+                    text = "${S("offer.less", "pct" to "${cut.cutPctText}%")}. ${S("offer.diff", "amount" to core.money(cut.cut))}",
+                    style = AppType.small,
+                    color = AppTheme.pal.warning,
+                )
+            }
         }
     }
 }

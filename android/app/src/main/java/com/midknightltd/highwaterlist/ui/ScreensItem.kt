@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.midknightltd.highwaterlist.logic.LINE_MAX
+import com.midknightltd.highwaterlist.logic.parseMoney
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,7 +104,20 @@ fun ItemScreen(
             photoIds = photoIds,
             confirmed = true
         )
-        val errs = core.itemErrors(updated, priceText) + (if (!noteRead) mapOf("note" to S("item.read_note")) else emptyMap())
+        // The field checks run in core; the words come from the shared table, as web S07's error lines.
+        val ageBad = ageText.isNotEmpty() && (!ageText.all { it.isDigit() } || (ageText.toIntOrNull() ?: 100) > 99)
+        val errs = core.itemErrors(updated, priceText).mapValues { (field, said) ->
+            when (field) {
+                "name" -> S("item.name_error")
+                "qty" -> S("item.qty_error")
+                "age" -> S("item.age_error")
+                "state" -> S("item.state_error")
+                "price" -> if (parseMoney(priceText, ws.claim?.currencyPlaces ?: 2).reason == "cap") S("item.price_cap") else S("item.price_error")
+                else -> said
+            }
+        } + (if (ageBad) mapOf("age" to S("item.age_error")) else emptyMap()) +
+            (if (insurerPaidText.isNotBlank() && !parseMoney(insurerPaidText, ws.claim?.currencyPlaces ?: 2, LINE_MAX).ok) mapOf("paid" to S("item.price_error")) else emptyMap()) +
+            (if (!noteRead) mapOf("note" to S("item.read_note")) else emptyMap())
         if (errs.isNotEmpty()) {
             errors = errs
             return
@@ -124,14 +139,14 @@ fun ItemScreen(
     }
 
     ScreenFrame(
-        title = if (isNew) "New item" else "Item",
+        title = if (isNew) S("item.new") else S("item.title"),
         modifier = modifier,
         onClose = { nav.back() },
-        closeLabel = "Back"
+        closeLabel = S("common.back")
     ) {
         HintField(
-            label = S("item_name"),
-            hint = "Sofa",
+            label = S("item.name"),
+            hint = "",
             text = name,
             onValueChange = {
                 name = it
@@ -141,8 +156,8 @@ fun ItemScreen(
         )
 
         HintField(
-            label = "Brand or model (optional)",
-            hint = "Brand and model",
+            label = S("item.brand"),
+            hint = "",
             text = brandModel,
             onValueChange = { brandModel = it }
         )
@@ -152,7 +167,7 @@ fun ItemScreen(
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = S("item_qty"), style = Type.smallBold, color = Tokens.p.secondText)
+                Text(text = S("item.qty"), style = Type.smallBold, color = Tokens.p.secondText)
                 QtyStepper(qty = qty, onChange = { qty = it })
                 if (errors.containsKey("qty")) {
                     ErrorLine(text = errors["qty"]!!)
@@ -162,7 +177,7 @@ fun ItemScreen(
 
         // Category selection
         ChoiceRow(
-            label = S("item_category"),
+            label = S("item.category"),
             options = listOf(
                 "furniture" to S("category.furniture"),
                 "electronics" to S("category.electronics"),
@@ -176,14 +191,15 @@ fun ItemScreen(
         )
 
         HintField(
-            label = "Age (years)",
-            hint = "0 to 99",
+            label = S("item.age"),
+            hint = "",
             text = ageText,
-            onValueChange = { ageText = it }
+            onValueChange = { ageText = it; errors = errors - "age" },
+            error = errors["age"]
         )
 
         ChoiceRow(
-            label = S("item_condition"),
+            label = S("item.condition"),
             options = listOf(
                 "new" to S("condition.new"),
                 "good" to S("condition.good"),
@@ -194,7 +210,7 @@ fun ItemScreen(
         )
 
         ChoiceRow(
-            label = S("item_damage"),
+            label = S("item.state"),
             options = listOf(
                 "destroyed" to S("damage_state.destroyed"),
                 "damaged" to S("damage_state.damaged"),
@@ -205,7 +221,7 @@ fun ItemScreen(
         )
 
         HintField(
-            label = S("item_price"),
+            label = S("item.price"),
             hint = "0.00",
             text = priceText,
             onValueChange = {
@@ -279,14 +295,15 @@ fun ItemScreen(
         }
 
         HintField(
-            label = "Insurer paid (optional)",
-            hint = "0.00",
+            label = S("item.paid"),
+            hint = "",
             text = insurerPaidText,
-            onValueChange = { insurerPaidText = it }
+            onValueChange = { insurerPaidText = it; errors = errors - "paid" },
+            error = errors["paid"]
         )
 
         if (errors.isNotEmpty()) {
-            ErrorLine(text = "Fix the marked fields to save.")
+            ErrorLine(text = S("item.fix_fields"))
         }
 
         Column(
@@ -303,7 +320,7 @@ fun ItemScreen(
 
             if (!isNew) {
                 SandbagButton(
-                    text = S("item_delete"),
+                    text = S("common.delete"),
                     kind = SandbagKind.Danger,
                     onClick = {
                         core.deleteItem(item)

@@ -117,7 +117,7 @@ fun ScreensPage(
                 label = S("page.name"),
                 value = name,
                 onValueChange = { name = it; marks.remove("insured_name") },
-                placeholder = "Name on the policy",
+                placeholder = S("page.name_hint"),
                 error = errors["name"] ?: mark("insured_name"),
             )
 
@@ -125,7 +125,7 @@ fun ScreensPage(
                 label = S("page.address"),
                 value = address,
                 onValueChange = { address = it; marks.remove("address") },
-                placeholder = "Street, town",
+                placeholder = "",
                 error = errors["address"] ?: mark("address"),
             )
 
@@ -133,7 +133,7 @@ fun ScreensPage(
                 label = S("page.policy_number"),
                 value = policyNumber,
                 onValueChange = { policyNumber = it; marks.remove("policy_number") },
-                placeholder = "As printed",
+                placeholder = S("page.policy_number_hint"),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 error = errors["policyNumber"] ?: mark("policy_number"),
             )
@@ -142,7 +142,7 @@ fun ScreensPage(
                 label = S("page.claim_number"),
                 value = claimNumber,
                 onValueChange = { claimNumber = it },
-                placeholder = "If you have one",
+                placeholder = S("page.claim_number_hint"),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 error = errors["claimNumber"],
             )
@@ -151,7 +151,7 @@ fun ScreensPage(
                 label = S("page.contents_limit"),
                 value = limitText,
                 onValueChange = { limitText = it; marks.remove("contents_limit_minor") },
-                placeholder = "50000.00",
+                placeholder = "",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 error = errors["limit"] ?: mark("contents_limit_minor"),
             )
@@ -160,7 +160,7 @@ fun ScreensPage(
                 label = S("page.deductible"),
                 value = deductibleText,
                 onValueChange = { deductibleText = it; marks.remove("deductible_minor") },
-                placeholder = "1000.00",
+                placeholder = "",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 error = errors["deductible"] ?: mark("deductible_minor"),
             )
@@ -169,7 +169,7 @@ fun ScreensPage(
                 label = S("page.start"),
                 value = startText,
                 onValueChange = { startText = it; marks.remove("period_start") },
-                placeholder = "1 Jan 2026",
+                placeholder = "",
                 error = errors["start"] ?: mark("period_start"),
             )
 
@@ -177,7 +177,7 @@ fun ScreensPage(
                 label = S("page.end"),
                 value = endText,
                 onValueChange = { endText = it; marks.remove("period_end") },
-                placeholder = "1 Jan 2027",
+                placeholder = "",
                 error = errors["end"] ?: mark("period_end"),
             )
 

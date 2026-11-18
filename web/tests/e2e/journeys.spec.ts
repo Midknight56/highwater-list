@@ -345,6 +345,39 @@ test.describe('journey 2: bad paths', () => {
     await expect(roomScreen(page).locator('[data-item="old rocking chair"]')).toBeVisible();
   });
 
+  test('2b a row not in the typed words is shown as left out, with why', async ({ page }) => {
+    await begin(page, '&device=available');
+    await openRoom(page, 'Kitchen');
+    const answer = JSON.stringify({ items: [
+      { name: 'kettle', qty: 1, cat: 'appliances', age_years: null, room: null },
+      { name: 'toaster', qty: 1, cat: 'appliances', age_years: null, room: null },
+    ] });
+    await script(page, 'F2_line', [{ text: answer, source: 'device' }]);
+    await readLine(page, 'kettle');
+    await expect(lineSheet(page).locator('[data-proposal]')).toHaveCount(1);
+    const leftLine = lineSheet(page).locator('[data-left]');
+    await expect(leftLine).toHaveText('1 item left out. It was not in your words.');
+    await leftLine.click();
+    const list = page.locator('[role=dialog][data-screen=S6] [data-left-list] li');
+    await expect(list).toHaveCount(1);
+    await expect(list.first()).toContainText('toaster');
+    await expect(list.first()).toContainText('This name is not in your words.');
+  });
+
+  test('2c a row the line puts in another room: Undo on the toast works while the sheet is open', async ({ page }) => {
+    await begin(page, '&device=available');
+    await openRoom(page, 'Kitchen');
+    await script(page, 'F2_line', [{ text: JSON.stringify({ items: [{ name: 'lamp', qty: 1, cat: 'furniture', age_years: null, room: 'Bedroom' }] }), source: 'device' }]);
+    await readLine(page, 'lamp in the bedroom');
+    await keepProposal(page, 'lamp');
+    const toast = page.locator('.toast');
+    await expect(toast).toContainText('Put in Bedroom.');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+    await expect(toast).toHaveCount(0);
+    await closeLine(page);
+    await expect(roomScreen(page).locator('[data-item="lamp"]')).toBeVisible();
+  });
+
   test('3a a booklet 429 waits, then lands when due', async ({ page }) => {
     const f4 = aiFixture('f4_good.json');
     await begin(page, '&device=available&consent=yes', false);
@@ -381,6 +414,17 @@ test.describe('journey 2: bad paths', () => {
     await drive(page, async () => (await bookletLine(page).getAttribute('data-booklet').catch(() => null)) === 'done');
     await expect(bookletLine(page)).toContainText('1 dropped');
     await expect(bookletLine(page)).toContainText(bad.expect.words + '.');
+    // The count opens the list of each rule left out, with why.
+    await bookletLine(page).click();
+    const list = page.locator('[role=dialog][data-screen=S11] [data-left-list] li');
+    await expect(list).toHaveCount(1);
+    await expect(list.first()).toContainText(JSON.parse(bad.answers[0]!.text!).cards[0].title);
+    await expect(list.first()).toContainText('Its quoted words are not in your PDF.');
+    // The "rules found" toast is still up: it must not cover the list.
+    const toastBox = await page.locator('.toast').boundingBox();
+    const itemBox = await list.first().boundingBox();
+    expect(toastBox, 'the toast is showing').not.toBeNull();
+    expect(toastBox!.y + toastBox!.height <= itemBox!.y || toastBox!.y >= itemBox!.y + itemBox!.height).toBe(true);
   });
 
   test('5 a line with a phone number stays on the device', async ({ page }) => {

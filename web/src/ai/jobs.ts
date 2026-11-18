@@ -50,10 +50,13 @@ export function jobHandlers(): Record<string, JobHandler> {
   };
 }
 
+export interface LeftCard { kind: string; title: string; quote: string; why: 'quote' | 'amount' | 'timing' }
+
 /** The quote check (6g) on F4 cards, merge across parts, and the result line. */
 export async function checkCards(p: BookletPayload, result: { parts: Array<{ i: number; cards?: RawCard[]; model?: string | null; failed?: true }> }, places: number, now: string) {
   const kept: Card[] = [];
-  let dropped = 0;
+  // Every rule left out is kept with its reason so S11 can show it (a valid rule is never dropped unseen).
+  const left: LeftCard[] = [];
   const failedParts = result.parts.filter((x) => x.failed).length;
   const seen = new Set<string>();
   for (const part of result.parts) {
@@ -61,7 +64,7 @@ export async function checkCards(p: BookletPayload, result: { parts: Array<{ i: 
       const q = findQuote(p.pages, c.quote);
       const amountOk = !c.amount_text || amountInQuote(c.amount_text, c.quote);
       const timingOk = !c.timing_text || norm(c.quote).includes(norm(c.timing_text));
-      if (!q.found || !amountOk || !timingOk) { dropped++; continue; }
+      if (!q.found || !amountOk || !timingOk) { left.push({ kind: c.kind, title: c.title.slice(0, 80), quote: c.quote, why: !q.found ? 'quote' : !amountOk ? 'amount' : 'timing' }); continue; }
       const key = `${c.kind}|${q.page}|${norm(c.quote)}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -88,7 +91,7 @@ export async function checkCards(p: BookletPayload, result: { parts: Array<{ i: 
       kept.push(card);
     }
   }
-  return { kept, dropped, failedParts };
+  return { kept, dropped: left.length, left, failedParts };
 }
 
 export async function onJobFinished(job: Job) {
@@ -98,13 +101,12 @@ export async function onJobFinished(job: Job) {
   if (job.status === 'done' && job.kind === 'booklet') {
     const p = payload as unknown as BookletPayload;
     const places = app.state.snap.claim?.currency_places ?? 2;
-    const { kept, dropped, failedParts } = await checkCards(p, job.result as never, places, new Date().toISOString());
+    const { kept, dropped, left, failedParts } = await checkCards(p, job.result as never, places, new Date().toISOString());
     // A newer booklet's cards are never replaced by an older job's result (R25).
     const latest = await app.store.get<{ source_id: string }>('private', 'policy_source');
     if (latest && latest.source_id !== p.source_id) return;
     for (const c of kept) await app.repo.putCard(c);
-    await app.store.put('private', 'booklet_result', { source_id: p.source_id, found: kept.length, dropped, failedParts, pages_sent: p.pages.length, at: new Date().toISOString() });
-    if (!kept.length) await app.store.put('private', 'booklet_result', { source_id: p.source_id, found: 0, dropped, failedParts, failed: true, pages_sent: p.pages.length, at: new Date().toISOString() });
+    await app.store.put('private', 'booklet_result', { source_id: p.source_id, found: kept.length, dropped, left, failedParts, pages_sent: p.pages.length, at: new Date().toISOString(), ...(kept.length ? {} : { failed: true }) });
     toast(t('policy.rules_found', { n: kept.length, d: dropped }));
   }
   if (job.status === 'done' && job.kind === 'prices') {

@@ -8,6 +8,7 @@ import { WaitCard } from '../ui/modelCard';
 import { app, useApp, guarded, toast } from '../app/core';
 import { parse } from '../app/route';
 import { readLine } from '../ai/features';
+import type { LeftRow } from '@shared/logic/aiChecks';
 
 export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = useApp();
@@ -20,6 +21,8 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const stop = useRef<AbortController | null>(null);
   const [damage, setDamage] = useState<Item['damage_state']>(null);
   const [askFor, setAskFor] = useState<string | null>(null);
+  const [left, setLeft] = useState<LeftRow[]>([]);
+  const [showLeft, setShowLeft] = useState(false);
   const roomName = (id: string | null | undefined) => s.snap.rooms.find((r) => r.id === id)?.name ?? '';
 
   const add = async () => {
@@ -36,6 +39,7 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     else if (out.plain && out.why === 'checks') setNote('error');
     const made: Proposal[] = out.rows.map((r, i) => ({ key: `${t0}-${i}`, name: r.name, qty: r.qty, cat: r.cat, age_years: r.age_years, room_id: r.room_id, original_words: r.original_words, side: out.plain ? null : out.side, state: 'open' }));
     setRows((old) => [...made, ...old]);
+    setLeft(out.left);
     setText('');
   };
 
@@ -65,9 +69,17 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
       {note === 'personal' && <p class="small" role="status">{t('line.personal')}</p>}
       {note === 'error' && <p class="err" role="alert">{t('line.error')}</p>}
       {note === 'wait' && <WaitCard next={next} />}
+      {left.length > 0 && <button class="rowlink" data-left aria-haspopup="dialog" onClick={() => setShowLeft(true)}><span class="grow">{t('line.left_out', { n: left.length })}</span></button>}
       <ReviewRows rows={rows} withAge onChange={(k, p) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)))} onKeep={keep}
         onDrop={(k) => { setRows((rs) => rs.map((r) => (r.key === k ? { ...r, state: 'dropped' } : r))); app.telemetry.log('item_drop', { made_by: 'line' }); }} />
       <Button wide onClick={onClose}>{t('common.done')}</Button>
+      {showLeft && (
+        <Sheet title={t('line.left_title')} onClose={() => setShowLeft(false)} screen="S6">
+          <ul class="list" data-left-list>
+            {left.map((r, i) => <li key={i} class="card stack-s"><strong>{r.name || t('line.no_name')}</strong><span>{r.why === 'qty' ? t('line.why_qty', { qty: r.qty }) : r.why === 'age' ? t('line.why_age', { age: r.age_years ?? '' }) : t('line.why_name')}</span></li>)}
+          </ul>
+        </Sheet>
+      )}
       {askFor && <DamageSheet onClose={() => setAskFor(null)} onPick={(d) => { setDamage(d); const k = askFor; setAskFor(null); keepAs(k, d); }} />}
     </Sheet>
   );

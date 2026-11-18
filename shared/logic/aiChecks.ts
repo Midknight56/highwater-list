@@ -38,29 +38,32 @@ export function normalizeF2(obj: any): any {
   };
 }
 
+/** A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen). */
+export interface LeftRow { name: string; qty: number; age_years: number | null; why: 'name' | 'qty' | 'age' }
+
 export type F2Result =
-  | { ok: true; rows: Array<LineRow & { room_id: string | null }>; dropped: number }
-  | { ok: false; reason: 'empty'; dropped: number };
+  | { ok: true; rows: Array<LineRow & { room_id: string | null }>; dropped: number; left: LeftRow[] }
+  | { ok: false; reason: 'empty'; dropped: number; left: LeftRow[] };
 
 export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Result {
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
   const rows: Array<LineRow & { room_id: string | null }> = [];
-  let dropped = 0;
+  const left: LeftRow[] = [];
   for (const r of items) {
     const content = words(r.name).filter((w) => w.length >= 3 || /^\d+$/.test(w));
     const invented = content.length === 0 || content.some((w) => !lineWords.has(w));
     const badQty = r.qty !== 1 && !stated.has(r.qty);
     const badAge = r.age_years != null && !stated.has(r.age_years);
     if (invented || badQty || badAge) {
-      dropped++;
+      left.push({ name: (r.name ?? '').trim(), qty: r.qty, age_years: r.age_years ?? null, why: invented ? 'name' : badQty ? 'qty' : 'age' });
       continue;
     }
     const want = r.room ? r.room.trim().toLowerCase() : null;
     const room = want ? rooms.find((x) => x.name.toLowerCase() === want || x.kind.replace(/_/g, ' ') === want.replace(/_/g, ' ')) : undefined;
     rows.push({ ...r, name: r.name.trim(), room: room ? room.name : null, room_id: room ? room.id : null });
   }
-  return rows.length ? { ok: true, rows, dropped } : { ok: false, reason: 'empty', dropped };
+  return rows.length ? { ok: true, rows, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
 }
 
 /** S6 with no model and no cloud: the line becomes one row by plain code. */

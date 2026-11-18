@@ -3,20 +3,22 @@ import { useEffect, useState } from 'preact/hooks';
 import { limitListed, limitStatus } from '@shared/logic/limits';
 import { rowValue } from '@shared/logic/totals';
 import { dueFor, startFor } from '@shared/logic/dueDates';
-import { t, Button, Empty } from '../ui/parts';
+import { t, Button, Empty, Sheet } from '../ui/parts';
 import { Booklet } from '../ui/art';
 import { app, useApp } from '../app/core';
 import { go } from '../app/route';
 import { money, dateText, todayIso, time } from '../app/format';
 import type { Card } from '../data/repo';
+import type { LeftCard } from '../ai/jobs';
 
-interface BookletResult { source_id: string; found: number; dropped: number; failedParts: number; failed?: boolean; pages_sent: number; left_out?: number; unreadable?: number }
+interface BookletResult { source_id: string; found: number; dropped: number; left?: LeftCard[]; failedParts: number; failed?: boolean; pages_sent: number; left_out?: number; unreadable?: number }
 
 export function BookletState() {
   const s = useApp();
   const [res, setRes] = useState<BookletResult | null>(null);
   const [src, setSrc] = useState<{ source_id: string; left_out: number; unreadable: number; pages: number } | null>(null);
   const [prog, setProg] = useState<{ a: number; b: number } | null>(null);
+  const [showLeft, setShowLeft] = useState(false);
   const job = s.jobs.filter((j) => j.kind === 'booklet').sort((a, b) => b.createdAt - a.createdAt)[0];
   useEffect(() => {
     app.store.get<BookletResult>('private', 'booklet_result').then((v) => setRes(v ?? null));
@@ -32,10 +34,22 @@ export function BookletState() {
     if (prog) return <span class="chip plain" data-booklet="reading">{t('policy.reading_parts', { a: Math.min(prog.a, prog.b), b: prog.b })}</span>;
     return <span class="chip plain" data-booklet="waiting">{t('wait.signal')}</span>;
   }
-  if (job?.status === 'failed' || res?.failed) return <span class="err" data-booklet="failed">{t('booklet.failed')}</span>;
+  const left = res?.left ?? [];
+  // A count of rules left out opens the list of each one and why.
+  const line = (state: string, cls: string, text: string) => (left.length
+    ? <button class={`rowlink ${cls}`} data-booklet={state} aria-haspopup="dialog" onClick={() => setShowLeft(true)}><span class="grow">{text}</span></button>
+    : <span class={cls} data-booklet={state}>{text}</span>);
+  const sheet = showLeft && (
+    <Sheet title={t('booklet.left_title')} onClose={() => setShowLeft(false)} screen="S11">
+      <ul class="list" data-left-list>
+        {left.map((c, i) => <li key={i} class="card stack-s"><strong>{c.title}</strong><span>{t(`booklet.why_${c.why}`)}</span><q class="small">{c.quote}</q></li>)}
+      </ul>
+    </Sheet>
+  );
+  if (job?.status === 'failed' || res?.failed) return <>{line('failed', 'err', t('booklet.failed'))}{sheet}</>;
   if (res && (!src || src.source_id === res.source_id)) {
     const extra = src ? ` ${t('booklet.pages_line', { read: res.pages_sent, left: src.left_out, bad: src.unreadable })}` : '';
-    return <span data-booklet="done">{res.failedParts ? t('booklet.partly', { n: res.found, p: res.failedParts }) : t('policy.rules_found', { n: res.found, d: res.dropped })}{extra}</span>;
+    return <>{line('done', '', (res.failedParts ? t('booklet.partly', { n: res.found, p: res.failedParts }) : t('policy.rules_found', { n: res.found, d: res.dropped })) + extra)}{sheet}</>;
   }
   return null;
 }

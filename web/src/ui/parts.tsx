@@ -113,10 +113,12 @@ export function Empty({ art, line, children }: { art: JSX.Element; line: string;
 
 export function Toast({ text, action, onAction, onDone, ms = 10000 }: { text: string; action?: string; onAction?: () => void; onDone: () => void; ms?: number }) {
   useEffect(() => { const h = setTimeout(onDone, ms); return () => clearTimeout(h); }, [text]);
-  return (
+  // Outside the shell, so its button still works while a sheet makes the shell inert; above an open sheet it moves to the top.
+  return createPortal(
     <div class="toast" role="status">
       <span class="grow">{text}</span>
       {action && <Button small onClick={() => { onAction?.(); onDone(); }}>{action}</Button>}
-    </div>
+    </div>,
+    document.body,
   );
 }

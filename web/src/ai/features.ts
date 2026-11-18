@@ -14,7 +14,7 @@ import letterBuiltin from '@shared/tables/letter_builtin.txt?raw';
 import { app, cloudOpen, closedReason, askUp, saveConsent, personalValues } from '../app/core';
 import { t } from '../ui/parts';
 import { personalHit } from '@shared/logic/personalScan';
-import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF5, checkF7, checkF8, type LineRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
+import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF5, checkF7, checkF8, type LineRow, type LeftRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
 import { checkLetterDraft, builtinBody, type Ask } from '@shared/logic/letter';
 import type { Item, Room } from '../data/repo';
 import type { TextFeature } from './consent';
@@ -84,21 +84,23 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
 }
 
 // ---------- F2 typed line ----------
-export interface LineOut { rows: Array<LineRow & { room_id: string | null; original_words?: string }>; side: Side | null; plain: boolean; why?: Fallback['why']; nextTry?: number }
+export interface LineOut { rows: Array<LineRow & { room_id: string | null; original_words?: string }>; side: Side | null; plain: boolean; why?: Fallback['why']; nextTry?: number; left: LeftRow[] }
 
 export async function readLine(line: string, rooms: Room[], signal?: AbortSignal): Promise<LineOut> {
   const text = line.trim().slice(0, 300);
   const prompt = fill(f2, { line: text, line_json_string: JSON.stringify(text), room_names_json: JSON.stringify(rooms.map((r) => r.name)) });
   const refs = rooms.map((r) => ({ id: r.id, name: r.name, kind: r.kind }));
   let lastRows: LineOut['rows'] = [];
+  let lastLeft: LeftRow[] = [];
   const got = await textCall<{ items: LineRow[] }>('F2_line', prompt, `${text} ${rooms.map((r) => r.name).join(' ')}`, (v) => {
     const c = checkF2(text, normalizeF2(v).items, refs);
     if (!c.ok) return { ok: false, reason: 'empty', rule: 'use only items the line names, with the line\'s own numbers' };
     lastRows = c.rows;
+    lastLeft = c.left;
     return { ok: true };
   }, { signal });
-  if (got.kind === 'ok') return { rows: lastRows, side: got.side, plain: false };
-  return { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, why: got.why, nextTry: got.nextTry };
+  if (got.kind === 'ok') return { rows: lastRows, side: got.side, plain: false, left: lastLeft };
+  return { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, why: got.why, nextTry: got.nextTry, left: [] };
 }
 
 // ---------- F3 damage note ----------

@@ -15,9 +15,9 @@ Fonts (SIL Open Font License 1.1, https://openfontlicense.org)
 
 Web libraries
   Firebase JavaScript SDK 13.4.0, Apache License 2.0, Copyright Google LLC
-  PDF.js (pdfjs-dist) 6.5.438, Apache License 2.0, Copyright Mozilla Foundation
+  PDF.js 6.5.438, Apache License 2.0, Copyright Mozilla Foundation, in web/node_modules/pdfjs-dist
   Preact 11.2.0, MIT License, Copyright Jason Miller
-  pdf-lib 1.17.1, MIT License, Copyright Andrew Dillon
+  PDF Lib 1.17.1, MIT License, Copyright Andrew Dillon, in web/node_modules/pdf-lib
 
 The PDF export uses the PDF standard fonts Helvetica and Helvetica Bold, which the PDF reader supplies; no font file
 is embedded for them.

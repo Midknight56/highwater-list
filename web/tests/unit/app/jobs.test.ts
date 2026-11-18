@@ -58,7 +58,8 @@ describe('T02 quote one character off', () => {
     const r = await checkCards(p, { parts: [{ i: 0, cards: raw, model: 'gemini-3.5-flash-lite' }] }, 2, '2026-11-17T00:00:00Z');
     expect(r.kept.map((c) => c.title)).toEqual(['Proof of loss', 'Repair report']);
     expect(r.dropped).toBe(f.expect.dropped);
-    expect(fill(S['policy.rules_found']!, { n: r.kept.length, d: r.dropped })).toBe(`${f.expect.words}.`);
+    expect(fill(S['policy.rules_found']!, { n: r.kept.length, d: r.dropped })).toBe(`${f.expect.words}.`);    // The dropped rule is kept with its reason, so S11 can show it.
+    expect(r.left).toEqual([{ kind: raw[0].kind, title: raw[0].title, quote: raw[0].quote, why: 'quote' }]);
   });
   it('through the queue: the booklet job ends done and the 2 cards are saved', async () => {
     core = await boot('&seed=walkthrough');
@@ -73,6 +74,8 @@ describe('T02 quote one character off', () => {
     await until(() => core.app.state.snap.cards.length === before + 2, 8000);
     expect((await job(j.id)).status).toBe('done');
     expect(core.app.state.toast?.text).toBe('2 rules found, 1 dropped.');
+    const res = await core.app.store.get<{ dropped: number; left: Array<{ why: string }> }>('private', 'booklet_result');
+    expect(res!.left.map((c) => c.why)).toEqual(['quote']);
   }, 20000);
 });
 

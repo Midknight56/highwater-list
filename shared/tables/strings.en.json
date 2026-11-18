@@ -463,5 +463,15 @@
   "pdf.each_estimate": "{amount} Estimate",
   "pdf.made_with": "Made with {app} on {date}",
   "letter.add_it": "Add it",
-  "up.part": "Part {n}"
+  "up.part": "Part {n}",
+  "line.left_out": "{n} {n|item|items} left out. {n|It was|They were} not in your words.",
+  "line.left_title": "Left out",
+  "line.no_name": "No name",
+  "line.why_name": "This name is not in your words.",
+  "line.why_qty": "The number {qty} is not in your words.",
+  "line.why_age": "The age {age} is not in your words.",
+  "booklet.left_title": "Rules left out",
+  "booklet.why_quote": "Its quoted words are not in your PDF.",
+  "booklet.why_amount": "Its amount is not in its quoted words.",
+  "booklet.why_timing": "Its time limit is not in its quoted words."
 }

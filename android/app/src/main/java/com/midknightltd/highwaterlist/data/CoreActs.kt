@@ -764,7 +764,12 @@ suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
         val uid = (acc.ensure(true) as? SignInState.SignedIn)?.uid ?: return false
         val claims = "users/$uid/claims"
         // The marker first, once: after it the rules refuse every record write from any device (16.A4).
-        if (!acc.markDeletion("users/$uid/deletion/marker")) return false
+        // A refused marker gets a fresh session and one more try (18 Nov emulator: refused for the rest of the app run).
+        val marker = "users/$uid/deletion/marker"
+        if (!acc.markDeletion(marker)) {
+            acc.refreshSession()
+            if (!acc.markDeletion(marker)) return false
+        }
         for (claim in acc.listIds(claims) ?: return false) {
             for (sub in listOf("items", "rooms", "cards", "jobs")) {
                 while (true) {

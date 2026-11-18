@@ -34,6 +34,11 @@ interface Account {
     suspend fun deleteUser(): Boolean
     /** Writes the deletion marker at [path] with the server time when the server does not have it yet (16.A4). */
     suspend fun markDeletion(path: String): Boolean
+    /**
+     * A fresh sign in token and a new connection to the database, as a new app run has. On the emulator on 18 Nov the
+     * marker read was refused (PERMISSION_DENIED) for the rest of one app run, Try again included, and a new run passed.
+     */
+    suspend fun refreshSession() {}
     suspend fun signOut()
     suspend fun linkGoogle(idToken: String): LinkOut
     /** How many items the other sign in's claim at [claimPath] holds (web: shown beside this device's count). */
@@ -94,8 +99,13 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
             it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' }
         }.map { it.substringAfterLast('/') }
 
+    /** Test hook: this app run's session is refused until [refreshSession] (the emulator fault of 18 Nov). */
+    var staleSession = false
+    var refreshes = 0
+    override suspend fun refreshSession() { refreshes++; staleSession = false }
+
     override suspend fun markDeletion(path: String): Boolean {
-        if (!acceptWrites) return false
+        if (!acceptWrites || staleSession) return false
         if (path !in written) {
             written[path] = JsonObject(mapOf("schema_version" to kotlinx.serialization.json.JsonPrimitive(1)))
             log += Logged("set", path, deletionFields())
@@ -157,6 +167,12 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         if (!ref.get(com.google.firebase.firestore.Source.SERVER).await().exists()) ref.set(deletionFields()).await()
         true
     }.getOrDefault(false)
+
+    override suspend fun refreshSession() {
+        runCatching { kit.auth.currentUser?.getIdToken(true)?.await() }
+        runCatching { kit.firestore.disableNetwork().await() }
+        runCatching { kit.firestore.enableNetwork().await() }
+    }
 
     override suspend fun deleteUser(): Boolean = runCatching {
         kit.auth.currentUser?.delete()?.await()

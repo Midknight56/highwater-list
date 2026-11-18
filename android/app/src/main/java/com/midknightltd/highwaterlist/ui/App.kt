@@ -31,6 +31,13 @@ fun HighwaterListApp(
     }
 
     val nav = rememberNavState(initialScreen ?: defaultScreen)
+    // After Delete my data the app starts over at the tour, as web does (it reloads the page).
+    // Only on that change (the tour was done, now it is not): a screen opened on an empty list stays where it is.
+    val tourWasDone = androidx.compose.runtime.remember { booleanArrayOf(ws.tourDone) }
+    LaunchedEffect(ws.tourDone) {
+        if (tourWasDone[0] && !ws.tourDone && nav.current.value !is Screen.Tour) nav.replace(Screen.Tour)
+        tourWasDone[0] = ws.tourDone
+    }
     val online by core.env.signal.online.collectAsState()
     val account by core.env.account.state.collectAsState()
     val sheetOpen = core.sheetFlow.collectAsState().value != null

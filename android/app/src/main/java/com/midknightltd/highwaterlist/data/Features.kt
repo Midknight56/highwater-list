@@ -157,6 +157,7 @@ private suspend fun <T> Core.textCall(
     fun cloudOk() = cloudOpen() && online && !personal
     val kp = KitPrompt(promptText)
     textMode(feature, feature in consent.textFeatures)
+    var steppedFromDevice = false
 
     if (gate.isReady) {
         val r = router.checkedWithReason(
@@ -165,10 +166,20 @@ private suspend fun <T> Core.textCall(
             check = check,
             cloudOnSecondFail = cloudOk() && feature in consent.textFeatures,
         )
-        if (r.value != null) return Got.Ok(r.value!!, r.side, r.reply?.cloudModel ?: r.reply?.deviceModelName)
+        if (r.value != null) {
+            if (r.side == Side.DEVICE) deviceNoteFlow.value = null
+            return Got.Ok(r.value!!, r.side, r.reply?.cloudModel ?: r.reply?.deviceModelName)
+        }
         val f = r.failure
         if (f == null) return Got.Fallback(Why.CHECKS)
+        // Spec A 11: after BUSY at 1, 2 and 4 s, and after the battery quota, the phone says so; then the cloud or plain.
+        when (f.kind) {
+            FailureKind.DEVICE_BUSY -> deviceNoteFlow.value = com.midknightltd.highwaterlist.ui.S("device.busy")
+            FailureKind.DEVICE_QUOTA -> deviceNoteFlow.value = com.midknightltd.highwaterlist.ui.S("device.quota")
+            else -> {}
+        }
         if (f.kind !in deviceStepOn) return failOf(f)
+        steppedFromDevice = true
     }
     if (personal) return Got.Fallback(Why.PERSONAL)
     if (!online) return Got.Fallback(Why.OFFLINE)
@@ -181,7 +192,8 @@ private suspend fun <T> Core.textCall(
     // The yes covers this exact text: only now may a cloud capable instance exist; afterwards the saved yes decides.
     textMode(feature, true)
     val r = try {
-        router.checkedWithReason(feature, kp, call = { p, side -> call(p, side) }, check = check)
+        // A feature that prefers the phone would pick the phone again; after the phone failed, this call is the cloud's.
+        router.checkedWithReason(feature, kp, call = { p, side -> call(p, side ?: if (steppedFromDevice) Side.CLOUD else null) }, check = check)
     } finally {
         textMode(feature, feature in consent.textFeatures)
     }

@@ -131,6 +131,10 @@ class Core(val env: Env) {
     private val conflictsFlow = MutableStateFlow<Set<String>>(emptySet())
     val conflicts: StateFlow<Set<String>> = conflictsFlow.asStateFlow()
 
+    /** The phone model's own words after its last try (spec A 11): busy, or its battery share used. Null after an answer. */
+    internal val deviceNoteFlow = MutableStateFlow<String?>(null)
+    val deviceNote: StateFlow<String?> = deviceNoteFlow.asStateFlow()
+
     /** "Use this version": this device's record goes up over the account one (web journal.ts keepLocal). */
     suspend fun keepMine(key: String) {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return

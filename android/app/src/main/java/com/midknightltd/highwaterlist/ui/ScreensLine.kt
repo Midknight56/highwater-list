@@ -67,7 +67,7 @@ fun LineScreen(
                 out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
                 out.plain && out.why == Why.CHECKS -> S("line.error")
                 else -> null
-            }
+            } ?: core.deviceNote.value // spec A 11: the phone model's words after busy or its battery share
             val source = when (out.side) {
                 Side.DEVICE -> "device"
                 Side.CLOUD -> "cloud"

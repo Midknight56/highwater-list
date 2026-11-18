@@ -45,6 +45,8 @@ private fun stateKey(s: JobStatus) = when (s) {
     JobStatus.DONE -> "common.done"
     JobStatus.FAILED -> "ledger.failed"
     JobStatus.BLOCKED -> "ledger.blocked"
+    // Highwater queues no source version, so the kit never marks a job superseded here.
+    JobStatus.SUPERSEDED -> "common.done"
 }
 
 /** S22 Ledger: per feature counts (device, cloud, waiting, rejected) from the run ledger, then the jobs. */

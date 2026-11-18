@@ -36,6 +36,19 @@ sealed interface Screen {
     data class LineScreen(val roomId: String) : Screen
 }
 
+/**
+ * The tab a screen belongs to, so the tab bar shows on it, as web's tabOf() (route.ts). null hides the bar, as web's
+ * FULL set does: the first run, photo capture, an item and a photo.
+ */
+fun Screen.tab(): MainTab? = when (this) {
+    is Screen.Main -> tab
+    Screen.Tour, Screen.Setup, is Screen.PhotoReview, is Screen.ItemDetail, is Screen.PhotoScreen -> null
+    Screen.PersonalPageScreen, Screen.Booklet, is Screen.RuleCardDetail -> MainTab.Policy
+    Screen.LetterScreen, Screen.ExportScreen, Screen.OfferCheckScreen -> MainTab.Send
+    Screen.GateScreen, is Screen.WhatGoesUpScreen, Screen.LedgerScreen, Screen.AboutScreen -> MainTab.More
+    is Screen.RoomDetail, is Screen.LineScreen, is Screen.WhatElse, Screen.Prices, Screen.Doubles -> MainTab.List
+}
+
 class NavState(initial: Screen) {
     val current: MutableState<Screen> = mutableStateOf(initial)
     private val stack = mutableListOf<Screen>()

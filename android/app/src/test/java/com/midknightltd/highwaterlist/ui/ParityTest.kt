@@ -61,6 +61,14 @@ class ParityTest {
 
     private fun tag(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true)
 
+    /** A photo in the sideways row: bring the row into view on the page first, then the photo into view in the row. */
+    private fun pick(t: String) {
+        val rows = rule.onAllNodes(androidx.compose.ui.test.hasScrollAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasTestTag(t)), useUnmergedTree = true)
+        val n = rows.fetchSemanticsNodes().size
+        if (n > 1) rows[n - 1].performScrollTo()
+        tag(t).performScrollTo().performClick()
+    }
+
     // ---- S15 Send ----
 
     @Test fun sendAsksForThePolicyNumberOnlyWhenALetterExistsAndItOpensThePage() {
@@ -198,12 +206,12 @@ class ParityTest {
         tag("pick-price-$a").performScrollTo().performClick()
         rule.onNodeWithText("${S("doubles.pick_photos")} (12)").assertExists()
         rule.onNodeWithText(S("doubles.same")).assertIsEnabled()
-        tag("pick-photo-pa1").performScrollTo().performClick()
+        pick("pick-photo-pa1")
         rule.onNodeWithText("${S("doubles.pick_photos")} (11)").assertExists()
-        tag("pick-photo-pb7").performScrollTo().performClick()
-        tag("pick-photo-pb5").performScrollTo().performClick()
+        pick("pick-photo-pb7")
+        pick("pick-photo-pb5")
         rule.onNodeWithText(S("doubles.same")).assertIsNotEnabled() // 13 picked
-        tag("pick-photo-pb5").performScrollTo().performClick()
+        pick("pick-photo-pb5")
         rule.onNodeWithText("${S("doubles.pick_photos")} (12)").assertExists()
         tapText(S("doubles.same"))
         val kept = w.core.workspace.value.item(a)!!

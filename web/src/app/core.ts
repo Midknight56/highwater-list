@@ -149,11 +149,15 @@ export function closedReason(): Closed | null {
 export const cloudOpen = () => closedReason() === null;
 
 /** Opens S21 and waits for the answer. */
+// One What goes up sheet at a time: a second ask waits its turn (a second sheet overwrote the first, which waited forever).
+let askTurn: Promise<unknown> = Promise.resolve();
 export function askUp(desc: PayloadDescription, image?: AskRequest['image']): Promise<PreviewDecision> {
-  return new Promise((resolve) => {
+  const mine = askTurn.then(() => new Promise<PreviewDecision>((resolve) => {
     const needAnswers = app.state.consent.adult !== 'yes' || !app.state.consent.current_country;
     set({ ask: { desc, needAnswers, image, resolve: (d) => { set({ ask: null }); resolve(d); } } });
-  });
+  }));
+  askTurn = mine.catch(() => undefined);
+  return mine;
 }
 
 // ---------- sync ----------

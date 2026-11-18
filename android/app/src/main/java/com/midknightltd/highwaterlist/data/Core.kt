@@ -153,6 +153,8 @@ class Core(val env: Env) {
 
     data class SheetRequest(val payload: com.midknightltd.hybridkit.preview.Payload, val answer: CompletableDeferred<com.midknightltd.hybridkit.preview.Decision>)
     val sheetFlow = MutableStateFlow<SheetRequest?>(null)
+    /** One What goes up sheet at a time: a second ask waits its turn (a second sheet overwrote the first, which waited forever). */
+    private val sheetTurn = kotlinx.coroutines.sync.Mutex()
 
     val whatGoesUp = WhatGoesUp(
         prefs = env.prefs,
@@ -164,7 +166,7 @@ class Core(val env: Env) {
         ),
         log = PayloadLog(env.prefs),
         clock = env.clock,
-        presenter = PreviewPresenter { payload ->
+        presenter = PreviewPresenter { payload -> sheetTurn.withLock {
             val req = SheetRequest(payload, CompletableDeferred())
             sheetFlow.value = req
             try {
@@ -174,7 +176,7 @@ class Core(val env: Env) {
                         mapOf("feature" to featureCode(payload.feature), "kind" to kind))
                 }
             } finally { sheetFlow.value = null }
-        },
+        } },
     )
 
     val queue = CloudQueue(

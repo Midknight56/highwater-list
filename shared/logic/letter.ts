@@ -1,4 +1,9 @@
 // Spec 6l and the F6 plain code check. Every number in a letter is put in by code, never by a model.
+// The fixed words come from shared/tables/strings.en.json.
+import strings from '../tables/strings.en.json';
+import { fill } from './fill';
+
+const say = (key: string, vars: Record<string, string | number> = {}) => fill((strings as Record<string, string>)[key]!, vars);
 
 export const SLOTS = [
   'LOSS_DATE', 'ITEM_COUNT', 'ROOM_COUNT', 'TOTAL_CONFIRMED', 'TOTAL_ESTIMATED', 'POLICY_NUMBER', 'PROOF_DUE_DATE',
@@ -80,16 +85,16 @@ export function composeLetter(head: LetterHead, filledBody: string): string {
   const lines = [
     head.insured_name,
     ...(head.address ?? '').split(/\r?\n/),
-    head.policy_number ? `Policy number: ${head.policy_number}` : '',
-    head.claim_number ? `Claim number: ${head.claim_number}` : '',
+    head.policy_number ? say('pdf.policy_number', { v: head.policy_number }) : '',
+    head.claim_number ? say('pdf.claim_number', { v: head.claim_number }) : '',
     head.today,
   ].filter((l): l is string => !!l && l.trim() !== '');
-  const close = ['Sincerely,', head.insured_name ?? ''].filter((l) => l !== '');
-  return [lines.join('\n'), 'Dear Claims Team,', filledBody, close.join('\n')].join('\n\n');
+  const close = [say('letter.close'), head.insured_name ?? ''].filter((l) => l !== '');
+  return [lines.join('\n'), say('letter.greeting'), filledBody, close.join('\n')].join('\n\n');
 }
 
 /** The earliest proof of loss due date among in use deadline cards, or the fixed words. */
 export function proofDueText(dues: string[], format: (iso: string) => string): string {
   const sorted = [...dues].sort();
-  return sorted.length ? format(sorted[0]) : 'the date my policy sets';
+  return sorted.length ? format(sorted[0]) : say('letter.date_fallback');
 }

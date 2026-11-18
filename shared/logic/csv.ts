@@ -2,11 +2,14 @@
 import { plainAmount } from './money';
 import { mid } from './totals';
 import { totals } from './totals';
+import strings from '../tables/strings.en.json';
 
-export const CSV_COLUMNS = [
-  'No', 'Room', 'Item', 'Brand or model', 'Qty', 'Age (years)', 'Condition', 'State', 'Replacement cost each',
-  'Replacement cost total', 'Price is', 'What happened', 'Category', 'Photos', 'Price checked', 'Estimate low', 'Estimate high',
-];
+const S = strings as Record<string, string>;
+
+// Column names from the shared strings table (csv.col_*), the one source the three apps read. The golden CSV test
+// holds the bytes, so a changed word fails it.
+export const CSV_COLUMNS = ['no', 'room', 'item', 'brand', 'qty', 'age', 'condition', 'state', 'each', 'total', 'price_is', 'what', 'category', 'photos', 'checked', 'est_low', 'est_high']
+  .map((k) => S[`csv.col_${k}`]!);
 
 export interface Labels {
   category: Record<string, string>;
@@ -100,8 +103,8 @@ export function buildCsv(items: CsvItem[], rooms: CsvRoom[], places: number, lab
   });
   const t = totals(items);
   lines.push('');
-  lines.push([cell('Total documented'), cell(plainAmount(t.documented, places))].join(','));
-  lines.push([cell('Total estimated'), cell(plainAmount(t.estimated, places))].join(','));
+  lines.push([cell(S['csv.total_documented']!), cell(plainAmount(t.documented, places))].join(','));
+  lines.push([cell(S['csv.total_estimated']!), cell(plainAmount(t.estimated, places))].join(','));
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
 

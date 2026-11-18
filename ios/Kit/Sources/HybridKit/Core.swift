@@ -80,6 +80,13 @@ public struct FeatureSpec: Sendable, Equatable {
   public var instructions: String?
   public var deviceTimeout: Duration
   public var cloudTimeout: Duration
+  /// The most tokens an answer may use when a try starts on the device. The device window is 4096 tokens for the
+  /// prompt, the instructions, the schema and the answer together, so a runaway answer fails fast instead of
+  /// filling it. nil means no cap. The cloud never gets this cap.
+  public var deviceAnswerTokens: Int?
+  /// For `.preferInCloud`: when the cloud cannot answer (no signal, cloud off, every model spent), ask the device model.
+  /// false leaves the device step to the app (the web kit's deviceAfterCloud).
+  public var deviceAfterCloud: Bool
 
   public init(
     id: String,
@@ -88,7 +95,9 @@ public struct FeatureSpec: Sendable, Equatable {
     cloudModels: [String] = [],
     instructions: String? = nil,
     deviceTimeout: Duration = .seconds(90),
-    cloudTimeout: Duration = .seconds(45)
+    cloudTimeout: Duration = .seconds(45),
+    deviceAnswerTokens: Int? = nil,
+    deviceAfterCloud: Bool = true
   ) {
     self.id = id
     self.mode = mode
@@ -97,6 +106,8 @@ public struct FeatureSpec: Sendable, Equatable {
     self.instructions = instructions
     self.deviceTimeout = deviceTimeout
     self.cloudTimeout = cloudTimeout
+    self.deviceAnswerTokens = deviceAnswerTokens
+    self.deviceAfterCloud = deviceAfterCloud
   }
 }
 

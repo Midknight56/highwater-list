@@ -44,7 +44,7 @@ async function pricesJob(items: Array<{ id: string; name: string; category: stri
   const { enqueue, rowHash } = await jobsMod();
   const rows = await Promise.all(items.map(async (i) => ({ id: i.id, name: i.name, category: i.category, hash: await rowHash(i) })));
   core.app.hybrid.queue.stop();
-  return enqueue('prices', 'F8_price', { work_id: crypto.randomUUID(), rows, country: 'US', currency: 'USD' }, 100);
+  return (await enqueue('prices', 'F8_price', { work_id: crypto.randomUUID(), rows, country: 'US', currency: 'USD' }, 100))!;
 }
 
 describe('T02 quote one character off', () => {
@@ -69,7 +69,7 @@ describe('T02 quote one character off', () => {
     core.app.demo!.scripts.push({ match: 'F4_booklet', steps: f.answers as FakeStep[] });
     const { enqueue } = await jobsMod();
     core.app.hybrid.queue.stop();
-    const j = await enqueue('booklet', 'F4_booklet', { work_id: crypto.randomUUID(), source_id: 's1', source_sha256: 'x', pages, parts: [{ base64: 'JVBERi0=', bytes: 5, map: [1, 2, 3] }] }, 5);
+    const j = (await enqueue('booklet', 'F4_booklet', { work_id: crypto.randomUUID(), source_id: 's1', source_sha256: 'x', pages, parts: [{ base64: 'JVBERi0=', bytes: 5, map: [1, 2, 3] }] }, 5))!;
     await runDue();
     await until(() => core.app.state.snap.cards.length === before + 2, 8000);
     expect((await job(j.id)).status).toBe('done');
@@ -116,7 +116,7 @@ describe('T22 queue on 429', () => {
     const cfg = core.app.hybrid.config;
     const real = cfg.modelList.bind(cfg);
     cfg.modelList = (k: string) => (k === 'cloud_models_heavy' ? f.input.list : real(k));
-    const j = await enqueue('booklet', 'F4_booklet', { work_id: crypto.randomUUID(), source_id: 's2', source_sha256: 'x', pages, parts: [{ base64: 'JVBERi0=', bytes: 5, map: [1, 2, 3] }] }, 5);
+    const j = (await enqueue('booklet', 'F4_booklet', { work_id: crypto.randomUUID(), source_id: 's2', source_sha256: 'x', pages, parts: [{ base64: 'JVBERi0=', bytes: 5, map: [1, 2, 3] }] }, 5))!;
     const t0 = Date.now();
     await runDue();
     await until(() => core.app.state.jobs.some((x) => x.id === j.id && x.attempts === 1), 8000);

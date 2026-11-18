@@ -5,7 +5,8 @@ import f4 from '@shared/prompts/f4_booklet.txt?raw';
 import { findQuote, amountInQuote, norm, timingDays } from '@shared/logic/quoteCheck';
 import { parseMoney } from '@shared/logic/money';
 import { checkF8, type PriceEntry } from '@shared/logic/aiChecks';
-import { app, refreshWaiting, toast, cloudOpen, saveConsent } from '../app/core';
+import { app, refreshWaiting, toast, cloudOpen, saveConsent, personalValues } from '../app/core';
+import { personalHit } from '@shared/logic/personalScan';
 import { sha256Hex } from '../data/journal';
 import { blankCard, type Card } from '../data/repo';
 import { jobDoc } from '../data/jobDoc';
@@ -189,9 +190,16 @@ export async function mirror(job: Job, workId: string) {
   await app.repo.putJob(doc);
 }
 
+/** R05 (S13): a page flagged "Looks personal" never goes, even if it was ticked back in; the scan runs again here. */
+export function hasFlaggedPage(pages: Array<{ text: string }>): boolean {
+  const values = personalValues();
+  return pages.some((p) => personalHit(p.text, values, 'page'));
+}
+
 /** Makes a consented job. Its payload never leaves the device. */
 /** Queues a job. The caller has the Send for this content: a new Send (grant) or a grant that still stands (retry). */
 export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' | 'F8_price', payload: BookletPayload | PricesPayload, bytes: number) {
+  if (kind === 'booklet' && hasFlaggedPage((payload as BookletPayload).pages)) return null;
   await grantJob(payload);
   await app.store.put('work', `work/${payload.work_id}/payload.json`, payload);
   const job = await app.hybrid.queue.enqueue(kind, feature, payload as unknown as Json, { private: true, bytes, approved: true });

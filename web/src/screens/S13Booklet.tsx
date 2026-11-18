@@ -7,7 +7,7 @@ import { go } from '../app/route';
 import { readBooklet, buildSendPdf, parts, type PageInfo } from '../logic/pdfPages';
 import { sha256Hex } from '../data/journal';
 import { blobBase64 } from '../data/photos';
-import { enqueue, type BookletPart } from '../ai/jobs';
+import { enqueue, hasFlaggedPage, type BookletPart } from '../ai/jobs';
 import f4 from '@shared/prompts/f4_booklet.txt?raw';
 // The walkthrough booklet, built into the site so one press loads it with no file to fetch (a phone judge has none).
 import walkthroughPdf from '@shared/fixtures/walkthrough/policy-wording.pdf?url';
@@ -42,7 +42,7 @@ export function BookletScreen() {
   const selected = pages.filter((p) => picks[p.page] === 'selected');
 
   const build = async () => {
-    if (!selected.length) return;
+    if (!selected.length || hasFlaggedPage(selected)) return;
     setStep('building');
     const sendPages = selected.map((p) => ({ page: p.page, text: p.text }));
     const whole = await buildSendPdf(sendPages);

@@ -101,6 +101,9 @@ sealed interface SendOut {
  */
 suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: Int, unreadable: Int, sourceSha256: String): SendOut {
     if (selected.isEmpty()) return SendOut.NotSent
+    // R05 (S13): a page flagged "Looks personal" never goes, even if it was ticked back in; the scan runs again here.
+    val values = personalValues()
+    if (selected.any { com.midknightltd.highwaterlist.logic.personalHit(it.text, values, "page") }) return SendOut.NotSent
     if (!cloudOpen()) return SendOut.Closed
     val whole = buildSendPdf(selected)
     val label = "${com.midknightltd.highwaterlist.ui.S("up.pages", "n" to selected.size)}: ${selected.joinToString(", ") { it.page.toString() }}"

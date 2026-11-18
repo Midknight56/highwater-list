@@ -124,13 +124,21 @@ class FeaturesTest {
         }
     }
 
-    @Test fun theCloudAnswersAfterASendAndTheYesIsKept() = runTest {
+    @Test fun theCloudAnswersAfterASendAndTheSheetShowsAgainNextTime() = runTest {
         val cloudAnswer = answers("f2_good", FeatureIds.F2).map { it.copy(side = "IN_CLOUD") }
         world(cloudAnswer, device = false, cloud = true, sheet = Decision.SEND) { w ->
             val out = w.core.readLine("microwave 2 years, 2 bar stools")
             assertEquals(Side.CLOUD, out.side)
             assertEquals(2, out.rows.size)
+            assertTrue(FeatureIds.F2 !in w.core.consent.textFeatures, "a plain Send is not a standing yes (web: only Do not ask again keeps it)")
+        }
+    }
+
+    @Test fun doNotAskAgainKeepsTheYesForThatFeatureOnly() = runTest {
+        world(emptyList(), device = false, cloud = true) { w ->
+            w.core.grantText(FeatureIds.F2)
             assertTrue(FeatureIds.F2 in w.core.consent.textFeatures)
+            assertTrue(FeatureIds.F8 !in w.core.consent.textFeatures)
         }
     }
 

@@ -35,8 +35,15 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.addProposals
 import com.midknightltd.highwaterlist.data.drop
-import com.midknightltd.highwaterlist.data.roomPills
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import com.midknightltd.highwaterlist.data.Prefs
+import com.midknightltd.highwaterlist.data.whatElse
+import com.midknightltd.highwaterlist.logic.Pill
+import com.midknightltd.hybridkit.core.Side
+import kotlinx.coroutines.launch
 
+/** S9 What else was here? Up to 8 pills (F7, then the built in reminders); a tap adds an unconfirmed row, a second tap takes it away. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScreensWhatElse(
@@ -46,30 +53,41 @@ fun ScreensWhatElse(
 ) {
     val ws by core.workspace.collectAsState()
     val room = ws.rooms[roomId]
+    val scope = rememberCoroutineScope()
     val addedMap = remember { mutableStateMapOf<String, String>() }
-    var askedMore by remember { mutableStateOf(false) }
+    var pills by remember { mutableStateOf<List<Pill>>(emptyList()) }
+    var side by remember { mutableStateOf<Side?>(null) }
+    var busy by remember { mutableStateOf(false) }
 
-    val pills = remember(room, askedMore) {
-        core.roomPills(roomId)
+    fun ask() {
+        val r = room ?: return
+        busy = true
+        scope.launch {
+            val onList = ws.itemsIn(roomId).map { it.name }
+            val shown = core.prefs.shownPrompts[roomId].orEmpty()
+            val out = core.whatElse(r, onList, shown)
+            pills = out.pills
+            side = out.side
+            core.savePrivate { p ->
+                val pr = p.prefs ?: Prefs(deviceId = core.env.deviceId)
+                p.copy(prefs = pr.copy(shownPrompts = pr.shownPrompts + (roomId to (shown + out.pills.map { it.name }).takeLast(200))))
+            }
+            busy = false
+        }
     }
+    LaunchedEffect(roomId) { ask() }
 
     ScreenFrame(
-        title = "What else was here?",
+        title = S("else.title"),
         onBack = onDone,
-        backLabel = "Done",
+        backLabel = S("common.done"),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            SourceChip(side = "device")
-
-            if (pills.isEmpty()) {
-                Text(
-                    text = "No more ideas for this room.",
-                    style = AppType.body,
-                    color = AppTheme.pal.secondText,
-                )
+            if (busy) {
+                ReadingMark(word = S("common.reading"))
             } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -81,68 +99,42 @@ fun ScreensWhatElse(
                         val bg = if (isAdded) AppTheme.pal.main else AppTheme.pal.surface
                         val fg = if (isAdded) AppTheme.pal.mainText else AppTheme.pal.text
                         val border = if (isAdded) Color.Transparent else AppTheme.pal.line
-
+                        val source = if (pill.source == "model") (if (side == Side.CLOUD) "cloud" else "device") else "builtin"
                         Box(
                             modifier = Modifier
                                 .heightIn(min = Tokens.touch)
                                 .widthIn(min = Tokens.touch)
                                 .clip(CircleShape)
                                 .background(bg)
-                                .border(1.dp, border, CircleShape)
+                                .border(Tokens.hairline, border, CircleShape)
                                 .clickable {
                                     if (isAdded) {
-                                        val id = addedMap.remove(pill.name)
-                                        if (id != null) {
-                                            core.drop(listOf(id))
-                                        }
+                                        addedMap.remove(pill.name)?.let { core.drop(listOf(it)) }
                                     } else {
                                         val created = core.addProposals(
                                             rows = listOf(com.midknightltd.highwaterlist.logic.LineRow(name = pill.name, qty = 1, cat = pill.category)),
                                             roomId = roomId,
-                                            source = "builtin",
+                                            source = source,
                                             madeBy = "prompt",
                                         )
-                                        if (created.isNotEmpty()) {
-                                            addedMap[pill.name] = created.first().id
-                                        }
+                                        created.firstOrNull()?.let { addedMap[pill.name] = it.id }
                                     }
                                 }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = Tokens.gap, vertical = Tokens.inner),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = if (isAdded) "✓" else "+",
-                                    style = AppType.small,
-                                    color = fg,
-                                )
-                                Text(
-                                    text = pill.name,
-                                    style = AppType.small,
-                                    color = fg,
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                                Text(text = if (isAdded) "✓" else "+", style = AppType.small, color = fg)
+                                Text(text = pill.name, style = AppType.small, color = fg)
+                                if (source != "builtin") SourceChip(side = source)
                             }
                         }
                     }
                 }
             }
 
-            SandbagButton(
-                text = "More",
-                primary = false,
-                onClick = { askedMore = !askedMore },
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            SandbagButton(
-                text = "Done",
-                primary = true,
-                onClick = onDone,
-            )
+            SandbagButton(text = S("else.more"), primary = false, enabled = !busy, onClick = { ask() })
+            SandbagButton(text = S("common.done"), primary = true, onClick = onDone)
         }
     }
 }

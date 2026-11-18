@@ -87,6 +87,8 @@ object Tokens {
     val chipHeight = 28.dp
     val corner = 14.dp
     val outline = 2.dp
+    val hairline = 1.dp
+    val photoMax = 320.dp
 }
 
 object AppTheme {

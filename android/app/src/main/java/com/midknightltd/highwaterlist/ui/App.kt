@@ -30,6 +30,7 @@ fun HighwaterListApp(
     val nav = rememberNavState(initialScreen ?: defaultScreen)
     val currentScreen = nav.current.value
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -80,7 +81,7 @@ fun HighwaterListApp(
                             core = core,
                             onOpenGate = { nav.to(Screen.GateScreen) },
                             onOpenLedger = { nav.to(Screen.LedgerScreen) },
-                            onOpenWhatGoesUp = { nav.to(Screen.WhatGoesUpScreen) },
+                            onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
                             onOpenAbout = { nav.to(Screen.AboutScreen) },
                             onOpenClaimDetails = { nav.to(Screen.Setup) },
                         )
@@ -100,7 +101,7 @@ fun HighwaterListApp(
                 is Screen.ExportScreen -> ScreensExport(core = core, onBack = { nav.back() })
                 is Screen.OfferCheckScreen -> ScreensOffer(core = core, onBack = { nav.back() })
                 is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
-                is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() })
+                is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
                 is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
                 is Screen.PhotoScreen -> ScreensPhotoView(core = core, photoId = currentScreen.photoId, onBack = { nav.back() })
@@ -114,5 +115,7 @@ fun HighwaterListApp(
                 onSelect = { tab -> nav.replace(Screen.Main(tab)) },
             )
         }
+    }
+    UpSheetHost(core)
     }
 }

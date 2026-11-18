@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,19 +11,24 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.Format
+import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.highwaterlist.data.addProposals
 import com.midknightltd.highwaterlist.data.drop
 import com.midknightltd.highwaterlist.data.keep
-import com.midknightltd.highwaterlist.logic.plainRow
+import com.midknightltd.highwaterlist.data.readLine
+import com.midknightltd.highwaterlist.logic.LeftRow
+import com.midknightltd.highwaterlist.logic.LineRow
+import com.midknightltd.hybridkit.core.Side
+import kotlinx.coroutines.launch
 
-/**
- * S6 Typed line: a few typed words in, rows out.
- */
+/** S6 Typed line: a few typed words in, rows out (F2). A row the checks left out is shown with its reason. */
 @Composable
 fun LineScreen(
     core: Core,
@@ -31,93 +37,136 @@ fun LineScreen(
     modifier: Modifier = Modifier
 ) {
     val ws by core.workspace.collectAsState()
+    val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var proposalIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var left by remember { mutableStateOf<List<LeftRow>>(emptyList()) }
+    var showLeft by remember { mutableStateOf(false) }
 
     fun submit() {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
+        val line = text.trim()
+        if (line.isEmpty() || busy) return
         busy = true
-        val p = plainRow(trimmed)
-        val added = core.addProposals(
-            listOf(p),
-            roomId,
-            source = "typed",
-            madeBy = "line"
-        )
-        proposalIds = added.map { it.id }
-        text = ""
-        busy = false
+        note = null
+        scope.launch {
+            val out = core.readLine(line)
+            note = when {
+                out.why == Why.PERSONAL -> S("line.personal")
+                out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
+                out.plain && out.why == Why.CHECKS -> S("line.error")
+                else -> null
+            }
+            val source = when (out.side) {
+                Side.DEVICE -> "device"
+                Side.CLOUD -> "cloud"
+                else -> "typed"
+            }
+            val byRoom = out.rows.groupBy { r -> r.room_id?.takeIf { id -> ws.rooms.containsKey(id) } ?: roomId }
+            val added = byRoom.flatMap { (room, rows) ->
+                core.addProposals(
+                    rows.map { LineRow(it.name, it.qty, it.cat, it.age_years, it.room) },
+                    room,
+                    source = source,
+                    madeBy = "line",
+                    originalWords = if (out.plain) line else "",
+                )
+            }
+            proposalIds = added.map { it.id } + proposalIds
+            left = out.left
+            text = ""
+            busy = false
+        }
     }
 
     ScreenFrame(
-        title = "Type items",
+        title = S("line.title"),
         modifier = modifier,
         onClose = { nav.back() },
-        closeLabel = "Done"
+        closeLabel = S("common.done")
     ) {
         HintField(
-            label = "What was here?",
-            hint = "55 inch tv, 3 years old",
+            label = S("line.title"),
+            hint = S("line.hint"),
             text = text,
             onValueChange = { if (it.length <= 300) text = it },
-            error = if (text.length > 300) "A line is up to 300 letters" else null
-        )
-
-        Text(
-            text = "${text.length} of 300",
-            style = Type.small,
-            color = Tokens.p.secondText
         )
 
         if (busy) {
-            ReadingMark(word = "Reading line")
+            ReadingMark(word = S("common.reading"))
         } else {
             SandbagButton(
-                text = "Add",
-                enabled = text.isNotBlank() && text.length <= 300,
+                text = S("line.add"),
+                enabled = text.isNotBlank(),
                 onClick = { submit() }
             )
         }
 
-        if (proposalIds.isNotEmpty()) {
-            SectionTitle(text = "Check each row")
-            proposalIds.forEach { id ->
-                val item = ws.item(id)
-                if (item != null) {
+        note?.let { Text(text = it, style = Type.small, color = Tokens.p.secondText, modifier = Modifier.testTag("line-note")) }
+
+        if (left.isNotEmpty()) {
+            Text(
+                text = S("line.left_out", "n" to left.size),
+                style = Type.bodyBold,
+                color = Tokens.p.text,
+                modifier = Modifier.fillMaxWidth().clickable { showLeft = !showLeft }.testTag("line-left"),
+            )
+            if (showLeft) {
+                SectionTitle(text = S("line.left_title"))
+                left.forEach { r ->
                     CardBox(modifier = Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = item.name, style = Type.bodyBold, color = Tokens.p.text)
-                                SourceChip(side = item.source)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
-                            ) {
-                                SandbagButton(
-                                    text = "Keep",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        core.keep(listOf(item.id), damageState = "damaged")
-                                        proposalIds = proposalIds - item.id
-                                    }
-                                )
-                                SandbagButton(
-                                    text = "Drop",
-                                    modifier = Modifier.weight(1f),
-                                    kind = SandbagKind.Second,
-                                    onClick = {
-                                        core.drop(listOf(item.id))
-                                        proposalIds = proposalIds - item.id
-                                    }
-                                )
-                            }
+                            Text(text = r.name.ifBlank { S("line.no_name") }, style = Type.bodyBold, color = Tokens.p.text)
+                            Text(
+                                text = when (r.why) {
+                                    "qty" -> S("line.why_qty", "qty" to r.qty)
+                                    "age" -> S("line.why_age", "age" to (r.age_years ?: ""))
+                                    else -> S("line.why_name")
+                                },
+                                style = Type.small,
+                                color = Tokens.p.secondText,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        proposalIds.forEach { id ->
+            val item = ws.item(id)
+            if (item != null && !item.confirmed) {
+                CardBox(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = item.name, style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.weight(1f))
+                            SourceChip(side = item.source)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+                        ) {
+                            SandbagButton(
+                                text = S("common.keep"),
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    core.keep(listOf(item.id), damageState = "damaged")
+                                    proposalIds = proposalIds - item.id
+                                }
+                            )
+                            SandbagButton(
+                                text = S("common.drop"),
+                                modifier = Modifier.weight(1f),
+                                kind = SandbagKind.Second,
+                                onClick = {
+                                    core.drop(listOf(item.id))
+                                    proposalIds = proposalIds - item.id
+                                }
+                            )
                         }
                     }
                 }

@@ -261,8 +261,8 @@ fun SourceChip(
     modifier: Modifier = Modifier
 ) {
     when (side) {
-        "device" -> ChipView(text = "On this device", kind = ChipKind.Device, modifier = modifier)
-        "cloud" -> ChipView(text = "In the cloud", kind = ChipKind.Cloud, modifier = modifier)
+        "device" -> ChipView(text = S("chip.device"), kind = ChipKind.Device, modifier = modifier)
+        "cloud" -> ChipView(text = S("chip.cloud"), kind = ChipKind.Cloud, modifier = modifier)
         else -> Unit
     }
 }

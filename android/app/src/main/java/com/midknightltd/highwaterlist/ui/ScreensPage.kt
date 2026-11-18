@@ -12,6 +12,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.testTag
+import com.midknightltd.highwaterlist.data.readPage
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -51,54 +55,91 @@ fun ScreensPage(
     var endText by remember { mutableStateOf(initialPage.periodEnd ?: "") }
 
     val errors = remember { mutableStateMapOf<String, String>() }
+    val marks = remember { mutableStateMapOf<String, Boolean>() }
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf(false) }
+    var readNote by remember { mutableStateOf<String?>(null) }
+    val places = core.claim?.currencyPlaces ?: 2
+    fun mark(key: String) = if (marks[key] == true) S("page.check_me") else null
+    val actions = rememberPhotoActions { p ->
+        if (p == null) return@rememberPhotoActions
+        reading = true
+        readNote = null
+        scope.launch {
+            val r = core.readPage(p.bitmap, p.jpeg.size)
+            reading = false
+            if (r == null) {
+                readNote = S("page.error")
+                return@launch
+            }
+            val f = r.form
+            if (f.insured_name.isNotBlank()) name = f.insured_name
+            if (f.address.isNotBlank()) address = f.address
+            if (f.policy_number.isNotBlank()) policyNumber = f.policy_number
+            f.contents_limit_minor?.let { limitText = Money.plainAmount(it, places) }
+            f.deductible_minor?.let { deductibleText = Money.plainAmount(it, places) }
+            f.period_start?.let { startText = it }
+            f.period_end?.let { endText = it }
+            marks.clear()
+            r.marks.forEach { marks[it] = true }
+        }
+    }
 
     ScreenFrame(
-        title = "Your page",
+        title = S("page.title"),
         onBack = onBack,
-        backLabel = "Back",
+        backLabel = S("common.back"),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ChipView(
-                text = "This page never leaves this device.",
+                text = S("page.never"),
                 kind = ChipKind.Device,
             )
 
+            if (core.gate.isReady) {
+                if (reading) ReadingMark(word = S("common.reading"))
+                else SandbagButton(text = S("page.read_photo"), primary = false, onClick = actions.pick, modifier = Modifier.testTag("page-read"))
+            }
+            readNote?.let { ErrorLine(text = it) }
+            if (marks.values.any { it }) {
+                SandbagButton(text = S("page.looks_right"), primary = false, onClick = { marks.clear() }, modifier = Modifier.testTag("page-looks-right"))
+            }
             Text(
-                text = "Type it",
+                text = S("page.type_it"),
                 style = AppType.title,
                 color = AppTheme.pal.text,
             )
 
             HintField(
-                label = "Name",
+                label = S("page.name"),
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it; marks.remove("insured_name") },
                 placeholder = "Name on the policy",
-                error = errors["name"],
+                error = errors["name"] ?: mark("insured_name"),
             )
 
             HintField(
-                label = "Address",
+                label = S("page.address"),
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { address = it; marks.remove("address") },
                 placeholder = "Street, town",
-                error = errors["address"],
+                error = errors["address"] ?: mark("address"),
             )
 
             HintField(
-                label = "Policy number",
+                label = S("page.policy_number"),
                 value = policyNumber,
-                onValueChange = { policyNumber = it },
+                onValueChange = { policyNumber = it; marks.remove("policy_number") },
                 placeholder = "As printed",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                error = errors["policyNumber"],
+                error = errors["policyNumber"] ?: mark("policy_number"),
             )
 
             HintField(
-                label = "Claim number",
+                label = S("page.claim_number"),
                 value = claimNumber,
                 onValueChange = { claimNumber = it },
                 placeholder = "If you have one",
@@ -107,44 +148,48 @@ fun ScreensPage(
             )
 
             HintField(
-                label = "Contents limit",
+                label = S("page.contents_limit"),
                 value = limitText,
-                onValueChange = { limitText = it },
+                onValueChange = { limitText = it; marks.remove("contents_limit_minor") },
                 placeholder = "50000.00",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                error = errors["limit"],
+                error = errors["limit"] ?: mark("contents_limit_minor"),
             )
 
             HintField(
-                label = "Deductible",
+                label = S("page.deductible"),
                 value = deductibleText,
-                onValueChange = { deductibleText = it },
+                onValueChange = { deductibleText = it; marks.remove("deductible_minor") },
                 placeholder = "1000.00",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                error = errors["deductible"],
+                error = errors["deductible"] ?: mark("deductible_minor"),
             )
 
             HintField(
-                label = "Policy start",
+                label = S("page.start"),
                 value = startText,
-                onValueChange = { startText = it },
+                onValueChange = { startText = it; marks.remove("period_start") },
                 placeholder = "1 Jan 2026",
-                error = errors["start"],
+                error = errors["start"] ?: mark("period_start"),
             )
 
             HintField(
-                label = "Policy end",
+                label = S("page.end"),
                 value = endText,
-                onValueChange = { endText = it },
+                onValueChange = { endText = it; marks.remove("period_end") },
                 placeholder = "1 Jan 2027",
-                error = errors["end"],
+                error = errors["end"] ?: mark("period_end"),
             )
 
             SandbagButton(
-                text = "Save",
+                text = S("common.save"),
                 primary = true,
                 onClick = {
                     errors.clear()
+                    if (marks.values.any { it }) {
+                        readNote = S("page.marks_left")
+                        return@SandbagButton
+                    }
                     val places = core.claim?.currencyPlaces ?: 2
                     var limitMinor: Long? = null
                     if (limitText.isNotBlank()) {

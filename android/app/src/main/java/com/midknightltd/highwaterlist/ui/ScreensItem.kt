@@ -3,6 +3,7 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -20,6 +21,10 @@ import com.midknightltd.highwaterlist.data.deleteItem
 import com.midknightltd.highwaterlist.data.itemErrors
 import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.saveItem
+import com.midknightltd.highwaterlist.data.writeNote
+import com.midknightltd.hybridkit.core.Side
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.midknightltd.highwaterlist.data.Money
 
 /**
@@ -53,6 +58,11 @@ fun ItemScreen(
     var condition by remember { mutableStateOf<String?>(item.condition) }
     var damageState by remember { mutableStateOf<String?>(item.damageState ?: "damaged") }
     var damageNote by remember { mutableStateOf(item.damageNote) }
+    var noteWords by remember { mutableStateOf("") }
+    var noteSide by remember { mutableStateOf<Side?>(null) }
+    var noteRead by remember { mutableStateOf(true) }
+    var noting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var priceText by remember {
         mutableStateOf(item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
     }
@@ -74,7 +84,7 @@ fun ItemScreen(
             damageNote = damageNote.trim(),
             confirmed = true
         )
-        val errs = core.itemErrors(updated, priceText)
+        val errs = core.itemErrors(updated, priceText) + (if (!noteRead) mapOf("note" to S("item.read_note")) else emptyMap())
         if (errs.isNotEmpty()) {
             errors = errs
             return
@@ -188,11 +198,43 @@ fun ItemScreen(
         )
 
         HintField(
-            label = "Damage note (optional)",
-            hint = "Describe damage",
+            label = S("item.note"),
+            hint = S("item.note_words"),
             text = damageNote,
-            onValueChange = { damageNote = it }
+            onValueChange = { if (it.length <= 400) { damageNote = it; noteRead = true; noteSide = null } },
+            error = errors["note"]
         )
+        noteSide?.let { side ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalAlignment = Alignment.CenterVertically) {
+                SourceChip(side = if (side == Side.CLOUD) "cloud" else "device")
+                if (!noteRead) SandbagButton(text = S("page.looks_right"), kind = SandbagKind.Second, onClick = { noteRead = true; errors = errors - "note" })
+            }
+        }
+        HintField(
+            label = S("item.note_words"),
+            hint = S("item.note_words"),
+            text = noteWords,
+            onValueChange = { if (it.length <= 200) noteWords = it },
+        )
+        if (noting) {
+            ReadingMark(word = S("common.writing"))
+        } else {
+            SandbagButton(
+                text = S("item.write_it"),
+                kind = SandbagKind.Second,
+                enabled = noteWords.isNotBlank(),
+                onClick = {
+                    noting = true
+                    scope.launch {
+                        val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = damageState), noteWords.trim())
+                        damageNote = out.text
+                        noteSide = out.side
+                        noteRead = out.side == null
+                        noting = false
+                    }
+                }
+            )
+        }
 
         HintField(
             label = "Insurer paid (optional)",

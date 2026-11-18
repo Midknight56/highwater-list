@@ -15,6 +15,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.testTag
+import com.midknightltd.highwaterlist.data.Format
+import com.midknightltd.highwaterlist.data.Why
+import com.midknightltd.highwaterlist.data.suggestPrices
+import com.midknightltd.hybridkit.core.Side
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -25,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
-import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.Money
 import com.midknightltd.highwaterlist.data.markChecked
 import com.midknightltd.highwaterlist.data.money
@@ -47,17 +55,20 @@ fun ScreensPrices(
 
     val priceTexts = remember { mutableStateMapOf<String, String>() }
     val rowErrors = remember { mutableStateMapOf<String, String>() }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
 
     ScreenFrame(
-        title = "Prices",
+        title = S("prices.title"),
         onBack = onDone,
-        backLabel = "Done",
+        backLabel = S("common.done"),
     ) {
         if (rows.isEmpty()) {
             EmptyStateView(
                 picture = { VectorScenes.Room(Modifier.padding(16.dp)) },
-                line = "Every item has your price.",
-                button = "Done",
+                line = S("prices.empty"),
+                button = S("common.done"),
                 onAction = onDone,
             )
         } else {
@@ -66,28 +77,38 @@ fun ScreensPrices(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = "Use the price to buy it new at an ordinary store.",
+                    text = S("prices.help"),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
 
                 val needingEstimate = rows.filter { it.priceState == "none" }
+                if (busy) ReadingMark(word = S("common.reading"))
+                note?.let { Text(text = it, style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("prices-note")) }
                 SandbagButton(
-                    text = "Suggest prices",
-                    enabled = needingEstimate.isNotEmpty(),
+                    text = S("prices.suggest"),
+                    enabled = needingEstimate.isNotEmpty() && !busy,
                     onClick = {
-                        // Provide sample estimates for items needing estimate
-                        needingEstimate.forEach { item ->
-                            val sampleLow = 15000L
-                            val sampleHigh = 25000L
-                            val updated = item.copy(
-                                priceState = "estimate",
-                                estLowMinor = sampleLow,
-                                estHighMinor = sampleHigh,
-                                priceOrigin = "device",
-                                updatedAt = core.now(),
-                            )
-                            core.saveItem(updated)
+                        busy = true
+                        note = null
+                        scope.launch {
+                            val out = core.suggestPrices(needingEstimate)
+                            needingEstimate.forEach { item ->
+                                val r = out.ranges[item.id] ?: return@forEach
+                                core.saveItem(item.copy(
+                                    priceState = "estimate",
+                                    estLowMinor = r.low,
+                                    estHighMinor = r.high,
+                                    priceOrigin = if (r.side == Side.CLOUD) "cloud" else "device",
+                                    updatedAt = core.now(),
+                                ))
+                            }
+                            note = when {
+                                out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
+                                out.noPrice.isNotEmpty() -> S("prices.error")
+                                else -> null
+                            }
+                            busy = false
                         }
                     },
                 )
@@ -127,13 +148,13 @@ fun ScreensPrices(
 
                             if (item.priceState == "estimate" && item.estLowMinor != null && item.estHighMinor != null) {
                                 Text(
-                                    text = "${core.money(item.estLowMinor)} to ${core.money(item.estHighMinor)}. Suggested range. Check a store price.",
+                                    text = S("item.suggested", "low" to core.money(item.estLowMinor), "high" to core.money(item.estHighMinor)),
                                     style = AppType.small,
                                     color = AppTheme.pal.warning,
                                 )
                             } else if (item.priceState == "confirmed" && !item.priceChecked) {
                                 Text(
-                                    text = "${core.priceWords(item)}. Estimate you accepted.",
+                                    text = "${core.priceWords(item)}. ${S("item.accepted")}.",
                                     style = AppType.small,
                                     color = AppTheme.pal.warning,
                                 )
@@ -145,7 +166,7 @@ fun ScreensPrices(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 FieldBox(
-                                    label = "Price, each",
+                                    label = S("item.price"),
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     val currentText = priceTexts[item.id] ?: ""
@@ -171,7 +192,7 @@ fun ScreensPrices(
                                 }
 
                                 SandbagButton(
-                                    text = "Set",
+                                    text = S("common.save"),
                                     kind = SandbagKind.Second,
                                     modifier = Modifier.width(96.dp),
                                     onClick = {
@@ -183,7 +204,7 @@ fun ScreensPrices(
                                                 priceTexts.remove(item.id)
                                                 rowErrors.remove(item.id)
                                             } else {
-                                                rowErrors[item.id] = "Use a valid price"
+                                                rowErrors[item.id] = S("item.price_error")
                                             }
                                         }
                                     },
@@ -196,7 +217,7 @@ fun ScreensPrices(
 
                             if (item.priceState == "confirmed" && !item.priceChecked) {
                                 SandbagButton(
-                                    text = "I checked this price",
+                                    text = S("item.i_checked"),
                                     kind = SandbagKind.Second,
                                     onClick = {
                                         core.saveItem(core.markChecked(item))

@@ -3,124 +3,116 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.TryOut
+import com.midknightltd.highwaterlist.data.cloudOpen
+import com.midknightltd.highwaterlist.data.tryCloud
+import com.midknightltd.highwaterlist.data.tryDevice
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.gate.GateState
+import kotlinx.coroutines.launch
 
+/** S20 On device model: the real gate state, Get the model, and a one sentence test on the device or the cloud. */
 @Composable
 fun ScreensModel(
     core: Core,
     onBack: () -> Unit,
 ) {
-    var resultText by remember { mutableStateOf<String?>(null) }
-    var resultSide by remember { mutableStateOf("device") }
-    var resultMs by remember { mutableStateOf(145L) }
+    val gate by core.gate.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var out by remember { mutableStateOf<TryOut?>(null) }
+    LaunchedEffect(Unit) { core.gate.refresh() }
+
+    val words = when (val g = gate) {
+        GateState.Checking -> S("common.reading")
+        GateState.Missing -> S("gate.missing")
+        is GateState.CanDownload -> S("gate.downloadable")
+        is GateState.Downloading -> S("gate.downloading", "pct" to (g.bytesTotal?.takeIf { it > 0 }?.let { g.bytesDownloaded * 100 / it } ?: 0))
+        is GateState.Ready -> S("gate.available")
+        is GateState.DownloadFailed -> S("gate.error")
+    }
 
     ScreenFrame(
-        title = "On device model",
+        title = S("more.model"),
         onBack = onBack,
-        backLabel = "Back",
+        backLabel = S("common.back"),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             CardBox {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "✓",
-                            style = AppType.title,
-                            color = AppTheme.pal.success,
-                        )
-                        Text(
-                            text = "Model is ready to use",
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Text(text = words, style = AppType.title, color = AppTheme.pal.text, modifier = Modifier.testTag("gate-words"))
+                    (gate as? GateState.Ready)?.modelName?.let {
+                        Text(text = it, style = AppType.small, color = AppTheme.pal.secondText)
                     }
-                    Text(
-                        text = "Model: Android AICore / Gemini Nano",
-                        style = AppType.small,
-                        color = AppTheme.pal.secondText,
-                    )
                 }
             }
 
-            SandbagButton(
-                text = "Check again",
-                primary = false,
-                onClick = {},
-            )
+            when (gate) {
+                is GateState.CanDownload -> SandbagButton(text = S("gate.get"), primary = true, onClick = { scope.launch { core.gate.download() } })
+                is GateState.DownloadFailed, GateState.Missing -> SandbagButton(text = S("gate.check"), primary = false, onClick = { scope.launch { core.gate.refresh() } })
+                else -> Unit
+            }
 
-            SectionTitle("Try it")
-
-            SandbagButton(
-                text = "Try it",
-                primary = true,
-                onClick = {
-                    resultSide = "device"
-                    resultMs = 120L
-                    resultText = "Refrigerator, stove, microwave."
-                },
-            )
-
-            SandbagButton(
-                text = "Try cloud",
-                primary = false,
-                onClick = {
-                    resultSide = "cloud"
-                    resultMs = 450L
-                    resultText = "Refrigerator, coffee maker, toaster."
-                },
-            )
-
-            if (resultText != null) {
-                CardBox(raised = true) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SourceChip(side = resultSide)
-                            Text(
-                                text = "$resultMs ms",
-                                style = AppType.money,
-                                color = AppTheme.pal.secondText,
-                            )
+            if (gate is GateState.Ready) {
+                SandbagButton(
+                    text = S("gate.try"),
+                    primary = true,
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            out = core.tryDevice(S("gate.test_prompt"))
+                            busy = false
                         }
-                        Text(
-                            text = resultText ?: "",
-                            style = AppType.body,
-                            color = AppTheme.pal.text,
-                        )
+                    },
+                )
+            }
+            if (core.online && core.cloudOpen()) {
+                SandbagButton(
+                    text = S("gate.try_cloud"),
+                    primary = false,
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            core.tryCloud(S("gate.test_prompt"))?.let { out = it }
+                            busy = false
+                        }
+                    },
+                )
+            }
+            if (busy) ReadingMark(word = S("common.reading"))
+
+            when (val o = out) {
+                is TryOut.Answer -> CardBox(raised = true) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        Text(text = o.text, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("try-answer"))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                            SourceChip(side = if (o.side == Side.CLOUD) "cloud" else "device")
+                            Text(text = S("gate.took", "ms" to String.format(java.util.Locale.US, "%.1f s", o.ms / 1000.0)), style = AppType.small, color = AppTheme.pal.secondText)
+                        }
                     }
                 }
+                is TryOut.Error -> Text(text = S("gate.no_answer"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("try-error"))
+                null -> Unit
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

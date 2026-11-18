@@ -159,7 +159,7 @@ class ScreensTest(private val phone: Phone) {
 
     @Test fun s21WhatGoesUp() = world().let { w ->
         Seed.claim(w.core)
-        shoot("S21-what-goes-up", w, Screen.WhatGoesUpScreen)
+        shoot("S21-what-goes-up", w, Screen.WhatGoesUpScreen())
     }
 
     @Test fun s22Ledger() = world().let { w ->

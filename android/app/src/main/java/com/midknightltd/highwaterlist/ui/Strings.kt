@@ -103,9 +103,12 @@ object S {
         "more_delete_all" to "Delete all my data",
     )
 
+    /** The shared words: shared/tables/strings.en.json, the one file all three platforms read. */
+    private val shared: JsonObject by lazy { Shared.json("tables/strings.en.json") }
+
     operator fun invoke(key: String, vararg args: Pair<String, Any?>): String {
         val p = key.split('.')
-        val raw = if (p.size == 2 && labels.containsKey(p[0])) {
+        val raw = shared[key]?.jsonPrimitive?.content ?: if (p.size == 2 && labels.containsKey(p[0])) {
             labels[p[0]]?.jsonObject?.get(p[1])?.jsonPrimitive?.content ?: key
         } else {
             screenStrings[key] ?: key

@@ -360,6 +360,7 @@ fun Core.addPhoto(
         takenAt = t,
         sharedCrop = false,
     )
+    env.store.putFile(p.file, bytes)
     save({ it.copy(photos = it.photos + (id to p)) }, "photo/$id")
     return p
 }

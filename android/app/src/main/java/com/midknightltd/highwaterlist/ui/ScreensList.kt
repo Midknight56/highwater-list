@@ -75,7 +75,7 @@ fun ListScreen(
                 .fillMaxWidth()
                 .heightIn(min = Tokens.touch)
                 .semantics { role = Role.Button }
-                .clickable { nav.to(Screen.WhatGoesUpScreen) }
+                .clickable { nav.to(Screen.WhatGoesUpScreen()) }
                 .padding(horizontal = 12.dp, vertical = Tokens.inner),
             contentAlignment = Alignment.CenterStart
         ) {

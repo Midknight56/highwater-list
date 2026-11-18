@@ -35,7 +35,7 @@ fun ScreensMore(
     core: Core,
     onOpenGate: () -> Unit,
     onOpenLedger: () -> Unit,
-    onOpenWhatGoesUp: () -> Unit,
+    onOpenWhatGoesUp: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
     onOpenClaimDetails: () -> Unit,
 ) {
@@ -59,8 +59,8 @@ fun ScreensMore(
         )
 
         MoreLink(
-            title = "On device model",
-            subtitle = "Android AICore",
+            title = S("more.model"),
+            subtitle = if (core.gate.isReady) S("more.model_ready") else S("more.model_not_ready"),
             onClick = onOpenGate,
         )
 
@@ -70,28 +70,29 @@ fun ScreensMore(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PalSwitch(
-                    title = "Cloud help",
-                    line = if (consent?.cloudHelpOn == true) "On" else "Off. No model call leaves this device.",
+                    title = S("more.cloud"),
+                    line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } ?: S("common.yes") else S("more.cloud_line_off"),
                     on = consent?.cloudHelpOn ?: false,
                     onToggle = {
                         val next = !(consent?.cloudHelpOn ?: false)
-                        core.setCloudHelp(next)
+                        val c = core.consent
+                        if (next && (c.adult == "unknown" || c.currentCountry == null)) onOpenWhatGoesUp(true) else core.setCloudHelp(next)
                     },
                 )
                 Text(
-                    text = "Models: gemini-2.5-flash",
+                    text = S("more.models", "list" to core.config.models("cloud_models_light").joinToString(", ")),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
                 Text(
-                    text = "Your list still syncs. Turn off Sync my list to keep it here.",
+                    text = S("more.cloud_off"),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
                 SandbagButton(
-                    text = "What goes up",
+                    text = S("up.title"),
                     primary = false,
-                    onClick = onOpenWhatGoesUp,
+                    onClick = { onOpenWhatGoesUp(false) },
                 )
             }
         }

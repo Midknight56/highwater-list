@@ -28,7 +28,7 @@ sealed interface Screen {
     data object ExportScreen : Screen
     data object OfferCheckScreen : Screen
     data object GateScreen : Screen
-    data object WhatGoesUpScreen : Screen
+    data class WhatGoesUpScreen(val ask: Boolean = false) : Screen
     data object LedgerScreen : Screen
     data object AboutScreen : Screen
     data class PhotoScreen(val photoId: String) : Screen

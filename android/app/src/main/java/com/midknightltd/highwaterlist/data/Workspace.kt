@@ -46,6 +46,9 @@ interface DeviceStore {
     fun loadPrivate(): PrivateData
     fun savePrivate(p: PrivateData)
     fun clear()
+    /** Photo files (photos/<id>.jpg). They stay on this device. */
+    fun putFile(path: String, bytes: ByteArray)
+    fun getFile(path: String): ByteArray?
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -67,7 +70,22 @@ class FileStore(private val dir: File) : DeviceStore {
     override fun clear() {
         workspaceFile.delete()
         privateFile.delete()
+        File(dir, "photos").deleteRecursively()
     }
+
+    private fun safe(path: String): File {
+        val f = File(dir, path).canonicalFile
+        require(f.path.startsWith(File(dir, "photos").canonicalPath)) { "photo path outside photos" }
+        return f
+    }
+
+    override fun putFile(path: String, bytes: ByteArray) {
+        val f = safe(path)
+        f.parentFile?.mkdirs()
+        f.writeBytes(bytes)
+    }
+
+    override fun getFile(path: String): ByteArray? = runCatching { safe(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
 
     private fun read(f: File): String? = runCatching { if (f.exists()) f.readText(Charsets.UTF_8) else null }.getOrNull()
 
@@ -97,8 +115,15 @@ class MemoryStore(
         check(!failWrites) { "write failed" }
         privateData = p
     }
+    val files = mutableMapOf<String, ByteArray>()
     override fun clear() {
         workspace = Workspace()
         privateData = PrivateData()
+        files.clear()
     }
+    override fun putFile(path: String, bytes: ByteArray) {
+        check(!failWrites) { "write failed" }
+        files[path] = bytes
+    }
+    override fun getFile(path: String): ByteArray? = files[path]
 }

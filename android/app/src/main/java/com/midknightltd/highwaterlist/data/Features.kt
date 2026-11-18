@@ -30,6 +30,7 @@ import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
 import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Attachment
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
 import kotlinx.serialization.json.Json
@@ -104,8 +105,8 @@ private fun Core.failOf(f: KitFailure?): Got.Fallback = when (f?.kind) {
 
 private val deviceStepOn = setOf(FailureKind.DEVICE_MISSING, FailureKind.DEVICE_BUSY, FailureKind.DEVICE_QUOTA)
 
-/** Saves the per feature yes, so the sheet is not shown again for this feature. */
-private fun Core.grantText(feature: String) {
+/** Saves the per feature yes ("Do not ask again" on the sheet), so the sheet is not shown again for this feature. */
+fun Core.grantText(feature: String) {
     savePrivate { p ->
         val c = p.consent ?: Consent(updatedAt = now())
         p.copy(consent = c.copy(textFeatures = (c.textFeatures + feature).distinct(), updatedAt = now()))
@@ -113,8 +114,8 @@ private fun Core.grantText(feature: String) {
 }
 
 /** Shows the What goes up sheet. A payload with personal data in it is never shown or sent. */
-private suspend fun Core.askUp(feature: String, text: String, alwaysAsk: Boolean = false): Decision? = try {
-    whatGoesUp.ask(Payload(feature, text), alwaysAsk)
+private suspend fun Core.askUp(feature: String, text: String, alwaysAsk: Boolean = false, attachments: List<Attachment> = emptyList()): Decision? = try {
+    whatGoesUp.ask(Payload(feature, text, attachments), alwaysAsk)
 } catch (e: PersonalDataLeak) {
     null
 }
@@ -152,7 +153,6 @@ private suspend fun <T> Core.textCall(
     if (feature !in consent.textFeatures) {
         val d = askUp(feature, promptText) ?: return Got.Fallback(Why.PERSONAL)
         if (d != Decision.SEND) return Got.Fallback(Why.DECLINED)
-        grantText(feature)
     }
     if (!cloudOk()) return Got.Fallback(Why.CLOSED)
     val r = router.checked(feature, kp, call = { p, side -> call(p, side) }, check = check)
@@ -370,6 +370,11 @@ suspend fun Core.readPhoto(image: Bitmap, bytes: Int, roomKind: String, cloud: B
     val side = if (cloud) Side.CLOUD else Side.DEVICE
     if (!cloud && !gate.isReady) return PhotoOut(emptyList(), null, false, Why.NO_MODEL)
     if (cloud && (!cloudOpen() || !online)) return PhotoOut(emptyList(), null, false, Why.CLOSED)
+    if (cloud) {
+        val d = askUp(FeatureIds.F1, p, alwaysAsk = true, attachments = listOf(Attachment("image", bytes, "${image.width} x ${image.height}")))
+            ?: return PhotoOut(emptyList(), null, false, Why.PERSONAL)
+        if (d != Decision.SEND) return PhotoOut(emptyList(), null, false, Why.DECLINED)
+    }
     val r = router.checked(FeatureIds.F1, KitPrompt(p, image, bytes),
         call = { kp, s -> router.obj(FeatureIds.F1, kp, photoSchema, s ?: side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = check)
@@ -402,3 +407,18 @@ suspend fun Core.tryDevice(promptText: String): TryOut =
         is RunResult.Ok -> TryOut.Answer(r.reply.text, r.reply.side, r.reply.ms)
         is RunResult.Failed -> TryOut.Error(r.failure.kind)
     }
+
+/** S20 "Try cloud": the What goes up sheet first, then one cloud call. Null when the person did not send. */
+suspend fun Core.tryCloud(promptText: String): TryOut? {
+    if (!cloudOpen() || !online) return null
+    val d = askUp(FeatureIds.F3, promptText, alwaysAsk = true) ?: return null
+    if (d != Decision.SEND) return null
+    return when (val r = router.text(FeatureIds.F3, KitPrompt(promptText), Side.CLOUD)) {
+        is RunResult.Ok -> TryOut.Answer(r.reply.text, r.reply.side, r.reply.ms)
+        is RunResult.Failed -> TryOut.Error(r.failure.kind)
+    }
+}
+
+/** The Remote Config key that lists the cloud models for a feature (the booklet uses the heavy list). */
+fun Core.modelKeyOf(feature: String): String =
+    if ((runCatching { router.feature(feature).cloudTimeoutMs }.getOrNull() ?: 0L) >= 120_000L) "cloud_models_heavy" else "cloud_models_light"

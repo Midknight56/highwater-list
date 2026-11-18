@@ -239,6 +239,25 @@ class MoreTest {
         assertEquals(null, w.core.claim)
     }
 
+    @Test fun aStoppedCloudDeleteSaysSoKeepsTheListAndTryAgainFinishes() {
+        val w = world(signedIn = true) { it.core.setSync(true); runBlocking { it.core.syncNow() } }
+        assertTrue(w.account.written.keys.any { "/items/" in it }, "the account holds the list")
+        w.account.acceptWrites = false // the account cannot be reached
+        tap("more-delete")
+        tap("more-delete-next")
+        field("more-delete-type").performTextInput(S("delete.phrase"))
+        tap("more-delete-go")
+        rule.onNodeWithTag("more-delete-failed", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText(S("delete.failed"), useUnmergedTree = true).assertExists()
+        assertNotNull(w.core.claim, "nothing was lost")
+        assertTrue(!w.account.userDeleted)
+        w.account.acceptWrites = true
+        tap("more-delete-retry")
+        assertEquals(null, w.core.claim)
+        assertTrue(w.account.userDeleted)
+        assertTrue(w.account.written.keys.none { it.startsWith("users/uid-test/") }, "the synced list is gone from the account")
+    }
+
     @Test fun askAgainTakesBackEveryPerFeatureYes() {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main))
         runBlocking { w.core.start() }

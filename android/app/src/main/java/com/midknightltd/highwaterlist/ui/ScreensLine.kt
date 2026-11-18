@@ -44,6 +44,9 @@ fun LineScreen(
     var note by remember { mutableStateOf<String?>(null) }
     var left by remember { mutableStateOf<List<LeftRow>>(emptyList()) }
     var showLeft by remember { mutableStateOf(false) }
+    // As web: the first Keep asks "What happened to these items?"; later Keeps on this screen use the same answer.
+    var damage by remember { mutableStateOf<String?>(null) }
+    var askFor by remember { mutableStateOf<String?>(null) }
 
     fun submit() {
         val line = text.trim()
@@ -135,6 +138,26 @@ fun LineScreen(
             }
         }
 
+        askFor?.let { id ->
+            CardBox(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    SectionTitle(text = S("photo.what_happened"))
+                    for (state in listOf("damaged", "destroyed", "missing")) {
+                        SandbagButton(
+                            text = S("damage_state.$state"),
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                damage = state
+                                core.keep(listOf(id), damageState = state)
+                                proposalIds = proposalIds - id
+                                askFor = null
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         proposalIds.forEach { id ->
             val item = ws.item(id)
             if (item != null && !item.confirmed) {
@@ -156,8 +179,12 @@ fun LineScreen(
                                 text = S("common.keep"),
                                 modifier = Modifier.weight(1f),
                                 onClick = {
-                                    core.keep(listOf(item.id), damageState = "damaged")
-                                    proposalIds = proposalIds - item.id
+                                    val d = damage
+                                    if (d == null) askFor = item.id
+                                    else {
+                                        core.keep(listOf(item.id), damageState = d)
+                                        proposalIds = proposalIds - item.id
+                                    }
                                 }
                             )
                             SandbagButton(

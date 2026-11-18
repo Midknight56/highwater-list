@@ -40,7 +40,8 @@ fun ScreensWhatGoesUp(
         backLabel = S("common.back"),
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            if (asking) CardBox { CloudQuestions(core) { asking = false } }
+            // Opened from More's Continue: the last Continue goes back to More, as web does (go('more')).
+            if (asking) CardBox { CloudQuestions(core) { asking = false; if (ask) onBack() } }
 
             ChoiceRow(
                 label = S("up.title"),

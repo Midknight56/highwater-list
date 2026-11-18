@@ -48,7 +48,6 @@ fun HighwaterListApp(
             // While the What goes up sheet is open, the screen behind it is hidden from the screen reader.
             .then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier),
     ) {
-        val isMainTab = currentScreen is Screen.Main
         val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
 
         if (!isFirstRun) {
@@ -65,7 +64,7 @@ fun HighwaterListApp(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(bottom = if (isMainTab) Tokens.gap else 0.dp),
+                .padding(bottom = if (currentScreen.tab() != null) Tokens.gap else 0.dp),
         ) {
             when (currentScreen) {
                 is Screen.Tour -> TourScreen(core = core, nav = nav)
@@ -125,10 +124,10 @@ fun HighwaterListApp(
             }
         }
 
-        if (isMainTab) {
-            val mainScreen = currentScreen as Screen.Main
+        val barTab = currentScreen.tab()
+        if (barTab != null) {
             BottomBar(
-                current = mainScreen.tab,
+                current = barTab,
                 onSelect = { tab -> nav.replace(Screen.Main(tab)) },
             )
         }

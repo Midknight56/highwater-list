@@ -74,7 +74,7 @@ class BackAndKeyboardTest {
         assertEquals(4, tabs())
         // List, a room, its Type screen, Done, then the system Back: the steps of the emulator report.
         rule.onNodeWithText(room.name).performClick(); rule.waitForIdle()
-        assertEquals(0, tabs(), "the room screen is open")
+        rule.onNodeWithText(S("room.type")).assertExists("the room screen is open")
         rule.onNodeWithText(S("room.type")).performClick(); rule.waitForIdle()
         rule.onNodeWithTag("line-text", useUnmergedTree = true)
         rule.onNodeWithText(S("common.done")).performClick(); rule.waitForIdle()

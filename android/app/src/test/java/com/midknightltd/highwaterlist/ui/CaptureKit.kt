@@ -40,8 +40,11 @@ object CaptureKit {
         val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
         val out = mutableListOf<String>()
         val clickable = mutableListOf<SemanticsNode>()
+        // Only controls a person can reach: a control hidden by clearAndSetSemantics (the screen behind an open sheet,
+        // under its scrim) is gone from the merged tree, as from the screen reader, so it is not measured.
+        val reachable = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("any node") { true }).fetchSemanticsNodes().map { it.id }.toSet()
         fun walk(n: SemanticsNode) {
-            if (n.config.contains(SemanticsActions.OnClick) && n.boundsInRoot.width > 0) clickable += n
+            if (n.config.contains(SemanticsActions.OnClick) && n.boundsInRoot.width > 0 && n.id in reachable) clickable += n
             n.children.forEach { walk(it) }
         }
         walk(root)

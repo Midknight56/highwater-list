@@ -159,6 +159,24 @@ export async function onJobFinished(job: Job) {
   await refreshWaiting();
 }
 
+/**
+ * The price screen's direct path (S10 "Suggest prices"): saves each range on the row it was asked for. Returns how many
+ * ranges were not saved (T39).
+ */
+export async function applyRanges(asked: Array<{ id: string; name: string; category: string; price_state: string }>, ranges: Map<string, { low: number; high: number; side: string }>): Promise<number> {
+  let skipped = 0;
+  for (const a of asked) {
+    const r = ranges.get(a.id);
+    if (!r) continue;
+    // The row as it is now: a deleted, renamed, recategorised or already priced row keeps what the person did.
+    const item = app.state.snap.items.find((i) => i.id === a.id);
+    if (!item || item.name !== a.name || item.category !== a.category || item.price_state !== a.price_state || item.price_state !== 'none') { skipped++; continue; }
+    await app.repo.updateItem(item.id, { price_state: 'estimate', est_low_minor: r.low, est_high_minor: r.high, unit_price_minor: null, price_origin: r.side === 'cloud' ? 'cloud_estimate' : 'device_estimate', price_checked: false } as never);
+  }
+  if (skipped) toast(t('prices.changed'));
+  return skipped;
+}
+
 export async function rowHash(i: { name: string; category: string; price_state: string }) {
   return sha256Hex(`${i.name}|${i.category}|${i.price_state}`);
 }

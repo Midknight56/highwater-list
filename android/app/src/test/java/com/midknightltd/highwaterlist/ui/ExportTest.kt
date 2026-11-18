@@ -1,5 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.test.onAllNodesWithText
+import org.junit.Assert.assertNull
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -218,5 +220,35 @@ class ExportTest {
         rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText(S("send.policy_number")).assertExists()
+    }
+
+    // Judge walk H7 (18 Nov), as web a99a0d4: an export never ends silent, and never shows an empty "File ready".
+    @Test
+    fun theLetterAloneWithNoLetterWrittenSaysWriteItFirstAndShowsNoEmptyFileReady() {
+        val w = world()
+        assertNull(w.core.letter)
+        show(w)
+        rule.onNodeWithText(S("export.pdf")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.csv")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
+        rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(S("export.letter_first")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("export-done", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(exportDir.listFiles().orEmpty().isEmpty())
+        // The line takes you to the letter.
+        rule.onNodeWithText(S("export.letter_first")).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(S("letter.write")).assertExists()
+    }
+
+    @Test
+    fun theListWithTheLetterTickedAndNoLetterMakesTheListAndSaysTheLetterIsMissing() {
+        val w = world()
+        show(w)
+        rule.onNodeWithText(S("export.csv")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
+        make()
+        assertEquals(setOf(exportName(w.core.today(), "pdf")), exportDir.listFiles()!!.map { it.name }.toSet())
+        rule.onNodeWithText(S("export.letter_first")).assertExists()
     }
 }

@@ -201,11 +201,7 @@ class Core(val env: Env) {
 
     val online: Boolean get() = env.signal.online.value
     val waitingCount: Int get() = ws.value.unsynced.size
-    val syncWords: String get() = when {
-        !consent.syncOn -> "Saved here"
-        waitingCount > 0 -> "$waitingCount waiting"
-        else -> "All synced"
-    }
+    val syncWords: String get() = syncChipWords(consent.syncOn, env.account.state.value is SignInState.SignedIn, waitingCount)
 
     private val stampFormatter = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC)
     fun now(): String = stampFormatter.format(Instant.ofEpochMilli(env.clock.nowMs()))
@@ -290,7 +286,8 @@ class Core(val env: Env) {
         val order = listOf("claim", "room", "item", "rule_card", "card")
         for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
             when (val r = cloudRecord(signed.uid, key, w)) {
-                null -> done += key
+                // Gone on this device (a replaced room, a removed item): the account drops it too, as web does.
+                null -> { val gone = cloudPath(signed.uid, key, w); if (gone == null || env.account.delete(gone)) done += key }
                 is CloudRecord.Bad -> problems[key] = r.problems
                 is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
             }
@@ -306,6 +303,16 @@ class Core(val env: Env) {
     sealed interface CloudRecord {
         data class Ok(val path: String, val data: JsonObject) : CloudRecord
         data class Bad(val problems: List<String>) : CloudRecord
+    }
+
+    /** Where a row the device no longer holds lives in the account. Null for the claim or a key with no claim. */
+    private fun cloudPath(uid: String, key: String, w: Workspace): String? {
+        val claimId = w.claim?.id ?: return null
+        val p = key.split('/')
+        if (p.size < 2) return null
+        val sub = when (p[0]) { "room" -> "rooms"; "item" -> "items"; "rule_card", "card" -> "cards"; else -> return null }
+        val present = when (sub) { "rooms" -> p[1] in w.rooms; "items" -> p[1] in w.items; else -> p[1] in w.ruleCards }
+        return if (present) null else "users/$uid/claims/$claimId/$sub/${p[1]}"
     }
 
     fun cloudRecord(uid: String, key: String, w: Workspace = ws.value): CloudRecord? {
@@ -325,4 +332,14 @@ class Core(val env: Env) {
             is CloudShape.Result.Bad -> CloudRecord.Bad(r.problems)
         }
     }
+}
+
+/**
+ * The sync chip, as web App.tsx: with sync on, unsent rows show "{n} waiting"; with none waiting it says "All synced"
+ * only while an account holds the list, else "Saved here". Read from the unsent list, never from the switch alone.
+ */
+fun syncChipWords(syncOn: Boolean, signedIn: Boolean, waiting: Int): String = when {
+    syncOn && waiting > 0 -> com.midknightltd.highwaterlist.ui.S("chip.waiting", "n" to waiting)
+    !syncOn || !signedIn -> com.midknightltd.highwaterlist.ui.S("chip.saved_here")
+    else -> com.midknightltd.highwaterlist.ui.S("chip.synced")
 }

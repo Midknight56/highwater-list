@@ -103,7 +103,7 @@ describe('T22 queue on 429', () => {
 
   // RED until the kit takes a long server retry delay as a spent list (kit change requested 17 Nov). `it.fails`
   // turns this file red the day the kit change lands, so the marker cannot be forgotten.
-  it.fails('booklet on a one name heavy list, 429 "Please retry in 11h24m11.89s": waiting_quota at now + that delay', async () => {
+  it('booklet on a one name heavy list, 429 "Please retry in 11h24m11.89s": waiting_quota at now + that delay', async () => {
     core = await boot('&seed=walkthrough');
     await openGate(core);
     const f = fx('t22_booklet_429');

@@ -242,7 +242,18 @@ class Core(val env: Env) {
 
     fun cloudHelpPasses(): Boolean {
         val c = consent
-        return c.cloudHelpOn && c.adult == "yes" && (c.currentCountry?.let { it in cloudCountries } ?: false)
+        return c.cloudHelpOn && c.adult == "yes" && (c.currentCountry?.let { it in cloudCountries } ?: false) && allowedListMatches()
+    }
+
+    /**
+     * T38: the fetched `cloud_allowed_countries` must be the same list as shared rules/cloud-regions.json. A list that
+     * differs or does not parse keeps every cloud path closed (as web consent.ts cloudClosed, reason allowed_list).
+     */
+    fun allowedListMatches(): Boolean {
+        val raw = env.configValue("cloud_allowed_countries") ?: defaults["cloud_allowed_countries"] ?: return false
+        val arr = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonArray }.getOrNull() ?: return false
+        val codes = arr.map { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content?.uppercase() ?: return false }
+        return codes.sorted() == cloudCountries.map { it.uppercase() }.sorted()
     }
 
     suspend fun start() {
@@ -327,7 +338,9 @@ class Core(val env: Env) {
                 // Gone on this device (a replaced room, a removed item): the account drops it too, as web does.
                 null -> { val gone = cloudPath(signed.uid, key, w); if (gone == null || env.account.delete(gone)) done += key }
                 is CloudRecord.Bad -> problems[key] = r.problems
-                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+                // T15: a kill after the write and before the journal clear leaves the row waiting. The rules refuse
+                // the same revision twice, so a refused write whose record the account already holds is done (web "same").
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data) || sameRecord(env.account.read(r.path), r.data)) done += key
             }
         }
         problemsFlow.value = problems
@@ -336,6 +349,12 @@ class Core(val env: Env) {
             runCatching { env.store.saveWorkspace(next) }
             ws.value = next
         }
+    }
+
+    private fun sameRecord(have: JsonObject?, want: JsonObject): Boolean {
+        if (have == null) return false
+        fun v(o: JsonObject, k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        return listOf("id", "revision", "updated_at").all { v(have, it) != null && v(have, it) == v(want, it) }
     }
 
     sealed interface CloudRecord {

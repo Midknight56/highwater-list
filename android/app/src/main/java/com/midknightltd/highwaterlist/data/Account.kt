@@ -46,6 +46,8 @@ interface Account {
     suspend fun useAccount(handle: Any): Boolean
     /** The claim at [base] (users/<uid>/claims/<id>) with its rooms, items and cards. Null when the read fails. */
     suspend fun readTree(base: String): CloudTree?
+    /** One document as the server holds it now (never the cache), or null when it is not there or cannot be read. */
+    suspend fun read(path: String): JsonObject? = null
 }
 
 class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var acceptWrites: Boolean = false) : Account {
@@ -54,6 +56,8 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     val written = mutableMapOf<String, JsonObject>()
 
     override suspend fun ensure(online: Boolean): SignInState = s.value
+
+    override suspend fun read(path: String): JsonObject? = if (acceptWrites) written[path] else null
 
     override suspend fun write(path: String, data: JsonObject): Boolean {
         if (!acceptWrites) return false
@@ -196,6 +200,10 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
 
     override suspend fun useAccount(handle: Any): Boolean =
         kit.signInWith(handle as com.google.firebase.auth.AuthCredential) is SignInState.SignedIn
+
+    override suspend fun read(path: String): JsonObject? = runCatching {
+        kit.firestore.document(path).get(com.google.firebase.firestore.Source.SERVER).await().data?.let { json(it) }
+    }.getOrNull()
 
     override suspend fun readTree(base: String): CloudTree? = runCatching {
         val claim = kit.firestore.document(base).get().await()

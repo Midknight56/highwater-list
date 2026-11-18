@@ -35,6 +35,15 @@ class DeleteMyDataTest {
         return w
     }
 
+    @Test fun aRefusedMarkerGetsAFreshSessionAndOneMoreTry() = runTest {
+        val w = synced()
+        w.account.staleSession = true
+        assertTrue(w.core.deleteMyData(cloud = true), "the delete heals in the same app run, with no restart")
+        assertEquals(1, w.account.refreshes, "one fresh session, then the marker again")
+        assertTrue(w.account.userDeleted)
+        assertNull(w.core.workspace.value.claim)
+    }
+
     @Test fun theCloudCopyGoesInWebsOrderThenTheSignInThenThePhone() = runTest {
         val w = synced()
         val before = w.account.log.size

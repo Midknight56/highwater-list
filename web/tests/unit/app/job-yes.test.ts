@@ -43,7 +43,7 @@ describe('a queued job sends only with a yes that still stands', () => {
     await openGate(core);
     const { enqueue } = await jobsMod();
     core.app.hybrid.queue.stop();
-    const j = await enqueue('booklet', 'F4_booklet', payload(), 5);
+    const j = (await enqueue('booklet', 'F4_booklet', payload(), 5))!;
     await core.saveConsent({ file_grants: [] });
     await runOnce();
     expect(sends()).toBe(0);

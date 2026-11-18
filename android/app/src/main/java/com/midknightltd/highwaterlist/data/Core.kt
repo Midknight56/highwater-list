@@ -239,13 +239,20 @@ class Core(val env: Env) {
         applyFinishedBooklets()
     }
 
+    /**
+     * One lock around every read, change and write of the list: the sync runs on a background thread and the screens
+     * save on theirs, and a save made during the sync's last write was lost (WorkspaceRaceTest).
+     */
+    private val wsLock = Any()
+
     fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
-        val current = ws.value
-        val changed = change(current)
-        val next = changed.copy(unsynced = changed.unsynced + dirty)
         return try {
-            env.store.saveWorkspace(next)
-            ws.value = next
+            synchronized(wsLock) {
+                val changed = change(ws.value)
+                val next = changed.copy(unsynced = changed.unsynced + dirty)
+                env.store.saveWorkspace(next)
+                ws.value = next
+            }
             writeError.value = null
             if (dirty.isNotEmpty() && consent.syncOn) {
                 env.scope.launch { syncNow() }
@@ -258,10 +265,12 @@ class Core(val env: Env) {
     }
 
     fun savePrivate(change: (PrivateData) -> PrivateData): Boolean {
-        val next = change(priv.value)
         return try {
-            env.store.savePrivate(next)
-            priv.value = next
+            synchronized(wsLock) {
+                val next = change(priv.value)
+                env.store.savePrivate(next)
+                priv.value = next
+            }
             true
         } catch (e: Exception) {
             false
@@ -269,7 +278,7 @@ class Core(val env: Env) {
     }
 
     /** Replaces the whole list ("Use my account"). Nothing is marked to send: it came from the account. */
-    fun replaceWorkspace(next: Workspace) {
+    fun replaceWorkspace(next: Workspace) = synchronized(wsLock) {
         runCatching { env.store.saveWorkspace(next) }
         ws.value = next
     }
@@ -293,7 +302,7 @@ class Core(val env: Env) {
             }
         }
         problemsFlow.value = problems
-        if (done.isNotEmpty()) {
+        if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)
             runCatching { env.store.saveWorkspace(next) }
             ws.value = next

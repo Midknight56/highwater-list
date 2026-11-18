@@ -112,8 +112,11 @@ class MemoryStore(
     var failWrites: Boolean = false,
 ) : DeviceStore {
     override fun loadWorkspace(): Workspace = workspace
+    /** Tests only: runs inside each workspace write, before it lands, to hold a write open. */
+    var onSave: ((Workspace) -> Unit)? = null
     override fun saveWorkspace(w: Workspace) {
         check(!failWrites) { "write failed" }
+        onSave?.invoke(w)
         workspace = w
     }
     override fun loadPrivate(): PrivateData = privateData

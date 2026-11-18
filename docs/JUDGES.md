@@ -7,7 +7,7 @@ typed line becomes rows you review. Code checks every row against your own words
 
 ## Open it
 
-- Web: `https://highwater-list.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
+- Web: `https://highwater-list.web.app` in Chrome on a computer or a phone. **OWED: the site is not live yet.**
 - Android: `highwater-list.apk` on an Android phone (Android 8 or newer), from this repo's latest GitHub release and the Devpost upload. Link added at submit. The release notes give the file's SHA-256. See **Install on Android** below.
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app. The app needs iOS 26.
@@ -26,9 +26,7 @@ needed.
 3. "Do you want to install this app?" Press **Install**.
 4. "App installed." Press **Open**.
 5. The first card reads "Storm hit your home?" The test steps below are the same on Android.
-6. For the **Policy** step, save the test booklet on the phone first:
-   `https://github.com/Midknight56/highwater-list/raw/main/shared/fixtures/walkthrough/policy-wording.pdf`.
-   **Pick the PDF** then opens the phone's files.
+6. For the **Policy** step, **Use the walkthrough booklet** loads the test booklet from the app. Nothing to download.
 
 The cloud steps check that the app runs on a real phone with Google Play services (Firebase App Check with Play
 Integrity). They do not run on an Android emulator. Everything on the phone itself still works there.
@@ -38,7 +36,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 1. The tour has three cards. Press **Next**, **Next**, then **Start**.
 2. **Your claim** asks the date of loss, what happened, the money and the home. The fields can stay empty. Press
    **Start my list**.
-3. Turn on Cloud help first, so the first AI answer comes in seconds on any computer. Press **More**, then the
+3. Turn on Cloud help first, so the first AI answer comes in seconds on any computer or phone. Press **More**, then the
    **Cloud help** switch, then **Continue**. Answer "Are you 18 or older?" with **Yes**, pick your country under
    "Where do you live?", and press **Continue**. The switch is now on. On a computer where Chrome's own model is
    ready, the app still reads on the device first.
@@ -54,8 +52,9 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
      drop the ones you do not want. Then pick what happened, as above.
 6. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
    out, and **Left out** lists each one with why.
-7. **Policy**: press **Add the policy booklet (PDF)**, then **Pick the PDF**. A booklet for testing is in the repo at
-   `shared/fixtures/walkthrough/policy-wording.pdf`. The pages show: press **Make the send file**. **What goes up**
+7. **Policy**: press **Add the policy booklet (PDF)**, then **Use the walkthrough booklet**. It loads a 3 page test
+   booklet that comes with the app, so there is nothing to download. (**Pick the PDF** reads your own booklet
+   instead.) The pages show: press **Make the send file**. **What goes up**
    shows before anything leaves: press **Send**. The cloud reads it. Each rule must quote the booklet's own words,
    or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule and why.
    If you skipped step 3, the app says the cloud is closed: press **Cloud help** and answer the two questions.

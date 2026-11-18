@@ -120,6 +120,13 @@ fun ScreensBooklet(
                     modifier = Modifier.testTag("booklet-pick"),
                     onClick = { if (override != null) got(override()) else picker.launch(arrayOf("application/pdf")) },
                 )
+                // The walkthrough booklet ships in the app, so one press loads it with no file to fetch.
+                SandbagButton(
+                    text = S("booklet.use_walkthrough"),
+                    primary = false,
+                    modifier = Modifier.testTag("booklet-walkthrough"),
+                    onClick = { got(runCatching { context.assets.open("shared/fixtures/walkthrough/policy-wording.pdf").use { it.readBytes() } }.getOrNull()) },
+                )
             }
             err?.let { ErrorLine(text = it) }
             if (step == "reading" || step == "building") ReadingMark(word = S("common.reading"))

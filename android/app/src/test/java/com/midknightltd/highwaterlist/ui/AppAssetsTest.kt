@@ -20,8 +20,15 @@ class AppAssetsTest {
         assertTrue(text != null && text.trimStart().startsWith("{"), "shared/fixtures/walkthrough/claim.json is in the APK")
     }
 
+    // The walkthrough booklet ships so "Use the walkthrough booklet" works with no file to fetch (judge walk, 18 Nov:
+    // a phone judge could not get the PDF from the repo). Lead's pick; it replaced "test data stays out" for the PDF.
+    @Test fun theWalkthroughBookletShipsInTheApk() {
+        val bytes = runCatching { assets.open("shared/fixtures/walkthrough/policy-wording.pdf").use { it.readBytes() } }.getOrNull()
+        assertTrue(bytes != null && String(bytes, 0, 5) == "%PDF-", "shared/fixtures/walkthrough/policy-wording.pdf is in the APK")
+    }
+
     @Test fun testFixturesStayOutOfTheApk() {
-        for (path in listOf("shared/fixtures/walkthrough/policy-wording.pdf", "shared/fixtures/walkthrough/policy-wording.txt")) {
+        for (path in listOf("shared/fixtures/walkthrough/policy-wording.txt", "shared/fixtures/ai/f4_good.json")) {
             assertTrue(runCatching { assets.open(path).close() }.isFailure, "$path is test data and stays out of the APK")
         }
     }

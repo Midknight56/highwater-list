@@ -439,6 +439,22 @@ test.describe('journey 2: bad paths', () => {
     await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/);
   });
 
+  test('4w one press loads the walkthrough booklet, no file to fetch (judge walk: a phone judge cannot get the repo PDF)', async ({ page }) => {
+    const f4 = aiFixture('f4_good.json');
+    await begin(page, '&device=available&consent=yes', false);
+    await script(page, 'F4_booklet', [{ text: f4.answers[0]!.text!, source: 'cloud' }]);
+    await go(page, 'booklet');
+    await page.getByRole('button', { name: 'Use the walkthrough booklet', exact: true }).click();
+    await expect(page.locator('[data-step="pages"]')).toBeVisible();
+    await expect(page.locator('[data-page]')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Make the send file' }).click();
+    await giveYes(page, {});
+    await expect(page.locator('[data-step="sent"]')).toBeVisible();
+    await go(page, 'policy');
+    await drive(page, async () => (await bookletLine(page).getAttribute('data-booklet').catch(() => null)) === 'done');
+    await expect(bookletLine(page)).toContainText(f4.expect.words + '.');
+  });
+
   test('4z More has a Privacy row that opens the policy page, with every event name, no sign in', async ({ page, context }) => {
     await page.goto('/?fake=1&seed=walkthrough#/more');
     const more = page.locator('[data-screen="S19"]');

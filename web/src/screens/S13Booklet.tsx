@@ -9,6 +9,8 @@ import { sha256Hex } from '../data/journal';
 import { blobBase64 } from '../data/photos';
 import { enqueue, type BookletPart } from '../ai/jobs';
 import f4 from '@shared/prompts/f4_booklet.txt?raw';
+// The walkthrough booklet, built into the site so one press loads it with no file to fetch (a phone judge has none).
+import walkthroughPdf from '@shared/fixtures/walkthrough/policy-wording.pdf?url';
 import { BookletState } from './S11Policy';
 import { capCount } from '@kit';
 
@@ -24,9 +26,9 @@ export function BookletScreen() {
   const [src, setSrc] = useState<{ sha: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const got = async (file: File) => {
+  const got = async (load: () => Promise<ArrayBuffer>) => {
     setErr(null); setStep('reading');
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = new Uint8Array(await load().catch(() => new ArrayBuffer(0)));
     const r = await readBooklet(bytes, personalValues());
     if (!r.ok) { setErr(t(`booklet.${r.reason}`)); setStep('pick'); return; }
     if (r.scan) { setErr(t('booklet.scan')); setStep('pick'); return; }
@@ -65,8 +67,9 @@ export function BookletScreen() {
     <section data-screen="S13" class="stack">
       <Button small class="backbtn" onClick={() => go('policy')}>{t('common.back')}</Button>
       <h1 class="title">{t('booklet.title')}</h1>
-      <input ref={fileRef} type="file" accept="application/pdf" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) got(f); }} />
+      <input ref={fileRef} type="file" accept="application/pdf" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) got(() => f.arrayBuffer()); }} />
       {step === 'pick' && <Button kind="main" wide onClick={() => fileRef.current?.click()}>{t('booklet.pick')}</Button>}
+      {step === 'pick' && <Button wide data-walkthrough-booklet onClick={() => got(() => fetch(walkthroughPdf).then((r) => r.arrayBuffer()))}>{t('booklet.use_walkthrough')}</Button>}
       {err && <p class="err" role="alert" data-booklet-error>{err}</p>}
       {(step === 'reading' || step === 'building') && <Reading />}
       {step === 'pages' && (

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -199,7 +200,7 @@ fun ScreensExport(
 }
 
 @Composable
-private fun ExportOption(
+internal fun ExportOption(
     title: String,
     checked: Boolean,
     enabled: Boolean = true,
@@ -209,7 +210,8 @@ private fun ExportOption(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Tokens.touch)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            // toggleable, not clickable: TalkBack says "tick box, ticked" (the box below only draws it).
+            .toggleable(value = checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onCheckedChange)
             .padding(horizontal = 12.dp, vertical = Tokens.inner),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

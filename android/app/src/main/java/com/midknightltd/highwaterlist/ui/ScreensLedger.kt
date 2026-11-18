@@ -2,7 +2,9 @@ package com.midknightltd.highwaterlist.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,7 +71,8 @@ fun ScreensLedger(
                 CardBox(modifier = Modifier.testTag("ledger-$id")) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(text = name, style = AppType.title, color = AppTheme.pal.text)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        // A FlowRow: at the largest font the four counts take two rows instead of breaking words.
+                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             CountCell(count = c?.onDevice ?: 0, label = S("ledger.device"), tag = "ledger-$id-device")
                             CountCell(count = c?.inCloud ?: 0, label = S("ledger.cloud"), tag = "ledger-$id-cloud")
                             CountCell(count = c?.waiting ?: 0, label = S("ledger.waiting"), tag = "ledger-$id-waiting")
@@ -127,7 +130,8 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
 
 @Composable
 private fun CountCell(count: Int, label: String, tag: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // The end gap keeps two labels apart when the counts wrap at a large font.
+    Column(modifier = Modifier.padding(end = Tokens.inner), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(text = count.toString(), style = AppType.money, color = AppTheme.pal.text, modifier = Modifier.testTag(tag))
         Text(text = label, style = AppType.small, color = AppTheme.pal.secondText)
     }

@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
@@ -113,7 +114,7 @@ private fun PairCard(core: Core, a: Item, b: Item, onMerge: (Item?, Item?, List<
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = "${S("doubles.pick_photos")} (${photos.size})", style = Type.small, color = Tokens.p.secondText)
                 Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (p in picks.allPhotos) {
+                    for ((i, p) in picks.allPhotos.withIndex()) {
                         val on = p in photos
                         Thumb(
                             core = core,
@@ -122,6 +123,7 @@ private fun PairCard(core: Core, a: Item, b: Item, onMerge: (Item?, Item?, List<
                             modifier = Modifier
                                 .then(if (on) Modifier.border(3.dp, Tokens.p.main, RoundedCornerShape(Tokens.corner)) else Modifier)
                                 .toggleable(value = on) { photos = if (on) photos - p else photos + p }
+                                .semantics { contentDescription = "${S("room.photo")} ${i + 1}" }
                                 .testTag("pick-photo-$p"),
                         )
                     }

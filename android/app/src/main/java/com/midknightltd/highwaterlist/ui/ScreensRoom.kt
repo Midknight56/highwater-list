@@ -9,6 +9,7 @@ import com.midknightltd.highwaterlist.logic.rowValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -258,7 +259,8 @@ fun RoomScreen(
                                             Text(text = "x${item.qty}", style = Type.small, color = Tokens.p.secondText)
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    // A FlowRow: at a large font the source chip goes under the price instead of breaking words.
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
                                             text = priceWords(item),
                                             style = Type.small,

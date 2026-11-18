@@ -148,3 +148,21 @@ describe('T39 price batch stale rows', () => {
     expect(core.app.state.toast!.text).toBe(f.expect.words);
   }, 20000);
 });
+
+describe('T39 on the price screen (no queue)', () => {
+  it('3 rows asked; one renamed and one deleted before the answer: only the unchanged row gets its range, and it says so', async () => {
+    core = await boot('&seed=walkthrough');
+    const items = await priceItems(['toaster', 'kettle', 'blender']);
+    const asked = items.map((i) => core.app.state.snap.items.find((x) => x.id === i.id)!);
+    await core.app.repo.updateItem(items[0]!.id, { name: 'big toaster' });
+    await core.app.repo.deleteItem(items[1]!.id);
+    const { applyRanges } = await jobsMod();
+    const ranges = new Map(asked.map((i) => [i.id, { low: 2000, high: 4000, side: 'cloud' }]));
+    expect(await applyRanges(asked, ranges)).toBe(2);
+    const snap = core.app.state.snap.items;
+    expect(snap.find((i) => i.id === items[0]!.id)).toMatchObject({ name: 'big toaster', price_state: 'none' });
+    expect(snap.find((i) => i.id === items[1]!.id)).toBeUndefined();
+    expect(snap.find((i) => i.id === items[2]!.id)).toMatchObject({ price_state: 'estimate', est_low_minor: 2000, est_high_minor: 4000 });
+    await until(() => core.app.state.toast?.text === S['prices.changed']);
+  }, 20000);
+});

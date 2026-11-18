@@ -8,7 +8,7 @@ import { app, useApp, guarded, savePrefs, askUp, saveConsent, cloudOpen } from '
 import { go } from '../app/route';
 import { money, parseAmount } from '../app/format';
 import { suggestPrices, pricePrompt } from '../ai/features';
-import { enqueue, rowHash } from '../ai/jobs';
+import { enqueue, rowHash, applyRanges } from '../ai/jobs';
 import type { Item } from '../data/repo';
 import { logWhy } from '../app/events';
 
@@ -59,12 +59,9 @@ export function Prices({ roomId }: { roomId: string | null }) {
     stop.current = new AbortController();
     app.telemetry.log('price_start');
     const t0 = Date.now();
-    const out = await suggestPrices(open.slice(0, 100), claim.country, claim.currency, claim.currency_places, stop.current.signal);
-    for (const [id, r] of out.ranges) {
-      const item = app.state.snap.items.find((i) => i.id === id);
-      if (!item || item.price_state !== 'none') continue;
-      await guarded(() => app.repo.updateItem(id, { price_state: 'estimate', est_low_minor: r.low, est_high_minor: r.high, unit_price_minor: null, price_origin: r.side === 'cloud' ? 'cloud_estimate' : 'device_estimate', price_checked: false }));
-    }
+    const asked = open.slice(0, 100);
+    const out = await suggestPrices(asked, claim.country, claim.currency, claim.currency_places, stop.current.signal);
+    await guarded(() => applyRanges(asked, out.ranges));
     setBusy(false);
     logWhy('f8', (out as { why?: string }).why);
     app.telemetry.log('price_end', { source: out.ranges.size ? ([...out.ranges.values()][0]!.side === 'cloud' ? 'cloud' : 'device') : 'none', rows: capCount(open.length), kept: capCount(out.ranges.size), ms: msBucket(Date.now() - t0) });

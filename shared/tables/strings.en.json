@@ -399,7 +399,6 @@
   "err.cloud_help_off": "Cloud help is off",
   "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "err.save": "Could not save. Try again.",
-  "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "nav.tabs": "Tabs",
   "policy.at": "{label}: {listed} listed, at the limit",
   "policy.nothing": "{label}: nothing listed",

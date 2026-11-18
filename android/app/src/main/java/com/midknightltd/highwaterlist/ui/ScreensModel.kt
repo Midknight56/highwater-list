@@ -74,6 +74,7 @@ fun ScreensModel(
                 SandbagButton(
                     text = S("gate.try"),
                     primary = true,
+                    modifier = Modifier.testTag("gate-try"),
                     enabled = !busy,
                     onClick = {
                         busy = true

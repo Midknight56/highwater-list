@@ -172,6 +172,7 @@ class Core(val env: Env) {
         router.register(Feature(FeatureIds.F6, Mode.PREFER_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F7, Mode.PREFER_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
+        registerBookletJob()
     }
 
     val claim: Claim? get() = ws.value.claim
@@ -224,6 +225,7 @@ class Core(val env: Env) {
         if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
         if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
         queue.runDue(true)
+        applyFinishedBooklets()
     }
 
     fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {

@@ -19,5 +19,9 @@ Web libraries
   Preact 11.2.0, MIT License, Copyright Jason Miller
   PDF Lib 1.17.1, MIT License, Copyright Andrew Dillon, in web/node_modules/pdf-lib
 
+Android libraries
+  PdfBox-Android 2.0.27.0 (com.tom-roush:pdfbox-android), Apache License 2.0, Copyright Tom Roush and
+    the Apache Software Foundation (https://github.com/TomRoush/PdfBox-Android)
+
 The PDF export uses the PDF standard fonts Helvetica and Helvetica Bold, which the PDF reader supplies; no font file
 is embedded for them.

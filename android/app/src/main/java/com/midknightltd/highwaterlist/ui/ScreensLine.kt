@@ -91,6 +91,7 @@ fun LineScreen(
             hint = S("line.hint"),
             text = text,
             onValueChange = { if (it.length <= 300) text = it },
+            modifier = Modifier.testTag("line-text"),
         )
 
         if (busy) {
@@ -99,6 +100,7 @@ fun LineScreen(
             SandbagButton(
                 text = S("line.add"),
                 enabled = text.isNotBlank(),
+                modifier = Modifier.testTag("line-add"),
                 onClick = { submit() }
             )
         }

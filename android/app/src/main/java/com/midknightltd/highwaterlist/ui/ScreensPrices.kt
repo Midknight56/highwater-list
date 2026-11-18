@@ -87,6 +87,7 @@ fun ScreensPrices(
                 note?.let { Text(text = it, style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("prices-note")) }
                 SandbagButton(
                     text = S("prices.suggest"),
+                    modifier = Modifier.testTag("prices-suggest"),
                     enabled = needingEstimate.isNotEmpty() && !busy,
                     onClick = {
                         busy = true

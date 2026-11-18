@@ -1,6 +1,7 @@
 package com.midknightltd.highwaterlist.data
 
 import java.io.File
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -32,6 +33,8 @@ data class PrivateData(
     val prefs: Prefs? = null,
     val consent: Consent? = null,
     val payloads: List<PayloadLogRec> = emptyList(),
+    @SerialName("policy_source") val policySource: BookletSource? = null,
+    @SerialName("booklet_result") val bookletResult: BookletResult? = null,
 )
 
 val StoreJson = Json {
@@ -46,7 +49,7 @@ interface DeviceStore {
     fun loadPrivate(): PrivateData
     fun savePrivate(p: PrivateData)
     fun clear()
-    /** Photo files (photos/<id>.jpg). They stay on this device. */
+    /** Photo files (photos/<id>.jpg) and job payloads (work/<id>/...). They stay on this device. */
     fun putFile(path: String, bytes: ByteArray)
     fun getFile(path: String): ByteArray?
 }
@@ -71,11 +74,12 @@ class FileStore(private val dir: File) : DeviceStore {
         workspaceFile.delete()
         privateFile.delete()
         File(dir, "photos").deleteRecursively()
+        File(dir, "work").deleteRecursively()
     }
 
     private fun safe(path: String): File {
         val f = File(dir, path).canonicalFile
-        require(f.path.startsWith(File(dir, "photos").canonicalPath)) { "photo path outside photos" }
+        require(listOf("photos", "work").any { f.path.startsWith(File(dir, it).canonicalPath) }) { "file path outside photos and work" }
         return f
     }
 

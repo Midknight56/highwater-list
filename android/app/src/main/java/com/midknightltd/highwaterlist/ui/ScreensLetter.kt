@@ -126,7 +126,7 @@ fun ScreensLetter(
             if (busy) {
                 ReadingMark(word = S("common.writing"))
             } else {
-                SandbagButton(text = if (letter != null) S("common.retry") else S("letter.write"), primary = true, onClick = { write() })
+                SandbagButton(text = if (letter != null) S("common.retry") else S("letter.write"), primary = true, modifier = Modifier.testTag("letter-write"), onClick = { write() })
             }
             note?.let { Text(text = it, style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("letter-note")) }
 

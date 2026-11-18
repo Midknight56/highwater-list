@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Item
@@ -215,6 +216,7 @@ fun ItemScreen(
             hint = S("item.note_words"),
             text = noteWords,
             onValueChange = { if (it.length <= 200) noteWords = it },
+            modifier = Modifier.testTag("note-words"),
         )
         if (noting) {
             ReadingMark(word = S("common.writing"))
@@ -222,6 +224,7 @@ fun ItemScreen(
             SandbagButton(
                 text = S("item.write_it"),
                 kind = SandbagKind.Second,
+                modifier = Modifier.testTag("note-write"),
                 enabled = noteWords.isNotBlank(),
                 onClick = {
                     noting = true

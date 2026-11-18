@@ -28,9 +28,9 @@
       "data": {
         "created_at": "2026-11-17T20:00:00.001Z",
         "id": "00000000-0000-4000-8000-000000000002",
-        "kind": "bathroom",
-        "name": "Bathroom",
-        "order": 3,
+        "kind": "living_room",
+        "name": "Living room",
+        "order": 0,
         "revision": 1,
         "schema_version": 1,
         "updated_at": "2026-11-17T20:00:00.001Z"
@@ -43,9 +43,9 @@
       "data": {
         "created_at": "2026-11-17T20:00:00.001Z",
         "id": "00000000-0000-4000-8000-000000000003",
-        "kind": "living_room",
-        "name": "Living room",
-        "order": 0,
+        "kind": "kitchen",
+        "name": "Kitchen",
+        "order": 1,
         "revision": 1,
         "schema_version": 1,
         "updated_at": "2026-11-17T20:00:00.001Z"
@@ -58,9 +58,9 @@
       "data": {
         "created_at": "2026-11-17T20:00:00.001Z",
         "id": "00000000-0000-4000-8000-000000000004",
-        "kind": "kitchen",
-        "name": "Kitchen",
-        "order": 1,
+        "kind": "bedroom",
+        "name": "Bedroom",
+        "order": 2,
         "revision": 1,
         "schema_version": 1,
         "updated_at": "2026-11-17T20:00:00.001Z"
@@ -73,9 +73,9 @@
       "data": {
         "created_at": "2026-11-17T20:00:00.001Z",
         "id": "00000000-0000-4000-8000-000000000005",
-        "kind": "bedroom",
-        "name": "Bedroom",
-        "order": 2,
+        "kind": "bathroom",
+        "name": "Bathroom",
+        "order": 3,
         "revision": 1,
         "schema_version": 1,
         "updated_at": "2026-11-17T20:00:00.001Z"

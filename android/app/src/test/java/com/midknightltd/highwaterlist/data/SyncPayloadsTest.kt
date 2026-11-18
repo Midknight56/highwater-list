@@ -29,7 +29,7 @@ class SyncPayloadsTest {
 
     /** The writes syncNow makes for the rows waiting now: the same order, cloudRecord, and the map FirestoreAccount sends. */
     private fun pending(core: Core): List<SyncPayloads.Write> =
-        core.workspace.value.unsynced.sortedWith(compareBy({ order.indexOf(it.substringBefore('/')) }, { it }))
+        core.workspace.value.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) } // as Core.syncNow
             .mapNotNull { k ->
                 when (val r = core.cloudRecord(uid, k)) {
                     is Core.CloudRecord.Ok -> SyncPayloads.Write(collectionKind.getValue(k.substringBefore('/')), r.path, "set", cloudFields(r.data))

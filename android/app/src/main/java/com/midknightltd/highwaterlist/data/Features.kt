@@ -27,6 +27,7 @@ import com.midknightltd.highwaterlist.logic.personalHit
 import com.midknightltd.highwaterlist.logic.plainRow
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
+import com.midknightltd.hybridkit.ai.ModelReply
 import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
@@ -196,12 +197,27 @@ private suspend fun <T : Any> Core.objCall(
     check: (T) -> String?,
 ): Got<T> {
     var lastText = ""
-    return textCall(
+    // An answer that does not decode into the type (a row with no name, T01) is a schema reject like any other: it is
+    // counted as rejected and asked once more, not taken as a failed call. The value is then null and never kept.
+    val got = textCall<T?>(
         feature, promptText, scanText,
-        call = { p, side -> router.obj(feature, p, schema, side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
-        check = { v -> schemaRule(schema.guardFile!!, lastText) ?: check(v) },
+        call = { p, side ->
+            when (val r = router.obj(feature, p, schema, side)) {
+                is RunResult.Ok -> r.also { lastText = it.reply.text }
+                is RunResult.Failed -> if (r.failure.kind != FailureKind.BAD_OUTPUT) r else {
+                    lastText = ""
+                    RunResult.Ok(ModelReply<T?>(null, "", side ?: Side.DEVICE, null, 0, null, 1))
+                }
+            }
+        },
+        check = { v -> if (v == null) SCHEMA_RULE else schemaRule(schema.guardFile!!, lastText) ?: check(v) },
     )
+    @Suppress("UNCHECKED_CAST")
+    return got as Got<T>
 }
+
+/** The retry line for an answer that does not fit the schema at all. */
+internal const val SCHEMA_RULE = "schema: answer in the exact JSON shape asked for, every field of every item filled"
 
 /** The first schema error as a rule line, or null when the answer passes the full shared schema. */
 internal fun Core.schemaRule(file: String, text: String): String? {

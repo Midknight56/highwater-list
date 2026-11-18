@@ -736,7 +736,8 @@ fun HeroCard(
             }
         }
 
-        // Hero Card content
+        // Hero Card content. Every line is in the main text colour: on palette C the second text and the main colour
+        // are under 4.5 to 1 on the water (T36, ThemeContrastTest).
         Column(
             modifier = Modifier
                 .padding(Tokens.gap)
@@ -751,10 +752,10 @@ fun HeroCard(
                 // As web S03 Hero: the item count, the documented amount, and how many prices are checked.
                 Column {
                     Text(text = if (items == 1) S("list.item_one") else S("list.items", "n" to items), style = Type.hero, color = Tokens.p.text)
-                    Text(text = S("list.checked", "a" to checked, "b" to items), style = Type.smallBold, color = Tokens.p.secondText)
+                    Text(text = S("list.checked", "a" to checked, "b" to items), style = Type.smallBold, color = Tokens.p.text)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(text = S("list.documented", "amount" to documented), style = Type.smallBold, color = Tokens.p.main)
+                    Text(text = S("list.documented", "amount" to documented), style = Type.smallBold, color = Tokens.p.text)
                 }
             }
 
@@ -766,7 +767,7 @@ fun HeroCard(
                     Text(
                         text = S("list.estimated", "amount" to estimated),
                         style = Type.small,
-                        color = Tokens.p.secondText
+                        color = Tokens.p.text
                     )
                 }
             }

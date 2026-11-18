@@ -238,7 +238,7 @@ data class FileGrant(
 data class Consent(
     @SerialName("schema_version") val schemaVersion: Int = 1,
     @SerialName("owner_key") val ownerKey: String = "device",
-    @SerialName("sync_on") val syncOn: Boolean = false,
+    @SerialName("sync_on") val syncOn: Boolean = true,
     @SerialName("cloud_help_on") val cloudHelpOn: Boolean = false,
     val adult: String = "unknown",
     @SerialName("current_country") val currentCountry: String? = null,

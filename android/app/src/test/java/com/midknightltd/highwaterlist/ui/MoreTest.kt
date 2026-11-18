@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import com.midknightltd.highwaterlist.data.setSync
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
@@ -251,6 +252,8 @@ class MoreTest {
 
     @Test fun syncAsksFirstAndKeepLocalLeavesItOff() {
         val w = world()
+        w.core.setSync(false)
+        rule.waitForIdle()
         tap("more-sync")
         rule.onNodeWithText(S("more.sync_on_line"), useUnmergedTree = true).performScrollTo()
         assertEquals(false, w.core.consent.syncOn)

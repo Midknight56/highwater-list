@@ -259,6 +259,8 @@ class DataTests {
         val w = DebugWorld(backgroundScope)
         val core = w.core
         core.startClaim("2026-11-17", "flood", "USD", 2, "house")
+        assertTrue(core.syncWords.endsWith("waiting"), "sync starts on, as web; not signed in, so the rows wait")
+        core.setSync(false)
         assertEquals("Saved here", core.syncWords)
         core.setSync(true)
         assertTrue(core.syncWords.endsWith("waiting") || core.syncWords == "Saved here")

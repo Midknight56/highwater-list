@@ -42,7 +42,14 @@ export async function runStep(page, step) {
 
 // A server that answers 404 at the base URL is up but has nothing to serve (vite preview with no build folder): every
 // screen would then wait out its waitFor. It is a setup error once it has said 404 for notFoundMs.
-export async function startServer(command, url, cwd, notFoundMs = 15_000) {
+export async function startServer(command, url, cwd, notFoundMs = 15_000, busyMs = 900_000) {
+  // A server that already answers here belongs to another gate run (another worktree on the same port). Using it would
+  // measure that run's build, and it stops when that run ends. So wait for the port to be free first.
+  const busyUntil = Date.now() + busyMs;
+  while (await fetch(url).then(() => true, () => false)) {
+    if (Date.now() > busyUntil) throw new Error(`${url} is still in use by another server after ${Math.round(busyMs / 60_000)} min: stop it, then run again`);
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
   const child = spawn(command, { cwd, shell: true, windowsHide: true, stdio: 'ignore' });
   const until = Date.now() + 90_000;
   let first404 = null;

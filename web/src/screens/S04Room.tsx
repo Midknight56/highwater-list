@@ -1,6 +1,8 @@
 // S4 Room: the rows in one room, the four ways to add, rename and delete.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { t, Button, Sheet, Field, Empty, SourceChip } from '../ui/parts';
+import { t, Button, Sheet, Field, Empty, SourceChip, PriceRows } from '../ui/parts';
+import labels from '@shared/tables/labels.json';
+import { roomStats } from '../app/derive';
 import { EmptyRoom } from '../ui/art';
 import { Thumb } from '../ui/thumb';
 import { DamageSheet } from '../ui/review';
@@ -25,14 +27,19 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const keep = () => (item.damage_state ? keepAs(item.damage_state) : setAsk(true));
   const drop = async () => { await saved(async () => { let ok = false; await act('item_change', { action: 'drop', made_by: item.made_by }, async () => { await app.repo.deleteItem(item.id); ok = true; }); return ok; }); app.telemetry.log('item_drop', { made_by: item.made_by }); };
   const chip = item.source === 'device' || item.source === 'cloud' ? item.source : null;
+  // One meta line: the quantity, then the state and the category, from the shared labels.
+  const L = labels as unknown as Record<string, Record<string, string> | undefined>;
+  const meta = [item.qty > 1 ? `x${item.qty}` : '', item.damage_state ? L.damage_state?.[item.damage_state] ?? '' : '', L.category?.[item.category] ?? ''].filter(Boolean).join(' · ');
   return (
     <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ '--swipe': String(Math.min(0, Math.max(dx, -80))) }}
       onTouchStart={(e) => { x0.current = e.touches[0]!.clientX; }} onTouchMove={(e) => setDx(e.touches[0]!.clientX - x0.current)}
       onTouchEnd={() => { if (dx < -70) onAsk(item); setDx(0); }}>
       <Thumb photoId={item.photo_ids[0]} category={item.category} />
       <button class="grow plainbtn" onClick={() => go(`item/${item.id}`)}>
-        <strong>{item.name || '...'}</strong>{item.qty > 1 && <span class="mono"> x{item.qty}</span>}
-        <br /><span class={item.price_state === 'none' ? 'small muted' : 'small mono'}>{price}</span>
+        <span class="item-main">
+          <span class="stack-s"><strong>{item.name || '...'}</strong><span class="small">{meta}</span></span>
+          <span class={item.price_state === 'none' ? 'value small' : 'value mono'}>{price}</span>
+        </span>
       </button>
       <SourceChip source={chip} />
       {!item.confirmed && (
@@ -108,6 +115,7 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
   const items = s.snap.items.filter((i) => i.room_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const needPrice = items.some((i) => i.confirmed && (i.price_state !== 'confirmed' || !i.price_checked));
   const close = () => go(embedded ? 'list' : `room/${id}`);
+  const st = roomStats(s, id);
   const del = async (i: Item) => {
     await act('item_change', { action: 'delete', made_by: i.made_by }, () => app.repo.deleteItem(i.id));
     app.telemetry.log('item_delete', { made_by: i.made_by });
@@ -122,7 +130,9 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
         <Empty art={<EmptyRoom />} line={t('room.empty')}><AddBar id={id} big /></Empty>
       ) : (
         <>
+          <div class="section-head"><span class="count">{st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></div>
           <div class="list" role="list">{items.map((i) => <ItemRow key={i.id} item={i} onAsk={setAsking} />)}</div>
+          {st.count > 0 && <PriceRows rows={[]} total={[room.name, money(st.total)]} />}
           <AddBar id={id} />
         </>
       )}

@@ -1,7 +1,7 @@
 // S3 List (home): the hero number, bytes line, due line, the rooms, and the ways to add.
 import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, Field, Empty } from '../ui/parts';
-import { EmptyRoom } from '../ui/art';
+import { EmptyRoom, RoomIcon } from '../ui/art';
 import labels from '@shared/tables/labels.json';
 import { bytesText, bytesLine } from '@shared/logic/bytes';
 import { app, useApp, guarded } from '../app/core';
@@ -99,13 +99,14 @@ export function List() {
       ) : (
         <Button kind="main" wide onClick={addItems}>{t('list.add_items')}</Button>
       )}
-      <div class="list">
+      <div class="room-blocks">
         {rooms.map((r) => {
           const st = roomStats(s, r.id);
           return (
-            <button key={r.id} class="rowlink" data-room={r.id} aria-current={wide && picked === r.id ? 'true' : undefined} onClick={() => openRoom(r.id)}>
-              <span class="grow"><strong>{r.name}</strong><br /><span class="small">{st.count === 0 ? t('list.nothing_yet') : st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></span>
-              {st.count > 0 && <span class="mono">{money(st.total)}</span>}
+            <button key={r.id} class="room-block" data-room={r.id} aria-current={wide && picked === r.id ? 'true' : undefined} onClick={() => openRoom(r.id)}>
+              <RoomIcon kind={r.kind} />
+              <span class="stack-s grow"><span class="name">{r.name}</span><span class="small">{st.count === 0 ? t('list.nothing_yet') : st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></span>
+              {st.count > 0 && <span class="mono amount">{money(st.total)}</span>}
             </button>
           );
         })}

@@ -3,6 +3,7 @@
   "playwrightFrom": "web",
   "waitFor": "main [data-screen], [role=dialog][data-screen]",
   "settleMs": 400,
+  "a11yReportOnly": [],
   "routes": [
     { "name": "S1 tour step 1", "path": "/?fake=1#/tour" },
     { "name": "S1 tour step 2", "path": "/?fake=1#/tour", "steps": [{ "click": "button:has-text(\"Next\")" }] },

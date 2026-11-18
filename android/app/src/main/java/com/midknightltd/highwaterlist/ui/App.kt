@@ -143,5 +143,6 @@ fun HighwaterListApp(
         }
     }
     UpSheetHost(core)
+    ConflictSheetHost(core)
     }
 }

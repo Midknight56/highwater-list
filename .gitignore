@@ -38,3 +38,4 @@ firebase-config.local.*
 
 # Internal notes
 docs/internal/
+web/dist-size/

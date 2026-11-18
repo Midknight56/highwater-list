@@ -4,15 +4,20 @@ import type { AiBackend, AiModel, InstanceParams, CallInput } from '@kit';
 import type { FakeStep } from '../../kit/fakeModel';
 
 export type DeviceState = 'unavailable' | 'downloadable' | 'downloading' | 'available' | 'no_api';
+import f1 from '@shared/prompts/f1_photo.txt?raw';
+import f2 from '@shared/prompts/f2_line.txt?raw';
+import f3 from '@shared/prompts/f3_note.txt?raw';
+import f4 from '@shared/prompts/f4_booklet.txt?raw';
+import f5 from '@shared/prompts/f5_page.txt?raw';
+import f6 from '@shared/prompts/f6_letter.txt?raw';
+import f7 from '@shared/prompts/f7_room.txt?raw';
+import f8 from '@shared/prompts/f8_price.txt?raw';
+
+// The start of each prompt, read from shared/prompts so no prompt text is copied here (T10).
+const start = (p: string) => p.split('\n')[0]!.slice(0, 24);
 const FIRST: Record<string, string> = {
-  F1_photo: 'You list household items seen in one photo',
-  F2_line: 'You turn one typed line into rows',
-  F3_note: 'Write one plain sentence for an insurance contents list',
-  F4_booklet: 'Read the selected policy wording pages.',
-  F5_page: 'Read this photo of the first page',
-  F6_letter: 'Write the body of a short, polite cover letter',
-  F7_room: 'A person is listing what was in one room',
-  F8_price: 'Give a usual price range',
+  F1_photo: start(f1), F2_line: start(f2), F3_note: start(f3), F4_booklet: start(f4),
+  F5_page: start(f5), F6_letter: start(f6), F7_room: start(f7), F8_price: start(f8),
 };
 // A retry puts the broken rule first and the prompt after a blank line, so both starts count.
 export const featureOf = (prompt: string) => Object.keys(FIRST).find((k) => prompt.startsWith(FIRST[k]!) || prompt.includes(`\n\n${FIRST[k]!}`)) ?? 'unknown';

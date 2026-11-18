@@ -83,7 +83,7 @@ extension AppModel {
   // MARK: Older lists
 
   /// One older list is one checked copy file in the archive folder, with the day it was kept.
-  private func keepOlder(_ copy: JSONValue) -> String? {
+  func keepOlder(_ copy: JSONValue) -> String? {
     guard case var .object(o) = copy else { return nil }
     o["kept_on"] = .string(today())
     let key = "\(UUID().uuidString.lowercased()).json"

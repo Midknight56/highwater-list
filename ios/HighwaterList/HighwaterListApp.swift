@@ -30,6 +30,10 @@ struct HighwaterListApp: App {
         .environment(\.colorScheme, T.p.dark ? .dark : .light)
         .tint(T.p.main)
         .dynamicTypeSize(Launch.textScale.map { _ in DynamicTypeSize.xxxLarge } ?? .large)
+        .onOpenURL { GoogleSignInReturn.handle($0) }
+        .sheet(isPresented: .constant(!app.syncConflicts.isEmpty)) {
+          if let c = app.syncConflicts.first { ConflictSheet(change: c).environment(app) }
+        }
     }
   }
 }

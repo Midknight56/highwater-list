@@ -74,7 +74,8 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
           <h2 class="title">{title}</h2>
           {onClose && <Button small onClick={onClose}>{t('common.close')}</Button>}
         </div>
-        {children}
+        {/* Only the body scrolls, so the sheet's own padding stays clear at the bottom edge. */}
+        <div class="sheet-body">{children}</div>
       </div>
     </div>
   , document.body);

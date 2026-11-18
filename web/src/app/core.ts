@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource } from '@kit';
 import events from '@shared/tables/events.json';
+import { guardCounts, eventLog } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
 import { createRepo, CLAIM_ID, type Repo, type Snapshot } from '../data/repo';
 import { replay, waitingCount, changes, type Change } from '../data/journal';
@@ -46,6 +47,8 @@ export interface AppState {
 
 type Firebase = typeof import('./firebase');
 
+const localEvents = eventLog();
+
 export const app = {
   state: null as unknown as AppState,
   store: null as unknown as OwnerStore,
@@ -56,8 +59,10 @@ export const app = {
   remote: null as unknown as TreeRemote,
   demo: null as DemoBackend | null,
   fb: null as null | Awaited<ReturnType<Firebase['startFirebase']>>,
-  // Debug builds assert on a refused event (T32); release builds drop it quietly.
-  telemetry: createTelemetry({ events: events as never, sink: () => {}, strict: import.meta.env.DEV }),
+  // Debug builds assert on a refused event or a count outside 0 to 999 (T32); release builds drop or cap it quietly.
+  // Events go only to the local log in memory until Analytics is on (7d, PRIVACY.md).
+  telemetry: guardCounts(createTelemetry({ events: events as never, sink: localEvents.sink, strict: import.meta.env.DEV }), import.meta.env.DEV),
+  events: localEvents.list,
   subs: new Set<(s: AppState) => void>(),
 };
 

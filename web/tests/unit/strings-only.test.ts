@@ -11,6 +11,8 @@ const SRC = fileURLToPath(new URL('../../src', import.meta.url));
 const FILES = [
   ...['screens', 'app', 'ui'].flatMap((d) => readdirSync(join(SRC, d)).filter((f) => /\.(tsx?|jsx?)$/.test(f)).map((f) => join(d, f))),
   'logic/exportPdf.ts',
+  // Shared logic that makes words a person reads: due dates, the letter, the CSV.
+  '../../shared/logic/dueDates.ts', '../../shared/logic/letter.ts', '../../shared/logic/csv.ts',
 ];
 // The PDF builder's own lookup line, which names the strings table.
 const ALLOWED = new Set(['logic/exportPdf.ts:7']);

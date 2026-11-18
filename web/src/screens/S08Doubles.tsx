@@ -9,6 +9,7 @@ import { go } from '../app/route';
 import { money } from '../app/format';
 import { pairsOf } from '../app/derive';
 import type { Item } from '../data/repo';
+import { capCount } from '@kit';
 
 function PairCard({ a, b, onDone }: { a: Item; b: Item; onDone: (merged: boolean) => void }) {
   const priceDiff = a.price_state !== 'none' && b.price_state !== 'none' && (a.unit_price_minor !== b.unit_price_minor || a.est_low_minor !== b.est_low_minor);
@@ -75,8 +76,8 @@ export function Doubles() {
   const pairs = pairsOf(s);
   const [start] = useState(pairs.length);
   const [merged, setMerged] = useState(0);
-  useEffect(() => { app.telemetry.log('doubles_start', { pairs: start, merged: 0 }); }, []);
-  const done = (m: boolean) => { const n = merged + (m ? 1 : 0); setMerged(n); if (pairs.length <= 1) { app.telemetry.log('doubles_end', { pairs: start, merged: n }); go('list'); } };
+  useEffect(() => { app.telemetry.log('doubles_start', { pairs: capCount(start), merged: 0 }); }, []);
+  const done = (m: boolean) => { const n = merged + (m ? 1 : 0); setMerged(n); if (pairs.length <= 1) { app.telemetry.log('doubles_end', { pairs: capCount(start), merged: capCount(n) }); go('list'); } };
   const first = pairs[0];
   return (
     <section data-screen="S8" class="stack">

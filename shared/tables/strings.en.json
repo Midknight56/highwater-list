@@ -397,6 +397,7 @@
   "viewer.linked": "Linked to",
   "err.cloud_refused": "The cloud would not take this request. Everything on this device still works.",
   "err.cloud_help_off": "Cloud help is off",
+  "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "err.save": "Could not save. Try again.",
   "err.load": "Your saved work on this device could not be read. Nothing was changed.",
   "nav.tabs": "Tabs",

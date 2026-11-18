@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,21 @@ fun ListScreen(
     val cur = ws.claim?.currency ?: "USD"
     val places = ws.claim?.currencyPlaces ?: 2
     var showAddRoom by remember { mutableStateOf(false) }
+    val loadProblem by core.loadProblem.collectAsState()
+
+    // The saved list could not be read: only the error and Try again, nothing that could save over it.
+    if (loadProblem != null) {
+        Column(
+            modifier = modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.inner),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            CardBox(modifier = Modifier.fillMaxWidth().testTag("load-error")) {
+                Text(text = S("err.load"), style = Type.body, color = Tokens.p.text)
+            }
+            SandbagButton(text = S("common.retry"), onClick = { core.reload() })
+        }
+        return
+    }
 
     Column(
         modifier = modifier

@@ -49,6 +49,8 @@ interface DeviceStore {
     fun loadPrivate(): PrivateData
     fun savePrivate(p: PrivateData)
     fun clear()
+    /** "workspace" or "private" when that saved file exists but could not be read; null when all is well. */
+    val loadProblem: String? get() = null
     /** Photo files (photos/<id>.jpg) and job payloads (work/<id>/...). They stay on this device. */
     fun putFile(path: String, bytes: ByteArray)
     fun getFile(path: String): ByteArray?
@@ -59,19 +61,50 @@ class FileStore(private val dir: File) : DeviceStore {
     private val workspaceFile get() = File(dir, "local/workspace.json")
     private val privateFile get() = File(dir, "local/private.json")
 
-    override fun loadWorkspace(): Workspace = read(workspaceFile)?.let {
-        runCatching { StoreJson.decodeFromString(Workspace.serializer(), it) }.getOrNull()
-    } ?: Workspace()
+    // A file that exists but cannot be read is never treated as empty and never written over: a copy goes beside it
+    // first (<name>.damaged), the problem is reported, and every save to it is refused until a read works (the
+    // Signed First data loss bug: the empty list replaced every record on the next save).
+    private val broken = mutableSetOf<String>()
+    override val loadProblem: String? get() = when {
+        "workspace" in broken -> "workspace"
+        "private" in broken -> "private"
+        else -> null
+    }
 
-    override fun saveWorkspace(w: Workspace) = write(workspaceFile, StoreJson.encodeToString(Workspace.serializer(), w))
+    private fun <T> load(f: File, kind: String, empty: T, decode: (String) -> T): T {
+        if (!f.exists()) { broken -= kind; return empty }
+        val text = read(f)
+        val value = text?.let { runCatching { decode(it) }.getOrNull() }
+        if (value != null) { broken -= kind; return value }
+        keepCopy(f)
+        broken += kind
+        return empty
+    }
 
-    override fun loadPrivate(): PrivateData = read(privateFile)?.let {
-        runCatching { StoreJson.decodeFromString(PrivateData.serializer(), it) }.getOrNull()
-    } ?: PrivateData()
+    private fun keepCopy(f: File) {
+        val first = File(f.parentFile, f.name + ".damaged")
+        val to = if (!first.exists()) first else File(f.parentFile, f.name + ".damaged-" + System.currentTimeMillis())
+        runCatching { f.copyTo(to, overwrite = false) }
+    }
 
-    override fun savePrivate(p: PrivateData) = write(privateFile, StoreJson.encodeToString(PrivateData.serializer(), p))
+    override fun loadWorkspace(): Workspace = load(workspaceFile, "workspace", Workspace()) { StoreJson.decodeFromString(Workspace.serializer(), it) }
+
+    override fun saveWorkspace(w: Workspace) {
+        check("workspace" !in broken) { "the saved list could not be read; nothing is written over it" }
+        write(workspaceFile, StoreJson.encodeToString(Workspace.serializer(), w))
+    }
+
+    override fun loadPrivate(): PrivateData = load(privateFile, "private", PrivateData()) { StoreJson.decodeFromString(PrivateData.serializer(), it) }
+
+    override fun savePrivate(p: PrivateData) {
+        check("private" !in broken) { "the saved settings could not be read; nothing is written over them" }
+        write(privateFile, StoreJson.encodeToString(PrivateData.serializer(), p))
+    }
 
     override fun clear() {
+        // Delete my data removes everything on this device, the damaged copies too.
+        broken.clear()
+        File(dir, "local").listFiles()?.filter { it.name.contains(".damaged") }?.forEach { it.delete() }
         workspaceFile.delete()
         privateFile.delete()
         File(dir, "photos").deleteRecursively()

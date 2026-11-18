@@ -20,6 +20,11 @@ import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.claimErrors
 import com.midknightltd.highwaterlist.data.loadWalkthrough
 import com.midknightltd.highwaterlist.data.startClaim
+import com.midknightltd.highwaterlist.logic.Shared
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * S2 Claim setup: the four facts the rest needs.
@@ -32,14 +37,28 @@ fun SetupScreen(
 ) {
     var lossDateText by remember { mutableStateOf(core.today()) }
     var cause by remember { mutableStateOf<String?>("hurricane") }
-    var currency by remember { mutableStateOf("USD") }
-    var currencyPlaces by remember { mutableIntStateOf(2) }
+    // S2 Money as web S02Setup.tsx: the listed codes (shared/tables/currencies.json), the device's own first, and
+    // "Other" with a 3 letter code and 0 to 3 decimal places (spec A S2, Rev: A5, E16).
+    val table = remember { Shared.json("tables/currencies.json") }
+    val listed = remember { table["listed"]!!.jsonArray.map { it.jsonPrimitive.content } }
+    var pick by remember { mutableStateOf(localeCurrency().let { if (it in listed) it else listed.first() }) }
+    var otherCode by remember { mutableStateOf("") }
+    var otherPlaces by remember { mutableIntStateOf(2) }
+    val currency = if (pick == "other") otherCode.trim().uppercase() else pick
+    val currencyPlaces = if (pick == "other") otherPlaces else table["places"]?.jsonObject?.get(pick)?.jsonPrimitive?.intOrNull ?: 2
+    val codeOk = currency.length == 3 && currency.all { it in 'A'..'Z' }
+    val example = if (codeOk) {
+        val p10 = (0 until currencyPlaces).fold(1L) { a, _ -> a * 10 }
+        Format.money(1234L * p10 + (if (currencyPlaces > 0) 5L * p10 / 10 else 0L), currency, currencyPlaces)
+    } else null
     var home by remember { mutableStateOf<String?>("house") }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val privateData by core.privateData.collectAsState()
 
     fun onStart() {
-        val errs = core.claimErrors(lossDateText, currency, currencyPlaces)
+        val errs = core.claimErrors(lossDateText, currency, currencyPlaces).mapValues { (field, said) ->
+            if (field == "currency") S("setup.other_code_error") else said
+        }
         if (errs.isNotEmpty()) {
             errors = errs
             return
@@ -89,20 +108,34 @@ fun SetupScreen(
         // Currency
         ChoiceRow(
             label = S("setup.money"),
-            options = listOf(
-                "USD" to "USD ($)",
-                "EUR" to "EUR (€)",
-                "GBP" to "GBP (£)",
-                "CAD" to "CAD ($)",
-                "AUD" to "AUD ($)"
-            ),
-            selection = currency,
+            options = listed.map { it to it } + ("other" to S("cause.other")),
+            selection = pick,
             onSelect = {
-                currency = it
-                currencyPlaces = if (it == "JPY") 0 else 2
+                pick = it
                 errors = errors - "currency"
-            }
+            },
+            modifier = Modifier.testTag("setup-money"),
         )
+        if (pick == "other") {
+            HintField(
+                label = S("setup.other_code"),
+                hint = "",
+                text = otherCode,
+                onValueChange = { if (it.length <= 3) { otherCode = it; errors = errors - "currency" } },
+                error = errors["currency"],
+                modifier = Modifier.testTag("setup-code"),
+            )
+            ChoiceRow(
+                label = S("setup.places"),
+                options = (0..3).map { it to it.toString() },
+                selection = otherPlaces,
+                onSelect = { otherPlaces = it },
+                modifier = Modifier.testTag("setup-places"),
+            )
+        }
+        if (example != null) {
+            Text(text = S("setup.example", "amount" to example), style = AppType.small, color = AppTheme.pal.secondText)
+        }
 
         // Home
         ChoiceRow(
@@ -140,3 +173,12 @@ fun SetupScreen(
         }
     }
 }
+
+/** The device's own currency for S2's first pick, as web S02Setup.tsx `localeCurrency` (same regions); else USD. */
+private val REGION_CURRENCY = mapOf(
+    "CA" to "CAD", "US" to "USD", "JM" to "JMD", "GB" to "GBP", "AU" to "AUD", "BB" to "BBD", "BS" to "BSD", "TT" to "TTD",
+    "MX" to "MXN", "IE" to "EUR", "FR" to "EUR", "DE" to "EUR", "ES" to "EUR", "IT" to "EUR", "NL" to "EUR",
+    "AG" to "XCD", "DM" to "XCD", "GD" to "XCD", "KN" to "XCD", "LC" to "XCD", "VC" to "XCD",
+)
+
+fun localeCurrency(region: String = java.util.Locale.getDefault().country): String = REGION_CURRENCY[region.uppercase()] ?: "USD"

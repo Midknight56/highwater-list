@@ -25,6 +25,8 @@ fun HighwaterListApp(
     val privateData by core.privateData.collectAsState()
 
     val defaultScreen = when {
+        // A saved list that could not be read opens on the List with its error, never the tour or a new claim.
+        core.loadProblem.value != null -> Screen.Main(MainTab.List)
         !ws.tourDone -> Screen.Tour
         ws.claim == null -> Screen.Setup
         else -> Screen.Main(MainTab.List)
@@ -117,6 +119,7 @@ fun HighwaterListApp(
                 is Screen.Doubles -> DoublesScreen(core = core, nav = nav)
                 is Screen.WhatElse -> ScreensWhatElse(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })
                 is Screen.Prices -> ScreensPrices(core = core, onDone = { nav.back() })
+                is Screen.RoomPrices -> ScreensPrices(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })
                 is Screen.PersonalPageScreen -> ScreensPage(core = core, onBack = { nav.back() })
                 is Screen.Booklet -> ScreensBooklet(core = core, onBack = { nav.back() })
                 is Screen.RuleCardDetail -> ScreensCard(core = core, cardId = currentScreen.cardId, kind = currentScreen.kind, onBack = { nav.back() })

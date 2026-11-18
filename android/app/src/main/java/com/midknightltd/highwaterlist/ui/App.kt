@@ -117,6 +117,7 @@ fun HighwaterListApp(
                 is Screen.Doubles -> DoublesScreen(core = core, nav = nav)
                 is Screen.WhatElse -> ScreensWhatElse(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })
                 is Screen.Prices -> ScreensPrices(core = core, onDone = { nav.back() })
+                is Screen.RoomPrices -> ScreensPrices(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })
                 is Screen.PersonalPageScreen -> ScreensPage(core = core, onBack = { nav.back() })
                 is Screen.Booklet -> ScreensBooklet(core = core, onBack = { nav.back() })
                 is Screen.RuleCardDetail -> ScreensCard(core = core, cardId = currentScreen.cardId, kind = currentScreen.kind, onBack = { nav.back() })

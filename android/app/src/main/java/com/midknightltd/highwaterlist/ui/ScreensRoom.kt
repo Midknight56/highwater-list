@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -107,7 +108,10 @@ fun RoomScreen(
                         .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
                 )
             }
-
+            // "Prices" when a kept row here has no checked price: S10 for this room only (spec A S4; web S04Room.tsx:110).
+            if (items.any { it.confirmed && (it.priceState != "confirmed" || !it.priceChecked) }) {
+                QuietButton(text = S("room.prices"), modifier = Modifier.testTag("room-prices"), onClick = { nav.to(Screen.RoomPrices(roomId)) })
+            }
         }
 
         if (refusal != null) {

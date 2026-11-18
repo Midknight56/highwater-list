@@ -18,9 +18,9 @@ async function seed() {
   const room = app.repo.snap().rooms[0]!;
   await app.repo.addItem({ room_id: room.id, name: 'Lamp', qty: 1, damage_state: 'damaged' } as never);
   const meta = {
-    id: PHOTO_ID, schema_version: 1, room_id: room.id, original_file: `photos/${PHOTO_ID}/original`, original_mime: 'image/jpeg',
-    original_bytes: bytes.length, original_sha256: await sha256Hex(bytes), file: `photos/${PHOTO_ID}/display.jpg`,
-    thumb_file: `photos/${PHOTO_ID}/thumb.jpg`, width: 10, height: 10, taken_at: '2026-11-18T10:00:00.000Z', shared_crop: false,
+    id: PHOTO_ID, schema_version: 1, room_id: room.id, original_file: `originals/${PHOTO_ID}.jpg`, original_mime: 'image/jpeg',
+    original_bytes: bytes.length, original_sha256: await sha256Hex(bytes), file: `photos/${PHOTO_ID}.jpg`,
+    thumb_file: `thumbs/${PHOTO_ID}.jpg`, width: 10, height: 10, taken_at: '2026-11-18T10:00:00.000Z', shared_crop: false,
   };
   await app.store.tx(['blobs', 'private'], (t) => {
     t.put('blobs', meta.original_file, new Blob([bytes], { type: 'image/jpeg' }));
@@ -61,7 +61,7 @@ describe('16.A8 restore', () => {
     expect(after.items.map((i) => ({ ...i }))).toEqual(before.items);
     expect(after.rooms).toEqual(before.rooms);
     expect(after.claim?.loss_date).toBe(before.claim?.loss_date);
-    const blob = await app.store.get<Blob>('blobs', `photos/${PHOTO_ID}/original`);
+    const blob = await app.store.get<Blob>('blobs', `originals/${PHOTO_ID}.jpg`);
     expect(new Uint8Array(await blob!.arrayBuffer())).toEqual(bytes);
     // The device's yes stays; the copy brought none.
     expect(app.state.consent.text_features).toEqual(['F2_line']);

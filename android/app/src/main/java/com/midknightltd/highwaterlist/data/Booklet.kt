@@ -355,8 +355,10 @@ suspend fun Core.sendPricesLater(rows: List<Item>): SendOut {
     val cl = claim
     val payload = PricesPayload(newId(), batch.map { PriceJobRow(it.id, it.name, it.category, rowHash(it)) }, cl?.country, cl?.currency ?: "USD")
     val prompt = pricePrompt(payload.rows.map { it.name to it.category }, payload.country, payload.currency)
-    val decision = try {
-        whatGoesUp.ask(Payload(FeatureIds.F8, prompt), alwaysAsk = true)
+    // A plain try block (not `val x = try`), so the wiring gate sees the ask before the enqueue.
+    val decision: Decision
+    try {
+        decision = whatGoesUp.ask(Payload(FeatureIds.F8, prompt), alwaysAsk = true)
     } catch (e: PersonalDataLeak) {
         return SendOut.NotSent
     }

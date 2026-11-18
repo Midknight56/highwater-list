@@ -13,6 +13,7 @@ import { money, parseAmount, plain } from '../app/format';
 import { blankItem, type Item } from '../data/repo';
 import { savePhoto } from '../data/photos';
 import { writeNote } from '../ai/features';
+import { logWhy } from '../app/events';
 
 interface Draft { item: Item; priceText: string; ageText: string; qtyText: string; paidText: string; noteSide: ChipSource; noteRead: boolean }
 
@@ -99,9 +100,11 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
     if (!words.trim()) return;
     setNoting(true);
     stop.current = new AbortController();
+    app.telemetry.log('note_write_start');
     const t0 = Date.now();
     const out = await writeNote({ ...it, name: it.name || 'item' }, words, stop.current.signal);
     setNoting(false);
+    logWhy('f3', (out as { why?: string }).why);
     app.telemetry.log('note_write_end', { source: out.side ?? 'builtin', ms: msBucket(Date.now() - t0), ok: out.side ? '1' : '0' });
     set({ damage_note: out.text }, { noteSide: out.side, noteRead: !out.side });
   };

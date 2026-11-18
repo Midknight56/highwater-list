@@ -21,6 +21,7 @@ fun Core.pendingChanges(): Int = workspace.value.unsynced.size
 
 /** S19 Sign out, as web: the account signs out; the list stays on this device. */
 suspend fun Core.signOutAccount() {
+    telemetry.log("sign_out_start")
     env.account.signOut()
     telemetry.log("sign_out_end", mapOf("ok" to "1"))
 }
@@ -42,6 +43,7 @@ private val CopyJson = Json { prettyPrint = true; prettyPrintIndent = "  "; enco
 fun Core.copyArchive(): ByteArray = logged("archive", mapOf("action" to "save"), { _: ByteArray -> "success" }) { copyArchive0() }
 
 private fun Core.copyArchive0(): ByteArray {
+    telemetry.log("save_copy_start")
     val ws = workspace.value
     val p = privateData.value
     val c = consent
@@ -88,6 +90,7 @@ private val claimPath get() = "claims/${Core.CLAIM_ID}"
 
 /** S19 Link Google, as web linkGoogle. [idToken] is null when the person closed the Google picker. */
 suspend fun Core.linkGoogle(idToken: String?): LinkView {
+    telemetry.log("link_start", mapOf("provider" to "google"))
     if (idToken == null) return LinkView.Cancelled
     if (env.account.state.value !is SignInState.SignedIn) env.account.ensure(online)
     return when (val r = env.account.linkGoogle(idToken)) {

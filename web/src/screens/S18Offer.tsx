@@ -33,7 +33,10 @@ export function Offer() {
   const sum = offerSummary(s.snap.items);
   const byId = new Map(sum.rows.map((r) => [r.id, r]));
   const name = (id: string) => s.snap.items.find((i) => i.id === id)?.name ?? '';
-  useEffect(() => { app.telemetry.log('offer_check_start', { rows_with_paid: Math.min(sum.rows.length, 999), flat_flag: sum.flat ? '1' : '0' }); }, []);
+  useEffect(() => {
+    app.telemetry.log('offer_check_start', { rows_with_paid: Math.min(sum.rows.length, 999), flat_flag: sum.flat ? '1' : '0' });
+    return () => { app.telemetry.log('offer_check_end', { rows_with_paid: Math.min(sum.rows.length, 999), flat_flag: sum.flat ? '1' : '0' }); };
+  }, []);
   return (
     <section data-screen="S18" class="stack">
       <Button small class="backbtn" onClick={() => go('send')}>{t('common.back')}</Button>

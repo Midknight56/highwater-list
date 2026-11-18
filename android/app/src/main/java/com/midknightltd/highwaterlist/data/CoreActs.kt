@@ -623,6 +623,7 @@ fun Core.answerEligibility(adult: Boolean, country: String?) {
 
 /** As web: the walkthrough loads only while the list is empty; it replaces the claim and the rooms that are there. */
 private fun Core.loadWalkthrough0(): Boolean {
+    telemetry.log("walkthrough_load_start")
     if (workspace.value.items.isNotEmpty()) return false
     val oldRooms = workspace.value.rooms.keys
     return runCatching {
@@ -759,6 +760,7 @@ fun Core.builtinLetterBody(asks: List<String>): String {
  * step can run twice). Without [cloud] only the phone copy goes.
  */
 suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
+    telemetry.log("delete_data_start")
     if (cloud) {
         val acc = env.account
         if (!online) return false

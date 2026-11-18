@@ -10,6 +10,7 @@ import { act } from '../app/act';
 import { parse } from '../app/route';
 import { readLine } from '../ai/features';
 import type { LeftRow } from '@shared/logic/aiChecks';
+import { logWhy } from '../app/events';
 
 export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = useApp();
@@ -32,9 +33,11 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     if (!line || busy) return;
     setBusy(true); setNote(null);
     stop.current = new AbortController();
+    app.telemetry.log('line_read_start');
     const t0 = Date.now();
     const out = await readLine(line, s.snap.rooms, stop.current.signal);
     setBusy(false);
+    logWhy('f2', (out as { why?: string }).why);
     app.telemetry.log('line_read_end', { source: out.plain ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.plain ? '0' : '1' });
     if (out.why === 'personal') setNote('personal');
     else if (out.why === 'quota') { setNote('wait'); setNext(out.nextTry); }

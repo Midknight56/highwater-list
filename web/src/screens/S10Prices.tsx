@@ -10,6 +10,7 @@ import { money, parseAmount } from '../app/format';
 import { suggestPrices, pricePrompt } from '../ai/features';
 import { enqueue, rowHash } from '../ai/jobs';
 import type { Item } from '../data/repo';
+import { logWhy } from '../app/events';
 
 function PriceRow({ item }: { item: Item }) {
   const [text, setText] = useState('');
@@ -56,6 +57,7 @@ export function Prices({ roomId }: { roomId: string | null }) {
   const suggest = async () => {
     setBusy(true); setMsg(null);
     stop.current = new AbortController();
+    app.telemetry.log('price_start');
     const t0 = Date.now();
     const out = await suggestPrices(open.slice(0, 100), claim.country, claim.currency, claim.currency_places, stop.current.signal);
     for (const [id, r] of out.ranges) {
@@ -64,6 +66,7 @@ export function Prices({ roomId }: { roomId: string | null }) {
       await guarded(() => app.repo.updateItem(id, { price_state: 'estimate', est_low_minor: r.low, est_high_minor: r.high, unit_price_minor: null, price_origin: r.side === 'cloud' ? 'cloud_estimate' : 'device_estimate', price_checked: false }));
     }
     setBusy(false);
+    logWhy('f8', (out as { why?: string }).why);
     app.telemetry.log('price_end', { source: out.ranges.size ? ([...out.ranges.values()][0]!.side === 'cloud' ? 'cloud' : 'device') : 'none', rows: capCount(open.length), kept: capCount(out.ranges.size), ms: msBucket(Date.now() - t0) });
     if (out.why === 'quota') { setMsg('wait'); setNext(out.nextTry); }
     else if (out.ranges.size === 0) setMsg('error');

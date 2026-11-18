@@ -53,6 +53,7 @@ export function BookletScreen() {
     }
     const prompt = f4.replace('{page_map_json}', JSON.stringify(whole.map.map((o, n) => ({ file_page: n + 1, original_page: o })))).trimEnd();
     const desc = app.hybrid.router.describe('F4_booklet', { prompt, attachments: [{ mimeType: 'application/pdf', base64: '', bytes: whole.bytes.length, label: t('up.pages', { n: sendPages.length }) }] });
+    app.telemetry.log('consent_start', { feature: 'f4', kind: 'pdf' });
     const d = await askUp({ ...desc, attachments: [{ mimeType: 'application/pdf', bytes: whole.bytes.length, label: `${t('up.pages', { n: sendPages.length })}: ${sendPages.map((p) => p.page).join(', ')}` }] });
     app.telemetry.log('consent_end', { feature: 'f4', kind: 'pdf', result: d === 'send' ? 'send' : 'not_now' });
     if (d !== 'send' || !cloudOpen()) { setStep('pages'); if (!cloudOpen()) setErr(t('booklet.cloud_off')); return; }

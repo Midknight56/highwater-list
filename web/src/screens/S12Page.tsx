@@ -38,6 +38,7 @@ export function PageScreen() {
 
   const read = async (file: File) => {
     setBusy(true); setErr(null);
+    app.telemetry.log('page_read_start');
     const t0 = Date.now();
     const copy = await jpegCopy(file, 1024, 0.8);
     const out = await readPage(await blobBase64(copy.blob), copy.blob.size, s.snap.claim?.currency_places ?? 2);

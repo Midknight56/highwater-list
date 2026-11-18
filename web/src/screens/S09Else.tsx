@@ -4,6 +4,7 @@ import { t, Button, Sheet, Reading, SourceChip, type ChipSource } from '../ui/pa
 import { app, useApp, savePrefs, guarded } from '../app/core';
 import { whatElse } from '../ai/features';
 import type { Pill } from '@shared/logic/aiChecks';
+import { logWhy } from '../app/events';
 
 type Shown = Pill & { side?: ChipSource; itemId?: string };
 
@@ -19,12 +20,14 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     stop.current = new AbortController();
     const onList = app.state.snap.items.filter((i) => i.room_id === roomId).map((i) => i.name);
     const shown = app.state.prefs.shown_prompts[roomId] ?? [];
+    app.telemetry.log('room_prompt_start');
     const out = await whatElse(room, onList, shown, stop.current.signal);
     setBusy(false);
     const fresh = out.pills as Shown[];
     setPills(fresh);
     await savePrefs({ shown_prompts: { ...app.state.prefs.shown_prompts, [roomId]: [...shown, ...fresh.map((p) => p.name)].slice(-200) } });
     const src = fresh[0]?.source === 'model' ? (fresh[0].side === 'cloud' ? 'cloud' : fresh[0].side === 'device' ? 'device' : 'unknown') : 'builtin';
+    logWhy('f7', (out as { why?: string }).why);
     app.telemetry.log('room_prompt_end', { source: src, shown: fresh.length, added: 0 });
   };
   useEffect(() => { ask(); }, []);

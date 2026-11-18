@@ -150,7 +150,9 @@ class Core(val env: Env) {
         signal = env.signal,
         cloud = CloudSwitch { config.cloudOn(cloudHelpPasses()) },
         clock = env.clock,
-        listener = ledger,
+        listener = object : com.midknightltd.hybridkit.ai.RunListener {
+            override suspend fun onRun(record: com.midknightltd.hybridkit.ai.RunRecord) { ledger.onRun(record); logReject(record) }
+        },
     )
 
     data class SheetRequest(val payload: com.midknightltd.hybridkit.preview.Payload, val answer: CompletableDeferred<com.midknightltd.hybridkit.preview.Decision>)

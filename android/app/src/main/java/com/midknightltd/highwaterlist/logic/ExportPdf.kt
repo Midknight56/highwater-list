@@ -461,6 +461,7 @@ suspend fun makeFiles(
                 thumbs = thumbs,
             )
         )
+        core.telemetry.log("export_start", mapOf("format" to "pdf", "rows" to rowCount))
         val name = exportName(date, "pdf", taken)
         taken.add(name)
         val file = writeExport(exportDir, name, bytes)
@@ -470,6 +471,7 @@ suspend fun makeFiles(
 
     if (o.csv && !isCancelled()) {
         val text = buildCsv(core.items.map { it.toCsvItem() }, core.rooms.map { it.toCsvRoom() }, claim.currencyPlaces, labels)
+        core.telemetry.log("export_start", mapOf("format" to "csv", "rows" to rowCount))
         val name = exportName(date, "csv", taken)
         taken.add(name)
         val file = writeExport(exportDir, name, text.toByteArray(Charsets.UTF_8))
@@ -480,6 +482,7 @@ suspend fun makeFiles(
     if (o.letter && !isCancelled()) {
         val letter = core.letter
         if (letter != null) {
+            core.telemetry.log("export_start", mapOf("format" to "letter", "rows" to 0))
             val fullText = fullLetter(core, letter.body)
             val bytes = buildLetterPdf(fullText, o.paper, appName, mediumDate(date))
             val name = exportName(date, "letter", taken)

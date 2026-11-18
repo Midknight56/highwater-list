@@ -104,6 +104,7 @@ fun ScreensCard(
             // The "What is due" choice shows Other while nothing is picked: save what it shows.
             deadlineTask = if (isDate) c.deadlineTask ?: "other" else c.deadlineTask,
         )
+        if (isLimit && inUse) core.telemetry.log("limit_scope_start", mapOf("scope" to if (card.scope == "whole_claim") "whole_claim" else "selected_items"))
         core.saveRuleCard(card)
         core.telemetry.log(if (inUse) "rule_use" else "rule_not_mine", mapOf("kind" to card.kind))
         if (isLimit && inUse) core.telemetry.log("limit_scope_end", mapOf("scope" to if (card.scope == "whole_claim") "whole_claim" else "selected_items", "ok" to "1"))

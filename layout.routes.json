@@ -54,6 +54,8 @@
     { "name": "S19 claim details", "path": "/?fake=1&seed=walkthrough#/more?sheet=claim" },
     { "name": "S19 account", "path": "/?fake=1&seed=walkthrough#/more?sheet=account" },
     { "name": "S19 save a copy", "path": "/?fake=1&seed=walkthrough#/more?sheet=copy" },
+    { "name": "S19 open a saved copy", "path": "/?fake=1&seed=walkthrough#/more?sheet=restore" },
+    { "name": "S19 older lists", "path": "/?fake=1&seed=walkthrough#/more?sheet=older" },
     { "name": "S19 walkthrough", "path": "/?fake=1&seed=walkthrough#/more?sheet=walkthrough" },
     { "name": "S19 delete step 1", "path": "/?fake=1&seed=walkthrough#/more?sheet=delete" },
     { "name": "S19 delete step 2", "path": "/?fake=1&seed=walkthrough#/more?sheet=delete", "steps": [{ "click": "[role=dialog] button:has-text(\"Next\")" }, { "wait": 200 }] },

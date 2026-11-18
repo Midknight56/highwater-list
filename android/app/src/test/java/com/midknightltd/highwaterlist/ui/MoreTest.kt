@@ -1,5 +1,13 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithTag
+import com.midknightltd.highwaterlist.data.olderLists
+import com.midknightltd.highwaterlist.data.copyArchive
+import com.midknightltd.highwaterlist.data.saveItem
+import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.setSync
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
@@ -51,6 +59,7 @@ class MoreTest {
     private val sent = mutableListOf<Intent>()
 
     private var token: String? = "google-id-token"
+    private var pick: (() -> Pair<Long, () -> java.io.InputStream>?)? = null
 
     private fun world(signedIn: Boolean = false, populated: Boolean = true, setUp: (DebugWorld) -> Unit = {}): DebugWorld {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), signedIn = signedIn)
@@ -62,6 +71,7 @@ class MoreTest {
                 LocalShareHook provides { sent += it },
                 LocalShareUri provides { ctx, f -> android.net.Uri.parse("content://${ctx.packageName}.camera/export/${f.name}") },
                 LocalGoogleToken provides { _ -> token },
+                LocalCopyPick provides { pick?.invoke() },
             ) { HighwaterListApp(core = w.core, initialScreen = Screen.Main(MainTab.More)) }
         }
         rule.waitForIdle()
@@ -190,7 +200,7 @@ class MoreTest {
         assertEquals(0, rule.onAllNodes(hasTestTag("more-sign-out"), useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 
-    @Test fun saveACopySharesAJsonFileWithTheListAndNoPhotos() {
+    @Test fun saveACopySharesAJsonFileWithTheListAndItsPhotosAndNoConsent() {
         val w = world()
         tap("more-copy")
         tap("more-copy-make")
@@ -202,8 +212,44 @@ class MoreTest {
         assertEquals("highwater-list-copy", o["format"]!!.jsonPrimitive.content)
         assertEquals(w.core.workspace.value.items.size, o["items"]!!.jsonArray.size)
         assertEquals(w.core.claim!!.lossDate, o["claim"]!!.jsonObject["loss_date"]!!.jsonPrimitive.content)
-        assertTrue("photos" !in o, "photos stay here")
+        assertEquals(w.core.workspace.value.photos.size, o["photos"]!!.jsonArray.size)
+        assertTrue("consent" !in o, "a copy never holds a yes")
         assertTrue("save_copy_end" in names(w))
+    }
+
+    @Test fun openASavedCopyShowsItThenOpensItAndOlderListsGoesBack() {
+        val w = world()
+        val copy = w.core.copyArchive()
+        val before = w.core.workspace.value.items.keys
+        runBlocking { w.core.saveItem(w.core.makeItem(w.core.workspace.value.orderedRooms.first().id, "Rug").copy(confirmed = true, damageState = "missing")) }
+        pick = { copy.size.toLong() to { java.io.ByteArrayInputStream(copy) } }
+        tap("more-restore")
+        tap("more-restore-pick")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("more-restore-ready", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(before.size + 1, w.core.workspace.value.items.size, "nothing changes before the pick")
+        tap("more-restore-open")
+        assertEquals(before, w.core.workspace.value.items.keys)
+        // Open goes to the list; come back to More.
+        rule.onAllNodesWithText(S("tab.more"), useUnmergedTree = true).onFirst().performClick()
+        rule.waitForIdle()
+        tap("more-older")
+        val kept = w.core.olderLists().single { it.items == before.size + 1 }
+        tap("more-older-${kept.name}")
+        tap("more-older-open")
+        assertTrue(w.core.workspace.value.items.values.any { it.name == "Rug" })
+    }
+
+    @Test fun aBadCopySaysSoAndChangesNothing() {
+        val w = world()
+        val bad = """{"format":"something-else"}""".toByteArray()
+        pick = { bad.size.toLong() to { java.io.ByteArrayInputStream(bad) } }
+        val before = w.core.workspace.value
+        tap("more-restore")
+        tap("more-restore-pick")
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("more-restore-error", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("more-restore-error", useUnmergedTree = true).assertTextEquals(S("restore.bad"))
+        assertEquals(before, w.core.workspace.value)
+        assertEquals(0, w.core.olderLists().size)
     }
 
     @Test fun walkthroughStartsOnlyOnAnEmptyList() {

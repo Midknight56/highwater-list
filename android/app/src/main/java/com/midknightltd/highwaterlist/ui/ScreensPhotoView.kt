@@ -47,6 +47,8 @@ import java.util.Locale
 
 /** Tests read the share intent here instead of starting the system chooser. */
 val LocalShareHook = staticCompositionLocalOf<((Intent) -> Unit)?> { null }
+/** Tests: stands in for the system file picker on S19 "Open a saved copy" (the size and a way to open the file). */
+val LocalCopyPick = staticCompositionLocalOf<(() -> Pair<Long, () -> java.io.InputStream>?)?> { null }
 
 /**
  * Makes the content link for a shared file. The app uses its FileProvider; a Windows unit test hands in its own,

@@ -308,7 +308,7 @@
   "more.walkthrough_full": "Your list is not empty.",
   "more.loss_change": "Proof of loss moves from {a} to {b}.",
   "more.confirm": "Confirm",
-  "more.copy_line": "A file with your list, rooms and rules. Photos stay here.",
+  "more.copy_line": "A file with your list, rooms, rules and photos.",
   "more.private_q": "Is this your own device?",
   "more.export_before": "Export before closing",
   "delete.step1": "Delete your list",
@@ -614,5 +614,14 @@
   "csv.col_est_low": "Estimate low",
   "csv.col_est_high": "Estimate high",
   "csv.total_documented": "Total documented",
-  "csv.total_estimated": "Total estimated"
+  "csv.total_estimated": "Total estimated",
+  "more.restore": "Open a saved copy",
+  "more.older": "Older lists",
+  "more.older_row": "{date}, {n} {n|item|items}",
+  "restore.ready": "A copy from {date} with {n} {n|item|items} is ready.",
+  "restore.open": "Open this copy",
+  "restore.keep": "Keep my list",
+  "restore.kept": "Your current list stays on this device as an older list.",
+  "restore.bad": "This file is not a Highwater List copy, or it was changed.",
+  "restore.too_big": "This file is too big to open."
 }

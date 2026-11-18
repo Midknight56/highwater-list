@@ -34,6 +34,11 @@ import com.midknightltd.highwaterlist.data.keepThisList
 import com.midknightltd.highwaterlist.data.linkGoogle
 import com.midknightltd.highwaterlist.data.useAccountList
 import com.midknightltd.highwaterlist.data.copyArchive
+import com.midknightltd.highwaterlist.data.OlderList
+import com.midknightltd.highwaterlist.data.RestoreOut
+import com.midknightltd.highwaterlist.data.olderLists
+import com.midknightltd.highwaterlist.data.openOlderList
+import com.midknightltd.highwaterlist.data.restoreCopy
 import com.midknightltd.highwaterlist.data.copyName
 import com.midknightltd.highwaterlist.data.deleteMyData
 import com.midknightltd.highwaterlist.data.proofDueOn
@@ -87,6 +92,34 @@ fun ScreensMore(
     var open by remember { mutableStateOf<String?>(null) }
     var syncAsk by remember { mutableStateOf(false) }
     fun toggle(name: String) { open = if (open == name) null else name }
+
+    // S19 "Open a saved copy" (16.A8): the size is read first, then the file as a stream, off the main thread.
+    val copyPick = LocalCopyPick.current
+    var restoreMsg by remember { mutableStateOf<String?>(null) }
+    var ready by remember { mutableStateOf<RestoreOut.Ready?>(null) }
+    var picked by remember { mutableStateOf<OlderList?>(null) }
+    var olderTick by remember { mutableStateOf(0) }
+    fun took(size: Long, input: () -> java.io.InputStream) {
+        scope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { core.restoreCopy(size, input) }
+            when (r) {
+                is RestoreOut.Ready -> { ready = r; restoreMsg = null }
+                RestoreOut.TooBig -> restoreMsg = S("restore.too_big")
+                RestoreOut.Bad -> restoreMsg = S("restore.bad")
+            }
+            olderTick++
+        }
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val size = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)
+                ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L } ?: -1L
+            took(size) { context.contentResolver.openInputStream(uri) ?: throw java.io.IOException("no stream") }
+        }
+    }
+    fun openList(name: String) {
+        if (core.openOlderList(name)) { ready = null; picked = null; open = null; olderTick++; onOpenList() }
+    }
 
     Column(
         modifier = Modifier
@@ -238,6 +271,53 @@ fun ScreensMore(
                     if (shareHook != null) shareHook(send) else context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     open = null
                 })
+            }
+        }
+
+        MoreLink(title = S("more.restore"), subtitle = "", tag = "more-restore", onClick = { toggle("restore"); ready = null; restoreMsg = null })
+        if (open == "restore") {
+            CardBox {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    restoreMsg?.let { Text(text = it, style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-restore-error")) }
+                    val r = ready
+                    if (r != null) {
+                        Text(text = S("restore.ready", "date" to Format.date(r.madeOn), "n" to r.items), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-restore-ready"))
+                        Text(text = S("restore.kept"), style = AppType.small, color = AppTheme.pal.secondText)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            SandbagButton(text = S("restore.open"), primary = true, modifier = Modifier.weight(1f).testTag("more-restore-open"), onClick = { openList(r.name) })
+                            SandbagButton(text = S("restore.keep"), primary = false, modifier = Modifier.weight(1f).testTag("more-restore-keep"), onClick = { ready = null; open = null })
+                        }
+                    } else {
+                        SandbagButton(text = S("more.restore"), primary = true, modifier = Modifier.fillMaxWidth().testTag("more-restore-pick"), onClick = {
+                            val hook = copyPick
+                            if (hook != null) hook()?.let { (size, input) -> took(size, input) } else picker.launch(arrayOf("application/json", "*/*"))
+                        })
+                    }
+                }
+            }
+        }
+
+        MoreLink(title = S("more.older"), subtitle = "", tag = "more-older", onClick = { toggle("older"); picked = null })
+        if (open == "older") {
+            CardBox {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    val rows = remember(olderTick, ws) { core.olderLists() }
+                    val p = picked
+                    if (p != null) {
+                        Text(text = S("more.older_row", "date" to Format.date(p.date), "n" to p.items), style = AppType.body, color = AppTheme.pal.text)
+                        Text(text = S("restore.kept"), style = AppType.small, color = AppTheme.pal.secondText)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            SandbagButton(text = S("restore.open"), primary = true, modifier = Modifier.weight(1f).testTag("more-older-open"), onClick = { openList(p.name) })
+                            SandbagButton(text = S("common.cancel"), primary = false, modifier = Modifier.weight(1f), onClick = { picked = null })
+                        }
+                    } else {
+                        if (rows.isEmpty()) Text(text = S("more.copy_none"), style = AppType.small, color = AppTheme.pal.secondText)
+                        rows.forEach { row ->
+                            SandbagButton(text = S("more.older_row", "date" to Format.date(row.date), "n" to row.items), primary = false,
+                                modifier = Modifier.fillMaxWidth().testTag("more-older-${row.name}"), onClick = { picked = row })
+                        }
+                    }
+                }
             }
         }
 

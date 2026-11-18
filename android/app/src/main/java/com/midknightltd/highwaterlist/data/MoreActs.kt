@@ -37,33 +37,14 @@ fun Core.copyName(): String = "highwater-list-copy-${today()}.json"
 private val CopyJson = Json { prettyPrint = true; prettyPrintIndent = "  "; encodeDefaults = true; explicitNulls = true }
 
 /**
- * S19 "Save a copy" (16.A8), as web exportCopy: a local file with the records and the private fields. Photos stay here.
+ * S19 "Save a copy" (16.A8), as web exportCopy: a local file with the records, the personal page and the photos (Lists.kt).
  * Logs save_copy_end.
  */
 fun Core.copyArchive(): ByteArray = logged("archive", mapOf("action" to "save"), { _: ByteArray -> "success" }) { copyArchive0() }
 
 private fun Core.copyArchive0(): ByteArray {
     telemetry.log("save_copy_start")
-    val ws = workspace.value
-    val p = privateData.value
-    val c = consent
-    val o = buildJsonObject {
-        put("format", "highwater-list-copy")
-        put("version", 1)
-        put("app_version", Shared.json("tables/app.json")["version"]?.jsonPrimitive?.content ?: "0")
-        put("made_on", today())
-        put("claim", ws.claim?.let { StoreJson.encodeToJsonElement(Claim.serializer(), it) } ?: JsonNull)
-        put("rooms", StoreJson.encodeToJsonElement(ListSerializer(Room.serializer()), ws.rooms.values.sortedBy { it.order }))
-        put("items", StoreJson.encodeToJsonElement(ListSerializer(Item.serializer()), ws.items.values.toList()))
-        put("cards", StoreJson.encodeToJsonElement(ListSerializer(RuleCard.serializer()), ws.ruleCards.values.toList()))
-        put("personal", p.page?.let { StoreJson.encodeToJsonElement(PersonalPage.serializer(), it) } ?: JsonNull)
-        put("consent", buildJsonObject {
-            put("adult", c.adult)
-            put("current_country", c.currentCountry?.let { JsonPrimitive(it) } ?: JsonNull)
-        })
-    }
-    telemetry.log("save_copy_end", mapOf("ok" to "1"))
-    return CopyJson.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), o).toByteArray()
+    return buildCopy().also { telemetry.log("save_copy_end", mapOf("ok" to "1")) }
 }
 
 /** Web proofDue: the earliest proof of loss due date of the cards in use, for this loss date. Null when none. */

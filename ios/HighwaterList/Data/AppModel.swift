@@ -88,6 +88,8 @@ final class AppModel {
   /// S19 Link Google (AppModel+Link.swift): the Google side, and the other sign in while the person picks a list.
   var linker: (any GoogleLinker)?
   var linkHandle: LinkHandle?
+  /// "google" or "apple": the sign in of the link that waits on the collision sheet.
+  var linkProvider = "google"
   /// True only after a Remote Config fetch in this session (`connectCloud`); until then the cloud stays off.
   var remoteFresh = false
   /// `cloud_enabled` from the last fetch: on only in the allowed regions (condition `cloud_allow_region`).

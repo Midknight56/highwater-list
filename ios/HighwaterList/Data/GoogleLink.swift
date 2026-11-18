@@ -18,6 +18,14 @@ enum GoogleSignInReturn {
 final class FirebaseGoogleLinker: GoogleLinker {
   var isGoogle: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == GoogleAuthProviderID } == true }
 
+  var isApple: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == "apple.com" } == true }
+
+  /// Links the Sign in with Apple answer (Firebase `OAuthProvider.appleCredential`) to the sign in in use.
+  func linkApple(_ token: AppleToken) async -> LinkOut {
+    let credential = OAuthProvider.appleCredential(withIDToken: token.idToken, rawNonce: token.rawNonce, fullName: token.fullName)
+    return await link(credential)
+  }
+
   func signOut() async {
     GIDSignIn.sharedInstance.signOut()
     try? Auth.auth().signOut()
@@ -33,7 +41,10 @@ final class FirebaseGoogleLinker: GoogleLinker {
       return (error as NSError).code == GIDSignInError.canceled.rawValue ? .cancelled : .failed
     }
     guard let idToken = result.user.idToken?.tokenString else { return .failed }
-    let credential = GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString)
+    return await link(GoogleAuthProvider.credential(withIDToken: idToken, accessToken: result.user.accessToken.tokenString))
+  }
+
+  private func link(_ credential: AuthCredential) async -> LinkOut {
     if Auth.auth().currentUser == nil { _ = await FirebaseBase.signInQuietly() }
     guard let user = Auth.auth().currentUser else { return .failed }
     do {

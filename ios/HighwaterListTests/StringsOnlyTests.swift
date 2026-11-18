@@ -102,7 +102,7 @@ struct StringsOnlyTests {
   /// The marks left. Four lines name an Apple only thing (Sign in with Apple, Apple's on device model, the iOS Settings
   /// button, the DEBUG demo line) and stay in the code. Three are reasons under a greyed button that no key in the shared
   /// file says yet; they are listed in the log for the lead. Every other line reads a key.
-  static let appleOnly = ["Sign in with Apple", "Apple Foundation Models", "Open Settings", "microwave 2 years"]
+  static let appleOnly = ["Apple Foundation Models", "Open Settings", "microwave 2 years"]
   static let noKeyYet = ["Pick what to make first.", "Every row has a price.", "Type a few words first."]
 
   static func marks() throws -> [String] {
@@ -121,7 +121,7 @@ struct StringsOnlyTests {
     let rest = try Self.marks().filter { line in !(Self.appleOnly + Self.noKeyYet).contains { line.contains($0) } }
     #expect(rest.isEmpty, "\(rest.count) marked lines have a key in the shared file:\n\(rest.joined(separator: "\n"))")
     let marks = try Self.marks()
-    #expect(marks.count == 7, "marks left: \(marks)")  // 4 Apple only lines and 3 reasons with no key yet
+    #expect(marks.count == 5, "marks left: \(marks)")  // 2 Apple only lines and 3 reasons with no key yet
   }
 
   @Test func theScannerSeesASentenceAndLeavesTheRest() {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import HybridKit
 
@@ -33,10 +34,28 @@ struct CloudTree {
   var cards: [JSONValue]
 }
 
-/// The Google sign in (GoogleLink.swift on Firebase, a fake in tests).
+/// What the Sign in with Apple sheet gave: the ID token and the nonce it was asked with.
+struct AppleToken: Equatable {
+  let idToken: String
+  let rawNonce: String
+  let fullName: PersonNameComponents?
+}
+
+/// How the Sign in with Apple sheet ended.
+enum AppleAnswer: Equatable {
+  case token(AppleToken)
+  case cancelled
+  case failed
+}
+
+/// The Google and Apple sign ins (GoogleLink.swift on Firebase, a fake in tests).
 protocol GoogleLinker: AnyObject {
   /// True when the sign in in use is a Google one.
   var isGoogle: Bool { get }
+  /// True when the sign in in use is an Apple one.
+  var isApple: Bool { get }
+  /// Links the Apple answer to the sign in in use.
+  func linkApple(_ token: AppleToken) async -> LinkOut
   /// Shows the Google picker and links the answer to the sign in in use.
   func link() async -> LinkOut
   /// How many items the other sign in's claim at `claimPath` holds, without leaving this sign in.
@@ -58,19 +77,37 @@ extension AppModel {
   /// "google", "anonymous" or "not_signed" (more.google, more.anonymous, more.not_signed).
   var accountKind: String {
     if linker?.isGoogle == true { return "google" }
+    if linker?.isApple == true { return "apple" }
     return signedIn ? "anonymous" : "not_signed"
   }
 
   func linkGoogle() async -> LinkView {
     log("link_start", ["provider": .word("google")])
     guard let linker else { return .failed }
-    switch await linker.link() {
+    return await linked(await linker.link(), provider: "google")
+  }
+
+  /// Sign in with Apple, on iPhone only: the same steps and collision sheet as Google, with provider apple.
+  func linkApple(_ answer: AppleAnswer) async -> LinkView {
+    log("link_start", ["provider": .word("apple")])
+    guard let linker else { return .failed }
+    switch answer {
+    case let .token(token): return await linked(await linker.linkApple(token), provider: "apple")
+    case .cancelled: return .cancelled
+    case .failed: return .failed
+    }
+  }
+
+  private func linked(_ out: LinkOut, provider: String) async -> LinkView {
+    guard let linker else { return .failed }
+    switch out {
     case .linked:
-      log("link_end", ["provider": .word("google"), "ok": .word("1"), "choice": .word("this")])
+      log("link_end", ["provider": .word(provider), "ok": .word("1"), "choice": .word("this")])
       return .linked
     case let .inUse(handle):
       guard let theirs = await linker.peekItems(handle, claimPath: Self.claimPath) else { return .failed }
       linkHandle = handle
+      linkProvider = provider
       return .clash(theirs: theirs)
     case .cancelled:
       return .cancelled
@@ -82,7 +119,7 @@ extension AppModel {
   /// "Keep this list": this iPhone stays as it is, on its own sign in.
   func keepThisList() {
     linkHandle = nil
-    log("link_end", ["provider": .word("google"), "ok": .word("0"), "choice": .word("this")])
+    log("link_end", ["provider": .word(linkProvider), "ok": .word("0"), "choice": .word("this")])
   }
 
   /// "Use account list": switch to the other sign in and load its list from the server. The list on this iPhone is
@@ -113,7 +150,7 @@ extension AppModel {
       return false
     }
     reload()
-    log("link_end", ["provider": .word("google"), "ok": .word("1"), "choice": .word("account")])
+    log("link_end", ["provider": .word(linkProvider), "ok": .word("1"), "choice": .word("account")])
     return true
   }
 }
@@ -130,4 +167,16 @@ extension AppModel {
     signedIn = false
     log("sign_out_end", ["ok": .word("1")])
   }
+}
+
+/// Sign in with Apple (spec A lines 444 and 886 to 887): the nonce and the link.
+/// Firebase checks the raw nonce against the SHA-256 the Apple request carried.
+enum AppleNonce {
+  static func make() -> String {
+    let letters = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+    var rng = SystemRandomNumberGenerator()
+    return String((0..<32).map { _ in letters[Int(rng.next(upperBound: UInt(letters.count)))] })
+  }
+
+  static func sha256(_ s: String) -> String { SHA256.hash(data: Data(s.utf8)).map { String(format: "%02x", $0) }.joined() }
 }

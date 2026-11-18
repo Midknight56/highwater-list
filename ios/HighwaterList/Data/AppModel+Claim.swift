@@ -415,13 +415,25 @@ extension AppModel {
     act("archive", ["action": "save"], { makeArchiveNow() }) { $0 == nil ? "failed" : "success" }
   }
 
+  /// Format 2, the file web `buildCopy()` and Android write: the claim, rooms, items, rule cards, the personal page and
+  /// each photo with its original, display and thumbnail bytes. Never consent or preferences: those stay with this
+  /// device, so a copy opened later never brings a yes (row 7.7).
   private func makeArchiveNow() -> URL? {
-    func dump(_ store: LocalStore) -> Any {
-      (try? JSONSerialization.jsonObject(with: Data(JSONValue.object(store.records).serialized().utf8))) ?? [:]
+    func object(_ v: JSONValue) -> Any? { try? JSONSerialization.jsonObject(with: Data(v.serialized().utf8), options: [.fragmentsAllowed]) }
+    func rows(_ kind: String) -> [Any] {
+      store.records.filter { $0.key.hasPrefix(kind + "/") }.sorted { $0.key < $1.key }.compactMap { object($0.value) }
     }
-    var photosOut: [String: String] = [:]
-    for p in photos { if let d = try? Data(contentsOf: photoURL(p.originalFile)) { photosOut[p.id] = d.base64EncodedString() } }
-    let root: [String: Any] = ["format": "highwater-list-copy", "version": 1, "saved_at": Dates.stamp(), "workspace": dump(store), "private": dump(privateStore), "photos": photosOut]
+    func base64(_ relative: String) -> String { (try? Data(contentsOf: photoURL(relative)))?.base64EncodedString() ?? "" }
+    var photosOut: [[String: Any]] = []
+    for p in photos {
+      guard let meta = store.records["photo/\(p.id)"].flatMap(object) else { continue }
+      photosOut.append(["meta": meta, "original": base64(p.originalFile), "display": base64(p.file), "thumb": base64(p.thumbFile)])
+    }
+    let root: [String: Any] = [
+      "format": "highwater-list-copy", "version": 2, "app_version": AppInfo.version, "made_on": today(),
+      "claim": rows("claim").first ?? NSNull(), "rooms": rows("room"), "items": rows("item"), "cards": rows("rule_card"),
+      "personal": privateStore.records["personal_page/page"].flatMap(object) ?? NSNull(), "photos": photosOut,
+    ]
     guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys]) else { return nil }
     let name = "highwater-copy-\(today()).json"
     let url = exportFolder.appending(path: name)

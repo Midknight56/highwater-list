@@ -52,7 +52,7 @@ struct BoundsTests {
     let good = Rig.json(["estimates": [["n": 1, "low": 100, "high": 300]]])
     let r = Rig(steps: [.answer(bad, source: .onDevice), .answer(good, source: .onDevice)])
     let item = r.add("Toaster", category: "appliances")
-    guard case let .applied(kept, _, _) = await r.app.suggestPrices(itemIds: [item.id]) else { Issue.record("not applied"); return }
+    guard case let .applied(kept, _, _, _) = await r.app.suggestPrices(itemIds: [item.id]) else { Issue.record("not applied"); return }
     #expect(kept == 1 && r.app.item(item.id)?.estHighMinor == 30000)
     #expect(r.fake.requests.last?.prompt.contains("high above 200000") == true)
   }

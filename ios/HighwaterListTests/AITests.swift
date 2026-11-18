@@ -150,7 +150,7 @@ struct AITests {
   @Test func priceRangesLandAsEstimatesThatCountAsNothingDocumented() async {
     let r = Rig(steps: [.answer(Rig.json(["estimates": [["n": 1, "low": 100, "high": 300]]]), source: .onDevice)])
     let item = r.add("Toaster", category: "appliances")
-    guard case let .applied(kept, _, side) = await r.app.suggestPrices(itemIds: [item.id]) else { Issue.record("not applied"); return }
+    guard case let .applied(kept, _, _, side) = await r.app.suggestPrices(itemIds: [item.id]) else { Issue.record("not applied"); return }
     let now = r.app.item(item.id)!
     #expect(kept == 1 && side == .device)
     #expect(now.priceState == .estimate && now.estLowMinor == 10000 && now.estHighMinor == 30000 && now.priceOrigin == "device_estimate" && !now.priceChecked)

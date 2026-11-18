@@ -220,7 +220,7 @@ extension AppModel {
   // MARK: F8 prices (S10)
 
   enum PriceResult {
-    case applied(kept: Int, noPrice: Int, side: SourceChip.Side)
+    case applied(kept: Int, noPrice: Int, changed: Int, side: SourceChip.Side)
     case needsSend(SendRequest)
     case waiting(String)
     case queued
@@ -261,10 +261,16 @@ extension AppModel {
       return .message(f.isModelMissing ? "\(S.t("gate.missing")) \(S.t("gate.type_it"))" : S.t("prices.error"))
     case let .success(p):
       var put: [(kind: String, id: String, value: any Encodable)] = []
+      var changed = 0
       for (n, range) in p.ranges {
         let original = rows[n - 1]
-        // A row changed since the request is skipped (5c F8).
-        guard var now = item(original.id), now.name == original.name, now.category == original.category, now.priceState != .confirmed else { continue }
+        // The row as it is now (5c F8, T39): a deleted, renamed, recategorised or newly priced row keeps what the
+        // person did and counts as changed, as web applyRanges and Android applyPrices.
+        guard var now = item(original.id), now.name == original.name, now.category == original.category,
+              now.priceState == original.priceState else {
+          changed += 1
+          continue
+        }
         now.priceState = .estimate
         now.estLowMinor = range[0]
         now.estHighMinor = range[1]
@@ -277,7 +283,7 @@ extension AppModel {
       }
       commit(put)
       log("price_end", ["source": .word(Self.sourceWord(p.source)), "rows": .number(rows.count), "kept": .number(put.count), "ms": .word(Self.msWord(ms))])
-      return .applied(kept: put.count, noPrice: rows.count - put.count, side: p.source == .inCloud ? .cloud : .device)
+      return .applied(kept: put.count, noPrice: rows.count - put.count - changed, changed: changed, side: p.source == .inCloud ? .cloud : .device)
     }
   }
 

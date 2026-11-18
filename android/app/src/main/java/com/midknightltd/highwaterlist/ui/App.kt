@@ -85,6 +85,8 @@ fun HighwaterListApp(
                             onOpenDoubles = { nav.to(Screen.Doubles) },
                             onOpenRoom = { roomId -> nav.to(Screen.RoomDetail(roomId)) },
                             onOpenItem = { itemId -> nav.to(Screen.ItemDetail(itemId)) },
+                            onOpenPage = { nav.to(Screen.PersonalPageScreen) },
+                            onOpenList = { nav.to(Screen.Main(MainTab.List)) },
                         )
                         MainTab.More -> ScreensMore(
                             core = core,

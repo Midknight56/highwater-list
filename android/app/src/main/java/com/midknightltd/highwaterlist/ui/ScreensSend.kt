@@ -31,10 +31,14 @@ fun ScreensSend(
     onOpenDoubles: () -> Unit,
     onOpenRoom: (String) -> Unit,
     onOpenItem: (String) -> Unit,
+    onOpenPage: () -> Unit = {},
+    onOpenList: () -> Unit = {},
 ) {
     val ws by core.workspace.collectAsState()
     val priv by core.privateData.collectAsState()
     val r = core.ready
+    // As web S15: a letter that needs a policy number blocks Ready to send, like the other fixes.
+    val needsPolicyNumber = priv.letter != null && priv.page?.policyNumber.isNullOrBlank()
 
     Column(
         modifier = Modifier
@@ -55,44 +59,12 @@ fun ScreensSend(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             ) {
+                // Web S15: empty says add first with Add items; ready with no fix says ready; else only the fix lines.
                 if (r.empty) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "i",
-                            style = AppType.title,
-                            color = AppTheme.pal.secondText,
-                        )
-                        Text(
-                            text = S("send.add_first"),
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
-                    }
-                } else if (r.ready && core.confirmedItems.none { it.damageState == null }) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "✓",
-                            style = AppType.title,
-                            color = AppTheme.pal.success,
-                        )
-                        Text(
-                            text = S("send.ready"),
-                            style = AppType.title,
-                            color = AppTheme.pal.success,
-                        )
-                    }
-                } else {
-                    Text(
-                        text = S("send.not_ready"),
-                        style = AppType.title,
-                        color = AppTheme.pal.text,
-                    )
+                    Text(text = S("send.add_first"), style = AppType.title, color = AppTheme.pal.text)
+                    SandbagButton(text = S("list.add_items"), primary = true, onClick = onOpenList)
+                } else if (r.ready && core.confirmedItems.none { it.damageState == null } && !needsPolicyNumber) {
+                    Text(text = S("send.ready"), style = AppType.title, color = AppTheme.pal.success)
                 }
 
                 if (r.unchecked_price > 0) {
@@ -116,6 +88,10 @@ fun ScreensSend(
                 val noState = core.confirmedItems.filter { it.damageState == null }
                 if (noState.isNotEmpty()) {
                     FixRow(text = S("send.no_state", "n" to noState.size), onClick = { onOpenItem(noState.first().id) })
+                }
+
+                if (needsPolicyNumber) {
+                    FixRow(text = S("send.policy_number"), onClick = onOpenPage)
                 }
             }
         }

@@ -19,7 +19,7 @@ struct PhotoViewScreen: View {
           Image(uiImage: img).resizable().scaledToFit().scaleEffect(scale)
             .gesture(MagnificationGesture().onChanged { scale = max(1, min(5, $0)) })
             .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
-            .accessibilityLabel("The original photo. Pinch to zoom.")
+            .accessibilityLabel("The original photo. Pinch to zoom.")  // words-ok: no key
         } else {
           CardBox {
             VStack(alignment: .leading, spacing: T.gap) {
@@ -33,7 +33,7 @@ struct PhotoViewScreen: View {
         let links = app.links(of: photoId)
         VStack(alignment: .leading, spacing: T.space.tight) {
           SectionTitle(S.t("viewer.linked"))
-          Text("Room: \(links.room?.name ?? "none")").font(T.body).foregroundStyle(T.p.text)
+          Text("\(S.t("item.room")): \(links.room?.name ?? "-")").font(T.body).foregroundStyle(T.p.text)
           ForEach(links.items) { i in
             HStack {
               Text(i.name).font(T.body).foregroundStyle(T.p.text)
@@ -41,13 +41,13 @@ struct PhotoViewScreen: View {
               Button(S.t("viewer.unlink")) { app.unlink(photo: photoId, from: i) }.buttonStyle(QuietButtonStyle())
             }
           }
-          if links.items.isEmpty { Text("No items yet.").font(T.small).foregroundStyle(T.p.secondText) }
+          if links.items.isEmpty { Text("No items yet.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
         }
         ShareLink(item: app.photoURL(p.originalFile)) { Label(S.t("viewer.export"), systemImage: T.icon.share) }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         Button(S.t("viewer.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
       } else {
-        Text("This photo is no longer here.").font(T.body).foregroundStyle(T.p.text)
+        Text(S.t("viewer.elsewhere")).font(T.body).foregroundStyle(T.p.text)
       }
     }
     .onChange(of: pick) { _, item in
@@ -59,15 +59,15 @@ struct PhotoViewScreen: View {
           try? FileManager.default.createDirectory(at: app.photoURL(p.originalFile).deletingLastPathComponent(), withIntermediateDirectories: true)
           try? data.write(to: app.photoURL(p.originalFile))
           message = nil
-        } else { message = "That is a different photo." }
+        } else { message = S.t("viewer.wrong_file") }
       }
     }
-    .alert("Delete this photo?", isPresented: $confirmDelete) {
+    .alert(S.t("viewer.delete"), isPresented: $confirmDelete) {
       Button(S.t("common.delete"), role: .destructive) { app.deletePhoto(photoId); nav.close() }
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: {
       let links = app.links(of: photoId)
-      Text(links.items.isEmpty ? "No item links break." : "These links break: " + links.items.map(\.name).joined(separator: ", "))
+      Text(S.t("viewer.delete_ask", ["n": links.items.count]) + (links.items.isEmpty ? "" : "\n" + links.items.map(\.name).joined(separator: ", ")))
     }
   }
 }

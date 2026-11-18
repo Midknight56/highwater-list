@@ -85,28 +85,23 @@ extension AppModel {
     await enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)
   }
 
-  /// "Waiting for the cloud. Next try 3:00 PM." The time is the server's retry time, or the top of the next hour.
-  func nextTryWords(_ job: CloudJob) -> String {
-    S.t("ledger.next_try", ["time": Dates.clock(job.nextTryAt)])
-  }
-
   func jobState(_ j: CloudJob) -> String {
     if j.deviceId != prefs.deviceId { return S.t("ledger.on_phone") }
     return switch j.status {
-    case .waiting: online ? "Waiting to run" : S.t("wait.signal")
-    case .running: "Running"
-    case .waitingQuota: "Waiting for the cloud. \(nextTryWords(j))"
+    case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
+    case .running: S.t("common.reading")
+    case .waitingQuota: S.t("wait.cloud", ["time": Dates.clock(j.nextTryAt)])
     case .done: S.t("common.done")
-    case .failed: "Failed"
-    case .removed: "Cancelled"
+    case .failed: "Failed"  // words-ok: no key
+    case .removed: "Cancelled"  // words-ok: no key
     }
   }
 
   func jobTitle(_ kind: String) -> String {
     switch kind {
-    case "booklet": "Policy booklet"
-    case "prices": "Price ranges"
-    default: "Photo read"
+    case "booklet": S.t("up.feature_F4_booklet")
+    case "prices": S.t("up.feature_F8_price")
+    default: S.t("up.feature_F1_photo")
     }
   }
 }

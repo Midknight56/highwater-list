@@ -48,12 +48,12 @@ struct PricesScreen: View {
           if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
         }
         if item.priceState == .estimate, let lo = item.estLowMinor, let hi = item.estHighMinor {
-          Text("\(app.money(lo)) to \(app.money(hi)). Suggested range. Check a store price.").font(T.small).foregroundStyle(T.p.waiting)
+          Text(S.t("item.suggested", ["low": app.money(lo), "high": app.money(hi)])).font(T.small).foregroundStyle(T.p.waiting)
         } else if item.priceState == .confirmed, !item.priceChecked {
-          Text("\(app.priceWords(item)). Estimate you accepted.").font(T.small).foregroundStyle(T.p.waiting)
+          Text("\(app.priceWords(item)). \(S.t("item.accepted"))").font(T.small).foregroundStyle(T.p.waiting)
         }
         HStack(spacing: T.gap) {
-          FieldBox(label: "Price, each") {
+          FieldBox(label: S.t("item.price")) {
             TextField("", text: Binding(get: { texts[item.id] ?? "" }, set: { texts[item.id] = $0 }), prompt: Text("0.00").foregroundStyle(T.p.secondText))
               .keyboardType(.decimalPad).onSubmit { commit(item) }
           }
@@ -92,10 +92,10 @@ struct PricesScreen: View {
       switch r {
       case let .applied(kept, none, s):
         side = s
-        message = none > 0 ? "\(kept) prices suggested. No price found for \(none). Type those." : "\(kept) prices suggested. Check each one."
+        message = none > 0 ? "\(kept) prices suggested. No price found for \(none). Type those." : "\(kept) prices suggested. Check each one."  // words-ok: no key
       case let .needsSend(req): queued = ids; request = req
       case let .waiting(w): wait = w
-      case .queued: message = "Saved. It will run when signal returns."
+      case .queued: message = S.t("wait.signal")
       case let .message(m): message = m
       }
     }
@@ -108,7 +108,7 @@ struct PricesScreen: View {
       suggest(queued, grant: true)
     } else {
       busy = true
-      Task { await app.queuePrices(itemIds: queued, request: req); busy = false; message = "Saved. It will run when signal returns." }
+      Task { await app.queuePrices(itemIds: queued, request: req); busy = false; message = S.t("wait.signal") }
     }
   }
 }

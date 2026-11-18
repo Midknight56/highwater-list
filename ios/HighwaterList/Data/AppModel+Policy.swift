@@ -99,7 +99,7 @@ extension AppModel {
         repeat {
           ctx.beginPage()
           map.append(p.number)
-          (first ? "Page \(p.number)" : "Page \(p.number) (continued)").draw(at: CGPoint(x: 36, y: 30), withAttributes: [.font: head])
+          (first ? "Page \(p.number)" : "Page \(p.number) (continued)").draw(at: CGPoint(x: 36, y: 30), withAttributes: [.font: head])  // words-ok: no key
           let area = T.paper.cardArea
           let storage = NSTextStorage(string: text.substring(from: start), attributes: [.font: font])
           let layout = NSLayoutManager()
@@ -133,8 +133,8 @@ extension AppModel {
 
   func bookletRequest(_ draft: BookletDraft) -> SendRequest {
     let file = buildSendFile(draft.selected)
-    return sendRequest(feature: "F4_booklet", title: "Read your booklet", text: "", kind: .pdf,
-                       attachments: [.init(kind: "pdf", name: "\(counted(draft.selected.count, "page")) of text", bytes: file.data.count)], heavy: true)
+    return sendRequest(feature: "F4_booklet", text: "", kind: .pdf,
+                       attachments: [.init(kind: "pdf", name: S.t("up.pages", ["n": draft.selected.count]), bytes: file.data.count)], heavy: true)
   }
 
   /// "Send": a job with its own folder. The job holds small JSON; the page texts stay in `work/<id>/pages.json`.
@@ -152,7 +152,7 @@ extension AppModel {
     try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
     let sent = draft.selected.map { ["page": $0.number, "text": $0.text] as [String: Any] }
     try? JSONSerialization.data(withJSONObject: sent).write(to: work.appending(path: "pages.json"), options: .atomic)
-    let payload = try! String(data: JSONSerialization.data(withJSONObject: ["source_id": sourceId, "pages": draft.selected.map(\.number), "work": jobId]), encoding: .utf8)!
+    let payload = try! String(data: JSONSerialization.data(withJSONObject: ["source_id": sourceId, "pages": draft.selected.map(\.number), "work": jobId, "left_out": draft.leftOut, "unreadable": draft.noText]), encoding: .utf8)!
     await registerHandlers()
     await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)")
     log("booklet_start", ["pages": .number(draft.selected.count), "kept": .number(0), "dropped": .number(0), "state": .word("waiting_quota")]) // theme-ok: a log count, not a design value
@@ -263,7 +263,8 @@ extension AppModel {
       put.append(("policy_source", s.id, s))
     }
     commit(put)
-    lastBooklet = BookletOutcome(kept: kept, dropped: dropped, sourceId: sourceId, unreadableParts: root["unreadable_parts"] as? Int ?? 0)
+    let counts = (info["left_out"] as? Int).flatMap { left in (info["unreadable"] as? Int).map { (read: pages.count, left: left, bad: $0) } }
+    lastBooklet = BookletOutcome(kept: kept, dropped: dropped, sourceId: sourceId, unreadableParts: root["unreadable_parts"] as? Int ?? 0, pages: counts)
     log("booklet_end", ["pages": .number(pages.count), "kept": .number(kept), "dropped": .number(dropped), "state": .word(kept == 0 ? "failed" : "done")])
     log(kept == 0 ? "job_fail" : "job_done", ["kind": .word("booklet"), "reason": .word(kept == 0 ? "check_failed" : "unknown")])
   }
@@ -356,16 +357,21 @@ extension AppModel {
 
   func deleteCard(_ c: RuleCard) { commit(remove: [("rule_card", c.id)]) }
 
-  /// Words of one limit row on S11: "Jewelry, 3 items: $2,400 listed, limit $1,500, over by $900".
-  func limitWords(_ l: LimitLine) -> String {
-    guard let r = l.result, let amount = l.card.amountMinor else { return "\(l.card.title): read the rule" }
-    let base = "\(l.card.title), \(counted(r.covered, "item")): \(money(r.listed)) listed, limit \(money(amount))"
-    switch r.status.kind {
-    case .over: return base + ", over by \(money(r.status.diff))"
-    case .at: return base + ", at the limit"
-    case .under: return base + ", under by \(money(r.status.diff))"
-    case .nothing: return "\(l.card.title): nothing listed"
+  /// The words of one limit row, the same lines the web reads: over by, at the limit, under by, nothing listed.
+  func limitWords(label: String, status: LimitStatus, listed: Int, limit: Int) -> String {
+    switch status.kind {
+    case .nothing: S.t("policy.nothing", ["label": label])
+    case .over: S.t("policy.over", ["label": label, "listed": money(listed), "limit": money(limit), "over": money(status.diff)])
+    case .at: S.t("policy.at", ["label": label, "listed": money(listed)])
+    case .under: S.t("policy.under", ["label": label, "listed": money(listed), "limit": money(limit), "under": money(status.diff)])
     }
+  }
+
+  /// A sub limit row: "Jewelry, 3 items: $2,400 listed, limit $1,500, over by $900". A rule with no amount shows its title.
+  func limitWords(_ l: LimitLine) -> String {
+    guard let r = l.result, let amount = l.card.amountMinor else { return l.card.title }
+    let text = limitWords(label: S.t("policy.limit_label", ["label": l.card.title, "n": r.covered]), status: r.status, listed: r.listed, limit: amount)
+    return r.missing > 0 ? "\(text) \(S.t("policy.missing", ["n": r.missing]))" : text
   }
 }
 
@@ -374,8 +380,16 @@ struct BookletOutcome: Equatable {
   var dropped: Int
   var sourceId: String
   var unreadableParts: Int
+  /// Pages read, left out and unreadable, when the job record has them.
+  var pages: (read: Int, left: Int, bad: Int)?
+
+  static func == (a: BookletOutcome, b: BookletOutcome) -> Bool {
+    a.kept == b.kept && a.dropped == b.dropped && a.sourceId == b.sourceId && a.unreadableParts == b.unreadableParts && a.pages?.read == b.pages?.read && a.pages?.left == b.pages?.left && a.pages?.bad == b.pages?.bad
+  }
 
   var words: String {
-    "\(counted(kept, "rule")) found, \(dropped) dropped." + (unreadableParts > 0 ? " \(counted(unreadableParts, "part")) could not be read." : "")
+    let found = unreadableParts > 0 ? S.t("booklet.partly", ["n": kept, "p": unreadableParts]) : S.t("policy.rules_found", ["n": kept, "d": dropped])
+    guard let pages else { return found }
+    return "\(found) \(S.t("booklet.pages_line", ["read": pages.read, "left": pages.left, "bad": pages.bad]))"
   }
 }

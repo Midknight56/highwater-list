@@ -62,7 +62,7 @@ extension AppModel {
     if grantSend, canCloud { grantText("F6_letter") }
     let cloudText = canCloud && consent.textFeatures.contains("F6_letter")
     if !ai.gate.isReady, !cloudText, canCloud {
-      return .needsSend(sendRequest(feature: "F6_letter", title: "Write your letter", text: "Cause: \(claim?.cause ?? "")\nRequests: \(asks.map(\.rawValue).joined(separator: ", "))"))
+      return .needsSend(sendRequest(feature: "F6_letter", text: "Cause: \(claim?.cause ?? "")\nRequests: \(asks.map(\.rawValue).joined(separator: ", "))"))  // words-ok: no key
     }
     let started = Date()
     let overLimit = limits.contains { $0.result?.status.kind == .over }

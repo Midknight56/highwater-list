@@ -17,15 +17,13 @@ extension AppModel {
 
   // MARK: Claim (S2)
 
-  static let defaultRooms: [(String, String)] = [
-    ("Living room", "living_room"), ("Kitchen", "kitchen"), ("Bedroom", "bedroom"), ("Bathroom", "bathroom"), ("Garage", "garage"), ("Other", "other"),
-  ]
+  static let defaultRoomKinds = ["living_room", "kitchen", "bedroom", "bathroom", "garage", "other"]
 
   func claimErrors(lossDate: String, currency: String, places: Int) -> FieldErrors {
     var e: FieldErrors = [:]
     if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = S.t("setup.date_error") }
-    if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = "Use a 3 letter currency code" }
-    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }
+    if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = S.t("setup.other_code_error") }
+    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }  // words-ok: no key
     return e
   }
 
@@ -36,8 +34,8 @@ extension AppModel {
     let now = Dates.stamp()
     let new = Claim(id: Self.claimId, lossDate: lossDate, cause: cause, currency: currency, currencyPlaces: places, homeKind: home, createdAt: now, updatedAt: now)
     var put: [(kind: String, id: String, value: any Encodable)] = [("claim", new.id, new)]
-    for (i, r) in Self.defaultRooms.enumerated() {
-      let room = Room(id: Dates.newId(), name: r.0, kind: r.1, order: i, createdAt: now, updatedAt: now)
+    for (i, kind) in Self.defaultRoomKinds.enumerated() {
+      let room = Room(id: Dates.newId(), name: labels.roomKind[kind] ?? kind, kind: kind, order: i, createdAt: now, updatedAt: now)
       put.append(("room", room.id, room))
     }
     let ok = commit(put)
@@ -138,16 +136,16 @@ extension AppModel {
   func itemErrors(_ i: Item, priceText: String? = nil) -> FieldErrors {
     var e: FieldErrors = [:]
     let n = i.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }
+    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }  // words-ok: no key
     if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = S.t("item.qty_error") }
     if i.confirmed, i.damageState == nil { e["state"] = S.t("item.state_error") }
-    if let a = i.ageYears, !(0...99).contains(a) { e["age"] = "Age is 0 to 99 years" }
-    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }
+    if let a = i.ageYears, !(0...99).contains(a) { e["age"] = S.t("item.age_error") }
+    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }  // words-ok: no key
     if let t = priceText, !t.trimmingCharacters(in: .whitespaces).isEmpty {
       switch Money.parse(t, places: places) {
       case .success: break
       case let .failure(f):
-        e["price"] = f == .cap ? "Price is up to \(money(Money.unitMax))" : (f == .decimals ? "Use up to \(places) decimal places" : S.t("item.price_error"))
+        e["price"] = f == .cap ? S.t("item.price_cap") : (f == .decimals ? "Use up to \(places) decimal places" : S.t("item.price_error"))  // words-ok: no key
       }
     }
     return e

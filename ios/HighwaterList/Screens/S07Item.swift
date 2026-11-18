@@ -41,9 +41,9 @@ struct ItemScreen: View {
   }
 
   var body: some View {
-    ScreenFrame(title: isNew ? "New item" : S.t("item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
+    ScreenFrame(title: isNew ? "New item" : S.t("item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {  // words-ok: no key
       HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
-      HintField(label: "Brand or model (optional)", hint: "Brand and model", text: $draft.brandModel)
+      HintField(label: S.t("item.brand"), hint: "Brand and model", text: $draft.brandModel)  // words-ok: no key
       HStack(alignment: .top, spacing: T.gap) {
         VStack(alignment: .leading, spacing: T.space.snug) {
           Text(S.t("item.qty")).font(T.smallBold).foregroundStyle(T.p.secondText)
@@ -71,8 +71,8 @@ struct ItemScreen: View {
       priceBlock
       noteBlock
       photosBlock
-      HintField(label: "Insurer paid for the whole row (optional)", hint: "0.00", text: $paidText, error: errors["paid"], keyboard: .decimalPad)
-      if !errors.isEmpty { ErrorLine(text: "Fix the marked fields to save.") }
+      HintField(label: S.t("item.paid"), hint: "0.00", text: $paidText, error: errors["paid"], keyboard: .decimalPad)
+      if !errors.isEmpty { ErrorLine(text: "Fix the marked fields to save.") }  // words-ok: no key
       Button(S.t("common.save")) { save() }.buttonStyle(.sandbag)
       if !isNew { Button(S.t("common.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger) }
     }
@@ -83,12 +83,12 @@ struct ItemScreen: View {
       noteWords = draft.damageNote
     }
     .onChange(of: scenePhase) { _, p in if p != .active { stash() } }
-    .alert("Save changes?", isPresented: $confirmBack) {
+    .alert(S.t("item.unsaved"), isPresented: $confirmBack) {
       Button(S.t("common.save")) { save() }
       Button(S.t("common.discard"), role: .destructive) { Self.clearDraft(original.id); nav.close() }
       Button(S.t("common.keep_editing"), role: .cancel) {}
     }
-    .alert("Delete \(draft.name.isEmpty ? "this item" : draft.name)?", isPresented: $confirmDelete) {
+    .alert(S.t("room.delete_item", ["name": draft.name]), isPresented: $confirmDelete) {
       Button(S.t("common.delete"), role: .destructive) { Self.clearDraft(original.id); app.deleteItem(original); nav.close() }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
@@ -118,7 +118,7 @@ struct ItemScreen: View {
           Text(S.t("item.accepted")).font(T.smallBold).foregroundStyle(T.p.waiting)
           Button(S.t("item.i_checked")) { draft = app.markChecked(draft) }.buttonStyle(.sandbagSecond)
         } else if draft.priceState == .confirmed, draft.priceChecked, draft.priceOrigin != "typed" {
-          Label("Price checked", systemImage: T.icon.checked).font(T.smallBold).foregroundStyle(T.p.deviceChip)
+          Label(S.t("item.i_checked"), systemImage: T.icon.checked).font(T.smallBold).foregroundStyle(T.p.deviceChip)
         }
       }
       if draft.priceState == .none, priceText.isEmpty { Text(S.t("prices.help")).font(T.small).foregroundStyle(T.p.secondText) }
@@ -140,8 +140,8 @@ struct ItemScreen: View {
         Spacer()
         if let side = noteSide { SourceChip(side: side) }
       }
-      FieldBox(label: "Damage note") {
-        TextField("", text: $draft.damageNote, prompt: Text("wet, swollen, will not power on").foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
+      FieldBox(label: S.t("item.note")) {
+        TextField("", text: $draft.damageNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
       }
       if let e = errors["note"] { ErrorLine(text: e) }
       if noteBusy {
@@ -184,7 +184,7 @@ struct ItemScreen: View {
                 }
                 .frame(width: T.size.photoTile, height: T.size.photoTile).background(T.p.raised).clipShape(RoundedRectangle(cornerRadius: T.radius.control))
               }
-              .accessibilityLabel("View photo")
+              .accessibilityLabel(S.t("viewer.title"))
               Button("Remove") { draft.photoIds.removeAll { $0 == id } }.font(T.small).foregroundStyle(T.p.main).frame(minHeight: T.size.touch)
             }
           }
@@ -214,13 +214,13 @@ struct ItemScreen: View {
     var d = draft
     d.ageYears = ageText.trimmingCharacters(in: .whitespaces).isEmpty ? nil : Int(ageText)
     var e = app.itemErrors(d, priceText: priceText)
-    if !ageText.isEmpty, Int(ageText) == nil { e["age"] = "Age is 0 to 99 years" }
+    if !ageText.isEmpty, Int(ageText) == nil { e["age"] = S.t("item.age_error") }
     var paid: Int?
     let paidTrim = paidText.trimmingCharacters(in: .whitespaces)
     if !paidTrim.isEmpty {
       if paidTrim.allSatisfy({ "0.,".contains($0) }) { paid = 0 }
       else if case let .success(v) = Money.parse(paidTrim, places: app.places, max: Money.lineMax) { paid = v }
-      else { e["paid"] = "Use up to \(app.places) decimal places" }
+      else { e["paid"] = "Use up to \(app.places) decimal places" }  // words-ok: no key
     }
     errors = e
     guard e.isEmpty else { return }

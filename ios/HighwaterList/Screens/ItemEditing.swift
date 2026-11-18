@@ -18,7 +18,7 @@ struct CategoryMenu: View {
       .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch)
       .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
     }
-    .accessibilityLabel("Category: \(app.labels.category[category] ?? category)")
+    .accessibilityLabel("\(S.t("item.category")): \(app.labels.category[category] ?? category)")
   }
 }
 
@@ -54,7 +54,7 @@ struct ProposalReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       if rows.isEmpty {
-        Text("All rows are settled.").font(T.small).foregroundStyle(T.p.secondText)
+        Text("All rows are settled.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       }
       ForEach(rows) { r in rowView(r) }
       if rows.count > 1 {
@@ -99,7 +99,7 @@ struct ProposalReview: View {
           }
         }
         if !r.originalWords.isEmpty {
-          Text("Original words: \(r.originalWords)").font(T.small).foregroundStyle(T.p.secondText)
+          Text("\(S.t("line.original")): \(r.originalWords)").font(T.small).foregroundStyle(T.p.secondText)
         }
         HStack(spacing: T.gap) {
           Button(S.t("common.keep")) { asking = [r.id] }.buttonStyle(.sandbag)

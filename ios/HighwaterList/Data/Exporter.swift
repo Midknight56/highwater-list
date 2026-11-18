@@ -17,6 +17,7 @@ struct Exporter {
     var includePhotos: Bool
     var thumbnail: (String) -> UIImage?
     var letterText: String?
+    var appName = "Highwater List"  // words-ok: the app name, as the web passes it
   }
 
   static func paperSize(_ paper: String) -> CGSize {
@@ -65,9 +66,9 @@ struct Exporter {
     let soft = T.paper.soft
 
     func foot() {
-      let left = "Made with Highwater List on \(Dates.medium(s.exportDate, locale: s.locale))" as NSString
+      let left = S.t("pdf.made_with", ["app": s.appName, "date": Dates.medium(s.exportDate, locale: s.locale)]) as NSString
       left.draw(at: CGPoint(x: margin, y: size.height - 30), withAttributes: [.font: font(8), .foregroundColor: soft])
-      let right = "Page \(pageCounter) of \(total)" as NSString
+      let right = S.t("pdf.page", ["n": pageCounter, "total": total]) as NSString
       let w = right.size(withAttributes: [.font: font(8)]).width
       right.draw(at: CGPoint(x: size.width - margin - w, y: size.height - 30), withAttributes: [.font: font(8), .foregroundColor: soft])
     }
@@ -87,37 +88,37 @@ struct Exporter {
     }
 
     newPage()
-    text("Contents list", font(22, bold: true), gap: 6)
+    text(s.appName, font(22, bold: true), gap: 6)
     if let p = s.page {
-      for line in [p.insuredName, p.address, p.policyNumber.isEmpty ? "" : "Policy number: \(p.policyNumber)", p.claimNumber.isEmpty ? "" : "Claim number: \(p.claimNumber)"] where !line.isEmpty {
+      for line in [p.insuredName, p.address, p.policyNumber.isEmpty ? "" : S.t("pdf.policy_number", ["v": p.policyNumber]), p.claimNumber.isEmpty ? "" : S.t("pdf.claim_number", ["v": p.claimNumber])] where !line.isEmpty {
         text(line, font(10), gap: 1)
       }
       y += 4
     }
-    text("Date of loss: \(Dates.long(s.claim.lossDate, locale: s.locale)). \(s.labels.cause[s.claim.cause] ?? s.claim.cause).", font(10), gap: 8)
-    text("\(counted(t.items, "item")). Documented \(money(t.documented)).", font(13, bold: true), gap: 2)
-    if t.estimates > 0 { text("Estimated \(money(t.estimated)). Estimates are marked and still need a store price.", font(10), color: soft, gap: 8) } else { y += 6 }
+    text("\(S.t("pdf.loss_date", ["date": Dates.long(s.claim.lossDate, locale: s.locale)])). \(s.labels.cause[s.claim.cause] ?? s.claim.cause).", font(10), gap: 8)
+    text(S.t("pdf.total_documented", ["amount": money(t.documented)]), font(13, bold: true), gap: 2)
+    if t.estimates > 0 { text(S.t("pdf.total_estimated", ["amount": money(t.estimated)]), font(13, bold: true), gap: 8) } else { y += 6 }
 
     // Totals by room and by category.
-    text("By room", font(11, bold: true), gap: 2)
+    text(S.t("pdf.by_room"), font(11, bold: true), gap: 2)
     for room in s.rooms {
       let rr = rows.filter { $0.roomId == room.id }
       if rr.isEmpty { continue }
       let sum = rr.reduce(0) { $0 + Sums.rowValue($1.priced) }
-      text("\(room.name): \(counted(rr.count, "item")), \(money(sum))", font(10), gap: 1)
+      text(S.t("pdf.group_row", ["name": room.name, "n": rr.count, "amount": money(sum)]), font(10), gap: 1)
     }
     y += 6
-    text("By category", font(11, bold: true), gap: 2)
+    text(S.t("pdf.by_category"), font(11, bold: true), gap: 2)
     for (key, label) in s.labels.category.sorted(by: { $0.value < $1.value }) {
       let rr = rows.filter { $0.category == key }
       if rr.isEmpty { continue }
-      text("\(label): \(counted(rr.count, "item")), \(money(rr.reduce(0) { $0 + Sums.rowValue($1.priced) }))", font(10), gap: 1)
+      text(S.t("pdf.group_row", ["name": label, "n": rr.count, "amount": money(rr.reduce(0) { $0 + Sums.rowValue($1.priced) })]), font(10), gap: 1)
     }
     y += 10
 
     // The table. Widths are shares of the page width, so A4 and Letter both fit.
-    let shares: [CGFloat] = [0.04, 0.12, 0.22, 0.05, 0.06, 0.08, 0.1, 0.11, 0.12, 0.10]
-    let heads = ["No", "Room", "Item", "Qty", "Age", "Condition", "State", "Each", "Total", "Price is"]
+    let shares: [CGFloat] = [0.03, 0.09, 0.17, 0.10, 0.04, 0.04, 0.08, 0.09, 0.08, 0.08, 0.07, 0.13]
+    let heads = ["no", "room", "item", "brand", "qty", "age", "condition", "state", "each", "total", "price_is", "what"].map { S.t("pdf.col_\($0)") }
     var xs: [CGFloat] = []
     var acc = margin
     for sh in shares { xs.append(acc); acc += sh * width }
@@ -126,8 +127,11 @@ struct Exporter {
     let thumb: CGFloat = s.includePhotos ? 36 : 0
 
     func header() {
-      for (i, h) in heads.enumerated() { (h as NSString).draw(in: CGRect(x: xs[i], y: y, width: ws[i], height: T.paper.headerRow), withAttributes: [.font: font(8, bold: true), .foregroundColor: soft]) }
-      y += 14
+      // A heading that does not fit one line wraps, and the row grows to hold it.
+      let hf = font(7, bold: true)
+      let h = heads.enumerated().map { i, t in ceil((t as NSString).boundingRect(with: CGSize(width: ws[i], height: T.paper.measureHeight), options: .usesLineFragmentOrigin, attributes: [.font: hf], context: nil).height) }.max() ?? T.paper.headerRow
+      for (i, t) in heads.enumerated() { (t as NSString).draw(in: CGRect(x: xs[i], y: y, width: ws[i], height: h), withAttributes: [.font: hf, .foregroundColor: soft]) }
+      y += h + 4
       T.paper.rule.setFill()
       UIRectFill(CGRect(x: margin, y: y - 2, width: width, height: T.paper.hairline))
     }
@@ -137,9 +141,9 @@ struct Exporter {
     for (n, r) in rows.enumerated() {
       let each: Int? = r.priceState == .confirmed ? r.unitPriceMinor : (r.priceState == .estimate ? (r.estLowMinor.flatMap { lo in r.estHighMinor.map { Sums.mid(lo, $0) } }) : nil)
       let cells: [String] = [
-        String(n + 1), roomName[r.roomId] ?? "", r.name + (r.brandModel.isEmpty ? "" : " (\(r.brandModel))") + (r.damageNote.isEmpty ? "" : "\n\(r.damageNote)"),
+        String(n + 1), roomName[r.roomId] ?? "", r.name, r.brandModel,
         String(r.qty), r.ageYears.map(String.init) ?? "", r.condition.flatMap { s.labels.condition[$0] } ?? "", r.damageState.flatMap { s.labels.damageState[$0] } ?? "",
-        each.map(money) ?? "", each.map { money($0 * r.qty) } ?? "", Csv.priceIs(r, s.labels),
+        each.map { r.priceState == .estimate ? S.t("pdf.each_estimate", ["amount": money($0)]) : money($0) } ?? "", each.map { money($0 * r.qty) } ?? "", Csv.priceIs(r, s.labels), r.damageNote,
       ]
       var rowH: CGFloat = max(12, thumb)
       for (i, c) in cells.enumerated() {
@@ -151,18 +155,16 @@ struct Exporter {
         header()
       }
       for (i, c) in cells.enumerated() {
-        let money = [7, 8].contains(i)
+        let money = [8, 9].contains(i)
         let f = money ? mono(7.5) : bodyFont
         let inset: CGFloat = (i == 2 && s.includePhotos) ? thumb + 4 : 0
-        let isEstimate = r.priceState == .estimate && [7, 8].contains(i)
-        (c + (isEstimate ? " *" : "") as NSString).draw(in: CGRect(x: xs[i] + inset, y: y, width: ws[i] - inset, height: rowH), withAttributes: [.font: f, .foregroundColor: ink])
+        (c as NSString).draw(in: CGRect(x: xs[i] + inset, y: y, width: ws[i] - inset, height: rowH), withAttributes: [.font: f, .foregroundColor: ink])
       }
       if s.includePhotos, let id = r.photoIds.first, let img = s.thumbnail(id) {
         img.draw(in: CGRect(x: xs[2], y: y, width: thumb, height: thumb))
       }
       y += rowH + 2
     }
-    if t.estimates > 0 { text("* Estimate. A suggested range, not a store price.", font(8), color: soft, gap: 4) }
     foot()
   }
 

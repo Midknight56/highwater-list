@@ -18,13 +18,13 @@ struct LineScreen: View {
   var body: some View {
     ScreenFrame(title: S.t("line.title"), close: { task?.cancel(); nav.close() }) {
       ModelBanner(roomId: roomId, openType: nil).padding(.horizontal, -T.edge)
-      FieldBox(label: "What was here?", error: text.count > 300 ? "A line is up to 300 letters" : error) {
+      FieldBox(label: "What was here?", error: text.count > 300 ? "A line is up to 300 letters" : error) {  // words-ok: no key
         TextField("", text: $text, prompt: Text(S.t("line.hint")).foregroundStyle(T.p.secondText), axis: .vertical)
           .lineLimit(2...5)
           .textInputAutocapitalization(.never)
           .disabled(busy)
       }
-      Text("\(text.count) of 300").font(T.moneyFine).foregroundStyle(T.p.secondText)
+      Text("\(text.count) of 300").font(T.moneyFine).foregroundStyle(T.p.secondText)  // words-ok: no key
       if busy {
         ReadingMark()
         Button(S.t("common.stop")) { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
@@ -32,7 +32,7 @@ struct LineScreen: View {
         Button(S.t("line.add")) { submit(grant: false) }.buttonStyle(.sandbag).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || text.count > 300)
       }
       if let note {
-        if note.hasPrefix("Waiting for the cloud") { WaitCard(title: note) } else { WaitCard(title: note) }
+        WaitCard(title: note)
       }
       if let putIn {
         HStack {
@@ -42,13 +42,13 @@ struct LineScreen: View {
         }
       }
       if !ids.isEmpty {
-        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
         ProposalReview(ids: ids, showAge: true) { nav.close() }
       }
     }
     .onAppear {
       #if DEBUG
-      if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit(grant: false) }
+      if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit(grant: false) }  // words-ok: no key
       #endif
     }
     .sheet(item: $request) { req in

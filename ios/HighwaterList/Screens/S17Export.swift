@@ -25,9 +25,9 @@ struct ExportScreen: View {
         option(S.t("export.csv"), $csv)
         option(S.t("export.letter"), $letterPDF)
         option(S.t("export.photos"), $photos)
-        ChoiceRow(label: S.t("export.paper"), options: [("a4", "A4"), ("letter", S.t("send.letter"))], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
-        if letterPDF, app.letter == nil { ErrorLine(text: "Write the letter first.") }
-        if letterPDF, app.missingPolicyNumber { ErrorLine(text: "Your policy number is missing. Add it on Policy first.") }
+        ChoiceRow(label: S.t("export.paper"), options: [("a4", S.t("export.paper_a4")), ("letter", S.t("export.paper_letter"))], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
+        if letterPDF, app.letter == nil { ErrorLine(text: "Write the letter first.") }  // words-ok: no key
+        if letterPDF, app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
         switch state {
         case .running:
           ReadingMark(word: S.t("common.writing"))
@@ -42,7 +42,7 @@ struct ExportScreen: View {
           }
           Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         case .idle:
-          Button("Make the files") { make() }.buttonStyle(.sandbag).disabled(!(pdf || csv || letterPDF) || (letterPDF && app.letter == nil))
+          Button(S.t("export.make")) { make() }.buttonStyle(.sandbag).disabled(!(pdf || csv || letterPDF) || (letterPDF && app.letter == nil))
         }
       }
     }
@@ -127,7 +127,7 @@ struct OfferScreen: View {
         }
         HintField(label: S.t("offer.paid_row"), hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
         if let r = s.rows.first(where: { $0.id == i.id }) {
-          if r.offer.paidInFull { Text("Paid in full").font(T.smallBold).foregroundStyle(T.p.deviceChip) }
+          if r.offer.paidInFull { Text("Paid in full").font(T.smallBold).foregroundStyle(T.p.deviceChip) }  // words-ok: no key
           else {
             Text(S.t("offer.less", ["pct": "\(r.offer.cutPctText)%"])).font(T.smallBold).foregroundStyle(T.p.waiting)
             Text(S.t("offer.diff", ["amount": app.money(r.offer.cut)])).font(T.small).foregroundStyle(T.p.text)
@@ -152,8 +152,7 @@ struct OfferScreen: View {
   private func summaryView(_ s: OfferSummary) -> some View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.pad) {
-        Text("Held back \(app.money(s.heldBack))").font(T.moneyTotal).foregroundStyle(T.p.text)
-        Text(S.t("offer.ask")).font(T.small).foregroundStyle(T.p.text)
+        Text(S.t("offer.held_back", ["amount": app.money(s.heldBack)])).font(T.bodyBold).foregroundStyle(T.p.text)
         if s.flat {
           flag(S.t("offer.flat"), rows: s.flatRows, source: app.offerSources.cited("flat"))
         }

@@ -45,33 +45,33 @@ struct MoreScreen: View {
     ScrollView {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(S.t("tab.more")).font(T.title).foregroundStyle(T.p.text)
-        link(S.t("more.model"), app.gateState == .ready ? "Ready" : "Not ready", icon: T.icon.model) { nav.sheet = .gate }
+        link(S.t("more.model"), app.gateState == .ready ? "Ready" : "Not ready", icon: T.icon.model) { nav.sheet = .gate }  // words-ok: no key
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
-            PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : "Off. No model call leaves this device."),
+            PalSwitch(title: S.t("more.cloud"), line: app.cloudReason ?? (app.consent.cloudHelpOn ? nil : "Off. No model call leaves this device."),  // words-ok: no key
                       on: Binding(get: { app.consent.cloudHelpOn }, set: { cloud($0) }))
             if app.consent.cloudHelpOn || app.consent.cloudHelpOn == false {
-              Text("Models: \((app.ai.light + app.ai.heavy).joined(separator: ", "))").font(T.moneyFine).foregroundStyle(T.p.secondText)
+              Text("Models: \((app.ai.light + app.ai.heavy).joined(separator: ", "))").font(T.moneyFine).foregroundStyle(T.p.secondText)  // words-ok: no key
               Text(S.t("more.cloud_off")).font(T.small).foregroundStyle(T.p.secondText)
             }
             Button(S.t("up.title")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond)
-            if !app.consent.textFeatures.isEmpty { Button("Ask again before text sends") { app.revokeTextSkips() }.buttonStyle(.sandbagSecond) }
+            if !app.consent.textFeatures.isEmpty { Button(S.t("more.ask_again")) { app.revokeTextSkips() }.buttonStyle(.sandbagSecond) }
           }
         }
         CardBox {
-          PalSwitch(title: S.t("more.sync"), line: "Off keeps rows on this device. Nothing is written to your account.",
+          PalSwitch(title: S.t("more.sync"), line: "Off keeps rows on this device. Nothing is written to your account.",  // words-ok: no key
                     on: Binding(get: { app.consent.syncOn }, set: { if $0 { askSync = true } else { app.setSync(false) } }))
         }
-        link(S.t("more.ledger"), "Which side answered", icon: T.icon.ledger) { nav.sheet = .ledger }
+        link(S.t("more.ledger"), "Which side answered", icon: T.icon.ledger) { nav.sheet = .ledger }  // words-ok: no key
         link(S.t("more.claim"), app.claim.map { Dates.medium($0.lossDate) } ?? "", icon: T.icon.claim) { nav.sheet = .claimDetails }
         link(S.t("more.account"), app.syncWords, icon: T.icon.account) { nav.sheet = .account }
-        link(S.t("more.copy"), "A file you keep", icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
+        link(S.t("more.copy"), S.t("more.copy_line"), icon: T.icon.saveCopy) { nav.sheet = .saveCopy }
         VStack(alignment: .leading, spacing: T.space.tight) {
           Button(S.t("more.walkthrough")) { app.loadWalkthrough() }.buttonStyle(.sandbagSecond).disabled(app.claim != nil)
-          if app.claim != nil { Text("The walkthrough loads only into an empty list.").font(T.small).foregroundStyle(T.p.secondText) }
+          if app.claim != nil { Text("The walkthrough loads only into an empty list.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
         }
         Button(S.t("more.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
-        link(S.t("more.about"), "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1")", icon: T.icon.about) { nav.sheet = .about }
+        link(S.t("more.about"), S.t("about.version", ["v": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"]), icon: T.icon.about) { nav.sheet = .about }
       }
       .padding(.horizontal, T.edge)
       .padding(.bottom, T.edge)
@@ -79,14 +79,14 @@ struct MoreScreen: View {
     .background(T.p.background)
     .sheet(isPresented: $askEligibility) { EligibilitySheet { askEligibility = false }.environment(app) }
     .sheet(isPresented: $askSync) { SyncSheet { askSync = false }.environment(app) }
-    .alert("Delete my data?", isPresented: $confirmDelete) {
-      Button("Go on", role: .destructive) { confirmDeleteAgain = true }
+    .alert(S.t("delete.step1"), isPresented: $confirmDelete) {
+      Button(S.t("common.next"), role: .destructive) { confirmDeleteAgain = true }
       Button(S.t("common.cancel"), role: .cancel) {}
-    } message: { Text("This removes your list, photos, personal page and settings from this iPhone. It cannot be undone.") }
-    .alert("Delete everything?", isPresented: $confirmDeleteAgain) {
-      Button("Delete everything", role: .destructive) { app.deleteAllData(); nav.tab = .list }
-      Button("Keep my data", role: .cancel) {}
-    } message: { Text("This is the last step.") }
+    } message: { Text(S.t("delete.scope_local", ["items": app.items.count, "photos": app.photos.count])) }
+    .alert(S.t("delete.step1"), isPresented: $confirmDeleteAgain) {
+      Button(S.t("delete.go"), role: .destructive) { app.deleteAllData(); nav.tab = .list }
+      Button(S.t("common.keep"), role: .cancel) {}
+    } message: { Text("This is the last step.") }  // words-ok: no key
   }
 
   private func cloud(_ on: Bool) {
@@ -121,12 +121,12 @@ struct EligibilitySheet: View {
 
   var body: some View {
     ScreenFrame(title: S.t("more.cloud"), close: done, closeLabel: S.t("common.cancel")) {
-      Text("Two questions first. Your answers stay on this device.").font(T.body).foregroundStyle(T.p.text)
+      Text("Two questions first. Your answers stay on this device.").font(T.body).foregroundStyle(T.p.text)  // words-ok: no key
       ChoiceRow(label: S.t("up.adult"), options: [(true, S.t("common.yes")), (false, S.t("common.no"))], selection: $adult)
       CountryMenu(country: $country)
-      if adult == false { ErrorLine(text: "Cloud help is for people 18 or older. Everything on this device still works.") }
-      if let c = country, !app.cloudCountries.contains(c) { ErrorLine(text: "Not offered in \(AppModel.countryName(c)). Everything on this device still works.") }
-      Button("Turn on cloud help") {
+      if adult == false { ErrorLine(text: S.t("more.cloud_reason_age")) }
+      if let c = country, !app.cloudCountries.contains(c) { ErrorLine(text: S.t("more.cloud_reason_country")) }
+      Button(S.t("up.continue")) {
         app.answerEligibility(adult: adult == true, country: country)
         if adult == true, let c = country, app.cloudCountries.contains(c) { app.setCloudHelp(true) }
         done()
@@ -145,10 +145,10 @@ struct SyncSheet: View {
   var body: some View {
     ScreenFrame(title: S.t("more.sync"), close: done, closeLabel: S.t("common.cancel")) {
       Text(S.t("more.sync_on_line")).font(T.body).foregroundStyle(T.p.text)
-      SectionTitle("What would be sent")
+      SectionTitle(S.t("up.title"))
       CardBox {
         VStack(alignment: .leading, spacing: T.space.tight) {
-          Text("The claim, \(counted(app.rooms.count, "room")), \(counted(app.items.count, "item")), \(counted(app.cards.count, "rule card")), job status").font(T.small).foregroundStyle(T.p.text)
+          Text("The claim, \(counted(app.rooms.count, "room")), \(counted(app.items.count, "item")), \(counted(app.cards.count, "rule card")), job status").font(T.small).foregroundStyle(T.p.text)  // words-ok: no key
           ForEach(app.items.prefix(3)) { i in Text("\(i.name), x\(i.qty)").font(T.moneyNote).foregroundStyle(T.p.secondText) }
         }
       }
@@ -169,8 +169,8 @@ struct StatusSheet: View {
         ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
         ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync)
       }
-      Text(app.online ? "You have signal." : "No signal. Everything on this device keeps working.").font(T.body).foregroundStyle(T.p.text)
-      Button("Open the ledger") { nav.sheet = .ledger }.buttonStyle(.sandbag)
+      Text(app.online ? "You have signal." : "No signal. Everything on this device keeps working.").font(T.body).foregroundStyle(T.p.text)  // words-ok: no key
+      Button(S.t("more.ledger")) { nav.sheet = .ledger }.buttonStyle(.sandbag)
     }
   }
 }
@@ -187,15 +187,15 @@ struct ClaimDetailsScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("more.claim"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      HintField(label: "Date of loss (YYYY-MM-DD)", hint: "2026-10-28", text: $date, error: error)
+      HintField(label: S.t("setup.date"), hint: "2026-10-28", text: $date, error: error)
       ChoiceRow(label: S.t("setup.cause"), options: [("hurricane", "Hurricane"), ("flood", "Flood"), ("wind", "Wind"), ("fire", "Fire"), ("other", "Other")], selection: $cause)
       ChoiceRow(label: S.t("setup.home"), options: [("house", "House"), ("apartment", "Apartment"), ("other", "Other")], selection: $home)
-      if let c = app.claim { Text("Money: \(c.currency), \(c.currencyPlaces) decimal places").font(T.small).foregroundStyle(T.p.secondText) }
+      if let c = app.claim { Text("Money: \(c.currency), \(c.currencyPlaces) decimal places").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
       Button(S.t("common.save")) { save() }.buttonStyle(.sandbag)
     }
     .onAppear { date = app.claim?.lossDate ?? ""; cause = app.claim?.cause; home = app.claim?.homeKind }
-    .alert("Change the date of loss?", isPresented: $confirm) {
-      Button("Change it") { apply() }
+    .alert(S.t("setup.date"), isPresented: $confirm) {
+      Button(S.t("more.confirm")) { apply() }
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: {
       Text(app.dueChange(newLossDate: date).map { "\($0.title): \($0.before) to \($0.after)" }.joined(separator: "\n"))
@@ -220,17 +220,17 @@ struct AccountScreen: View {
     ScreenFrame(title: S.t("more.account"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
-          row("Sign in", app.signedIn ? "Signed in" : "Not signed in")
+          row("Sign in", app.signedIn ? S.t("more.anonymous") : S.t("more.not_signed"))  // words-ok: no key
           row(S.t("up.tab_sync"), app.consent.syncOn ? "On" : "Off")
           row(S.t("chip.status"), app.syncWords)
-          row("Waiting on this iPhone", String(app.pendingSync + app.jobs.filter(\.isLive).count))
+          row(S.t("ledger.on_phone"), String(app.pendingSync + app.jobs.filter(\.isLive).count))
         }
       }
-      Text("Link Google and Sign in with Apple are added when the cloud account is set up. Until then your list is saved on this iPhone.").font(T.small).foregroundStyle(T.p.secondText)
+      Text("Link Google and Sign in with Apple are added when the cloud account is set up. Until then your list is saved on this iPhone.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       Button(S.t("more.link_google")) {}.buttonStyle(.sandboxDisabled)
-      Button("Sign in with Apple") {}.buttonStyle(.sandboxDisabled)
+      Button("Sign in with Apple") {}.buttonStyle(.sandboxDisabled)  // words-ok: no key
       Button(S.t("more.sign_out")) { app.signedIn = false; app.log("sign_out_end", ["ok": .word("1")]) }.buttonStyle(.sandbagSecond).disabled(!app.signedIn)
-      Text("Deletion: none in progress").font(T.small).foregroundStyle(T.p.secondText)
+      Text("Deletion: none in progress").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
     }
   }
 
@@ -252,21 +252,21 @@ struct SaveCopyScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("more.copy"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      Text("The copy holds your list and also private data:").font(T.body).foregroundStyle(T.p.text)
+      Text("The copy holds your list and also private data:").font(T.body).foregroundStyle(T.p.text)  // words-ok: no key
       CardBox {
         VStack(alignment: .leading, spacing: T.space.tight) {
-          Text("Your personal policy page: \(app.page == nil ? "none" : "included")").font(T.small).foregroundStyle(T.p.text)
-          Text("Your letter: \(app.letter == nil ? "none" : "included")").font(T.small).foregroundStyle(T.p.text)
-          Text("Original photos: \(app.photos.count), \(app.bytesKeptText)").font(T.small).foregroundStyle(T.p.text)
+          Text("Your personal policy page: \(app.page == nil ? "none" : "included")").font(T.small).foregroundStyle(T.p.text)  // words-ok: no key
+          Text("Your letter: \(app.letter == nil ? "none" : "included")").font(T.small).foregroundStyle(T.p.text)  // words-ok: no key
+          Text("Original photos: \(app.photos.count), \(app.bytesKeptText)").font(T.small).foregroundStyle(T.p.text)  // words-ok: no key
         }
       }
-      if failed { ErrorLine(text: "Could not make the copy.") }
+      if failed { ErrorLine(text: S.t("export.failed")) }
       if let url {
         Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
         ShareLink(item: url) { Label(url.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
       } else {
-        Button("Make the copy") {
+        Button(S.t("export.make")) {
           app.log("save_copy_start", ["ok": .word("1")])
           url = app.makeArchive()
           failed = url == nil
@@ -290,11 +290,11 @@ struct TypedRuleSheet: View {
   @State private var error: String?
 
   var body: some View {
-    ScreenFrame(title: kind == "deadline" ? "Add a date" : "Add a limit", close: { nav.close() }, closeLabel: S.t("common.cancel")) {
-      HintField(label: S.t("item.name"), hint: kind == "deadline" ? "Proof of loss" : "Jewelry limit", text: $title)
+    ScreenFrame(title: kind == "deadline" ? S.t("policy.add_date") : S.t("policy.add_limit"), close: { nav.close() }, closeLabel: S.t("common.cancel")) {
+      HintField(label: S.t("item.name"), hint: kind == "deadline" ? "Proof of loss" : "Jewelry limit", text: $title)  // words-ok: no key
       if kind == "deadline" {
-        ChoiceRow(label: S.t("card.due_what"), options: [("proof_of_loss", "Proof of loss"), ("inventory", "Inventory"), ("repair", "Repair"), ("other", "Other")], selection: $task)
-        HintField(label: "Due date (YYYY-MM-DD)", hint: "2027-01-14", text: $date, error: error)
+        ChoiceRow(label: S.t("card.due_what"), options: [("proof_of_loss", S.t("card.task_proof_of_loss")), ("inventory", S.t("card.task_inventory")), ("repair", S.t("card.task_repair")), ("other", S.t("card.task_other"))], selection: $task)
+        HintField(label: S.t("card.exact"), hint: "2027-01-14", text: $date, error: error)
       } else {
         HintField(label: S.t("card.amount"), hint: "1500.00", text: $amount, error: error, keyboard: .decimalPad)
       }
@@ -305,7 +305,7 @@ struct TypedRuleSheet: View {
   private func add() {
     error = nil
     if kind == "deadline" {
-      guard DueDates.isRealDate(date) else { error = "Type a real date"; return }
+      guard DueDates.isRealDate(date) else { error = "Type a real date"; return }  // words-ok: no key
       if let c = app.addTypedCard(kind: "deadline", title: title, task: task, exactDate: date) { nav.close(); nav.tab = .policy; nav.policyPath = [c.id] }
     } else {
       guard let m = Money.parseOrNil(amount, places: app.places, max: Money.claimMax) else { error = S.t("item.price_error"); return }

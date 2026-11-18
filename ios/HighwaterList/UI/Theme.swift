@@ -47,7 +47,7 @@ enum T {
   static let corner: CGFloat = 14
   static let chipHeight: CGFloat = 28
 
-  static let words = "Atkinson Hyperlegible Next"
+  static let words = "Atkinson Hyperlegible Next"  // words-ok: font name
   static let mono = "JetBrains Mono"
 
   /// Called once at launch: the two bundled fonts are registered for this process.

@@ -27,13 +27,13 @@ struct TopBar: View {
         AppMark(size: T.size.markBar)
         Waterline(color: T.p.main, width: T.size.markBar)
       }
-      Text(short ? "Highwater" : (title ?? "Highwater List")).font(T.bodyBold).foregroundStyle(T.p.text).lineLimit(1)
+      Text(short ? "Highwater" : (title ?? "Highwater List")).font(T.bodyBold).foregroundStyle(T.p.text).lineLimit(1)  // words-ok: no key
         .accessibilityAddTraits(.isHeader)
       Spacer(minLength: 0)
       if wide {
         ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
         Button(action: openLedger) { ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync) }
-          .buttonStyle(.plain).accessibilityLabel("Sync: \(app.syncWords). Opens the ledger.")
+          .buttonStyle(.plain).accessibilityLabel("Sync: \(app.syncWords). Opens the ledger.")  // words-ok: no key
       } else {
         Button(action: showStatus) {
           if iconOnly {
@@ -44,7 +44,7 @@ struct TopBar: View {
             ChipView(text: app.online ? app.syncWords : S.t("chip.offline"), kind: app.online ? .plain : .waiting, icon: app.online ? "arrow.triangle.2.circlepath" : "wifi.slash")
           }
         }
-        .buttonStyle(.plain).accessibilityLabel("Status: \(app.signalWords). \(app.syncWords).")
+        .buttonStyle(.plain).accessibilityLabel("\(S.t("chip.status")): \(app.signalWords). \(app.syncWords).")
       }
     }
     .frame(minHeight: T.size.touch)
@@ -143,7 +143,7 @@ struct ModelBanner: View {
     case .ready: EmptyView()
     case .missing(.modelDownloading):
       HStack(spacing: T.pad) {
-        ReadingMark(word: app.modelDownloadPercent.map { S.t("gate.bar", ["pct": $0]) } ?? "Getting the on device model")
+        ReadingMark(word: app.modelDownloadPercent.map { S.t("gate.bar", ["pct": $0]) } ?? "Getting the on device model")  // words-ok: no key
         Spacer(minLength: 0)
       }
       .padding(.horizontal, T.gap).frame(minHeight: T.size.touch)

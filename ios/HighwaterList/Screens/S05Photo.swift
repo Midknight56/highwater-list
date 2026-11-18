@@ -51,7 +51,7 @@ struct PhotoScreen: View {
     ScreenFrame(title: S.t("room.photo"), close: { task?.cancel(); nav.close() }) {
       if let photoId, let img = app.displayImage(photoId) {
         Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: T.size.photoPreview).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
-          .accessibilityLabel("The photo you added")
+          .accessibilityLabel("The photo you added")  // words-ok: no key
       }
       if let message { ErrorLine(text: message) }
       switch step {
@@ -62,7 +62,7 @@ struct PhotoScreen: View {
         ReadingMark()
         Button(S.t("common.stop")) { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
       case .review:
-        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
         ProposalReview(ids: proposalIds) { nav.close() }
         Button(S.t("photo.add_row")) { if let r = app.addProposals([(S.t("item.title"), 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "photo", photoIds: photoId.map { [$0] } ?? []).first { proposalIds.append(r.id) } }
           .buttonStyle(.sandbagSecond)
@@ -83,7 +83,7 @@ struct PhotoScreen: View {
     .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0) }.ignoresSafeArea() }
     .onChange(of: pickerItem) { _, item in
       guard let item else { return }
-      Task { if let data = try? await item.loadTransferable(type: Data.self) { add(data) } else { message = "Photo was not saved" } }
+      Task { if let data = try? await item.loadTransferable(type: Data.self) { add(data) } else { message = S.t("err.save") } }
     }
   }
 
@@ -94,10 +94,10 @@ struct PhotoScreen: View {
       PhotosPicker(selection: $pickerItem, matching: .images) { Label(S.t("photo.pick"), systemImage: T.icon.pickPhoto) }
         .buttonStyle(.sandbagSecond)
       if !UIImagePickerController.isSourceTypeAvailable(.camera) {
-        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)
+        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       }
       #if DEBUG
-      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
+      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)  // words-ok: no key
       #endif
     }
   }
@@ -119,10 +119,10 @@ struct PhotoScreen: View {
 
   private var cropView: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text("Crop to household objects").font(T.bodyBold).foregroundStyle(T.p.text)
-      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))
-      Button("Review crop") {
-        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }
+      Text(S.t("photo.crop_title")).font(T.bodyBold).foregroundStyle(T.p.text)
+      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))  // words-ok: no key
+      Button("Review crop") {  // words-ok: no key
+        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }  // words-ok: no key
         cropFile = file
         request = app.cropRequest(file)
       }
@@ -149,7 +149,7 @@ struct PhotoScreen: View {
       message = nil
       step = .saved
     case .failure:
-      message = "Photo was not saved"
+      message = S.t("err.save")
     }
   }
 

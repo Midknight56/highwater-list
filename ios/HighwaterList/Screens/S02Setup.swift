@@ -17,13 +17,13 @@ struct SetupScreen: View {
   @State private var errors: FieldErrors = [:]
 
   var body: some View {
-    ScreenFrame(title: "Your list") {
+    ScreenFrame(title: S.t("setup.title")) {
       FieldBox(label: S.t("setup.date"), error: errors["date"]) { dateRow }
       ChoiceRow(label: S.t("setup.cause"), options: [("hurricane", "Hurricane"), ("flood", "Flood"), ("wind", "Wind"), ("fire", "Fire"), ("other", "Other")], selection: $cause)
       moneyField
       ChoiceRow(label: S.t("setup.home"), options: [("house", "House"), ("apartment", "Apartment"), ("other", "Other")], selection: $home)
       Button(S.t("setup.start"), action: start).buttonStyle(.sandbag).padding(.top, T.gap)
-      Button("Look at a walkthrough claim") { if app.loadWalkthrough() { started() } }.buttonStyle(.sandbagSecond)
+      Button(S.t("more.walkthrough")) { if app.loadWalkthrough() { started() } }.buttonStyle(.sandbagSecond)
     }
     .onAppear {
       let d = DueDates.today(now: Date()).split(separator: "-").compactMap { Int($0) }
@@ -77,7 +77,7 @@ struct SetupScreen: View {
         HintField(label: S.t("setup.other_code"), hint: "JPY", text: $otherCode, capitalization: .characters)
         VStack(alignment: .leading, spacing: T.space.snug) {
           ChoiceRow(label: S.t("setup.places"), options: [(0, "0"), (1, "1"), (2, "2"), (3, "3")], selection: Binding(get: { otherPlaces }, set: { otherPlaces = $0 ?? 2 }))
-          Text("Example: \(Money.format(123456, currency: otherCode.count == 3 ? otherCode.uppercased() : "USD", places: otherPlaces, locale: Locale(identifier: "en_US")))")
+          Text(S.t("setup.example", ["amount": Money.format(123456, currency: otherCode.count == 3 ? otherCode.uppercased() : "USD", places: otherPlaces, locale: Locale(identifier: "en_US"))]))
             .font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
       }

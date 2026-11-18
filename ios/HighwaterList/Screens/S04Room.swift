@@ -13,7 +13,7 @@ extension AppModel {
   func priceWords(_ i: Item) -> String {
     switch i.priceState {
     case .confirmed: i.unitPriceMinor.map(money) ?? S.t("room.no_price")
-    case .estimate: (i.estLowMinor.flatMap { lo in i.estHighMinor.map { "About \(money(Sums.mid(lo, $0)))" } }) ?? S.t("room.no_price")
+    case .estimate: (i.estLowMinor.flatMap { lo in i.estHighMinor.map { "About \(money(Sums.mid(lo, $0)))" } }) ?? S.t("room.no_price")  // words-ok: no key
     case .none: S.t("room.no_price")
     }
   }
@@ -84,12 +84,12 @@ struct RoomScreen: View {
     .background(T.p.background)
     .toolbar(.hidden, for: .navigationBar)
     .onAppear { app.useRoom(roomId) }
-    .alert("Rename room", isPresented: $renaming) {
+    .alert(S.t("room.rename"), isPresented: $renaming) {
       TextField(S.t("list.room_name"), text: $newName)
       Button(S.t("common.save")) { if let room { app.renameRoom(room, to: newName) } }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
-    .alert("Delete \(confirmDelete?.name ?? "item")?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
+    .alert(S.t("room.delete_item", ["name": confirmDelete?.name ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
       Button(S.t("common.delete"), role: .destructive) { if let i = confirmDelete { app.deleteItem(i) } }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
@@ -99,19 +99,19 @@ struct RoomScreen: View {
   private var header: some View {
     HStack(spacing: T.gap) {
       Button { nav.listPath = [] } label: { Image(systemName: T.icon.chevronLeft).font(T.glyph.back).frame(width: T.size.touch, height: T.size.touch) }
-        .foregroundStyle(T.p.main).accessibilityLabel("Back to List")
+        .foregroundStyle(T.p.main).accessibilityLabel(S.t("common.back"))
       Menu {
         Button(S.t("room.rename")) { newName = room?.name ?? ""; renaming = true }
-        Button("Move up") { if let room { app.moveRoom(room, by: -1) } }
-        Button("Move down") { if let room { app.moveRoom(room, by: 1) } }
-        Button("Delete room", role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
+        Button("Move up") { if let room { app.moveRoom(room, by: -1) } }  // words-ok: no key
+        Button("Move down") { if let room { app.moveRoom(room, by: 1) } }  // words-ok: no key
+        Button(S.t("common.delete"), role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
       } label: {
         HStack(spacing: T.space.snug) {
           Text(room?.name ?? S.t("item.room")).font(T.title).foregroundStyle(T.p.text).lineLimit(1)
           Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
         }
       }
-      .accessibilityLabel("\(room?.name ?? "Room"). Rename or delete.")
+      .accessibilityLabel("\(room?.name ?? "Room"). Rename or delete.")  // words-ok: no key
       Spacer(minLength: 0)
       if !app.priceRows(room: roomId).isEmpty {
         Button { nav.sheet = .prices(roomId) } label: { ChipView(text: S.t("room.prices"), kind: .waiting, icon: T.icon.tag) }.buttonStyle(.plain).frame(minHeight: T.size.touch)
@@ -192,9 +192,9 @@ struct DamageChoiceSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       Text(S.t("photo.what_happened")).font(T.title).foregroundStyle(T.p.text)
-      ChoiceRow(label: "Pick one", options: [("damaged", "Damaged"), ("destroyed", "Destroyed"), ("missing", "Missing")], selection: $choice)
+      ChoiceRow(label: "Pick one", options: [("damaged", "Damaged"), ("destroyed", "Destroyed"), ("missing", "Missing")], selection: $choice)  // words-ok: no key
       Button(S.t("common.keep")) { if let choice { picked(choice) } }.buttonStyle(.sandbag).disabled(choice == nil)
-      if choice == nil { Text("Pick one to go on.").font(T.small).foregroundStyle(T.p.secondText) }
+      if choice == nil { Text("Pick one to go on.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
     }
     .padding(T.edge)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

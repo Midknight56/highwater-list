@@ -109,11 +109,11 @@ struct PhotoWithRows: View {
   var body: some View {
     VStack(spacing: 8) {
       RoomScene().frame(width: 150, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).scaleEffect(0.9)
-      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in
+      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in  // words-ok: picture sample
         HStack {
           Text(n).font(T.smallBold).foregroundStyle(T.p.text)
           Spacer()
-          if chip { ChipView(text: "On this device", kind: .device) }
+          if chip { ChipView(text: S.t("chip.device"), kind: .device) }
         }
         .padding(.horizontal, 10).frame(width: 220, height: 32)
         .background(RoundedRectangle(cornerRadius: 8).fill(T.p.surface))
@@ -134,7 +134,7 @@ struct RowsAndPhotos: View {
           .overlay(VStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(T.p.background).frame(width: 34, height: 4) } })
       }
       VStack(spacing: 4) {
-        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)
+        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)  // words-ok: picture sample
         RoundedRectangle(cornerRadius: 8).fill(T.p.deviceChip).frame(width: 130, height: 96)
           .overlay(RoomScene().scaleEffect(0.55).clipped())
       }

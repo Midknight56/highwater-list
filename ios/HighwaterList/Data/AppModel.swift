@@ -133,7 +133,7 @@ final class AppModel {
       reload()
       return true
     } catch {
-      lastError = "Not saved. \(error)"
+      lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it
       return false
     }
   }
@@ -145,7 +145,7 @@ final class AppModel {
       reload()
       return true
     } catch {
-      lastError = "Not saved. \(error)"
+      lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it
       return false
     }
   }

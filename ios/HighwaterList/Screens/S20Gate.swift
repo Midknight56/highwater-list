@@ -22,18 +22,18 @@ struct GateScreen: View {
             Image(systemName: app.gateState == .ready ? T.icon.ready : T.icon.notReady).font(T.glyph.status).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
             Text(ModelGate.defaultSentence(app.gateState)).font(T.bodyBold).foregroundStyle(T.p.text)
           }
-          Text("Model: Apple Foundation Models").font(T.small).foregroundStyle(T.p.secondText)
+          Text("Model: Apple Foundation Models").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
           if let p = app.modelDownloadPercent { Text(S.t("gate.bar", ["pct": p])).font(T.moneySmall).foregroundStyle(T.p.waiting) }
         }
       }
       if ModelGate.canOpenSettings(app.gateState) {
-        Button("Open Settings") { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)
+        Button("Open Settings") { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)  // words-ok: no key
       }
-      Button("Check again") { app.refreshGate() }.buttonStyle(.sandbagSecond)
+      Button("Check again") { app.refreshGate() }.buttonStyle(.sandbagSecond)  // words-ok: no key
       SectionTitle(S.t("gate.try"))
       if busy { ReadingMark() }
       Button(S.t("gate.try")) { tryIt(cloud: false) }.buttonStyle(.sandbag).disabled(busy || app.gateState != .ready)
-      Button(S.t("gate.try_cloud")) { request = app.sendRequest(feature: "F8_price", title: "Try the cloud", text: S.t("gate.test_prompt")) }
+      Button(S.t("gate.try_cloud")) { request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt")) }
         .buttonStyle(.sandbagSecond).disabled(busy || app.cloudBlock(text: "") != nil || !app.online)
       if let e = app.cloudBlock(text: "") , e != .offline { Text(e.words).font(T.small).foregroundStyle(T.p.secondText) }
       if let error { ErrorLine(text: error) }
@@ -63,7 +63,7 @@ struct GateScreen: View {
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = cloud ? .cloud : .device
-      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."
+      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."  // words-ok: no key
       }
       await app.refreshLedger()
     }

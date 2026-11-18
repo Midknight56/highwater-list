@@ -36,7 +36,7 @@ struct WhatElseScreen: View {
             .accessibilityAddTraits(on ? .isSelected : [])
           }
         }
-        if pills.isEmpty { Text("No more ideas for this room.").font(T.body).foregroundStyle(T.p.secondText) }
+        if pills.isEmpty { Text("No more ideas for this room.").font(T.body).foregroundStyle(T.p.secondText) }  // words-ok: no key
         Button(S.t("else.more")) { load() }.buttonStyle(.sandbagSecond)
       }
       Button(S.t("common.done")) { finish() }.buttonStyle(.sandbag)

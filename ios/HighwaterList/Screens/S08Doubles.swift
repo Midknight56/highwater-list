@@ -53,7 +53,7 @@ struct DoublesScreen: View {
 
   private func photoPicker(_ ids: [String]) -> some View {
     VStack(alignment: .leading, spacing: T.space.snug) {
-      Text("Pick 12 photos to keep on the item (\(picked.count) of 12). The others stay in the room.").font(T.small).foregroundStyle(T.p.text)
+      Text("\(S.t("doubles.pick_photos")) (\(picked.count))").font(T.small).foregroundStyle(T.p.text)
       FlowLayout(spacing: T.space.cozy) {
         ForEach(ids, id: \.self) { id in
           Button { if picked.contains(id) { picked.remove(id) } else if picked.count < 12 { picked.insert(id) } } label: {

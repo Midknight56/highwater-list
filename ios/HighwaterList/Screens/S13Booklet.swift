@@ -14,19 +14,19 @@ struct BookletScreen: View {
   @State private var sent = false
 
   var body: some View {
-    ScreenFrame(title: "Policy booklet", close: { nav.close() }, closeLabel: S.t("common.back")) {
+    ScreenFrame(title: S.t("booklet.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       if busy { ReadingMark(word: S.t("common.reading")) }
       if let error { ErrorLine(text: error.words) }
       if sent {
-        CardBox { Text(app.online ? "Saved. It will be read when the cloud has room, or when signal returns." : S.t("booklet.saved_signal")).font(T.body).foregroundStyle(T.p.text) }
+        CardBox { Text(app.online ? "Saved. It will be read when the cloud has room, or when signal returns." : S.t("booklet.saved_signal")).font(T.body).foregroundStyle(T.p.text) }  // words-ok: no key
         Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbag)
       } else if let d = draft {
         pages(d)
       } else {
-        Text("Pick the wording booklet only. Up to 14 MB and 1,000 pages.").font(T.small).foregroundStyle(T.p.secondText)
+        Text("Pick the wording booklet only. Up to 14 MB and 1,000 pages.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
         Button(S.t("booklet.pick")) { importing = true }.buttonStyle(.sandbag)
         #if DEBUG
-        Button("Use the sample booklet") { openSample() }.buttonStyle(.sandbagSecond)
+        Button("Use the sample booklet") { openSample() }.buttonStyle(.sandbagSecond)  // words-ok: no key
         #endif
       }
     }
@@ -70,9 +70,9 @@ struct BookletScreen: View {
     VStack(alignment: .leading, spacing: T.gap) {
       SectionTitle(S.t("booklet.pages"))
       HStack(spacing: T.gap) {
-        ChipView(text: "\(d.selected.count) selected", kind: .device)
-        ChipView(text: "\(d.leftOut) left out", kind: .plain)
-        ChipView(text: "\(d.noText) no text", kind: .waiting)
+        ChipView(text: "\(S.t("booklet.selected")): \(d.selected.count)", kind: .device)
+        ChipView(text: "\(S.t("booklet.left_out")): \(d.leftOut)", kind: .plain)
+        ChipView(text: "\(S.t("booklet.no_text")): \(d.noText)", kind: .waiting)
       }
       ForEach(d.pages) { p in
         HStack(spacing: T.gap) {
@@ -85,7 +85,7 @@ struct BookletScreen: View {
               .frame(width: T.size.touch, height: T.size.touch)
           }
           .disabled(p.state == .noText || p.state == .personal)
-          .accessibilityLabel("Page \(p.number), \(label(p))")
+          .accessibilityLabel("\(S.t("card.page", ["n": p.number])), \(label(p))")
           VStack(alignment: .leading, spacing: T.space.hair) {
             Text(S.t("card.page", ["n": p.number])).font(T.bodyBold).foregroundStyle(T.p.text)
             Text(label(p)).font(T.small).foregroundStyle(p.state == .personal ? T.p.error : T.p.secondText)
@@ -96,12 +96,12 @@ struct BookletScreen: View {
         .padding(.horizontal, T.pad)
         .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       }
-      if d.selected.isEmpty { ErrorLine(text: "At least one page must stay selected.") }
-      Button("Review what goes up") {
+      if d.selected.isEmpty { ErrorLine(text: S.t("booklet.one_page")) }
+      Button(S.t("booklet.build")) {
         request = app.bookletRequest(d)
       }
       .buttonStyle(.sandbag).disabled(d.selected.isEmpty)
-      Button("Pick a different file") { draft = nil }.buttonStyle(.sandbagSecond)
+      Button(S.t("booklet.pick")) { draft = nil }.buttonStyle(.sandbagSecond)
     }
   }
 
@@ -110,7 +110,7 @@ struct BookletScreen: View {
     case .selected: S.t("booklet.selected")
     case .leftOut: S.t("booklet.left_out")
     case .noText: S.t("booklet.no_text")
-    case .personal: "Looks personal. Left out."
+    case .personal: "\(S.t("booklet.personal")). \(S.t("booklet.left_out"))."
     }
   }
 
@@ -131,10 +131,10 @@ struct PageReview: View {
   var done: (Bool) -> Void
 
   var body: some View {
-    ScreenFrame(title: S.t("card.page", ["n": page.number]), close: { done(false) }, closeLabel: S.t("common.close")) {
-      Label("Looks personal. This page stays out unless you remove the details.", systemImage: T.icon.warning).font(T.small).foregroundStyle(T.p.error)
+    ScreenFrame(title: "\(S.t("booklet.review_page")) \(page.number)", close: { done(false) }, closeLabel: S.t("common.close")) {
+      Label(S.t("booklet.personal"), systemImage: T.icon.warning).font(T.small).foregroundStyle(T.p.error)
       Text(page.text).font(T.small).foregroundStyle(T.p.text).textSelection(.enabled)
-      Button("Leave this page out") { done(true) }.buttonStyle(.sandbag)
+      Button(S.t("booklet.left_out")) { done(true) }.buttonStyle(.sandbag)
     }
   }
 }

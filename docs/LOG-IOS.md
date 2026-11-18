@@ -136,3 +136,187 @@ DONE
   nested nulls are filled before the check. With the F1 check taken out and a most count put back, 3 of them failed.
 - The parity test now ignores a limit the shared file has and Swift lacks, since those live in the answer check.
 - Tests: logic 68, app 75, all green.
+
+## Words from the shared file (17 Nov, words lane)
+
+What changed:
+
+- Every user facing line the shared file has a key for now goes through `S.t`, with the same keys as the web. The 68 new keys
+  are read from the file already (it ships as a folder). Now used: `policy.at`, `policy.nothing`,
+  `policy.limit_label`, `policy.missing`, `policy.under` (with "under by"), `booklet.pages_line`, `card.task_*`,
+  `card.from_*`, `send.doubles`, `send.no_condition`, `send.no_photo`, `send.optional`, `send.export_kinds`,
+  `export.paper_*`, `offer.held_back`, `up.feature_F1_photo` to `up.feature_F8_price`
+  (the title of the S21 send sheet and the job names), `country.*` (`AppModel.countryName`), `pdf.*`, `delete.*`.
+  Not used on the iPhone yet: `nav.tabs` (the tab bar has no label), `up.part` (no part counter), `letter.add_it`
+  (no such button) and `delete.failed` (the iPhone delete is a local two step alert).
+- Limit rows: one function, `limitWords(label:status:listed:limit:)`, gives over by, at the limit, under by and nothing
+  listed with the file's words for the contents limit and for each sub limit. A sub limit with no amount shows its title.
+- Offer screen: `offer.held_back` in place of "Held back X" plus `offer.ask`.
+- Jobs: states use `ledger.waiting`, `common.reading`, `wait.cloud`, `wait.signal`, `common.done`. The booklet outcome
+  line adds `booklet.pages_line` (pages read, left out, unreadable are kept in the job record).
+- PDF: the contents list now has the web's 12 columns (Brand or model and What happened are their own columns), the app
+  name as the title, `pdf.total_documented` and `pdf.total_estimated`, `pdf.group_row`, `pdf.each_estimate` in place of the
+  star and its footnote, and `pdf.page` and `pdf.made_with` in the foot. Column widths and a wrapping header were
+  checked on a rendered Letter page (one page for the walkthrough claim, nothing clipped). The letter PDF is unchanged.
+- Default room names come from `labels.json`. A send request takes its title from its feature name.
+
+Tests:
+
+- `StringsOnlyTests` (app): scans `Screens`, `UI` and `Data` (not the seed or demo files) for a sentence in a string
+  literal. A line ending `// words-ok` is skipped. It also fails on a key the code asks for that is not in the file, and
+  on a missing `country.*` or `up.feature_*` key. **Red before the port: 247 lines. Green after: 0.**
+- `WordsTests` (app, 4 tests): limit rows, held back line, country names, send titles, room names, job and booklet lines.
+- `HighwaterListUITests` (new target, `UnfilledWordsTests`): launches `-seed -fakeCloud -screen <id>` for each of the 23
+  screen flags of the picture script and fails on any element label with "{". **Red once**: `setup.example` put on the List
+  screen with its `{amount}` unfilled, the test named `Example: {amount}` on 17 screens. Taken out, then green (252 seconds).
+- Logic 68, app 82, UI 1. All green. Theme check PASS. The four gates PASS (internal names, model, public text, secrets).
+
+Pictures: all 31 retaken (23 by the tool script, the other 8 with `-fresh -tourCard`, `-fresh -screen S2`, `-width 360`
+for the two model states, `-width 320 -textScale 1.3`, `-offline`). Each changed one looked at next to its old version:
+nothing clipped, nothing behind the tab bar, no "{". Words that read differently now:
+
+| Screen | Before | Now |
+| --- | --- | --- |
+| S1 card 2 | This iPhone can read your notes itself. | This device can read your photos and notes itself. |
+| S2 | title Your list, button Look at a walkthrough claim | Your claim, Walkthrough claim |
+| S3 | Photos stay on this device line is the same; the due line | Proof of loss due 40 days left (Dec 27, 2026) |
+| S7 | Brand or model (optional), Damage note, Price checked | Brand or model, What happened to it, I checked this price |
+| S10 | X to Y. Suggested range. Check a store price. | Suggested range X to Y. Check a store price. |
+| S11 | Contents limit X: Y listed, under by Z; Not in use yet. Tap to review. | Contents limit: Y listed, limit X, under by Z; Use this rule |
+| S12 | Policy start (YYYY-MM-DD), Policy end (YYYY-MM-DD) | Policy start, Policy end |
+| S13 | Policy booklet, Review what goes up, Pick a different file, 3 selected | Booklet, Make the send file, Pick the PDF, Selected: 3 |
+| S15 | A draft is saved, PDF, CSV or both, 1 item has no condition | Used the standard letter., PDF, CSV, a "Good to add, not needed to send" line over the two optional lines |
+| S16 | Your letter, Edit the words | Letter, Edit |
+| S17 | Make the files | Make files |
+| S19 | Ask again before text sends; cloud reason lines | Ask before each text send; Needs a fresh settings check online |
+| S20 | Cloud help is not ready yet. Try again with signal. | Needs a fresh settings check online |
+| S21 | Read your line; N KB of photos never sent | Typed line; N KB never sent |
+| Offer | Held back X plus Ask the insurer what explains the difference | Held back X. You can ask for it when you replace the item and send the receipt. |
+
+For the lead:
+
+- Lines with no key. Each ends `// words-ok: no key` in the code. 110 lines, file, line, the words (a few are
+  words the model reads, a log style text or a picture sample, and say so in the marker):
+
+| File | Line | Words |
+| --- | --- | --- |
+| `Data/AppModel+AI.swift` | 67 | Type a line first |
+| `Data/AppModel+AI.swift` | 243 | Whole photo / Left half / Right half / Top half / Bottom half |
+| `Data/AppModel+AI.swift` | 284 | Crop {} x {} pixels |
+| `Data/AppModel+AI.swift` | 290 | Pick a room first |
+| `Data/AppModel+AI.swift` | 303 | Nothing listed. Type the items. |
+| `Data/AppModel+Claim.swift` | 26 | Pick 0 to 3 decimal places |
+| `Data/AppModel+Claim.swift` | 139 | The name is up to 80 letters |
+| `Data/AppModel+Claim.swift` | 143 | The note is up to 200 letters |
+| `Data/AppModel+Claim.swift` | 148 | Use up to {} decimal places |
+| `Data/AppModel+Cloud.swift` | 31 | Nothing to send |
+| `Data/AppModel+Jobs.swift` | 95 | (see line) |
+| `Data/AppModel+Jobs.swift` | 96 | (see line) |
+| `Data/AppModel+Letter.swift` | 65 | Cause: \(claim?.cause ??  |
+| `Data/AppModel+Policy.swift` | 102 | Page {} / Page {} (continued) |
+| `Screens/ItemEditing.swift` | 57 | All rows are settled. |
+| `Screens/S01Tour.swift` | 38 | Card {} of 3 |
+| `Screens/S03List.swift` | 23 | Opens what was sent |
+| `Screens/S03List.swift` | 102 | Spare room / The name is up to 40 letters |
+| `Screens/S04Room.swift` | 16 | About {})) |
+| `Screens/S04Room.swift` | 105 | Move up |
+| `Screens/S04Room.swift` | 106 | Move down |
+| `Screens/S04Room.swift` | 114 | ). Rename or delete. |
+| `Screens/S04Room.swift` | 195 | Pick one |
+| `Screens/S04Room.swift` | 197 | Pick one to go on. |
+| `Screens/S05Photo.swift` | 54 | The photo you added |
+| `Screens/S05Photo.swift` | 65 | Check each row |
+| `Screens/S05Photo.swift` | 97 | This device has no camera. Pick a photo instead. |
+| `Screens/S05Photo.swift` | 100 | Use a sample photo |
+| `Screens/S05Photo.swift` | 123 | Part of the photo |
+| `Screens/S05Photo.swift` | 124 | Review crop |
+| `Screens/S05Photo.swift` | 125 | Could not make the crop. |
+| `Screens/S06Line.swift` | 21 | What was here? / A line is up to 300 letters |
+| `Screens/S06Line.swift` | 27 | (see line) |
+| `Screens/S06Line.swift` | 45 | Check each row |
+| `Screens/S06Line.swift` | 51 | microwave 2 years, 2 bar stools |
+| `Screens/S07Item.swift` | 44 | New item |
+| `Screens/S07Item.swift` | 46 | Brand and model |
+| `Screens/S07Item.swift` | 75 | Fix the marked fields to save. |
+| `Screens/S07Item.swift` | 223 | Use up to {} decimal places |
+| `Screens/S09WhatElse.swift` | 39 | No more ideas for this room. |
+| `Screens/S10Prices.swift` | 95 | {} prices suggested. No price found for {}. Type those. / {} prices suggested. Check each one. |
+| `Screens/S11Policy.swift` | 109 | No dates yet. |
+| `Screens/S11Policy.swift` | 168 | This rule is gone. |
+| `Screens/S11Policy.swift` | 244 | Read the quote first. |
+| `Screens/S11Policy.swift` | 245 | Tick the box to say it applies. |
+| `Screens/S11Policy.swift` | 246 | Confirm the amount and pick the items or Whole claim. |
+| `Screens/S11Policy.swift` | 247 | Pick what is due and how it counts. |
+| `Screens/S11Policy.swift` | 255 | The booklet wrote: {} |
+| `Screens/S11Policy.swift` | 265 | Pick the items this rule covers. A category is only a shortcut. |
+| `Screens/S11Policy.swift` | 307 | The booklet wrote: {} |
+| `Screens/S11Policy.swift` | 321 | Type a real date |
+| `Screens/S11Policy.swift` | 323 | Read the rule. The app does no date math for this one. |
+| `Screens/S12Page.swift` | 26 | Name on the policy |
+| `Screens/S12Page.swift` | 28 | (see line) |
+| `Screens/S12Page.swift` | 29 | If you have one |
+| `Screens/S12Page.swift` | 59 | Use a number with up to {} decimal places |
+| `Screens/S12Page.swift` | 66 | Type a real date |
+| `Screens/S12Page.swift` | 67 | Type a real date |
+| `Screens/S12Page.swift` | 69 | Too long |
+| `Screens/S13Booklet.swift` | 21 | Saved. It will be read when the cloud has room, or when signal returns. |
+| `Screens/S13Booklet.swift` | 26 | Pick the wording booklet only. Up to 14 MB and 1,000 pages. |
+| `Screens/S13Booklet.swift` | 29 | Use the sample booklet |
+| `Screens/S15Send.swift` | 51 | Not ready yet |
+| `Screens/S15Send.swift` | 160 | Words (the {{SLOTS}} refill from your list) |
+| `Screens/S15Send.swift` | 182 | Hide it |
+| `Screens/S17Export.swift` | 29 | Write the letter first. |
+| `Screens/S17Export.swift` | 130 | Paid in full |
+| `Screens/S19More.swift` | 48 | Not ready |
+| `Screens/S19More.swift` | 51 | Off. No model call leaves this device. |
+| `Screens/S19More.swift` | 54 | Models: {}.joined(separator:  |
+| `Screens/S19More.swift` | 62 | Off keeps rows on this device. Nothing is written to your account. |
+| `Screens/S19More.swift` | 65 | Which side answered |
+| `Screens/S19More.swift` | 71 | The walkthrough loads only into an empty list. |
+| `Screens/S19More.swift` | 89 | This is the last step. |
+| `Screens/S19More.swift` | 124 | Two questions first. Your answers stay on this device. |
+| `Screens/S19More.swift` | 151 | The claim, \(counted(app.rooms.count,  / )), job status |
+| `Screens/S19More.swift` | 172 | You have signal. / No signal. Everything on this device keeps working. |
+| `Screens/S19More.swift` | 193 | Money: {}, {} decimal places |
+| `Screens/S19More.swift` | 223 | Sign in |
+| `Screens/S19More.swift` | 229 | Link Google and Sign in with Apple are added when the cloud account is set up. Until then your list is saved o |
+| `Screens/S19More.swift` | 231 | Sign in with Apple |
+| `Screens/S19More.swift` | 233 | Deletion: none in progress |
+| `Screens/S19More.swift` | 255 | The copy holds your list and also private data: |
+| `Screens/S19More.swift` | 258 | Your personal policy page: \(app.page == nil ?  |
+| `Screens/S19More.swift` | 259 | Your letter: \(app.letter == nil ?  |
+| `Screens/S19More.swift` | 260 | Original photos: {}, {} |
+| `Screens/S19More.swift` | 294 | Proof of loss / Jewelry limit |
+| `Screens/S19More.swift` | 308 | Type a real date |
+| `Screens/S20Gate.swift` | 25 | Model: Apple Foundation Models |
+| `Screens/S20Gate.swift` | 30 | Open Settings |
+| `Screens/S20Gate.swift` | 32 | Check again |
+| `Screens/S20Gate.swift` | 66 | The model did not answer. |
+| `Screens/S21WhatGoesUp.swift` | 33 | The text, exactly as sent |
+| `Screens/S21WhatGoesUp.swift` | 72 | The exact picture / The exact file |
+| `Screens/S21WhatGoesUp.swift` | 89 | Before the first send |
+| `Screens/S21WhatGoesUp.swift` | 158 | Last {} sends |
+| `Screens/S21WhatGoesUp.swift` | 160 | Nothing has gone up. |
+| `Screens/S21WhatGoesUp.swift` | 180 | Sync my list is on. / Sync my list is off. Nothing is written to your account. |
+| `Screens/S21WhatGoesUp.swift` | 186 | Rule cards |
+| `Screens/S22Ledger.swift` | 31 | {}: {} on this device, {} in the cloud, {} waiting, {} rejected by checks |
+| `Screens/S22Ledger.swift` | 33 | An answer with no reported source counts in none of the columns. |
+| `Screens/S22Ledger.swift` | 58 | Last error: {} |
+| `Screens/S22Ledger.swift` | 84 | What it does not do |
+| `Screens/S22Ledger.swift` | 85 | Where your data lives |
+| `Screens/S22Ledger.swift` | 86 | The cloud |
+| `Screens/S24Photo.swift` | 22 | The original photo. Pinch to zoom. |
+| `Screens/S24Photo.swift` | 44 | No items yet. |
+| `UI/Chrome.swift` | 30 | Highwater List |
+| `UI/Chrome.swift` | 36 | Sync: {}. Opens the ledger. |
+| `UI/Chrome.swift` | 146 | Getting the on device model |
+
+- Where the web's key and the iPhone's meaning differ, the web's wording was used: `list.due` reads "Proof of loss due 40 days
+  left" because the shared `words` already hold "40 days left" (the web shows the same); `up.kept_total` drops "of photos";
+  the job state "Failed" and "Cancelled" kept their own words because the web maps them to `export.failed` and
+  `common.cancel`, which read wrong as a job state.
+- Words in `ios/HighwaterLogic` are outside the scan: `DueDates.words` ("Needs a date", "Read the rule", "N days left"),
+  the offer cut text and the ready check. They are user facing and not in the file, or in the file under another name.
+- `AppModel.lastError` ("Not saved. ...") is for logs and tests, no screen shows it.
+
+DONE

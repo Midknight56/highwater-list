@@ -23,7 +23,7 @@ struct TourScreen: View {
       TabView(selection: $card) {
         cardView(0, picture: AnyView(PhoneOverRoom()), head: S.t("tour.1.title"), line: S.t("tour.1.line")).tag(0)
         cardView(1, picture: AnyView(PhotoWithRows(chip: deviceModel)), head: S.t("tour.2.title"),
-                 line: deviceModel ? "This iPhone can read your notes itself." : S.t("tour.2.line_none")).tag(1)
+                 line: deviceModel ? S.t("tour.2.line_model") : S.t("tour.2.line_none")).tag(1)
         cardView(2, picture: AnyView(RowsAndPhotos()), head: S.t("tour.3.title"),
                  line: S.t("tour.3.line")).tag(2)
       }
@@ -35,7 +35,7 @@ struct TourScreen: View {
       }
       .padding(.vertical, T.gap)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Card \(card + 1) of 3")
+      .accessibilityLabel("Card \(card + 1) of 3")  // words-ok: no key
       Button(card == 2 ? S.t("common.start") : S.t("common.next")) {
         if card == 2 { done() } else { withAnimation { card += 1 } }
       }

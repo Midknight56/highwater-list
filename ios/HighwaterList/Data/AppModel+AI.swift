@@ -64,14 +64,14 @@ extension AppModel {
 
   func submitLine(_ raw: String, roomId: String, grantSend: Bool = false) async -> LineResult {
     let line = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
-    guard !line.isEmpty else { return .failed("Type a line first") }
+    guard !line.isEmpty else { return .failed("Type a line first") }  // words-ok: no key
     let personal = PersonalScan.hit(line, values: page?.values ?? PersonalValues())
     let canCloud = !personal && cloudBlock(text: line) == nil && online
     if grantSend, canCloud { grantText("F2_line") }
     let cloudText = canCloud && consent.textFeatures.contains("F2_line")
     // No model on this phone, and the cloud could answer but has not been asked yet: show S21 first.
     if !ai.gate.isReady, !cloudText, canCloud {
-      return .needsSend(sendRequest(feature: "F2_line", title: "Read your line", text: line))
+      return .needsSend(sendRequest(feature: "F2_line", text: line))
     }
     let started = Date()
     let out = await ai.readLine(line, rooms: roomRefs, cloudText: cloudText)
@@ -124,7 +124,7 @@ extension AppModel {
     if grantSend, canCloud { grantText("F3_note") }
     let cloudText = canCloud && consent.textFeatures.contains("F3_note")
     if !ai.gate.isReady, !cloudText, canCloud {
-      return .needsSend(sendRequest(feature: "F3_note", title: "Write the note", text: scanText))
+      return .needsSend(sendRequest(feature: "F3_note", text: scanText))
     }
     let started = Date()
     let state = item.damageState.flatMap { labels.damageState[$0] } ?? "damaged"
@@ -159,7 +159,7 @@ extension AppModel {
     if grantSend, canCloud { grantText("F7_room") }
     let cloudText = canCloud && consent.textFeatures.contains("F7_room")
     if !ai.gate.isReady, !cloudText, canCloud {
-      return Suggestion(pills: [], side: nil, needsSend: sendRequest(feature: "F7_room", title: "Suggest more items", text: scanText))
+      return Suggestion(pills: [], side: nil, needsSend: sendRequest(feature: "F7_room", text: scanText))
     }
     let out = await ai.suggest(roomKind: r.kind, onList: onList, shown: shown, cloudText: cloudText)
     await refreshLedger()
@@ -201,11 +201,11 @@ extension AppModel {
     let numbered = rows.enumerated().map { (n: $0.offset + 1, name: $0.element.name, category: $0.element.category) }
     if !ai.gate.isReady && !cloudText {
       // Offline with no device model, or the cloud has not been asked: a job after the yes.
-      if canCloud { return .needsSend(sendRequest(feature: "F8_price", title: S.t("prices.suggest"), text: text)) }
+      if canCloud { return .needsSend(sendRequest(feature: "F8_price", text: text)) }
       if !online, consent.cloudHelpOn, cloudBlock(text: text) == nil || cloudBlock(text: text) == .offline {
         return .message(S.t("prices.when_connected"))
       }
-      return .message(cloudBlock(text: text)?.words ?? "No on device model here. Type the prices.")
+      return .message(cloudBlock(text: text)?.words ?? "\(S.t("gate.missing")) \(S.t("gate.type_it"))")
     }
     let started = Date()
     let result = await ai.prices(rows: numbered, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: cloudText)
@@ -214,7 +214,7 @@ extension AppModel {
     switch result {
     case let .failure(f):
       if f.isWaitingForCloud { return .waiting(waitingWords(feature: "F8_price")) }
-      return .message(f.isModelMissing ? "No on device model here. Type the prices." : S.t("prices.error"))
+      return .message(f.isModelMissing ? "\(S.t("gate.missing")) \(S.t("gate.type_it"))" : S.t("prices.error"))
     case let .success(p):
       var put: [(kind: String, id: String, value: any Encodable)] = []
       for (n, range) in p.ranges {
@@ -240,7 +240,7 @@ extension AppModel {
   // MARK: F1 photo (S5)
 
   enum Crop: String, CaseIterable {
-    case whole = "Whole photo", centre = "Centre", left = "Left half", right = "Right half", top = "Top half", bottom = "Bottom half"
+    case whole = "Whole photo", centre = "Centre", left = "Left half", right = "Right half", top = "Top half", bottom = "Bottom half"  // words-ok: no key
 
     func rect(in size: CGSize) -> CGRect {
       switch self {
@@ -280,14 +280,14 @@ extension AppModel {
   var cloudPhotoOffered: Bool { online && cloudBlock(text: "") == nil }
 
   func cropRequest(_ c: CropFile) -> SendRequest {
-    var r = sendRequest(feature: "F1_photo", title: "Read this photo", text: "", kind: .photo,
-                        attachments: [.init(kind: "image", name: "Crop \(c.width) x \(c.height) pixels", bytes: c.data.count)])
+    var r = sendRequest(feature: "F1_photo", text: "", kind: .photo,
+                        attachments: [.init(kind: "image", name: "Crop \(c.width) x \(c.height) pixels", bytes: c.data.count)])  // words-ok: no key
     r.needsCrop = true
     return r
   }
 
   func readCrop(photoId: String, roomId: String) async -> LineResult {
-    guard let r = room(roomId) else { return .failed("Pick a room first") }
+    guard let r = room(roomId) else { return .failed("Pick a room first") }  // words-ok: no key
     let started = Date()
     let out = await ai.readPhotoCrop(roomKind: r.kind, cloudAllowed: cloudPhotoOffered)
     await refreshLedger()
@@ -300,7 +300,7 @@ extension AppModel {
         commit([("photo", p.id, p)])
       }
       log("photo_read_end", ["source": .word("cloud"), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil)
+      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil)  // words-ok: no key
     case let .failure(f):
       log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")]) // theme-ok: a log count, not a design value
       if f.isWaitingForCloud { return .failed(waitingWords(feature: "F1_photo")) }

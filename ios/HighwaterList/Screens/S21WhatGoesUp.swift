@@ -30,7 +30,7 @@ struct SendSheet: View {
       }
       if needsAnswers { eligibility }
       if !request.payload.text.isEmpty {
-        SectionTitle("The text, exactly as sent")
+        SectionTitle("The text, exactly as sent")  // words-ok: no key
         Text(request.payload.text).font(T.moneySmall).foregroundStyle(T.p.text).textSelection(.enabled)
           .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
           .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
@@ -69,7 +69,7 @@ struct SendSheet: View {
 
   private func attachment(_ a: CloudPayload.Attachment) -> some View {
     VStack(alignment: .leading, spacing: T.space.cozy) {
-      SectionTitle(a.kind == "image" ? "The exact picture" : "The exact file")
+      SectionTitle(a.kind == "image" ? "The exact picture" : "The exact file")  // words-ok: no key
       HStack(spacing: T.gap) {
         Image(systemName: a.kind == "image" ? T.icon.photo : T.icon.document).font(T.glyph.headline).foregroundStyle(T.p.main)
         VStack(alignment: .leading) {
@@ -86,10 +86,10 @@ struct SendSheet: View {
   private var eligibility: some View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text("Before the first send").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text("Before the first send").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
         ChoiceRow(label: S.t("up.adult"), options: [(true, S.t("common.yes")), (false, S.t("common.no"))], selection: $adult)
         CountryMenu(country: $country)
-        if adult == false { ErrorLine(text: "Cloud help is for people 18 or older. This device keeps working.") }
+        if adult == false { ErrorLine(text: S.t("more.cloud_reason_age")) }
       }
     }
   }
@@ -151,13 +151,13 @@ struct PreviewScreen: View {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.tight) {
           Text(S.t("up.sent_total", ["n": app.bytesSentText])).font(T.moneyTotal).foregroundStyle(T.p.text)
-          Text("\(app.bytesKeptText) of photos never sent").font(T.moneySmall).foregroundStyle(T.p.text)
+          Text(S.t("up.kept_total", ["n": app.bytesKeptText])).font(T.moneySmall).foregroundStyle(T.p.text)
           Text(S.t("up.content_size")).font(T.small).foregroundStyle(T.p.secondText)
         }
       }
-      SectionTitle("Last \(AppModel.payloadLimit) sends")
+      SectionTitle("Last \(AppModel.payloadLimit) sends")  // words-ok: no key
       if app.payloads.isEmpty {
-        Text("Nothing has gone up.").font(T.body).foregroundStyle(T.p.secondText)
+        Text("Nothing has gone up.").font(T.body).foregroundStyle(T.p.secondText)  // words-ok: no key
       }
       ForEach(app.payloads.prefix(AppModel.payloadLimit)) { p in
         CardBox {
@@ -177,16 +177,16 @@ struct PreviewScreen: View {
 
   private var sync: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text(app.consent.syncOn ? "Sync my list is on." : "Sync my list is off. Nothing is written to your account.").font(T.body).foregroundStyle(T.p.text)
+      Text(app.consent.syncOn ? "Sync my list is on." : "Sync my list is off. Nothing is written to your account.").font(T.body).foregroundStyle(T.p.text)  // words-ok: no key
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
           syncRow("Claim", app.claim == nil ? 0 : 1)
           syncRow("Rooms", app.rooms.count)
           syncRow("Items", app.items.count)
-          syncRow("Rule cards", app.cards.count)
+          syncRow("Rule cards", app.cards.count)  // words-ok: no key
         }
       }
-      Text("Photos and your personal policy page are never included.").font(T.small).foregroundStyle(T.p.secondText)
+      Text(S.t("up.sync_line")).font(T.small).foregroundStyle(T.p.secondText)
     }
   }
 

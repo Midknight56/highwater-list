@@ -77,7 +77,8 @@ struct PolicyExportTests {
     #expect(proof.days == 60 && proof.dateMode == "calendar_days")
     let repair = r.app.cards.first { $0.title == "Repair report" }!
     #expect(repair.days == nil && repair.dateMode == "quote_only")
-    #expect(r.app.lastBooklet?.words == "3 rules found, 0 dropped.")
+    #expect(r.app.lastBooklet?.words.hasPrefix("3 rules found, 0 dropped. ") == true)
+    #expect(r.app.lastBooklet?.words.contains(" pages read, ") == true)
     #expect(r.app.ledgerCounts["F4_booklet"]?.cloud == 1)
   }
 
@@ -86,7 +87,7 @@ struct PolicyExportTests {
     r.cloudOn()
     await sent(r)
     #expect(r.app.cards.count == 2 && r.app.lastBooklet?.dropped == 1)
-    #expect(r.app.lastBooklet?.words == "2 rules found, 1 dropped.")
+    #expect(r.app.lastBooklet?.words.hasPrefix("2 rules found, 1 dropped. ") == true)
   }
 
   @Test func theQuotaWaitKeepsTheJobAndMakesNoCards() async {
@@ -142,7 +143,8 @@ struct PolicyExportTests {
     let data = Exporter.contentsPDF(snap)
     let doc = try #require(PDFDocument(data: data))
     let text = doc.string ?? ""
-    #expect(text.contains("Contents list") && text.contains("24 items") && text.contains("$4,678.00"))
+    #expect(text.contains("Highwater List") && text.contains("By room") && text.contains("Total documented: $4,678.00"))
+    #expect(text.contains("Brand or") && text.contains("What happened") && text.contains("Price is"))
     #expect(text.contains("Page 1 of \(doc.pageCount)") && text.contains("Made with Highwater List on"))
     #expect(Int(doc.page(at: 0)!.bounds(for: .mediaBox).width) == 612)
   }

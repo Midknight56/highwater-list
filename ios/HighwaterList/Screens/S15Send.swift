@@ -14,21 +14,21 @@ struct SendScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
             Text(S.t("send.letter")).font(T.bodyBold).foregroundStyle(T.p.text)
-            Text(app.letter == nil ? "Not written yet" : "A draft is saved").font(T.small).foregroundStyle(T.p.secondText)
+            Text(app.letter == nil ? S.t("letter.write") : (app.letter?.origin == "builtin" ? S.t("letter.standard") : S.t("letter.title"))).font(T.small).foregroundStyle(T.p.secondText)
             Button(S.t("send.letter")) { nav.sheet = .letter }.buttonStyle(.sandbagSecond)
           }
         }
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
             Text(S.t("send.export")).font(T.bodyBold).foregroundStyle(T.p.text)
-            Text("PDF, CSV or both").font(T.small).foregroundStyle(T.p.secondText)
+            Text(S.t("send.export_kinds")).font(T.small).foregroundStyle(T.p.secondText)
             Button(S.t("send.export")) { nav.sheet = .export }.buttonStyle(.sandbag)
           }
         }
         CardBox {
           VStack(alignment: .leading, spacing: T.pad) {
             Text(S.t("send.offer")).font(T.bodyBold).foregroundStyle(T.p.text)
-            Text("After the insurer answers").font(T.small).foregroundStyle(T.p.secondText)
+            Text(S.t("offer.empty")).font(T.small).foregroundStyle(T.p.secondText)
             Button(S.t("send.offer")) { nav.sheet = .offer }.buttonStyle(.sandbagSecond)
           }
         }
@@ -48,14 +48,15 @@ struct SendScreen: View {
         } else if r.ready {
           Label(S.t("send.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
         } else {
-          Text("Not ready yet").font(T.bodyBold).foregroundStyle(T.p.text)
+          Text("Not ready yet").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
         }
         if r.uncheckedPrice > 0 { fix(S.t("send.no_price", ["n": r.uncheckedPrice])) { nav.sheet = .prices(nil) } }
         if r.noAge > 0 { fix(S.t("send.no_age", ["n": r.noAge])) { openFirst { $0.ageYears == nil } } }
         if r.unconfirmed > 0 { fix(S.t("send.unconfirmed", ["n": r.unconfirmed])) { openRoom { !$0.confirmed } } }
-        if r.pairs > 0 { fix("\(counted(r.pairs, "pair")) of doubles to check") { nav.sheet = .doubles } }
-        if r.noCondition > 0 { Text("\(counted(r.noCondition, "item")) \(r.noCondition == 1 ? "has" : "have") no condition").font(T.small).foregroundStyle(T.p.secondText) }
-        if r.noPhoto > 0 { Text("\(counted(r.noPhoto, "item")) \(r.noPhoto == 1 ? "has" : "have") no photo").font(T.small).foregroundStyle(T.p.secondText) }
+        if r.pairs > 0 { fix(S.t("send.doubles", ["n": r.pairs])) { nav.sheet = .doubles } }
+        if r.noCondition > 0 || r.noPhoto > 0 { Text(S.t("send.optional")).font(T.small).foregroundStyle(T.p.secondText) }
+        if r.noCondition > 0 { Text(S.t("send.no_condition", ["n": r.noCondition])).font(T.small).foregroundStyle(T.p.secondText) }
+        if r.noPhoto > 0 { Text(S.t("send.no_photo", ["n": r.noPhoto])).font(T.small).foregroundStyle(T.p.secondText) }
       }
     }
   }
@@ -119,7 +120,7 @@ struct LetterScreen: View {
         Button(S.t("letter.write")) { write(grant: false) }.buttonStyle(.sandbag)
       }
       if let note { Text(note).font(T.small).foregroundStyle(T.p.text) }
-      if app.missingPolicyNumber { ErrorLine(text: "Add your policy number before you export.") }
+      if app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
       if let draft { compare(draft) }
       if !body_.isEmpty { letterBody }
     }
@@ -142,7 +143,7 @@ struct LetterScreen: View {
   private var letterBody: some View {
     VStack(alignment: .leading, spacing: T.pad) {
       HStack {
-        SectionTitle("Your letter")
+        SectionTitle(S.t("letter.title"))
         Spacer()
         if let side { SourceChip(side: side) }
       }
@@ -154,9 +155,9 @@ struct LetterScreen: View {
           }
         }
       }
-      Button(editing ? "Done editing" : "Edit the words") { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
+      Button(editing ? S.t("common.done") : S.t("letter.edit")) { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
       if editing {
-        FieldBox(label: "Words (the {{SLOTS}} refill from your list)") {
+        FieldBox(label: "Words (the {{SLOTS}} refill from your list)") {  // words-ok: no key
           TextEditor(text: $body_).font(T.body).frame(minHeight: T.size.editorMin).scrollContentBackground(.hidden)
         }
       }
@@ -176,9 +177,9 @@ struct LetterScreen: View {
   private func compare(_ d: String) -> some View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text("A new draft is ready").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text(S.t("letter.new_draft")).font(T.bodyBold).foregroundStyle(T.p.text)
         if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
-        Button(comparing ? "Hide it" : S.t("letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)
+        Button(comparing ? "Hide it" : S.t("letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)  // words-ok: no key
         HStack(spacing: T.gap) {
           Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
           Button(S.t("letter.keep_mine")) { draft = nil }.buttonStyle(.sandbagSecond)

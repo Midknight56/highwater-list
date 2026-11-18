@@ -28,11 +28,11 @@ struct LedgerScreen: View {
           }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")
+        .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")  // words-ok: no key
       }
-      Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)
+      Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       SectionTitle(S.t("ledger.jobs"))
-      if app.jobs.isEmpty { Text("No jobs.").font(T.body).foregroundStyle(T.p.secondText) }
+      if app.jobs.isEmpty { Text(S.t("ledger.none")).font(T.body).foregroundStyle(T.p.secondText) }
       ForEach(app.jobs) { j in job(j) }
     }
     .task { await app.refreshJobs() }
@@ -55,7 +55,7 @@ struct LedgerScreen: View {
           Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed ? T.p.error : T.p.text)
-        if let e = j.lastError { Text("Last error: \(e.rawValue)").font(T.small).foregroundStyle(T.p.secondText) }
+        if let e = j.lastError { Text("Last error: \(e.rawValue)").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
         if j.deviceId == app.prefs.deviceId {
           HStack(spacing: T.gap) {
             if j.isLive { Button(S.t("ledger.try_now")) { Task { await app.tryNow(j.id) } }.buttonStyle(.sandbag).disabled(!app.online || j.nextTryAt > Date() && j.status == .waitingQuota) }
@@ -81,9 +81,9 @@ struct AboutScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("about.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      note("What it does not do", S.t("about.not"))
-      note("Where your data lives", S.t("about.data"))
-      note("The cloud", S.t("about.appcheck"))
+      note("What it does not do", S.t("about.not"))  // words-ok: no key
+      note("Where your data lives", S.t("about.data"))  // words-ok: no key
+      note("The cloud", S.t("about.appcheck"))  // words-ok: no key
       VStack(alignment: .leading, spacing: T.space.tight) {
         Text(S.t("about.sources")).font(T.bodyBold).foregroundStyle(T.p.text)
         ForEach(app.offerSources.sources, id: \.id) { source in

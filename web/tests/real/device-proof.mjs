@@ -63,13 +63,16 @@ async function oneRun(n) {
     page.on('console', (m) => receipt.console.push(`${m.type()}: ${m.text().slice(0, 400)}`));
     page.on('pageerror', (e) => receipt.console.push(`pageerror: ${String(e).slice(0, 400)}`));
     log('chrome', browser.version(), 'profile', STATE);
-    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     if (STATE === 'clean') {
+      // Wiped from a blank page before the app runs (an open app can write back during the wipe), cache too (a
+      // deployed page can be cached).
+      await page.goto('about:blank');
       const s = await ctx.newCDPSession(page);
       await s.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'all' });
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      log('site data wiped');
+      await s.send('Network.clearBrowserCache');
+      log('site data and cache wiped');
     }
+    await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
     const lm = () => page.evaluate(async () => (globalThis.LanguageModel ? LanguageModel.availability({ expectedInputs: [{ type: 'image' }] }) : 'no api'));
     let avail = await lm();
     log('model', avail);

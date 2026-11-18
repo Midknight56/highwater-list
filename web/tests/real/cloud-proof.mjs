@@ -37,14 +37,44 @@ try {
   // Every Google call, host and path only (no query, no body), with its status.
   page.on('response', (r) => {
     const u = new URL(r.url());
-    if (/googleapis\.com$|google\.com$|gstatic\.com$/.test(u.hostname)) receipt.calls.push({ host: u.hostname, path: u.pathname.slice(0, 120), status: r.status() });
+    if (!/googleapis\.com$|google\.com$|gstatic\.com$/.test(u.hostname)) return;
+    const call = { host: u.hostname, path: u.pathname.slice(0, 120), status: r.status() };
+    receipt.calls.push(call);
+    // A refused call keeps the start of its error body (the reason), never a token.
+    if (r.status() >= 400) r.text().then((t) => { call.body = t.replace(/\s+/g, ' ').slice(0, 300); }).catch(() => {});
+  });
+  // Which credentials each model call carried: header names only, never their values.
+  receipt.modelHeaders = [];
+  receipt.sendOrder = [];
+  page.on('request', (q) => {
+    const m = /identitytoolkit\.googleapis\.com\/v1\/accounts:(\w+)|securetoken|generateContent|exchangeRecaptcha/.exec(q.url());
+    if (m) receipt.sendOrder.push(`${new Date().toISOString().slice(17, 23)} ${m[1] ?? m[0]}`);
+    if (!/generateContent/.test(q.url())) return;
+    const h = q.headers();
+    receipt.modelHeaders.push(['authorization', 'x-firebase-appcheck', 'x-goog-api-key'].filter((n) => h[n]).join(' + ') || 'none');
   });
   log('chrome', browser.version());
+  if (!process.argv.includes('--keep-auth')) {
+    // Wiped from a blank page, before the app runs: an open app can write its sign in back during the wipe.
+    await page.goto('about:blank');
+    const s = await ctx.newCDPSession(page);
+    await s.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'all' });
+    // Hosting serves the page with max-age=3600: without this a run after a deploy can test the old build.
+    await s.send('Network.clearBrowserCache');
+    log('site data and cache wiped');
+  }
   await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
-  const s = await ctx.newCDPSession(page);
-  await s.send('Storage.clearDataForOrigin', { origin: new URL(BASE).origin, storageTypes: 'all' });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  log('site data wiped');
+  if (process.argv.includes('--keep-auth')) {
+    // A returning person: the Firebase sign in stays, the app's own data goes (its databases and storage).
+    const gone = await page.evaluate(async () => {
+      const dbs = (await indexedDB.databases()).map((d) => d.name).filter((n) => n && !/^firebase/.test(n));
+      await Promise.all(dbs.map((n) => new Promise((r) => { const q = indexedDB.deleteDatabase(n); q.onsuccess = q.onerror = q.onblocked = () => r(null); })));
+      localStorage.clear(); sessionStorage.clear();
+      return dbs;
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    log('app data wiped, sign in kept:', JSON.stringify(gone));
+  }
 
   const by = (name) => page.getByRole('button', { name, exact: true });
   await page.locator('main [data-screen]').first().waitFor();
@@ -65,10 +95,11 @@ try {
   // S21 What goes up: cloud help on, the two questions, then Send.
   const dlg = page.getByRole('dialog').last();
   await dlg.waitFor();
-  const sw = dlg.getByRole('button', { name: 'Cloud help', exact: true });
-  if (await sw.isVisible()) await sw.click();
+  // Wait for the sheet's content, then: the cloud help switch when it is off, the two questions when asked, then Send.
   await dlg.locator('[data-questions], [data-preview], [data-blocked]').first().waitFor();
-  if (await dlg.locator('[data-blocked]').isVisible()) throw new Error(`What goes up is blocked: ${(await dlg.innerText()).replace(/\s+/g, ' ').slice(0, 200)}`);
+  const sw = dlg.getByRole('button', { name: 'Cloud help', exact: true });
+  if (await sw.isVisible()) { await sw.click(); log('cloud help switched on'); }
+  await dlg.locator('[data-questions], [data-preview]').first().waitFor();
   if (await dlg.locator('[data-questions]').isVisible()) {
     await dlg.getByRole('group', { name: 'Are you 18 or older?' }).getByRole('button', { name: 'Yes', exact: true }).click();
     await dlg.locator('#up-country').selectOption('CA');
@@ -100,7 +131,7 @@ try {
   log('sync chip', JSON.stringify(receipt.sync), 'after', String(Math.round((Date.now() - t1) / 1000)), 's');
   const appCheck = receipt.calls.filter((c) => /exchangeRecaptchaEnterpriseToken/.test(c.path));
   const model = receipt.calls.filter((c) => /generateContent|streamGenerateContent/.test(c.path));
-  log('app check calls', JSON.stringify(appCheck.map((c) => c.status)), 'model calls', JSON.stringify(model.map((c) => c.status)));
+  log('app check calls', JSON.stringify(appCheck.map((c) => c.status)), 'model calls', JSON.stringify(model.map((c) => c.status)), 'carrying', JSON.stringify(receipt.modelHeaders));
   receipt.pass = receipt.state === 'done' && appCheck.some((c) => c.status === 200) && model.some((c) => c.status === 200) && !/waiting/.test(receipt.sync ?? '') && !/^0 rules/.test(receipt.line ?? '');
   log(receipt.pass ? 'PASS' : 'FAIL');
 } catch (e) {

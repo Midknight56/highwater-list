@@ -244,3 +244,36 @@ suspend fun Core.applyFinishedBooklets() {
         queue.remove(job.id)
     }
 }
+
+/** What web S11 BookletState shows, as data. The screen picks the words. */
+sealed interface BookletStatus {
+    /** Offline, or a job with nothing read yet: "Waiting for signal". */
+    data object Signal : BookletStatus
+    /** Every cloud model is out of its free quota: the time of the next try. */
+    data class Quota(val nextTryAt: Long) : BookletStatus
+    /** Reading part [a] of [b]. */
+    data class Reading(val a: Int, val b: Int) : BookletStatus
+    /** The job failed, or no rule came back. [left] are the rules left out, each with its why. */
+    data class Failed(val left: List<LeftCard>) : BookletStatus
+    /** Finished: the result line, with the page counts when the source is this booklet. */
+    data class Done(val result: BookletResult, val source: BookletSource?) : BookletStatus
+}
+
+/** Web BookletState: the newest booklet job first, then the saved result of the booklet now in use. Null shows nothing. */
+fun Core.bookletStatus(jobs: List<CloudJob>, online: Boolean): BookletStatus? {
+    val job = jobs.filter { it.kind == BOOKLET_JOB }.maxByOrNull { it.createdAt }
+    if (job != null && job.status != JobStatus.DONE && job.status != JobStatus.FAILED) {
+        if (!online) return BookletStatus.Signal
+        if (job.status == JobStatus.WAITING_QUOTA) return BookletStatus.Quota(job.nextTryAt.takeIf { it > 0 } ?: env.clock.nowMs())
+        val p = loadPayload(job.payloadRef) ?: return BookletStatus.Signal
+        val done = env.store.getFile("work/${p.workId}/progress.json")
+            ?.let { runCatching { StoreJson.decodeFromString(partsSerializer, it.toString(Charsets.UTF_8)) }.getOrNull() }.orEmpty().size
+        val a = done + if (job.status == JobStatus.RUNNING) 1 else 0
+        return BookletStatus.Reading(minOf(a, p.parts.size), p.parts.size)
+    }
+    val res = privateData.value.bookletResult
+    val src = privateData.value.policySource
+    if (job?.status == JobStatus.FAILED || res?.failed == true) return BookletStatus.Failed(res?.left.orEmpty())
+    if (res != null && (src == null || src.sourceId == res.sourceId)) return BookletStatus.Done(res, src)
+    return null
+}

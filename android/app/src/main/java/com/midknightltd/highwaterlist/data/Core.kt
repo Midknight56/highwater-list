@@ -65,11 +65,29 @@ class Env(
     val clock: Clock,
     val deviceId: String,
     val scope: CoroutineScope,
-    val today: () -> String = { "2026-11-17" },
+    val today: () -> String = { java.time.LocalDate.now().toString() },
 )
 
 class Core(val env: Env) {
     companion object {
+        /** The in app Remote Config defaults: the same values as firebase/remoteconfig.template.json (a test holds them equal). */
+        val remoteDefaults: Map<String, String> = mapOf(
+            "cloud_enabled" to "false",
+            "cloud_allowed_countries" to "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]",
+            "cloud_policy_version" to "1",
+            "cloud_models_light" to "gemini-3.5-flash-lite,gemini-3.8-flash",
+            "cloud_models_heavy" to "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash",
+            "android_model_option" to "PREVIEW",
+            "photo_rows_max" to "8",
+            "price_batch_cloud" to "20",
+            "price_batch_device" to "5",
+            "queue_min_gap_ms" to "4000",
+        )
+
+        /** The models the app may name: shared/tables/model-allowlist.json. */
+        val allowList: Set<String> by lazy {
+            Json.parseToJsonElement(Shared.text("tables/model-allowlist.json")).jsonArray.map { it.jsonPrimitive.content }.toSet()
+        }
         const val CLAIM_ID = "00000000-0000-4000-8000-000000000001"
         val DEFAULT_ROOMS = listOf(
             "Living room" to "living_room",
@@ -94,8 +112,14 @@ class Core(val env: Env) {
     data class MergeUndo(val keep: Item, val deleted: Item, val expiresMs: Long)
     var lastMerge: MergeUndo? = null
 
-    val defaults: Map<String, String> = mapOf("cloud_enabled" to "false")
-    val config = ModelConfig(env.configValue, defaults, setOf("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"))
+    val defaults: Map<String, String> = remoteDefaults
+    val config = ModelConfig(env.configValue, defaults, allowList)
+
+    /** A number from Remote Config, or its in app default. */
+    fun configNumber(key: String): Double? = (env.configValue(key) ?: defaults[key])?.toDoubleOrNull()
+
+    /** Checks a model answer against its shared schema file (bounds included). */
+    val guard = com.midknightltd.hybridkit.guard.SchemaGuard { path -> Shared.text("schemas/$path") }
 
     val gate = ModelGate(env.deviceControl, env.prefs) { config.deviceOption() }
     val ledger = HybridLedger(env.ledgerStore, env.clock)
@@ -104,7 +128,7 @@ class Core(val env: Env) {
         engine = env.engine,
         gate = gate,
         signal = env.signal,
-        cloud = CloudSwitch { cloudHelpPasses() },
+        cloud = CloudSwitch { config.cloudOn(cloudHelpPasses()) },
         clock = env.clock,
         listener = ledger,
     )
@@ -132,20 +156,22 @@ class Core(val env: Env) {
     val queue = CloudQueue(
         store = env.jobStore,
         policy = ExponentialBackoff(),
-        models = { listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite") },
+        models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,
     )
 
     init {
-        router.register(Feature("F1_photo", Mode.PREFER_ON_DEVICE, { listOf("gemini-3.5-flash-lite") }))
-        router.register(Feature("F2_line", Mode.PREFER_ON_DEVICE, { listOf("gemini-3.5-flash-lite") }))
-        router.register(Feature("F3_note", Mode.PREFER_ON_DEVICE, { listOf("gemini-3.5-flash-lite") }))
-        router.register(Feature("F4_booklet", Mode.ONLY_IN_CLOUD, { listOf("gemini-4-hydrogen") }))
-        router.register(Feature("F5_page", Mode.ONLY_ON_DEVICE, { emptyList() }))
-        router.register(Feature("F6_letter", Mode.PREFER_ON_DEVICE, { listOf("gemini-3.5-flash-lite") }))
-        router.register(Feature("F7_room", Mode.PREFER_ON_DEVICE, { listOf("gemini-3.5-flash-lite") }))
-        router.register(Feature("F8_price", Mode.PREFER_IN_CLOUD, { listOf("gemini-3.5-flash-lite", "gemini-3.8-flash") }))
+        // The mode is the one used after the per feature yes (web AFTER_YES); a call pins the device side first.
+        val light = { config.models("cloud_models_light") }
+        router.register(Feature(FeatureIds.F1, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F2, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F3, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F4, Mode.ONLY_IN_CLOUD, { config.models("cloud_models_heavy") }, cloudTimeoutMs = 120_000))
+        router.register(Feature(FeatureIds.F5, Mode.ONLY_ON_DEVICE, { emptyList() }))
+        router.register(Feature(FeatureIds.F6, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F7, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
     }
 
     val claim: Claim? get() = ws.value.claim

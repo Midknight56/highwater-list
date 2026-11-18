@@ -34,11 +34,15 @@ data class F2Row(
     val room_id: String? = null,
 )
 
+/** A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen). */
+data class LeftRow(val name: String, val qty: Long, val age_years: Int?, val why: String)
+
 data class F2Result(
     val ok: Boolean,
     val rows: List<F2Row> = emptyList(),
     val reason: String? = null,
     val dropped: Int = 0,
+    val left: List<LeftRow> = emptyList(),
 )
 
 data class NoteCheck(
@@ -154,14 +158,14 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
     val rows = mutableListOf<F2Row>()
-    var dropped = 0
+    val left = mutableListOf<LeftRow>()
     for (r in items) {
         val content = aiWords(r.name).filter { it.length >= 3 || it.all { c -> c.isDigit() } }
         val invented = content.isEmpty() || content.any { !lineWords.contains(it) }
         val badQty = r.qty != 1L && !stated.contains(r.qty)
         val badAge = r.age_years != null && !stated.contains(r.age_years.toLong())
         if (invented || badQty || badAge) {
-            dropped++
+            left += LeftRow(r.name.trim(), r.qty, r.age_years, if (invented) "name" else if (badQty) "qty" else "age")
             continue
         }
         val want = r.room?.trim()?.lowercase()
@@ -184,9 +188,9 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
         )
     }
     return if (rows.isNotEmpty()) {
-        F2Result(ok = true, rows = rows, dropped = dropped)
+        F2Result(ok = true, rows = rows, dropped = left.size, left = left)
     } else {
-        F2Result(ok = false, reason = "empty", dropped = dropped)
+        F2Result(ok = false, reason = "empty", dropped = left.size, left = left)
     }
 }
 

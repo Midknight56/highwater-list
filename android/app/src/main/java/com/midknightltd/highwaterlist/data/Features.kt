@@ -1,0 +1,404 @@
+package com.midknightltd.highwaterlist.data
+
+import android.graphics.Bitmap
+import com.midknightltd.highwaterlist.logic.F2Row
+import com.midknightltd.highwaterlist.logic.F5Result
+import com.midknightltd.highwaterlist.logic.LeftRow
+import com.midknightltd.highwaterlist.logic.LineRow
+import com.midknightltd.highwaterlist.logic.PageAnswer
+import com.midknightltd.highwaterlist.logic.PersonalValues
+import com.midknightltd.highwaterlist.logic.PhotoRow
+import com.midknightltd.highwaterlist.logic.Pill
+import com.midknightltd.highwaterlist.logic.PriceEntry
+import com.midknightltd.highwaterlist.logic.RoomRef
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.BuiltinReminder
+import com.midknightltd.highwaterlist.logic.builtinBody
+import com.midknightltd.highwaterlist.logic.checkF1
+import com.midknightltd.highwaterlist.logic.checkF2
+import com.midknightltd.highwaterlist.logic.checkF3
+import com.midknightltd.highwaterlist.logic.checkF5
+import com.midknightltd.highwaterlist.logic.checkF7
+import com.midknightltd.highwaterlist.logic.checkF8
+import com.midknightltd.highwaterlist.logic.checkLetterDraft
+import com.midknightltd.highwaterlist.logic.personalHit
+import com.midknightltd.highwaterlist.logic.plainRow
+import com.midknightltd.hybridkit.ai.KitPrompt
+import com.midknightltd.hybridkit.ai.KitSchema
+import com.midknightltd.hybridkit.ai.RunResult
+import com.midknightltd.hybridkit.core.FailureKind
+import com.midknightltd.hybridkit.core.KitFailure
+import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
+import com.midknightltd.hybridkit.preview.PersonalDataLeak
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+// The eight model calls (spec 5c), as web/src/ai/features.ts: the prompt fill, the mode steps of 16.A2, the router
+// call, the plain code check, and the plain code path when no model answer passes. Every answer that breaks its shared
+// schema is refused whole (one retry with the rule, then the plain path); only then do the content checks run.
+
+object FeatureIds {
+    const val F1 = "F1_photo"
+    const val F2 = "F2_line"
+    const val F3 = "F3_note"
+    const val F4 = "F4_booklet"
+    const val F5 = "F5_page"
+    const val F6 = "F6_letter"
+    const val F7 = "F7_room"
+    const val F8 = "F8_price"
+}
+
+/** Why a feature used its plain code path. */
+enum class Why { NO_MODEL, DECLINED, QUOTA, OFFLINE, CHECKS, CLOSED, PERSONAL, REFUSED, STOPPED }
+
+sealed interface Got<out T> {
+    data class Ok<T>(val value: T, val side: Side, val model: String?) : Got<T>
+    data class Fallback(val why: Why, val nextTryMs: Long? = null) : Got<Nothing>
+}
+
+private val holes = Regex("""\{(\w+)\}""")
+internal fun fill(tpl: String, v: Map<String, String>): String =
+    holes.replace(tpl) { m -> v[m.groupValues[1]] ?: m.value }.trimEnd()
+
+private fun prompt(name: String): String = Shared.text("prompts/$name.txt")
+
+private fun labelOf(group: String, key: String): String =
+    Shared.json("tables/labels.json")[group]?.jsonObject?.get(key)?.jsonPrimitive?.content ?: key
+
+private val schemas = mapOf(
+    FeatureIds.F1 to "ai/f1_photo_items.schema.json",
+    FeatureIds.F2 to "ai/f2_line_items.schema.json",
+    FeatureIds.F4 to "ai/f4_rule_cards.schema.json",
+    FeatureIds.F5 to "ai/f5_personal_page.schema.json",
+    FeatureIds.F7 to "ai/f7_room_prompts.schema.json",
+    FeatureIds.F8 to "ai/f8_prices.schema.json",
+)
+
+internal val photoSchema = KitSchema(PhotoAnswer.serializer(), schemas[FeatureIds.F1]) { PhotoAnswer.firebaseAISchema() }
+internal val lineSchema = KitSchema(LineAnswer.serializer(), schemas[FeatureIds.F2]) { LineAnswer.firebaseAISchema() }
+internal val bookletSchema = KitSchema(BookletAnswer.serializer(), schemas[FeatureIds.F4]) { BookletAnswer.firebaseAISchema() }
+internal val pageSchema = KitSchema(PageReadAnswer.serializer(), schemas[FeatureIds.F5]) { PageReadAnswer.firebaseAISchema() }
+internal val roomSchema = KitSchema(RoomAnswer.serializer(), schemas[FeatureIds.F7]) { RoomAnswer.firebaseAISchema() }
+internal val priceSchema = KitSchema(PriceAnswer.serializer(), schemas[FeatureIds.F8]) { PriceAnswer.firebaseAISchema() }
+
+/** The top of the next hour, when a spent free quota is worth another try. */
+fun nextHourTop(nowMs: Long): Long = (nowMs / 3_600_000L + 1) * 3_600_000L
+
+fun Core.personalValues(): PersonalValues = page?.values ?: PersonalValues()
+
+/** The cloud gate: the person's Cloud help switch, age and country, and Remote Config's switch after a fresh fetch. */
+fun Core.cloudOpen(): Boolean = config.cloudOn(cloudHelpPasses())
+
+private fun Core.failOf(f: KitFailure?): Got.Fallback = when (f?.kind) {
+    FailureKind.RATE_LIMITED, FailureKind.SERVER_BUSY -> Got.Fallback(Why.QUOTA, nextHourTop(env.clock.nowMs()))
+    FailureKind.OFFLINE -> Got.Fallback(Why.OFFLINE)
+    FailureKind.DEVICE_MISSING -> Got.Fallback(Why.NO_MODEL)
+    FailureKind.APP_CHECK, FailureKind.UNAUTHENTICATED, FailureKind.FORBIDDEN -> Got.Fallback(Why.REFUSED)
+    FailureKind.CLOUD_OFF -> Got.Fallback(Why.CLOSED)
+    else -> Got.Fallback(Why.CHECKS)
+}
+
+private val deviceStepOn = setOf(FailureKind.DEVICE_MISSING, FailureKind.DEVICE_BUSY, FailureKind.DEVICE_QUOTA)
+
+/** Saves the per feature yes, so the sheet is not shown again for this feature. */
+private fun Core.grantText(feature: String) {
+    savePrivate { p ->
+        val c = p.consent ?: Consent(updatedAt = now())
+        p.copy(consent = c.copy(textFeatures = (c.textFeatures + feature).distinct(), updatedAt = now()))
+    }
+}
+
+/** Shows the What goes up sheet. A payload with personal data in it is never shown or sent. */
+private suspend fun Core.askUp(feature: String, text: String, alwaysAsk: Boolean = false): Decision? = try {
+    whatGoesUp.ask(Payload(feature, text), alwaysAsk)
+} catch (e: PersonalDataLeak) {
+    null
+}
+
+/**
+ * A text feature (F2, F3, F6, F7, F8): the device first when it is ready; the cloud only with the per feature yes, an
+ * open gate and a clean personal scan. [call] makes the model call on the side given (null: the feature's own mode).
+ */
+private suspend fun <T> Core.textCall(
+    feature: String,
+    promptText: String,
+    scanText: String,
+    call: suspend (KitPrompt, Side?) -> RunResult<T>,
+    check: (T) -> String?,
+): Got<T> {
+    val personal = personalHit(scanText, personalValues())
+    fun cloudOk() = cloudOpen() && online && !personal
+    val kp = KitPrompt(promptText)
+
+    if (gate.isReady) {
+        val r = router.checked(
+            feature, kp,
+            call = { p, side -> call(p, side ?: Side.DEVICE) },
+            check = check,
+            cloudOnSecondFail = cloudOk() && feature in consent.textFeatures,
+        )
+        if (r.value != null) return Got.Ok(r.value!!, r.side, r.reply?.cloudModel ?: r.reply?.deviceModelName)
+        val f = r.failure
+        if (f == null) return Got.Fallback(Why.CHECKS)
+        if (f.kind !in deviceStepOn) return failOf(f)
+    }
+    if (personal) return Got.Fallback(Why.PERSONAL)
+    if (!online) return Got.Fallback(Why.OFFLINE)
+    if (!cloudOpen()) return Got.Fallback(Why.CLOSED)
+    if (feature !in consent.textFeatures) {
+        val d = askUp(feature, promptText) ?: return Got.Fallback(Why.PERSONAL)
+        if (d != Decision.SEND) return Got.Fallback(Why.DECLINED)
+        grantText(feature)
+    }
+    if (!cloudOk()) return Got.Fallback(Why.CLOSED)
+    val r = router.checked(feature, kp, call = { p, side -> call(p, side) }, check = check)
+    if (r.value != null) return Got.Ok(r.value!!, r.side, r.reply?.cloudModel ?: r.reply?.deviceModelName)
+    return if (r.failure == null) Got.Fallback(Why.CHECKS) else failOf(r.failure)
+}
+
+/** A typed text feature: the full shared schema check first (part 1 of the rows rule), then [check]. */
+private suspend fun <T : Any> Core.objCall(
+    feature: String,
+    promptText: String,
+    scanText: String,
+    schema: KitSchema<T>,
+    check: (T) -> String?,
+): Got<T> {
+    var lastText = ""
+    return textCall(
+        feature, promptText, scanText,
+        call = { p, side -> router.obj(feature, p, schema, side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
+        check = { v -> schemaRule(schema.guardFile!!, lastText) ?: check(v) },
+    )
+}
+
+/** The first schema error as a rule line, or null when the answer passes the full shared schema. */
+internal fun Core.schemaRule(file: String, text: String): String? {
+    val element = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return "the answer must be JSON"
+    val e = guard.check(file, element).errors.firstOrNull() ?: return null
+    return "${e.path.ifEmpty { "/" }} ${e.message}"
+}
+
+// ---------- F2 typed line ----------
+
+data class LineOut(
+    val rows: List<F2Row>,
+    val side: Side?,
+    val plain: Boolean,
+    val why: Why? = null,
+    val nextTryMs: Long? = null,
+    val left: List<LeftRow> = emptyList(),
+)
+
+suspend fun Core.readLine(line: String): LineOut {
+    val text = line.trim().take(300)
+    val names = rooms.map { it.name }
+    val p = fill(prompt("f2_line"), mapOf(
+        "line" to text,
+        "line_json_string" to Json.encodeToString(kotlinx.serialization.serializer<String>(), text),
+        "room_names_json" to Json.encodeToString(kotlinx.serialization.serializer<List<String>>(), names),
+    ))
+    val refs = rooms.map { RoomRef(it.id, it.name, it.kind) }
+    var kept = emptyList<F2Row>()
+    var left = emptyList<LeftRow>()
+    val got = objCall(FeatureIds.F2, p, "$text ${names.joinToString(" ")}", lineSchema) { v ->
+        val c = checkF2(text, v.items.map { LineRow(it.name, it.qty.toLong(), it.cat, it.age_years, it.room) }, refs)
+        if (!c.ok) "use only items the line names, with the line's own numbers" else {
+            kept = c.rows
+            left = c.left
+            null
+        }
+    }
+    if (got is Got.Ok) return LineOut(kept, got.side, plain = false, left = left)
+    got as Got.Fallback
+    val r = plainRow(text)
+    return LineOut(listOf(F2Row(r.name, r.qty, r.cat, r.age_years, null, null)), null, plain = true, why = got.why, nextTryMs = got.nextTryMs)
+}
+
+// ---------- F3 damage note ----------
+
+data class NoteOut(val text: String, val side: Side?, val why: Why? = null)
+
+suspend fun Core.writeNote(item: Item, words: String): NoteOut {
+    val w = words.trim().take(200)
+    val state = item.damageState?.let { labelOf("damage_state", it) } ?: labelOf("damage_state", "damaged")
+    val p = fill(prompt("f3_note"), mapOf("name" to item.name, "damage_state" to state, "words" to w))
+    var kept = ""
+    val got = textCall(FeatureIds.F3, p, "${item.name} $w",
+        call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
+        check = { text ->
+            val c = checkF3(text, w, item.name)
+            if (!c.ok) "one sentence, no new numbers" else { kept = c.text ?: text; null }
+        })
+    return if (got is Got.Ok) NoteOut(kept, got.side) else NoteOut(w, null, (got as Got.Fallback).why)
+}
+
+// ---------- F7 what else ----------
+
+data class PillsOut(val pills: List<Pill>, val side: Side? = null, val why: Why? = null)
+
+fun Core.roomReminders(kind: String): List<BuiltinReminder> {
+    val rooms = Shared.json("tables/room_reminders.json")["rooms"]?.jsonObject ?: return emptyList()
+    val list = rooms[kind] ?: rooms["other"] ?: return emptyList()
+    return list.jsonArray.map {
+        val o = it.jsonObject
+        BuiltinReminder(o.getValue("name").jsonPrimitive.content, o.getValue("category").jsonPrimitive.content)
+    }
+}
+
+suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut {
+    val builtin = roomReminders(room.kind)
+    val names = onList.take(40).map { it.take(30) }
+    val p = fill(prompt("f7_room"), mapOf(
+        "room_kind" to labelOf("room_kind", room.kind),
+        "names" to names.joinToString(", ").ifEmpty { "nothing yet" },
+    ))
+    var pills = emptyList<Pill>()
+    val got = objCall(FeatureIds.F7, p, names.joinToString(" "), roomSchema) { v ->
+        pills = checkF7(v.suggestions, onList, shown, builtin)
+        null
+    }
+    return if (got is Got.Ok) PillsOut(pills, got.side) else PillsOut(checkF7(emptyList(), onList, shown, builtin), null, (got as Got.Fallback).why)
+}
+
+// ---------- F6 letter ----------
+
+data class LetterIn(val cause: String, val asks: List<String>, val hasEstimates: Boolean, val hasOverLimit: Boolean)
+data class LetterOut(val body: String, val side: Side?, val builtin: Boolean, val why: Why? = null, val model: String? = null)
+
+val ASK_WORDS = mapOf("advance" to "an advance payment", "adjuster_visit" to "an adjuster visit", "more_time" to "more time to complete the list")
+
+fun letterPrompt(i: LetterIn): String {
+    fun yn(b: Boolean) = if (b) "yes" else "no"
+    return prompt("f6_letter")
+        .replaceFirst("{cause}", i.cause)
+        .replaceFirst("{asks}", i.asks.mapNotNull { ASK_WORDS[it] }.joinToString(", ").ifEmpty { "none" })
+        .replaceFirst("{yes_or_no}", yn(i.hasEstimates))
+        .replaceFirst("{yes_or_no}", yn(i.hasOverLimit))
+        .trimEnd()
+}
+
+suspend fun Core.writeLetter(i: LetterIn): LetterOut {
+    var kept = ""
+    val got = textCall(FeatureIds.F6, letterPrompt(i), "",
+        call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
+        check = { text ->
+            val c = checkLetterDraft(text.trim(), i.hasEstimates)
+            if (!c.ok) (if (c.reason == "digit") "write no digits, use the slots" else "letter rule: ${c.reason}") else { kept = text.trim(); null }
+        })
+    if (got is Got.Ok) return LetterOut(kept, got.side, builtin = false, model = got.model)
+    val template = Shared.text("tables/letter_builtin.txt")
+    return LetterOut(builtinBody(template, i.hasEstimates, i.asks), null, builtin = true, why = (got as Got.Fallback).why)
+}
+
+// ---------- F8 prices ----------
+
+data class PriceRangeOut(val low: Long, val high: Long, val side: Side)
+data class PricesOut(val ranges: Map<String, PriceRangeOut>, val noPrice: List<String>, val why: Why? = null, val nextTryMs: Long? = null)
+
+fun pricePrompt(batch: List<Pair<String, String>>, country: String?, currency: String): String {
+    val rows = batch.mapIndexed { n, (name, cat) -> "${n + 1}. $name|$cat" }.joinToString("\n")
+    var p = prompt("f8_price").replace("{currency}", currency).replaceFirst("{rows}", rows)
+    p = if (country != null) p.replaceFirst("{country}", country) else p.replaceFirst(" in {country}", "")
+    return p.trimEnd()
+}
+
+suspend fun Core.suggestPrices(rows: List<Item>): PricesOut {
+    val cl = claim
+    val currency = cl?.currency ?: "USD"
+    val places = cl?.currencyPlaces ?: 2
+    val ranges = mutableMapOf<String, PriceRangeOut>()
+    val noPrice = mutableListOf<String>()
+    val device = gate.isReady
+    val cloud = cloudOpen() && online && FeatureIds.F8 in consent.textFeatures
+    val size = (if (cloud) configNumber("price_batch_cloud") else configNumber("price_batch_device"))?.toInt()?.takeIf { it > 0 }
+        ?: if (cloud) 20 else 5
+    var why: Why? = null
+    var nextTry: Long? = null
+    for (batch in rows.chunked(size)) {
+        val p = pricePrompt(batch.map { it.name to it.category }, cl?.country, currency)
+        var res: com.midknightltd.highwaterlist.logic.F8Result? = null
+        val got = objCall(FeatureIds.F8, p, batch.joinToString(" ") { it.name }, priceSchema) { v ->
+            val c = checkF8(batch.indices.map { it + 1 }, v.estimates.map { PriceEntry(it.n, it.low?.toLong(), it.high?.toLong()) }, places)
+            if (!c.ok) "one entry for each n sent, each n once" else { res = c; null }
+        }
+        val r = res
+        if (got !is Got.Ok || r == null) {
+            (got as? Got.Fallback)?.let { why = it.why; nextTry = it.nextTryMs } ?: run { why = Why.CHECKS }
+            batch.forEach { noPrice += it.id }
+            if (!device && !cloud) break
+            continue
+        }
+        batch.forEachIndexed { n, item ->
+            val x = r.ranges[n + 1]
+            if (x != null) ranges[item.id] = PriceRangeOut(x.low, x.high, got.side) else noPrice += item.id
+        }
+    }
+    return PricesOut(ranges, noPrice, why, nextTry)
+}
+
+// ---------- F1 photo ----------
+
+data class PhotoOut(val rows: List<PhotoRow>, val side: Side?, val cut: Boolean, val why: Why? = null)
+
+fun Core.photoPrompt(roomKind: String): Pair<Int, String> {
+    val max = configNumber("photo_rows_max")?.toInt()?.takeIf { it > 0 } ?: 8
+    return max to fill(prompt("f1_photo"), mapOf("MAX" to max.toString(), "room_kind" to labelOf("room_kind", roomKind)))
+}
+
+/**
+ * Reads one photo. On the device only, unless [cloud] is set: then the person has already seen the crop on the What goes
+ * up sheet (photos are asked about every time) and said send.
+ */
+suspend fun Core.readPhoto(image: Bitmap, bytes: Int, roomKind: String, cloud: Boolean = false): PhotoOut {
+    val (max, p) = photoPrompt(roomKind)
+    val stop = Shared.json("tables/stop_words.json")["photo_stop"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+    var rows = emptyList<PhotoRow>()
+    var cut = false
+    var lastText = ""
+    val check: (PhotoAnswer) -> String? = { v ->
+        schemaRule(photoSchema.guardFile!!, lastText) ?: run {
+            cut = v.items.size > max
+            rows = checkF1(v.items.map { PhotoRow(it.name, it.qty.toLong(), it.cat) }, stop, max)
+            null
+        }
+    }
+    val side = if (cloud) Side.CLOUD else Side.DEVICE
+    if (!cloud && !gate.isReady) return PhotoOut(emptyList(), null, false, Why.NO_MODEL)
+    if (cloud && (!cloudOpen() || !online)) return PhotoOut(emptyList(), null, false, Why.CLOSED)
+    val r = router.checked(FeatureIds.F1, KitPrompt(p, image, bytes),
+        call = { kp, s -> router.obj(FeatureIds.F1, kp, photoSchema, s ?: side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
+        check = check)
+    return if (r.value != null) PhotoOut(rows, r.side, cut) else PhotoOut(emptyList(), null, cut, failOf(r.failure).why)
+}
+
+// ---------- F5 personal page (device only, never anything else) ----------
+
+suspend fun Core.readPage(image: Bitmap, bytes: Int): F5Result? {
+    if (!gate.isReady) return null
+    val places = claim?.currencyPlaces ?: 2
+    var lastText = ""
+    val r = router.checked(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
+        call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
+        check = { schemaRule(pageSchema.guardFile!!, lastText) })
+    val v = r.value ?: return null
+    return checkF5(PageAnswer(v.insured_name, v.address, v.policy_number, v.contents_limit_text, v.deductible_text, v.period_start, v.period_end), places)
+}
+
+// ---------- S20 Try it ----------
+
+sealed interface TryOut {
+    data class Answer(val text: String, val side: Side, val ms: Long) : TryOut
+    data class Error(val kind: FailureKind) : TryOut
+}
+
+/** S20 "Try it": one full sentence test on the device only, never the cloud. */
+suspend fun Core.tryDevice(promptText: String): TryOut =
+    when (val r = router.text(FeatureIds.F3, KitPrompt(promptText), Side.DEVICE)) {
+        is RunResult.Ok -> TryOut.Answer(r.reply.text, r.reply.side, r.reply.ms)
+        is RunResult.Failed -> TryOut.Error(r.failure.kind)
+    }

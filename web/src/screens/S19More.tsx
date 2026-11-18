@@ -9,6 +9,7 @@ import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
 import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
+import { offlineWords, applyUpdate } from '../app/offline';
 import { restoreFromFile, olderLists, openOlderList, type OlderList } from '../app/lists';
 import type { Cause, HomeKind } from '../data/repo';
 
@@ -148,6 +149,9 @@ export function More({ sheet }: { sheet: string | null }) {
   return (
     <section data-screen="S19" class="stack">
       <h1 class="title">{t('tab.more')}</h1>
+      {/* The offline shell: ready, still saving, or an update waiting for a tap (spec A 3527 to 3530). */}
+      {import.meta.env.PROD && <p class="small" data-offline={s.offline.ready ? 'ready' : 'saving'}>{offlineWords(s.offline)}</p>}
+      {s.offline.updateReady && <div class="row-line"><span class="grow small">{t('offline.update')}</span><Button small onClick={() => { if (!applyUpdate('more')) toast(t('offline.update_wait')); }}>{t('offline.update_go')}</Button></div>}
       <div class="list">
         <button class="rowlink" onClick={() => go('model')}><span class="grow">{t('more.model')}</span></button>
         <div class="card">

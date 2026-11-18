@@ -44,6 +44,8 @@ export interface AppState {
   ask: AskRequest | null;
   toast: ToastMsg | null;
   storageError: boolean;
+  /** The offline shell (app/offline.ts). */
+  offline: { ready: boolean; noShell: boolean; updateReady: boolean };
   fake: boolean;
 }
 
@@ -286,7 +288,7 @@ function signedInFirst(b: AiBackend): AiBackend {
 const emptyState = (fake: boolean): AppState => ({
   ready: false, snap: { claim: null, rooms: [], items: [], cards: [], jobs: [] },
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, last_room_id: null, shown_prompts: {}, paper: null, private_device: 'unknown' },
-  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, waiting: 0, account: 'none', gate: { kind: 'no_api' },
+  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
   personal: null, photos: [], freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,
 });
 

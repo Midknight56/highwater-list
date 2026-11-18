@@ -45,8 +45,11 @@ fun TourScreen(
     var card by remember { mutableIntStateOf(initialCard) }
     val deviceModel = core.deviceReady
 
+    androidx.compose.runtime.LaunchedEffect(Unit) { core.telemetry.log("tour_start", mapOf("skipped" to "0")) }
+
     fun finishTour() {
         core.setTourDone(true)
+        core.telemetry.log("tour_end", mapOf("skipped" to if (card < 2) "1" else "0"))
         if (core.workspace.value.claim == null) {
             nav.replace(Screen.Setup)
         } else {

@@ -36,6 +36,8 @@ fun ScreensModel(
     var busy by remember { mutableStateOf(false) }
     var out by remember { mutableStateOf<TryOut?>(null) }
     LaunchedEffect(Unit) { core.gate.refresh() }
+    // As web S20: the state is logged each time it changes; Checking is not a state web has.
+    LaunchedEffect(gate) { gateWord(gate)?.let { core.telemetry.log("model_state", mapOf("platform" to "android", "state" to it)) } }
 
     val words = when (val g = gate) {
         GateState.Checking -> S("common.reading")
@@ -65,7 +67,7 @@ fun ScreensModel(
             }
 
             when (gate) {
-                is GateState.CanDownload -> SandbagButton(text = S("gate.get"), primary = true, onClick = { scope.launch { core.gate.download() } })
+                is GateState.CanDownload -> SandbagButton(text = S("gate.get"), primary = true, onClick = { scope.launch { core.gate.download(); core.telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (core.gate.state.value is GateState.Ready) "1" else "0")) } })
                 is GateState.DownloadFailed, GateState.Missing -> SandbagButton(text = S("gate.check"), primary = false, onClick = { scope.launch { core.gate.refresh() } })
                 else -> Unit
             }
@@ -116,4 +118,14 @@ fun ScreensModel(
             }
         }
     }
+}
+
+/** Web's model_state words for the gate state. */
+internal fun gateWord(g: GateState): String? = when (g) {
+    GateState.Checking -> null
+    GateState.Missing -> "unavailable"
+    is GateState.CanDownload -> "downloadable"
+    is GateState.Downloading -> "downloading"
+    is GateState.Ready -> "available"
+    is GateState.DownloadFailed -> "error"
 }

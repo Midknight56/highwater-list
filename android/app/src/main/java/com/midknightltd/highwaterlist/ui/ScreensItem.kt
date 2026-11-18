@@ -134,7 +134,7 @@ fun ItemScreen(
             insurerPaidMinor = if (parsedPaid != null && parsedPaid.ok) parsedPaid.minor else item.insurerPaidMinor
         )
 
-        core.saveItem(withPrices)
+        if (core.saveItem(withPrices)) core.telemetry.log("item_edit", mapOf("made_by" to if (isNew) "manual" else withPrices.madeBy))
         nav.back()
     }
 

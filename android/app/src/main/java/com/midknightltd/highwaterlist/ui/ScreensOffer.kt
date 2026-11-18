@@ -45,6 +45,9 @@ fun ScreensOffer(
     val summary = core.offerCheckSummary
     val byId = summary.rows.associateBy { it.id }
     fun name(id: String) = ws.items[id]?.name.orEmpty()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        core.telemetry.log("offer_check_start", mapOf("rows_with_paid" to minOf(summary.rows.size, 999), "flat_flag" to if (summary.flat) "1" else "0"))
+    }
 
     ScreenFrame(
         title = S("offer.title"),

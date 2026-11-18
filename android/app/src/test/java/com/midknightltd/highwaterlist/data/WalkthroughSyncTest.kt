@@ -54,4 +54,19 @@ class WalkthroughSyncTest {
         assertTrue(a.write(p, claim(2, "t1")))
         assertEquals(false, a.write("users/u/claims/x/rooms/r", claim(1, "t1")), "a room with no claim is refused")
     }
+
+    @Test fun roomsTheWalkthroughReplacedLeaveTheAccount() = runTest {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val w = DebugWorld(scope, signedIn = true)
+        try {
+            w.core.start()
+            w.core.startClaim("2026-11-17", "flood", "USD", 2, "house")
+            w.core.syncNow()
+            assertTrue(w.core.loadWalkthrough())
+            w.core.syncNow()
+            val base = "users/uid-test/claims/${w.core.workspace.value.claim!!.id}"
+            val cloudRooms = w.account.written.keys.filter { it.startsWith("$base/rooms/") }.map { it.substringAfterLast('/') }.toSet()
+            assertEquals(w.core.workspace.value.rooms.keys, cloudRooms, "the account holds the rooms the phone holds, as web")
+        } finally { scope.cancel() }
+    }
 }

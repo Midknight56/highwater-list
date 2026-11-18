@@ -175,26 +175,25 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         else -> JsonPrimitive(v.toString())
     }
 
-    private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->
-        if (k in CloudShape.TIME_KEYS && v is JsonPrimitive && v.isString) {
-            com.google.firebase.Timestamp(java.util.Date.from(java.time.Instant.parse(v.content)))
-        } else {
-            plain(v)
-        }
-    }
+    private fun cloudMap(o: JsonObject): Map<String, Any?> = cloudFields(o)
+}
 
-    private fun toMap(o: JsonObject): Map<String, Any?> = o.mapValues { plain(it.value) }
+/**
+ * A record as Firestore fields. Times stay the ISO text the app stores: firebase/firestore.rules checks them with
+ * ts(v), which needs "v is string", so a Timestamp is refused (PERMISSION_DENIED on every claim, room and item).
+ * Whole numbers stay whole, for the rules' "is int".
+ */
+internal fun cloudFields(o: JsonObject): Map<String, Any?> = o.mapValues { plainField(it.value) }
 
-    private fun plain(e: JsonElement): Any? = when (e) {
-        is JsonNull -> null
-        is JsonObject -> toMap(e)
-        is JsonArray -> e.map { plain(it) }
-        is JsonPrimitive -> when {
-            e.isString -> e.content
-            e.booleanOrNull != null -> e.booleanOrNull
-            e.longOrNull != null -> e.longOrNull
-            e.doubleOrNull != null -> e.doubleOrNull
-            else -> e.content
-        }
+private fun plainField(e: JsonElement): Any? = when (e) {
+    is JsonNull -> null
+    is JsonObject -> cloudFields(e)
+    is JsonArray -> e.map { plainField(it) }
+    is JsonPrimitive -> when {
+        e.isString -> e.content
+        e.booleanOrNull != null -> e.booleanOrNull
+        e.longOrNull != null -> e.longOrNull
+        e.doubleOrNull != null -> e.doubleOrNull
+        else -> e.content
     }
 }

@@ -32,6 +32,7 @@ fun HighwaterListApp(
 
     val nav = rememberNavState(initialScreen ?: defaultScreen)
     val online by core.env.signal.online.collectAsState()
+    val account by core.env.account.state.collectAsState()
     val sheetOpen = core.sheetFlow.collectAsState().value != null
     LaunchedEffect(Unit) { core.start() }
     LaunchedEffect(online) { if (online) core.onSignal() }
@@ -51,7 +52,9 @@ fun HighwaterListApp(
         if (!isFirstRun) {
             TopBar(
                 online = online,
-                syncWords = if (privateData.consent?.syncOn == true) S("chip.synced") else S("chip.saved_here"),
+                syncWords = com.midknightltd.highwaterlist.data.syncChipWords(
+                    privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
+                ),
                 onOpenLedger = { nav.to(Screen.LedgerScreen) },
             )
         }

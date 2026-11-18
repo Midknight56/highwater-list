@@ -53,6 +53,26 @@ class NavState(initial: Screen) {
         return false
     }
 
+    /**
+     * Where the system Back goes: the screen before this one; with none, the List tab; on the List (and the first
+     * run screens) null, so the system closes the app as on any Android app.
+     */
+    fun backTarget(): Screen? {
+        if (stack.isNotEmpty()) return stack.last()
+        val c = current.value
+        if (c is Screen.Tour || c is Screen.Setup) return null
+        if (c is Screen.Main && c.tab == MainTab.List) return null
+        return Screen.Main(MainTab.List)
+    }
+
+    /** The system Back. True when the app took it. */
+    fun systemBack(): Boolean {
+        if (back()) return true
+        val to = backTarget() ?: return false
+        replace(to)
+        return true
+    }
+
     fun replace(screen: Screen) {
         stack.clear()
         current.value = screen

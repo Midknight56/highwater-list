@@ -18,6 +18,11 @@ enum GoogleSignInReturn {
 final class FirebaseGoogleLinker: GoogleLinker {
   var isGoogle: Bool { Auth.auth().currentUser?.providerData.contains { $0.providerID == GoogleAuthProviderID } == true }
 
+  func signOut() async {
+    GIDSignIn.sharedInstance.signOut()
+    try? Auth.auth().signOut()
+  }
+
   func link() async -> LinkOut {
     guard let clientID = FirebaseApp.app()?.options.clientID, let top = Self.topController() else { return .failed }
     GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)

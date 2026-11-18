@@ -45,6 +45,8 @@ protocol GoogleLinker: AnyObject {
   func useAccount(_ handle: LinkHandle) async -> Bool
   /// The claim at `users/{uid}/{claimPath}` of the sign in in use, read from the server. Nil when the read fails.
   func readTree(claimPath: String) async -> CloudTree?
+  /// Signs out of the account and of Google on this iPhone.
+  func signOut() async
 }
 
 /// S19 Link Google, as Android `MoreActs.kt` and web `account.ts`: link_start, then link_end ok 1 choice this when
@@ -113,5 +115,19 @@ extension AppModel {
     reload()
     log("link_end", ["provider": .word("google"), "ok": .word("1"), "choice": .word("account")])
     return true
+  }
+}
+
+/// S19 Sign out (HW-IOS-GAPS 7.10), as web `account.ts` signOut and Android `MoreActs.kt` `signOutAccount`: the account
+/// signs out and the list stays on this iPhone.
+extension AppModel {
+  /// "{n} changes are not sent yet. They stay on this device." Nil when nothing waits.
+  var signOutWarning: String? { pendingSync > 0 ? S.t("more.sign_out_warn", ["n": "\(pendingSync)"]) : nil }
+
+  func signOutAccount() async {
+    log("sign_out_start")
+    await linker?.signOut()
+    signedIn = false
+    log("sign_out_end", ["ok": .word("1")])
   }
 }

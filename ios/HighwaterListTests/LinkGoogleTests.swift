@@ -25,6 +25,11 @@ final class FakeLinker: GoogleLinker {
     return switchWorks
   }
   func readTree(claimPath: String) async -> CloudTree? { tree }
+  private(set) var signedOut = false
+  func signOut() async {
+    signedOut = true
+    isGoogle = false
+  }
 }
 
 /// HW-IOS-GAPS 2.4, S19 Link Google (Android `MoreActs.kt` `linkGoogle`, `keepThisList`, `useAccountList`; web

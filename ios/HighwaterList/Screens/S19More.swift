@@ -239,6 +239,7 @@ struct AccountScreen: View {
   @Environment(Nav.self) private var nav
   @State private var link: LinkView?
   @State private var busy = false
+  @State private var outAsk = false
 
   var body: some View {
     ScreenFrame(title: S.t("more.account"), close: { nav.close() }, closeLabel: S.t("common.back")) {
@@ -280,7 +281,21 @@ struct AccountScreen: View {
       }
       Text("Sign in with Apple is added when the cloud account is set up.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       Button("Sign in with Apple") {}.buttonStyle(.sandboxDisabled)  // words-ok: no key
-      Button(S.t("more.sign_out")) { app.signedIn = false; app.log("sign_out_end", ["ok": .word("1")]) }.buttonStyle(.sandbagSecond).disabled(!app.signedIn)
+      if !outAsk {
+        Button(S.t("more.sign_out")) { outAsk = true }.buttonStyle(.sandbagSecond).disabled(!app.signedIn).accessibilityIdentifier("more.sign_out")
+      } else {
+        // Web S19More: the number of changes not sent yet, then Sign out or Cancel.
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            if let warn = app.signOutWarning { Text(warn).font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("more.sign_out_warn") }
+            HStack(spacing: T.space.snug) {
+              Button(S.t("more.sign_out")) { Task { await app.signOutAccount(); outAsk = false } }
+                .buttonStyle(.sandbagSecond).accessibilityIdentifier("more.sign_out_yes")
+              Button(S.t("common.cancel")) { outAsk = false }.buttonStyle(.sandbag)
+            }
+          }
+        }
+      }
       Text(S.t("delete.none")).font(T.small).foregroundStyle(T.p.secondText)
     }
   }

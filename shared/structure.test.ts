@@ -95,8 +95,8 @@ describe('ai fixtures', () => {
   const ajv = new Ajv2020({ strict: true, allErrors: true });
   addFormats(ajv);
   for (const f of walk(join(here, 'schemas')).filter((p) => p.endsWith('.json'))) ajv.addSchema(JSON.parse(readFileSync(f, 'utf8')));
-  it('there are 24, each with answers and an expect', () => {
-    expect(files.length).toBe(24);
+  it('there are 25, each with answers and an expect', () => {
+    expect(files.length).toBe(25);
     for (const f of files) {
       const x = JSON.parse(readFileSync(join(dir, f), 'utf8'));
       expect(x.answers.length).toBeGreaterThan(0);

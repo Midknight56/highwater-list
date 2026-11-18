@@ -28,6 +28,10 @@ import androidx.core.content.FileProvider
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.accountKind
 import com.midknightltd.highwaterlist.data.askAgain
+import com.midknightltd.highwaterlist.data.LinkView
+import com.midknightltd.highwaterlist.data.keepThisList
+import com.midknightltd.highwaterlist.data.linkGoogle
+import com.midknightltd.highwaterlist.data.useAccountList
 import com.midknightltd.highwaterlist.data.copyArchive
 import com.midknightltd.highwaterlist.data.copyName
 import com.midknightltd.highwaterlist.data.deleteAllData
@@ -45,6 +49,18 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+
+/** Gets a Google ID token for Link Google. Tests give their own; the app uses Credential Manager. */
+val LocalGoogleToken = androidx.compose.runtime.staticCompositionLocalOf<(suspend (android.content.Context) -> String?)?> { null }
+
+/** Credential Manager with the project's web client id, which the google-services plugin reads from the config file. */
+private suspend fun realGoogleToken(ctx: android.content.Context): String? {
+    val id = ctx.resources.getIdentifier("default_web_client_id", "string", ctx.packageName)
+    require(id != 0) { "no web client in google-services.json" }
+    var c = ctx
+    while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
+    return com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))
+}
 
 /** S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about. As web S19. */
 @Composable
@@ -65,6 +81,7 @@ fun ScreensMore(
     val context = LocalContext.current
     val shareHook = LocalShareHook.current
     val shareUri = LocalShareUri.current
+    val tokenHook = LocalGoogleToken.current
 
     var open by remember { mutableStateOf<String?>(null) }
     var syncAsk by remember { mutableStateOf(false) }
@@ -142,6 +159,8 @@ fun ScreensMore(
         )
         if (open == "account") {
             var outAsk by remember { mutableStateOf(false) }
+            var link by remember { mutableStateOf<LinkView?>(null) }
+            var linkBusy by remember { mutableStateOf(false) }
             val kind = remember(account) { core.accountKind() }
             CardBox(modifier = Modifier.testTag("more-account-card")) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
@@ -149,6 +168,42 @@ fun ScreensMore(
                         text = when (kind) { "google" -> S("more.google"); "anonymous" -> S("more.anonymous"); else -> S("more.not_signed") },
                         style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-account-kind"),
                     )
+                    if (kind != "google") {
+                        SandbagButton(
+                            text = S("more.link_google"), primary = true, enabled = !linkBusy && core.online,
+                            modifier = Modifier.fillMaxWidth().testTag("more-link-google"),
+                            onClick = {
+                                scope.launch {
+                                    linkBusy = true
+                                    link = try { core.linkGoogle((tokenHook ?: ::realGoogleToken)(context)) } catch (e: Exception) { LinkView.Failed }
+                                    linkBusy = false
+                                }
+                            },
+                        )
+                    }
+                    when (val l = link) {
+                        is LinkView.Clash -> Column(modifier = Modifier.testTag("more-collision"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            Text(text = S("more.collision"), style = AppType.body, color = AppTheme.pal.text)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(text = S("more.this_device"), style = AppType.body, color = AppTheme.pal.text)
+                                Text(text = ws.items.size.toString(), style = AppType.bodyBold, color = AppTheme.pal.text)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(text = S("more.your_account"), style = AppType.body, color = AppTheme.pal.text)
+                                Text(text = l.theirs.toString(), style = AppType.bodyBold, color = AppTheme.pal.text)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                                SandbagButton(text = S("more.use_account"), primary = false, modifier = Modifier.weight(1f).testTag("more-use-account"), onClick = {
+                                    scope.launch { link = if (core.useAccountList(l.handle)) null else LinkView.Failed }
+                                })
+                                SandbagButton(text = S("more.keep_this"), primary = true, modifier = Modifier.weight(1f).testTag("more-keep-this"), onClick = {
+                                    core.keepThisList(); link = null
+                                })
+                            }
+                        }
+                        LinkView.Failed -> Text(text = S("err.cloud_refused"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-link-failed"))
+                        else -> {}
+                    }
                     if (kind != "none") {
                         if (!outAsk) {
                             SandbagButton(text = S("more.sign_out"), kind = SandbagKind.Danger, modifier = Modifier.testTag("more-sign-out"), onClick = { outAsk = true })

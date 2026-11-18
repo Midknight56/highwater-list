@@ -49,18 +49,90 @@ class MoreTest {
 
     private val sent = mutableListOf<Intent>()
 
-    private fun world(signedIn: Boolean = false, populated: Boolean = true): DebugWorld {
+    private var token: String? = "google-id-token"
+
+    private fun world(signedIn: Boolean = false, populated: Boolean = true, setUp: (DebugWorld) -> Unit = {}): DebugWorld {
         val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), signedIn = signedIn)
         runBlocking { w.core.start() }
         if (populated) Seed.populated(w.core)
+        setUp(w)
         rule.setContent {
             CompositionLocalProvider(
                 LocalShareHook provides { sent += it },
                 LocalShareUri provides { ctx, f -> android.net.Uri.parse("content://${ctx.packageName}.camera/export/${f.name}") },
+                LocalGoogleToken provides { _ -> token },
             ) { HighwaterListApp(core = w.core, initialScreen = Screen.Main(MainTab.More)) }
         }
         rule.waitForIdle()
         return w
+    }
+
+    private fun link(w: DebugWorld) = w.core.telemetry.events.value.filter { it.name == "link_end" }.map { it.params }
+
+    @Test fun linkGoogleLinksThisListAndSaysSo() {
+        val w = world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Linked }
+        tap("more-account")
+        tap("more-link-google")
+        rule.onNodeWithText(S("more.google"), useUnmergedTree = true).performScrollTo()
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "1", "choice" to "this")), link(w))
+        assertEquals(0, rule.onAllNodes(hasTestTag("more-link-google"), useUnmergedTree = true).fetchSemanticsNodes().size, "no link button once linked")
+    }
+
+    @Test fun aGoogleAccountWithItsOwnListShowsBothCountsAndKeepThisStays() {
+        val w = world(signedIn = true) {
+            it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.InUse("other")
+            it.account.otherItems = 42
+        }
+        val mine = w.core.workspace.value.items.size
+        tap("more-account")
+        tap("more-link-google")
+        rule.onNodeWithText(S("more.collision"), useUnmergedTree = true).performScrollTo()
+        val inCard = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("more-collision"))
+        rule.onNode(androidx.compose.ui.test.hasText("42") and inCard, useUnmergedTree = true).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasText(mine.toString()) and inCard, useUnmergedTree = true).performScrollTo()
+        tap("more-keep-this")
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "choice" to "this")), link(w))
+        assertEquals(mine, w.core.workspace.value.items.size)
+    }
+
+    @Test fun useMyAccountLoadsTheAccountListAndKeepsTheOldOneAsAFile() {
+        val w = world(signedIn = true) { w0 ->
+            w0.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.InUse("other")
+            w0.account.otherItems = 1
+            val ws = w0.core.workspace.value
+            val json = com.midknightltd.highwaterlist.data.StoreJson
+            val piano = ws.items.values.first().copy(id = "piano-1", name = "Piano")
+            w0.account.trees["users/uid-other/claims/${com.midknightltd.highwaterlist.data.Core.CLAIM_ID}"] = com.midknightltd.highwaterlist.data.CloudTree(
+                claim = json.encodeToJsonElement(com.midknightltd.highwaterlist.data.Claim.serializer(), ws.claim!!).jsonObject,
+                rooms = ws.rooms.values.map { json.encodeToJsonElement(com.midknightltd.highwaterlist.data.Room.serializer(), it).jsonObject },
+                items = listOf(json.encodeToJsonElement(com.midknightltd.highwaterlist.data.Item.serializer(), piano).jsonObject),
+                cards = emptyList(),
+            )
+        }
+        tap("more-account")
+        tap("more-link-google")
+        tap("more-use-account")
+        rule.waitUntil(5_000) { w.core.workspace.value.items.keys == setOf("piano-1") }
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "1", "choice" to "account")), link(w))
+        assertTrue(w.core.workspace.value.unsynced.isEmpty(), "the account's list is not sent back up")
+        assertTrue(w.store.files.keys.any { it.startsWith("archive/") }, "the old list is kept as a file")
+    }
+
+    @Test fun closingTheGooglePickerChangesNothing() {
+        token = null
+        val w = world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Linked }
+        tap("more-account")
+        tap("more-link-google")
+        assertEquals(emptyList(), link(w))
+        assertEquals(0, rule.onAllNodes(hasTestTag("more-link-failed"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithText(S("more.anonymous"), useUnmergedTree = true).performScrollTo()
+    }
+
+    @Test fun aFailedLinkSaysTheCloudRefused() {
+        world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Failed }
+        tap("more-account")
+        tap("more-link-google")
+        rule.onNodeWithTag("more-link-failed", useUnmergedTree = true).performScrollTo()
     }
 
     private fun tap(tag: String) {

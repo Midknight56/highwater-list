@@ -72,3 +72,56 @@ fun Core.proofDueOn(lossDate: String): String? = cards
         ).due
     }
     .minOrNull()
+
+/** What the S19 account card shows after Link Google. */
+sealed interface LinkView {
+    data object Linked : LinkView
+    /** That Google account already has its own list: [theirs] items there, the person picks. */
+    data class Clash(val handle: Any, val theirs: Int) : LinkView
+    data object Cancelled : LinkView
+    data object Failed : LinkView
+}
+
+private val claimPath get() = "claims/${Core.CLAIM_ID}"
+
+/** S19 Link Google, as web linkGoogle. [idToken] is null when the person closed the Google picker. */
+suspend fun Core.linkGoogle(idToken: String?): LinkView {
+    if (idToken == null) return LinkView.Cancelled
+    if (env.account.state.value !is SignInState.SignedIn) env.account.ensure(online)
+    return when (val r = env.account.linkGoogle(idToken)) {
+        LinkOut.Linked -> LinkView.Linked.also { telemetry.log("link_end", mapOf("provider" to "google", "ok" to "1", "choice" to "this")) }
+        is LinkOut.InUse -> env.account.peekItems(r.handle, claimPath)?.let { LinkView.Clash(r.handle, it) } ?: LinkView.Failed
+        LinkOut.Cancelled -> LinkView.Cancelled
+        LinkOut.Failed -> LinkView.Failed
+    }
+}
+
+/** "Keep this list": this device stays as it is, on its own sign in. */
+fun Core.keepThisList() {
+    telemetry.log("link_end", mapOf("provider" to "google", "ok" to "0", "choice" to "this"))
+}
+
+/**
+ * "Use my account", as web useAccountList: switch to the other sign in and load its list from the cloud. The list
+ * that was on this device is kept as a file (archive/), not deleted. False when the switch or the read fails.
+ */
+suspend fun Core.useAccountList(handle: Any): Boolean {
+    if (!env.account.useAccount(handle)) return false
+    val uid = (env.account.state.value as? SignInState.SignedIn)?.uid ?: return false
+    val tree = env.account.readTree("users/$uid/$claimPath") ?: return false
+    val old = workspace.value
+    if (old.claim != null) env.store.putFile("archive/list-${env.clock.nowMs()}.json", StoreJson.encodeToString(Workspace.serializer(), old).toByteArray())
+    fun <T> dec(s: kotlinx.serialization.KSerializer<T>, o: kotlinx.serialization.json.JsonObject) = runCatching { StoreJson.decodeFromJsonElement(s, o) }.getOrNull()
+    val next = Workspace(
+        claim = tree.claim?.let { dec(Claim.serializer(), it) },
+        rooms = tree.rooms.mapNotNull { dec(Room.serializer(), it) }.associateBy { it.id },
+        items = tree.items.mapNotNull { dec(Item.serializer(), it) }.associateBy { it.id },
+        ruleCards = tree.cards.mapNotNull { dec(RuleCard.serializer(), it) }.associateBy { it.id },
+        photos = old.photos,
+        sources = old.sources,
+        tourDone = old.tourDone,
+    )
+    replaceWorkspace(next)
+    telemetry.log("link_end", mapOf("provider" to "google", "ok" to "1", "choice" to "account"))
+    return true
+}

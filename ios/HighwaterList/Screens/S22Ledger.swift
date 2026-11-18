@@ -28,9 +28,9 @@ struct LedgerScreen: View {
           }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")  // words-ok: no key
+        .accessibilityLabel(S.t("ledger.row_label", ["name": name, "device": c.device, "cloud": c.cloud, "waiting": c.waiting, "rejected": c.rejected]))
       }
-      Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+      Text(S.t("ledger.unreported")).font(T.small).foregroundStyle(T.p.secondText)
       SectionTitle(S.t("ledger.jobs"))
       if app.jobs.isEmpty { Text(S.t("ledger.none")).font(T.body).foregroundStyle(T.p.secondText) }
       ForEach(app.jobs) { j in job(j) }
@@ -46,6 +46,13 @@ struct LedgerScreen: View {
     .frame(maxWidth: .infinity)
   }
 
+  /// Why Try now is greyed: no signal, or the cloud asked for a wait that is not over.
+  private func tryNowWhy(_ j: CloudJob) -> String? {
+    if !app.online { return AppModel.CloudBlock.offline.words }
+    if j.nextTryAt > Date(), j.status == .waitingQuota { return S.t("ledger.next_try", ["time": Dates.clock(j.nextTryAt)]) }
+    return nil
+  }
+
   private func job(_ j: CloudJob) -> some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
@@ -55,10 +62,12 @@ struct LedgerScreen: View {
           Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed ? T.p.error : T.p.text)
-        if let e = j.lastError { Text("Last error: \(e.rawValue)").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+        if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
         if j.deviceId == app.prefs.deviceId {
+          if j.isLive {
+            MainButton(title: S.t("ledger.try_now"), id: "ledger.try_now.\(j.id)", why: tryNowWhy(j)) { Task { await app.tryNow(j.id) } }
+          }
           HStack(spacing: T.gap) {
-            if j.isLive { Button(S.t("ledger.try_now")) { Task { await app.tryNow(j.id) } }.buttonStyle(.sandbag).disabled(!app.online || j.nextTryAt > Date() && j.status == .waitingQuota) }
             if j.status == .waiting || j.status == .waitingQuota { Button(S.t("common.cancel")) { app.cancelJob(j.id) }.buttonStyle(.sandbagSecond) }
             if j.status == .failed { Button(S.t("ledger.retry")) { Task { await app.retryJob(j) } }.buttonStyle(.sandbag) }
           }
@@ -81,9 +90,9 @@ struct AboutScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("about.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      note("What it does not do", S.t("about.not"))  // words-ok: no key
-      note("Where your data lives", S.t("about.data"))  // words-ok: no key
-      note("The cloud", S.t("about.appcheck"))  // words-ok: no key
+      note(S.t("about.not_title"), S.t("about.not"))
+      note(S.t("about.data_title"), S.t("about.data"))
+      note(S.t("about.appcheck_title"), S.t("about.appcheck"))
       VStack(alignment: .leading, spacing: T.space.tight) {
         Text(S.t("about.sources")).font(T.bodyBold).foregroundStyle(T.p.text)
         ForEach(app.offerSources.sources, id: \.id) { source in

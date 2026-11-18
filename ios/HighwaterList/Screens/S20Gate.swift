@@ -29,14 +29,13 @@ struct GateScreen: View {
       if ModelGate.canOpenSettings(app.gateState) {
         Button("Open Settings") { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)  // words-ok: no key
       }
-      Button("Check again") { app.refreshGate() }.buttonStyle(.sandbagSecond)  // words-ok: no key
+      Button(S.t("gate.check")) { app.refreshGate() }.buttonStyle(.sandbagSecond)
       SectionTitle(S.t("gate.try"))
-      if busy { ReadingMark() }
-      Button(S.t("gate.try")) { tryIt(cloud: false) }.buttonStyle(.sandbag).disabled(busy || app.gateState != .ready)
-      Button(S.t("gate.try_cloud")) { request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt")) }
-        .accessibilityIdentifier("gate.try_cloud")
-        .buttonStyle(.sandbagSecond).disabled(busy || app.cloudBlock(text: "") != nil || !app.online)
-      if let e = app.cloudBlock(text: "") , e != .offline { Text(e.words).font(T.small).foregroundStyle(T.p.secondText) }
+      MainButton(title: S.t("gate.try"), id: "gate.try", why: app.gateState == .ready ? nil : ModelGate.defaultSentence(app.gateState),
+                 busy: busy ? S.t("common.reading") : nil) { tryIt(cloud: false) }
+      MainButton(title: S.t("gate.try_cloud"), id: "gate.try_cloud", why: cloudWhy, fix: cloudFix, held: busy, kind: .second) {
+        request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt"))
+      }
       if let error { ErrorLine(text: error) }
       if let result {
         CardBox(raised: true) {
@@ -57,6 +56,17 @@ struct GateScreen: View {
     }
   }
 
+  /// Why Try cloud is greyed: the first failed cloud check, or no signal.
+  private var cloudWhy: String? { app.cloudBlock(text: "")?.words ?? (app.online ? nil : AppModel.CloudBlock.offline.words) }
+
+  /// A missing answer or a switch that is off is fixed in More; the rest cannot be fixed here.
+  private var cloudFix: Fix? {
+    switch app.cloudBlock(text: "") {
+    case .helpOff?, .needsAge?, .needsCountry?: .open { nav.close(); nav.tab = .more }
+    default: nil
+    }
+  }
+
   private func tryIt(cloud: Bool) {
     busy = true
     error = nil
@@ -65,7 +75,7 @@ struct GateScreen: View {
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = v.source == .inCloud ? .cloud : .device; model = v.model
-      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."  // words-ok: no key
+      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : S.t("gate.no_answer")
       }
       await app.refreshLedger()
     }

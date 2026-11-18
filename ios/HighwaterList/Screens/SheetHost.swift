@@ -34,6 +34,9 @@ struct SheetHost: View {
     case .saveCopy: SaveCopyScreen()
     case .sendDemo:
       SendSheet(request: app.sendRequest(feature: "F2_line", text: S.t("line.hint")), onSend: { nav.close() }, onNotNow: { nav.close() })
+    #if DEBUG
+    case .damageDemo: DamageChoiceSheet { _ in nav.close() }
+    #endif
     }
   }
 }
@@ -45,6 +48,11 @@ enum Launcher {
     let room = app.rooms.first { !app.items(in: $0.id).isEmpty } ?? app.rooms.first
     switch id {
     case "S3": nav.tab = .list
+    case "S3add": nav.sheet = .addRoom
+    case "Srule": nav.sheet = .typedRule("sub_limit")
+    #if DEBUG
+    case "Sdamage": nav.sheet = .damageDemo
+    #endif
     case "S4": if let room { nav.listPath = [room.id] }
     case "S5": if let room { nav.sheet = .photo(room.id) }
     case "S6": if let room { nav.sheet = .line(room.id) }

@@ -99,6 +99,31 @@ struct StringsOnlyTests {
     #expect(found.isEmpty, "\(found.count) lines written straight into Swift:\n\(found.joined(separator: "\n"))")
   }
 
+  /// The marks left. Four lines name an Apple only thing (Sign in with Apple, Apple's on device model, the iOS Settings
+  /// button, the DEBUG demo line) and stay in the code. Three are reasons under a greyed button that no key in the shared
+  /// file says yet; they are listed in the log for the lead. Every other line reads a key.
+  static let appleOnly = ["Sign in with Apple", "Apple Foundation Models", "Open Settings", "microwave 2 years"]
+  static let noKeyYet = ["Pick what to make first.", "Every row has a price.", "Type a few words first."]
+
+  static func marks() throws -> [String] {
+    var out: [String] = []
+    for folder in folders {
+      let dir = sourceRoot.appending(path: folder)
+      for name in try FileManager.default.contentsOfDirectory(atPath: dir.path).filter({ $0.hasSuffix(".swift") }).sorted() {
+        let lines = try String(contentsOf: dir.appending(path: name), encoding: .utf8).components(separatedBy: "\n")
+        for (n, raw) in lines.enumerated() where raw.contains("words-ok: no key") { out.append("\(folder)/\(name):\(n + 1) \(raw.trimmingCharacters(in: .whitespaces))") }
+      }
+    }
+    return out
+  }
+
+  @Test func onlyIPhoneOnlyLinesKeepTheNoKeyMark() throws {
+    let rest = try Self.marks().filter { line in !(Self.appleOnly + Self.noKeyYet).contains { line.contains($0) } }
+    #expect(rest.isEmpty, "\(rest.count) marked lines have a key in the shared file:\n\(rest.joined(separator: "\n"))")
+    let marks = try Self.marks()
+    #expect(marks.count == 7, "marks left: \(marks)")  // 4 Apple only lines and 3 reasons with no key yet
+  }
+
   @Test func theScannerSeesASentenceAndLeavesTheRest() {
     func hit(_ line: String) -> Bool {
       Self.literals(in: line).contains { text, before in

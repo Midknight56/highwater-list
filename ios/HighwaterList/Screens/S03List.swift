@@ -20,7 +20,7 @@ struct ListScreen: View {
               .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
           }
           .buttonStyle(.plain)
-          .accessibilityHint("Opens what was sent")  // words-ok: no key
+          .accessibilityHint(S.t("list.bytes_hint"))
           if let due = app.nextDue { dueLine(due) }
           MergeUndoLine()
           if t.items == 0 && app.proposals.isEmpty { emptyState } else { rooms }
@@ -93,17 +93,17 @@ struct AddRoomSheet: View {
 
   var body: some View {
     ScreenFrame(title: S.t("list.add_room"), close: { nav.close() }, closeLabel: S.t("common.cancel")) {
-      HintField(label: S.t("list.room_name"), hint: "Spare room", text: $name, error: name.count > 40 ? "The name is up to 40 letters" : nil)  // words-ok: no key
+      HintField(label: S.t("list.room_name"), hint: S.t("list.room_hint"), text: $name, error: name.count > 40 ? S.t("common.name_long", ["max": 40]) : nil).pointTarget("room.name")
       ChoiceRow(label: S.t("list.room_kind"), options: app.labels.roomKind.sorted { $0.value < $1.value }.map { ($0.key, $0.value) }, selection: $kind)
-      Button(S.t("list.add_room")) {
+      MainButton(title: S.t("list.add_room"), id: "room.add",
+                 why: name.trimmingCharacters(in: .whitespaces).isEmpty ? S.t("item.name_error") : (name.count > 40 ? S.t("common.name_long", ["max": 40]) : nil),
+                 fix: .point("room.name")) {
         if let room = app.addRoom(name: name, kind: kind ?? "other") {
           nav.close()
           nav.tab = .list
           nav.listPath = [room.id]
         }
       }
-      .buttonStyle(.sandbag)
-      .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || name.count > 40)
     }
   }
 }

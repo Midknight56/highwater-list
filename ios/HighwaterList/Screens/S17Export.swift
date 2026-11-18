@@ -21,12 +21,11 @@ struct ExportScreen: View {
       if app.confirmedItems.isEmpty {
         EmptyStateView(picture: { RoomScene() }, line: S.t("send.add_first"), button: S.t("common.back")) { nav.close() }
       } else {
-        option(S.t("export.pdf"), $pdf)
+        option(S.t("export.pdf"), $pdf).pointTarget("export.options")
         option(S.t("export.csv"), $csv)
         option(S.t("export.letter"), $letterPDF)
         option(S.t("export.photos"), $photos)
         ChoiceRow(label: S.t("export.paper"), options: [("a4", S.t("export.paper_a4")), ("letter", S.t("export.paper_letter"))], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
-        if letterPDF, app.letter == nil { ErrorLine(text: "Write the letter first.") }  // words-ok: no key
         if letterPDF, app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
         switch state {
         case .running:
@@ -42,12 +41,21 @@ struct ExportScreen: View {
           }
           Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         case .idle:
-          Button(S.t("export.make")) { make() }.buttonStyle(.sandbag).disabled(!(pdf || csv || letterPDF) || (letterPDF && app.letter == nil))
+          MainButton(title: S.t("export.make"), id: "export.make", why: makeWhy, fix: makeFix) { make() }
         }
       }
     }
     .onAppear { if let p = app.prefs.paper { paper = p } }
   }
+
+  /// Greyed with nothing ticked, or with the letter ticked before it is written. Each says so under the button.
+  private var makeWhy: String? {
+    if !(pdf || csv || letterPDF) { return "Pick what to make first." }  // words-ok: no key
+    if letterPDF, app.letter == nil { return S.t("export.letter_first") }
+    return nil
+  }
+
+  private var makeFix: Fix? { !(pdf || csv || letterPDF) ? .point("export.options") : .open { nav.sheet = .letter } }
 
   private func option(_ title: String, _ on: Binding<Bool>) -> some View {
     Button { on.wrappedValue.toggle() } label: {
@@ -127,7 +135,7 @@ struct OfferScreen: View {
         }
         HintField(label: S.t("offer.paid_row"), hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
         if let r = s.rows.first(where: { $0.id == i.id }) {
-          if r.offer.paidInFull { Text("Paid in full").font(T.smallBold).foregroundStyle(T.p.deviceChip) }  // words-ok: no key
+          if r.offer.paidInFull { Text(S.t("offer.paid_full")).font(T.smallBold).foregroundStyle(T.p.deviceChip) }
           else {
             Text(S.t("offer.less", ["pct": "\(r.offer.cutPctText)%"])).font(T.smallBold).foregroundStyle(T.p.waiting)
             Text(S.t("offer.diff", ["amount": app.money(r.offer.cut)])).font(T.small).foregroundStyle(T.p.text)

@@ -20,18 +20,21 @@ struct LineScreen: View {
   var body: some View {
     ScreenFrame(title: S.t("line.title"), close: { task?.cancel(); nav.close() }) {
       ModelBanner(roomId: roomId, openType: nil).padding(.horizontal, -T.edge)
-      FieldBox(label: "What was here?", error: text.count > 300 ? "A line is up to 300 letters" : error) {  // words-ok: no key
+      FieldBox(label: S.t("line.label"), error: text.count > 300 ? S.t("line.long", ["max": 300]) : error) {
         TextField("", text: $text, prompt: Text(S.t("line.hint")).foregroundStyle(T.p.secondText), axis: .vertical)
           .lineLimit(2...5)
           .textInputAutocapitalization(.never)
           .disabled(busy)
       }
-      Text("\(text.count) of 300").font(T.moneyFine).foregroundStyle(T.p.secondText)  // words-ok: no key
+      .pointTarget("line.field")
+      Text(S.t("line.count", ["n": text.count, "max": 300])).font(T.moneyFine).foregroundStyle(T.p.secondText)
       if busy {
         ReadingMark()
         Button(S.t("common.stop")) { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
       } else {
-        Button(S.t("line.add")) { submit(grant: false) }.buttonStyle(.sandbag).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || text.count > 300)
+        MainButton(title: S.t("line.add"), id: "line.add",
+                   why: text.trimmingCharacters(in: .whitespaces).isEmpty ? S.t("line.empty") : (text.count > 300 ? S.t("line.long", ["max": 300]) : nil),
+                   fix: .point("line.field")) { submit(grant: false) }
       }
       if let note {
         WaitCard(title: note)
@@ -47,7 +50,7 @@ struct LineScreen: View {
         }
       }
       if !ids.isEmpty {
-        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
+        Text(S.t("line.check_rows")).font(T.bodyBold).foregroundStyle(T.p.text)
         ProposalReview(ids: ids, showAge: true) { nav.close() }
       }
     }

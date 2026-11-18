@@ -48,7 +48,7 @@ struct SendScreen: View {
         } else if r.ready {
           Label(S.t("send.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
         } else {
-          Text("Not ready yet").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
+          Text(S.t("send.not_ready")).font(T.bodyBold).foregroundStyle(T.p.text)
         }
         if r.uncheckedPrice > 0 { fix(S.t("send.no_price", ["n": r.uncheckedPrice])) { nav.sheet = .prices(nil) } }
         if r.noAge > 0 { fix(S.t("send.no_age", ["n": r.noAge])) { openFirst { $0.ageYears == nil } } }
@@ -157,7 +157,7 @@ struct LetterScreen: View {
       }
       Button(editing ? S.t("common.done") : S.t("letter.edit")) { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
       if editing {
-        FieldBox(label: "Words (the {{SLOTS}} refill from your list)") {  // words-ok: no key
+        FieldBox(label: S.t("letter.words_label")) {
           TextEditor(text: $body_).font(T.body).frame(minHeight: T.size.editorMin).scrollContentBackground(.hidden)
         }
       }
@@ -179,7 +179,7 @@ struct LetterScreen: View {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(S.t("letter.new_draft")).font(T.bodyBold).foregroundStyle(T.p.text)
         if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
-        Button(comparing ? "Hide it" : S.t("letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)  // words-ok: no key
+        Button(S.t(comparing ? "letter.hide" : "letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)
         HStack(spacing: T.gap) {
           Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
           Button(S.t("letter.keep_mine")) { draft = nil }.buttonStyle(.sandbagSecond)

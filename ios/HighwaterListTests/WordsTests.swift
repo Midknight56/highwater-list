@@ -35,4 +35,28 @@ struct WordsTests {
     #expect(S.t("policy.missing", ["n": 1]) == "1 item no longer on the list")
     #expect(S.t("booklet.pages_line", ["read": 4, "left": 1, "bad": 0]) == "4 pages read, 1 left out, 0 unreadable.")
   }
+
+  /// Date hints are built from the clock, so no year is typed in the code (the wiring gate reads the sources too).
+  @Test func dateHintsFollowTodayAndAreRealDates() {
+    let a = Date(timeIntervalSince1970: 1_700_000_000)
+    let b = Date(timeIntervalSince1970: 1_900_000_000)
+    #expect(Dates.example(daysFromToday: 0, now: a) == DueDates.today(now: a))
+    #expect(Dates.example(daysFromToday: 0, now: b) == DueDates.today(now: b))
+    #expect(Dates.example(daysFromToday: 0, now: a) != Dates.example(daysFromToday: 0, now: b))
+    #expect(DueDates.isRealDate(Dates.example(daysFromToday: 30)) && Dates.example(daysFromToday: 30) > Dates.today())
+    #expect(Dates.example(daysFromToday: -7) < Dates.today())
+  }
+
+  @Test func theLogicPackageReadsTheSameWordsAsTheScreens() {
+    #expect(S.table.table == LogicWords.table.table && !S.table.table.isEmpty)
+    #expect(DueDates.leftWords(2) == "2 days left" && DueDates.leftWords(-1) == "1 day late")
+    #expect(Csv.columns.first == "No" && Csv.columns.count == 17)
+    #expect(Bytes.text(12) == "12 bytes")
+  }
+
+  @Test func theNamesAndCropWordsComeFromTheSharedFiles() {
+    #expect(AppInfo.name == "Highwater List" && AppInfo.shortName == "Highwater")
+    #expect(AppModel.Crop.allCases.map(\.label) == ["Whole photo", "Center", "Left half", "Right half", "Top half", "Bottom half"])
+    #expect(Letter.Ask.moreTime.words == "more time to complete the list")
+  }
 }

@@ -21,6 +21,8 @@ enum Launch {
   static var cloudConsent: Bool { args.contains("-cloudConsent") }
   /// `-fakeModel` is the one way a scripted model runs. Without it a debug build uses the real backend too.
   static var fakeModel: Bool { args.contains("-fakeModel") }
+  /// `-noLetter` (with `-seed`) leaves the letter unwritten, so the greyed export of the letter can be tested.
+  static var noLetter: Bool { args.contains("-noLetter") }
   /// `-fresh` starts from an empty store (a new folder), so a picture shows first run.
   static var fresh: Bool { args.contains("-fresh") }
   /// `-modelMissing` shows the missing model states; `-modelDownloading` the download bar.

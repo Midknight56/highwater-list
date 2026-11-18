@@ -19,7 +19,16 @@ struct SendSheet: View {
 
   private var needsAnswers: Bool { app.consent.adult != "yes" || app.consent.currentCountry == nil }
   private var photoTick: Bool { request.kind == .photo }
-  private var canSend: Bool { (!photoTick || checked) && !(needsAnswers && !(adult == true && country != nil)) }
+  /// What is missing before Send, and the place to fix it: the two questions, then the picture tick.
+  private var sendBlock: (words: String, target: String)? {
+    if needsAnswers {
+      if adult == nil { return (S.t("up.adult"), "up.adult") }
+      if adult == false { return (S.t("more.cloud_reason_age"), "up.adult") }
+      if country == nil { return (S.t("up.pick_country"), "up.country") }
+    }
+    if photoTick, !checked { return (S.t("up.image_tick"), "up.tick") }
+    return nil
+  }
 
   var body: some View {
     ScreenFrame(title: S.t("up.title"), close: { onNotNow() }, closeLabel: S.t("up.not_now")) {
@@ -30,7 +39,7 @@ struct SendSheet: View {
       }
       if needsAnswers { eligibility }
       if !request.payload.text.isEmpty {
-        SectionTitle("The text, exactly as sent")  // words-ok: no key
+        SectionTitle(S.t("up.text_exact"))
         Text(request.payload.text).font(T.moneySmall).foregroundStyle(T.p.text).textSelection(.enabled)
           .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
           .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
@@ -50,6 +59,7 @@ struct SendSheet: View {
           .frame(minHeight: T.size.touch)
         }
         .buttonStyle(.plain).accessibilityAddTraits(checked ? .isSelected : [])
+        .pointTarget("up.tick")
       }
       if request.kind == .text {
         Button { skipAsking.toggle() } label: {
@@ -61,15 +71,22 @@ struct SendSheet: View {
         }
         .buttonStyle(.plain)
       }
-      Button(S.t("up.send")) { send() }.buttonStyle(.sandbag).disabled(!canSend).accessibilityIdentifier("up.send")
-      Button(S.t("up.not_now")) { app.notNow(request); onNotNow() }.buttonStyle(.sandbagSecond)
+    } bar: {
+      // Send, its reason and Not now stay in view on the smallest phone.
+      VStack(alignment: .leading, spacing: T.gap) {
+        MainButton(title: S.t("up.send"), id: "up.send", why: sendBlock?.words, fix: sendBlock.map { .point($0.target) }) { send() }
+        Button(S.t("up.not_now")) { app.notNow(request); onNotNow() }.buttonStyle(.sandbagSecond)
+      }
+      .padding(.horizontal, T.edge).padding(.vertical, T.pad)
+      .frame(maxWidth: .infinity)
+      .background(T.p.background)
     }
     .interactiveDismissDisabled()
   }
 
   private func attachment(_ a: CloudPayload.Attachment) -> some View {
     VStack(alignment: .leading, spacing: T.space.cozy) {
-      SectionTitle(a.kind == "image" ? "The exact picture" : "The exact file")  // words-ok: no key
+      SectionTitle(S.t(a.kind == "image" ? "up.exact_picture" : "up.exact_file"))
       HStack(spacing: T.gap) {
         Image(systemName: a.kind == "image" ? T.icon.photo : T.icon.document).font(T.glyph.headline).foregroundStyle(T.p.main)
         VStack(alignment: .leading) {
@@ -86,9 +103,9 @@ struct SendSheet: View {
   private var eligibility: some View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text("Before the first send").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
-        ChoiceRow(label: S.t("up.adult"), options: [(true, S.t("common.yes")), (false, S.t("common.no"))], selection: $adult)
-        CountryMenu(country: $country)
+        Text(S.t("up.before_first")).font(T.bodyBold).foregroundStyle(T.p.text)
+        ChoiceRow(label: S.t("up.adult"), options: [(true, S.t("common.yes")), (false, S.t("common.no"))], selection: $adult).pointTarget("up.adult")
+        CountryMenu(country: $country).pointTarget("up.country")
         if adult == false { ErrorLine(text: S.t("more.cloud_reason_age")) }
       }
     }
@@ -155,9 +172,9 @@ struct PreviewScreen: View {
           Text(S.t("up.content_size")).font(T.small).foregroundStyle(T.p.secondText)
         }
       }
-      SectionTitle("Last \(AppModel.payloadLimit) sends")  // words-ok: no key
+      SectionTitle(S.t("up.last_sends", ["n": AppModel.payloadLimit]))
       if app.payloads.isEmpty {
-        Text("Nothing has gone up.").font(T.body).foregroundStyle(T.p.secondText)  // words-ok: no key
+        Text(S.t("up.nothing")).font(T.body).foregroundStyle(T.p.secondText)
       }
       ForEach(app.payloads.prefix(AppModel.payloadLimit)) { p in
         CardBox {
@@ -177,13 +194,13 @@ struct PreviewScreen: View {
 
   private var sync: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text(app.consent.syncOn ? "Sync my list is on." : "Sync my list is off. Nothing is written to your account.").font(T.body).foregroundStyle(T.p.text)  // words-ok: no key
+      Text(S.t(app.consent.syncOn ? "up.sync_on" : "up.sync_off")).font(T.body).foregroundStyle(T.p.text)
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
           syncRow("Claim", app.claim == nil ? 0 : 1)
           syncRow("Rooms", app.rooms.count)
           syncRow("Items", app.items.count)
-          syncRow("Rule cards", app.cards.count)  // words-ok: no key
+          syncRow(S.t("up.rule_cards"), app.cards.count)
         }
       }
       Text(S.t("up.sync_line")).font(T.small).foregroundStyle(T.p.secondText)

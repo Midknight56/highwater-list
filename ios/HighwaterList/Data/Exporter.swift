@@ -17,7 +17,7 @@ struct Exporter {
     var includePhotos: Bool
     var thumbnail: (String) -> UIImage?
     var letterText: String?
-    var appName = "Highwater List"  // words-ok: the app name, as the web passes it
+    var appName = AppInfo.name
   }
 
   static func paperSize(_ paper: String) -> CGSize {

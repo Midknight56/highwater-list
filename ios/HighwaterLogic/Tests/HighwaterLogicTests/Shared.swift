@@ -1,10 +1,15 @@
 import Foundation
 import HighwaterLogic
 
-/// The repo's `shared/` folder, found from this file's place in the tree.
-let sharedURL = URL(fileURLWithPath: #filePath)
-  .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-  .deletingLastPathComponent().deletingLastPathComponent().appending(path: "shared")
+/// The repo's `shared/` folder, found from this file's place in the tree. The first use also loads the shared words, which
+/// the logic reads for due dates, the letter, the CSV and byte counts (the app loads them from its bundle).
+let sharedURL: URL = {
+  let url = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent().appending(path: "shared")
+  LogicWords.table = WordTable(url: url.appending(path: "tables/strings.en.json"))
+  return url
+}()
 
 func jsonAny(_ path: String) -> Any {
   let data = try! Data(contentsOf: sharedURL.appending(path: path))

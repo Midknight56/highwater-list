@@ -35,7 +35,7 @@ struct TourScreen: View {
       }
       .padding(.vertical, T.gap)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Card \(card + 1) of 3")  // words-ok: no key
+      .accessibilityLabel(S.t("tour.card", ["n": card + 1, "total": 3]))
       Button(card == 2 ? S.t("common.start") : S.t("common.next")) {
         if card == 2 { done() } else { withAnimation { card += 1 } }
       }

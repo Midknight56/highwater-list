@@ -18,15 +18,15 @@ struct BookletScreen: View {
       if busy { ReadingMark(word: S.t("common.reading")) }
       if let error { ErrorLine(text: error.words) }
       if sent {
-        CardBox { Text(app.online ? "Saved. It will be read when the cloud has room, or when signal returns." : S.t("booklet.saved_signal")).font(T.body).foregroundStyle(T.p.text) }  // words-ok: no key
+        CardBox { Text(S.t(app.online ? "booklet.saved_cloud" : "booklet.saved_signal")).font(T.body).foregroundStyle(T.p.text) }
         Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbag)
       } else if let d = draft {
         pages(d)
       } else {
-        Text("Pick the wording booklet only. Up to 14 MB and 1,000 pages.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+        Text(S.t("booklet.pick_line", ["mb": AppModel.bookletMaxBytes / 1_000_000, "pages": AppModel.bookletMaxPages.formatted(.number.locale(Locale(identifier: "en_US")))])).font(T.small).foregroundStyle(T.p.secondText)
         Button(S.t("booklet.pick")) { importing = true }.buttonStyle(.sandbag)
         #if DEBUG
-        Button("Use the sample booklet") { openSample() }.buttonStyle(.sandbagSecond)  // words-ok: no key
+        Button(S.t("booklet.try_ours")) { openSample() }.buttonStyle(.sandbagSecond)
         #endif
       }
     }
@@ -68,7 +68,7 @@ struct BookletScreen: View {
 
   private func pages(_ d: AppModel.BookletDraft) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      SectionTitle(S.t("booklet.pages"))
+      SectionTitle(S.t("booklet.pages")).pointTarget("booklet.pages")
       HStack(spacing: T.gap) {
         ChipView(text: "\(S.t("booklet.selected")): \(d.selected.count)", kind: .device)
         ChipView(text: "\(S.t("booklet.left_out")): \(d.leftOut)", kind: .plain)
@@ -96,11 +96,9 @@ struct BookletScreen: View {
         .padding(.horizontal, T.pad)
         .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       }
-      if d.selected.isEmpty { ErrorLine(text: S.t("booklet.one_page")) }
-      Button(S.t("booklet.build")) {
+      MainButton(title: S.t("booklet.build"), id: "booklet.build", why: d.selected.isEmpty ? S.t("booklet.one_page") : nil, fix: .point("booklet.pages")) {
         request = app.bookletRequest(d)
       }
-      .buttonStyle(.sandbag).disabled(d.selected.isEmpty)
       Button(S.t("booklet.pick")) { draft = nil }.buttonStyle(.sandbagSecond)
     }
   }

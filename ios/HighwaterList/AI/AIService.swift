@@ -210,7 +210,7 @@ final class AIService {
 
   func writeLetter(cause: String, asks: [Letter.Ask], estimates: Bool, overLimit: Bool, template: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
     if !gate.isReady && !cloudText { return .failure(.missing) }
-    let askWords = asks.map { ["advance": "an advance payment", "adjuster_visit": "an adjuster visit", "more_time": "more time"][$0.rawValue] ?? $0.rawValue }
+    let askWords = asks.map(\.words)
     #if DEBUG
     script(DemoScript.f6(template: template, estimates: estimates, asks: asks))
     #endif

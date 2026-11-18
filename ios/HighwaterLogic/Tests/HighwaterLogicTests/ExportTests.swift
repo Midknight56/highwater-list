@@ -16,6 +16,7 @@ struct ExportTests {
     let items: [CsvRow] = decode(walk["items"]!)
     let rooms: [CsvRoom] = decode(walk["rooms"]!)
     let places = int((walk["claim"] as! [String: Any])["currency_places"])!
+    _ = sharedURL
     let made = Data(Csv.build(items, rooms: rooms, places: places, labels: labels).utf8)
     let golden = try Data(contentsOf: sharedURL.appending(path: "fixtures/logic/walkthrough.csv"))
     #expect(made == golden)
@@ -34,6 +35,7 @@ struct ExportTests {
   }
 
   @Test func columnsAreInTheSpecOrder() {
+    _ = sharedURL
     #expect(Csv.columns.count == 17)
     #expect(Csv.columns.first == "No" && Csv.columns.last == "Estimate high")
   }

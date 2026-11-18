@@ -111,10 +111,11 @@ extension Room {
 
 /// Spec 6m. The CSV is byte for byte the same on every platform (T20).
 public enum Csv {
-  public static let columns = [
-    "No", "Room", "Item", "Brand or model", "Qty", "Age (years)", "Condition", "State", "Replacement cost each",
-    "Replacement cost total", "Price is", "What happened", "Category", "Photos", "Price checked", "Estimate low", "Estimate high",
-  ]
+  /// The header row, in the words of `csv.col_*`.
+  public static var columns: [String] {
+    ["no", "room", "item", "brand", "qty", "age", "condition", "state", "each", "total", "price_is", "what", "category", "photos",
+     "checked", "est_low", "est_high"].map { LogicWords.t("csv.col_\($0)") }
+  }
 
   public enum Kind: Sendable { case pdf, csv, letter }
 
@@ -178,8 +179,8 @@ public enum Csv {
     }
     let t = Sums.totals(items.map(\.priced))
     lines.append("")
-    lines.append([cell("Total documented"), cell(Money.plainAmount(t.documented, places: places))].joined(separator: ","))
-    lines.append([cell("Total estimated"), cell(Money.plainAmount(t.estimated, places: places))].joined(separator: ","))
+    lines.append([cell(LogicWords.t("csv.total_documented")), cell(Money.plainAmount(t.documented, places: places))].joined(separator: ","))
+    lines.append([cell(LogicWords.t("csv.total_estimated")), cell(Money.plainAmount(t.estimated, places: places))].joined(separator: ","))
     return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
   }
 

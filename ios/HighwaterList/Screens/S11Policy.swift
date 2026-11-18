@@ -117,7 +117,7 @@ struct PolicyScreen: View {
         .buttonStyle(.plain)
       }
       ForEach(app.cards.filter { $0.kind == "deadline" && !$0.inUse }) { c in cardRow(c) }
-      if !app.cards.contains(where: { $0.kind == "deadline" }) { Text("No dates yet.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+      if !app.cards.contains(where: { $0.kind == "deadline" }) { Text(S.t("policy.no_dates")).font(T.small).foregroundStyle(T.p.secondText) }
     }
   }
 
@@ -174,9 +174,13 @@ struct RuleCardScreen: View {
       }
       .padding(.horizontal, T.pad)
       if let c = card {
-        ScrollView { content(c).padding(.horizontal, T.edge).padding(.bottom, T.edge) }
+        PointingScroll {
+          content(c).padding(.horizontal, T.edge).padding(.bottom, T.edge)
+        } bar: {
+          useBar(c)
+        }
       } else {
-        Text("This rule is gone.").foregroundStyle(T.p.text)  // words-ok: no key
+        Text(S.t("card.gone")).foregroundStyle(T.p.text)
       }
     }
     .background(T.p.background)
@@ -206,15 +210,12 @@ struct RuleCardScreen: View {
             .overlay(alignment: .leading) { Rectangle().fill(T.p.main).frame(width: T.size.accentBar).clipShape(RoundedRectangle(cornerRadius: T.radius.accent)) }
           Text(pageWords(c)).font(T.moneyNote).foregroundStyle(T.p.secondText)
           Text(S.t("card.found")).font(T.small).foregroundStyle(T.p.secondText)
-          Button { read.toggle() } label: { checkRow(S.t("card.read_quote"), read) }.buttonStyle(.plain)
+          Button { read.toggle() } label: { checkRow(S.t("card.read_quote"), read) }.buttonStyle(.plain).pointTarget("card.read")
         }
       }
       if c.kind == "sub_limit" { limitFields(c) } else if c.kind == "deadline" { dateFields(c) }
       if c.edited { Text(S.t("card.edited")).font(T.smallBold).foregroundStyle(T.p.waiting) }
-      Button { ticked.toggle() } label: { checkRow(S.t("card.tick"), ticked) }.buttonStyle(.plain)
-      let canUse = read && app.canUse(current(c), ticked: ticked)
-      Button(S.t("card.use")) { var x = current(c); x.edited = x.edited || edited(c); app.useRule(x); nav.policyPath = [] }.buttonStyle(.sandbag).disabled(!canUse)
-      if !canUse { Text(whyNot(c)).font(T.small).foregroundStyle(T.p.secondText) }
+      Button { ticked.toggle() } label: { checkRow(S.t("card.tick"), ticked) }.buttonStyle(.plain).pointTarget("card.tick")
       Button(S.t("card.not_mine")) { app.notMine(c); nav.policyPath = [] }.buttonStyle(.sandbagSecond)
       if c.origin == "typed" { Button(S.t("common.delete")) { app.deleteCard(c); nav.policyPath = [] }.buttonStyle(.sandbagDanger) }
     }
@@ -251,11 +252,29 @@ struct RuleCardScreen: View {
     return x
   }
 
+  /// "Use this rule" and, when it is greyed, what is missing: pinned above the tab bar so both stay in view.
+  private func useBar(_ c: RuleCard) -> some View {
+    let canUse = read && app.canUse(current(c), ticked: ticked)
+    return MainButton(title: S.t("card.use"), id: "card.use", why: canUse ? nil : whyNot(c), fix: .point(whyTarget(c))) {
+      var x = current(c); x.edited = x.edited || edited(c); app.useRule(x); nav.policyPath = []
+    }
+    .padding(.horizontal, T.edge).padding(.vertical, T.pad)
+    .frame(maxWidth: .infinity)
+    .background(T.p.background)
+  }
+
+  /// The field or row `whyNot` names, so a tap on the greyed button goes there.
+  private func whyTarget(_ c: RuleCard) -> String {
+    if !read { return "card.read" }
+    if !ticked { return "card.tick" }
+    return c.kind == "sub_limit" ? "card.amount" : "card.date"
+  }
+
   private func whyNot(_ c: RuleCard) -> String {
-    if !read { return "Read the quote first." }  // words-ok: no key
-    if !ticked { return "Tick the box to say it applies." }  // words-ok: no key
-    if c.kind == "sub_limit" { return "Confirm the amount and pick the items or Whole claim." }  // words-ok: no key
-    if c.kind == "deadline" { return "Pick what is due and how it counts." }  // words-ok: no key
+    if !read { return S.t("card.why_read") }
+    if !ticked { return S.t("card.why_tick") }
+    if c.kind == "sub_limit" { return S.t("card.why_limit") }
+    if c.kind == "deadline" { return S.t("card.why_date") }
     return ""
   }
 
@@ -263,8 +282,8 @@ struct RuleCardScreen: View {
 
   private func limitFields(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      if let t = c.amountText { Text("The booklet wrote: \(t)").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
-      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; var x = c; x.amountMinor = Money.parseOrNil($0, places: app.places, max: 199_799_998_002_000); app.saveCard(x) }), keyboard: .decimalPad)
+      if let t = c.amountText { Text(S.t("card.wrote", ["text": t])).font(T.small).foregroundStyle(T.p.secondText) }
+      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; var x = c; x.amountMinor = Money.parseOrNil($0, places: app.places, max: 199_799_998_002_000); app.saveCard(x) }), keyboard: .decimalPad).pointTarget("card.amount")
       ChoiceRow(label: S.t("card.applies"), options: [("whole_claim", S.t("card.whole")), ("selected_items", S.t("card.select"))],
                 selection: Binding(get: { c.scope == "quote_only" ? nil : c.scope }, set: { var x = c; x.scope = $0 ?? "quote_only"; app.saveCard(x); picking = $0 == "selected_items" }))
       if c.scope == "selected_items" { itemPicker(c) }
@@ -273,7 +292,7 @@ struct RuleCardScreen: View {
 
   private func itemPicker(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.space.snug) {
-      Text("Pick the items this rule covers. A category is only a shortcut.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+      Text(S.t("card.pick_items")).font(T.small).foregroundStyle(T.p.secondText)
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: T.gap) {
           ForEach(Array(Set(app.confirmedItems.map(\.category))).sorted(), id: \.self) { cat in
@@ -315,23 +334,23 @@ struct RuleCardScreen: View {
 
   private func dateFields(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      if let t = c.timingText { Text("The booklet wrote: \(t)").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+      if let t = c.timingText { Text(S.t("card.wrote", ["text": t])).font(T.small).foregroundStyle(T.p.secondText) }
       ChoiceRow(label: S.t("card.due_what"), options: [("proof_of_loss", S.t("card.task_proof_of_loss")), ("inventory", S.t("card.task_inventory")), ("repair", S.t("card.task_repair")), ("other", S.t("card.task_other"))],
-                selection: Binding(get: { c.deadlineTask }, set: { var x = c; x.deadlineTask = $0; app.saveCard(x) }))
+                selection: Binding(get: { c.deadlineTask }, set: { var x = c; x.deadlineTask = $0; app.saveCard(x) })).pointTarget("card.date")
       ChoiceRow(label: S.t("card.how"), options: [("calendar_days", S.t("card.calendar")), ("exact_date", S.t("card.exact")), ("quote_only", S.t("card.words"))],
                 selection: Binding(get: { c.dateMode }, set: { var x = c; x.dateMode = $0; if $0 == "calendar_days", x.countsFrom == nil { x.countsFrom = "loss_date" }; app.saveCard(x) }))
       if c.dateMode == "calendar_days" {
         HintField(label: S.t("card.days"), hint: "60", text: Binding(get: { daysText }, set: { daysText = $0; var x = c; x.days = Int($0).flatMap { (1...3650).contains($0) ? $0 : nil }; app.saveCard(x) }), keyboard: .numberPad)
         ChoiceRow(label: S.t("card.from"), options: [("loss_date", S.t("setup.date")), ("insurer_request", S.t("card.from_insurer_request")), ("payment", S.t("card.from_payment")), ("other", S.t("card.from_other"))],
                   selection: Binding(get: { c.countsFrom }, set: { var x = c; x.countsFrom = $0; app.saveCard(x) }))
-        if c.countsFrom != nil, c.countsFrom != "loss_date" { HintField(label: S.t("page.start"), hint: "2026-11-28", text: Binding(get: { c.startDate ?? "" }, set: { var x = c; x.startDate = $0.isEmpty ? nil : $0; app.saveCard(x) })) }
+        if c.countsFrom != nil, c.countsFrom != "loss_date" { HintField(label: S.t("page.start"), hint: Dates.example(daysFromToday: -7), text: Binding(get: { c.startDate ?? "" }, set: { var x = c; x.startDate = $0.isEmpty ? nil : $0; app.saveCard(x) })) }
         if let d = dueNow(current(c)) { Text(d).font(T.moneySmall).foregroundStyle(T.p.text) }
       }
       if c.dateMode == "exact_date" {
-        HintField(label: S.t("card.exact"), hint: "2027-01-14", text: Binding(get: { dateText }, set: { dateText = $0; var x = c; x.exactDueDate = $0; app.saveCard(x) }),
-                  error: dateText.isEmpty || DueDates.isRealDate(dateText) ? nil : "Type a real date")  // words-ok: no key
+        HintField(label: S.t("card.exact"), hint: Dates.example(daysFromToday: 30), text: Binding(get: { dateText }, set: { dateText = $0; var x = c; x.exactDueDate = $0; app.saveCard(x) }),
+                  error: dateText.isEmpty || DueDates.isRealDate(dateText) ? nil : S.t("common.real_date"))
       }
-      if c.dateMode == "quote_only" || c.dateMode == nil { Text("Read the rule. The app does no date math for this one.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+      if c.dateMode == "quote_only" || c.dateMode == nil { Text(S.t("card.no_math")).font(T.small).foregroundStyle(T.p.secondText) }
     }
   }
 

@@ -8,6 +8,15 @@ public enum Letter {
     case advance
     case adjusterVisit = "adjuster_visit"
     case moreTime = "more_time"
+
+    /// How the model prompt names the request (the web's `ASK_WORDS`).
+    public var words: String {
+      switch self {
+      case .advance: "an advance payment"
+      case .adjusterVisit: "an adjuster visit"
+      case .moreTime: "more time to complete the list"
+      }
+    }
   }
 
   public struct Part: Sendable, Equatable {
@@ -123,16 +132,16 @@ public enum Letter {
   public static func compose(_ head: Head, filledBody: String) -> String {
     var lines = [head.insuredName]
     lines += head.address.components(separatedBy: .newlines)
-    if !head.policyNumber.isEmpty { lines.append("Policy number: \(head.policyNumber)") }
-    if !head.claimNumber.isEmpty { lines.append("Claim number: \(head.claimNumber)") }
+    if !head.policyNumber.isEmpty { lines.append(LogicWords.t("pdf.policy_number", ["v": head.policyNumber])) }
+    if !head.claimNumber.isEmpty { lines.append(LogicWords.t("pdf.claim_number", ["v": head.claimNumber])) }
     lines.append(head.today)
     let block = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: "\n")
-    let close = ["Sincerely,", head.insuredName].filter { !$0.isEmpty }.joined(separator: "\n")
-    return [block, "Dear Claims Team,", filledBody, close].joined(separator: "\n\n")
+    let close = [LogicWords.t("letter.close"), head.insuredName].filter { !$0.isEmpty }.joined(separator: "\n")
+    return [block, LogicWords.t("letter.greeting"), filledBody, close].joined(separator: "\n\n")
   }
 
   /// The earliest proof of loss due date among in use deadline cards, or the fixed words.
   public static func proofDueText(_ dues: [String], format: (String) -> String) -> String {
-    dues.sorted().first.map(format) ?? "the date my policy sets"
+    dues.sorted().first.map(format) ?? LogicWords.t("letter.date_fallback")
   }
 }

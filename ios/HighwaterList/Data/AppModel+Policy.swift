@@ -99,7 +99,7 @@ extension AppModel {
         repeat {
           ctx.beginPage()
           map.append(p.number)
-          (first ? "Page \(p.number)" : "Page \(p.number) (continued)").draw(at: CGPoint(x: 36, y: 30), withAttributes: [.font: head])  // words-ok: no key
+          S.t(first ? "card.page" : "booklet.page_cont", ["n": p.number]).draw(at: CGPoint(x: 36, y: 30), withAttributes: [.font: head])
           let area = T.paper.cardArea
           let storage = NSTextStorage(string: text.substring(from: start), attributes: [.font: font])
           let layout = NSLayoutManager()

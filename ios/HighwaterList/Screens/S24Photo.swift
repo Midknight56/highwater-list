@@ -19,7 +19,7 @@ struct PhotoViewScreen: View {
           Image(uiImage: img).resizable().scaledToFit().scaleEffect(scale)
             .gesture(MagnificationGesture().onChanged { scale = max(1, min(5, $0)) })
             .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
-            .accessibilityLabel("The original photo. Pinch to zoom.")  // words-ok: no key
+            .accessibilityLabel(S.t("viewer.zoom_label"))
         } else {
           CardBox {
             VStack(alignment: .leading, spacing: T.gap) {
@@ -41,7 +41,7 @@ struct PhotoViewScreen: View {
               Button(S.t("viewer.unlink")) { app.unlink(photo: photoId, from: i) }.buttonStyle(QuietButtonStyle())
             }
           }
-          if links.items.isEmpty { Text("No items yet.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+          if links.items.isEmpty { Text(S.t("viewer.no_items")).font(T.small).foregroundStyle(T.p.secondText) }
         }
         ShareLink(item: app.photoURL(p.originalFile)) { Label(S.t("viewer.export"), systemImage: T.icon.share) }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)

@@ -74,7 +74,7 @@ extension AppModel {
     let repair = RuleCard(id: Dates.newId(), kind: "deadline", title: "Repair report", quote: "A repair report is due within ten (10) business days after a written request.",
                           page: 3, endPage: 3, origin: "cloud", sourceId: sourceId, quoteSha256: Self.sha("repair"), timingText: "within ten (10) business days", scope: "quote_only", dateMode: "quote_only", model: "gemini-4-hydrogen", createdAt: now, updatedAt: now)
     if !commit([("rule_card", proof.id, proof), ("rule_card", limit.id, limit), ("rule_card", repair.id, repair)]) { print("SEED CARDS FAILED: \(lastError ?? "?")") }
-    saveLetter(body: builtinLetterBody(asks: [.advance]), asks: [.advance], origin: "builtin", model: nil, edited: false)
+    if !Launch.noLetter { saveLetter(body: builtinLetterBody(asks: [.advance]), asks: [.advance], origin: "builtin", model: nil, edited: false) }
     if Launch.fakeCloud {
       consent.cloudHelpOn = true; consent.adult = "yes"; consent.currentCountry = "CA"; saveConsent()
       remoteFresh = true

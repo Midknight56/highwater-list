@@ -12,7 +12,7 @@ public enum Bytes {
   }
 
   public static func text(_ n: Int) -> String {
-    if n < 1000 { return "\(n) bytes" }
+    if n < 1000 { return LogicWords.t("list.bytes_unit", ["n": String(n)]) }
     for (u, entry) in units.enumerated() {
       let (unit, size) = entry
       var d = unit == "KB" ? 0 : 1
@@ -27,7 +27,7 @@ public enum Bytes {
       let text = d == 0 ? String(s) : "\(s / 10).\(s % 10)"
       return "\(text) \(unit)"
     }
-    return "\(n) bytes"
+    return LogicWords.t("list.bytes_unit", ["n": String(n)])
   }
 
   /// The list's bytes line: what stays on the device first, then what was sent. With no photos kept, no photo words.

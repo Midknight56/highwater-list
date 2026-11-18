@@ -54,7 +54,7 @@ struct ProposalReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       if rows.isEmpty {
-        Text("All rows are settled.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+        Text(S.t("line.settled")).font(T.small).foregroundStyle(T.p.secondText)
       }
       ForEach(rows) { r in rowView(r) }
       if rows.count > 1 {

@@ -77,11 +77,9 @@ public enum DueDates {
   public static func addDays(_ iso: String, _ days: Int) -> String { isoFromDay(dayNumber(iso) + days) }
 
   public static func leftWords(_ left: Int) -> String {
-    if left >= 2 { return "\(left) days left" }
-    if left == 1 { return "1 day left" }
-    if left == 0 { return "Due today" }
-    if left == -1 { return "1 day late" }
-    return "\(-left) days late"
+    if left > 0 { return LogicWords.t("policy.days_left", ["n": String(left)]) }
+    if left == 0 { return LogicWords.t("policy.due_today") }
+    return LogicWords.t("policy.days_late", ["n": String(-left)])
   }
 
   public static func tone(_ left: Int) -> Tone {
@@ -92,19 +90,19 @@ public enum DueDates {
 
   public static func dueFor(_ c: Input, today: String) -> Due {
     if c.dateMode == "exact_date" {
-      guard isRealDate(c.exactDueDate), let due = c.exactDueDate else { return Due(due: nil, left: nil, words: "Needs a date") }
+      guard isRealDate(c.exactDueDate), let due = c.exactDueDate else { return Due(due: nil, left: nil, words: LogicWords.t("policy.needs_date")) }
       let left = dayNumber(due) - dayNumber(today)
       return Due(due: due, left: left, words: leftWords(left))
     }
     if c.dateMode == "calendar_days" {
       guard isRealDate(c.start), let start = c.start, let days = c.days else {
-        return Due(due: nil, left: nil, words: "Needs a start date")
+        return Due(due: nil, left: nil, words: LogicWords.t("policy.needs_start"))
       }
       let due = addDays(start, days)
       let left = dayNumber(due) - dayNumber(today)
       return Due(due: due, left: left, words: leftWords(left))
     }
-    return Due(due: nil, left: nil, words: "Read the rule")
+    return Due(due: nil, left: nil, words: LogicWords.t("policy.read_rule"))
   }
 
   /// The start date a deadline card counts from (counts_from loss_date uses the claim's loss date).

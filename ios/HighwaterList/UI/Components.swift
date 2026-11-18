@@ -424,11 +424,22 @@ struct FlowLayout: Layout {
 // MARK: Screen frame
 
 /// Every screen: the palette background, a title row with a back or close control, and scrolling content.
-struct ScreenFrame<Content: View>: View {
+/// A `bar` stays pinned under the scrolling content, for a main button and its reason.
+struct ScreenFrame<Content: View, Bar: View>: View {
   var title: String
   var close: (() -> Void)?
-  var closeLabel = S.t("common.close")
+  var closeLabel: String
   @ViewBuilder var content: () -> Content
+  @ViewBuilder var bar: () -> Bar
+
+  init(title: String, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"),
+       @ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
+    self.title = title
+    self.close = close
+    self.closeLabel = closeLabel
+    self.content = content
+    self.bar = bar
+  }
 
   var body: some View {
     VStack(spacing: T.space.none) {
@@ -440,13 +451,153 @@ struct ScreenFrame<Content: View>: View {
       .padding(.horizontal, T.edge)
       .padding(.top, T.pad)
       .frame(minHeight: T.size.titleRow)
-      ScrollView {
+      PointingScroll {
         VStack(alignment: .leading, spacing: T.gap, content: content)
           .padding(.horizontal, T.edge)
           .padding(.bottom, T.edge)
+      } bar: {
+        bar()
       }
-      .scrollDismissesKeyboard(.interactively)
     }
     .background(T.p.background.ignoresSafeArea())
+  }
+}
+
+extension ScreenFrame where Bar == EmptyView {
+  init(title: String, close: (() -> Void)? = nil, closeLabel: String = S.t("common.close"), @ViewBuilder content: @escaping () -> Content) {
+    self.init(title: title, close: close, closeLabel: closeLabel, content: content, bar: { EmptyView() })
+  }
+}
+
+// MARK: Greyed main buttons
+
+/// Where a greyed main button points. A screen tags a field with `.pointTarget("id")`; `go("id")` scrolls to it and
+/// outlines it for a few seconds. Every `ScreenFrame` holds one, so a button reaches it through the environment.
+@MainActor @Observable final class Pointer {
+  var target: String?
+  var tick = 0
+  private var clearing: Task<Void, Never>?
+
+  func go(_ id: String) {
+    target = id
+    tick += 1
+    clearing?.cancel()
+    clearing = Task {
+      try? await Task.sleep(for: .seconds(T.pointSeconds))
+      if !Task.isCancelled { target = nil }
+    }
+  }
+}
+
+/// A scrolling column that owns a `Pointer`, so a greyed button inside it can scroll to a field and outline it. A `bar`
+/// stays pinned under the column, so a main button and its reason are in view without scrolling.
+struct PointingScroll<Content: View, Bar: View>: View {
+  @State private var pointer = Pointer()
+  @ViewBuilder var content: () -> Content
+  @ViewBuilder var bar: () -> Bar
+
+  init(@ViewBuilder content: @escaping () -> Content, @ViewBuilder bar: @escaping () -> Bar) {
+    self.content = content
+    self.bar = bar
+  }
+
+  var body: some View {
+    VStack(spacing: T.space.none) {
+      ScrollViewReader { proxy in
+        ScrollView(content: content)
+          .scrollDismissesKeyboard(.interactively)
+          .onChange(of: pointer.tick) { _, _ in
+            if let id = pointer.target { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+          }
+      }
+      bar()
+    }
+    .environment(pointer)
+  }
+}
+
+extension PointingScroll where Bar == EmptyView {
+  init(@ViewBuilder content: @escaping () -> Content) { self.init(content: content, bar: { EmptyView() }) }
+}
+
+/// The field or row a greyed button points to: it can be scrolled to and, once pointed at, wears an outline.
+struct PointTarget: ViewModifier {
+  let id: String
+  @Environment(Pointer.self) private var pointer: Pointer?
+
+  func body(content: Content) -> some View {
+    content
+      .id(id)
+      .overlay {
+        if pointer?.target == id {
+          RoundedRectangle(cornerRadius: T.radius.field).stroke(T.p.main, lineWidth: T.stroke.edge)
+            .padding(-T.space.snug).allowsHitTesting(false)
+            .accessibilityElement().accessibilityLabel(id).accessibilityIdentifier("\(id).outline")
+        }
+      }
+  }
+}
+
+extension View {
+  func pointTarget(_ id: String) -> some View { modifier(PointTarget(id: id)) }
+}
+
+/// What a tap on a greyed main button, or on its reason, does: scroll to and outline a field, or open another screen.
+enum Fix {
+  case point(String)
+  case open(() -> Void)
+}
+
+/// A main button that is never greyed without a word. `why` names what is missing and sits right under the button; with
+/// a `fix`, a tap on the greyed button or on the reason goes to that place. `busy` is for an app that is working: labelled
+/// progress words and no tap target.
+struct MainButton: View {
+  var title: String
+  var id: String
+  var why: String?
+  var fix: Fix?
+  var busy: String?
+  /// Greyed without words of its own because another control on the screen already shows the progress words.
+  var held = false
+  var kind: SandbagKind = .main
+  var action: () -> Void
+  @Environment(Pointer.self) private var pointer: Pointer?
+
+  private func go() {
+    switch fix {
+    case let .point(target): pointer?.go(target)
+    case let .open(open): open()
+    case nil: break
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: T.space.snug) {
+      Button(title, action: action)
+        .buttonStyle(SandbagButtonStyle(kind: kind))
+        .disabled(why != nil || busy != nil || held)
+        .accessibilityIdentifier(id)
+        .overlay {
+          if busy == nil, why != nil, fix != nil { Color.clear.contentShape(Rectangle()).onTapGesture(perform: go).accessibilityHidden(true) }
+        }
+      if let busy {
+        ReadingMark(word: busy).accessibilityIdentifier("\(id).busy")
+      } else if let why {
+        if fix != nil {
+          Button(action: go) {
+            HStack(spacing: T.pad) {
+              Text(why).multilineTextAlignment(.leading)
+              Image(systemName: T.icon.chevronRight)
+            }
+            .font(T.small).foregroundStyle(T.p.text)
+            .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain).accessibilityIdentifier("\(id).why")
+        } else {
+          Text(why).font(T.small).foregroundStyle(T.p.text).accessibilityIdentifier("\(id).why")
+        }
+      }
+    }
   }
 }

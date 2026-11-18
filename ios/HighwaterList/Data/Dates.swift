@@ -12,6 +12,9 @@ enum Dates {
 
   static func today(_ now: Date = Date()) -> String { DueDates.today(now: now) }
 
+  /// A date for a field hint, built from today so no year is typed in the code: `offset` days from today, as YYYY-MM-DD.
+  static func example(daysFromToday offset: Int, now: Date = Date()) -> String { DueDates.addDays(today(now), offset) }
+
   static func newId() -> String { UUID().uuidString.lowercased() }
 
   /// The locale's long date for a calendar date: "28 October 2026" in en-GB, "October 28, 2026" in en-US.

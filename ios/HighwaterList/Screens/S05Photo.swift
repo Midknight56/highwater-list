@@ -51,7 +51,7 @@ struct PhotoScreen: View {
     ScreenFrame(title: S.t("room.photo"), close: { task?.cancel(); nav.close() }) {
       if let photoId, let img = app.displayImage(photoId) {
         Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: T.size.photoPreview).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
-          .accessibilityLabel("The photo you added")  // words-ok: no key
+          .accessibilityLabel(S.t("photo.added_label"))
       }
       if let message { ErrorLine(text: message) }
       switch step {
@@ -62,7 +62,7 @@ struct PhotoScreen: View {
         ReadingMark()
         Button(S.t("common.stop")) { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
       case .review:
-        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
+        Text(S.t("line.check_rows")).font(T.bodyBold).foregroundStyle(T.p.text)
         ProposalReview(ids: proposalIds) { nav.close() }
         Button(S.t("photo.add_row")) { if let r = app.addProposals([(S.t("item.title"), 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "photo", photoIds: photoId.map { [$0] } ?? []).first { proposalIds.append(r.id) } }
           .buttonStyle(.sandbagSecond)
@@ -91,13 +91,13 @@ struct PhotoScreen: View {
     VStack(alignment: .leading, spacing: T.gap) {
       Button { showCamera = true } label: { Label(S.t("photo.take"), systemImage: T.icon.camera) }
         .buttonStyle(.sandbag).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+      if !UIImagePickerController.isSourceTypeAvailable(.camera) {
+        Text(S.t("photo.no_camera")).font(T.small).foregroundStyle(T.p.text).accessibilityIdentifier("photo.take.why")
+      }
       PhotosPicker(selection: $pickerItem, matching: .images) { Label(S.t("photo.pick"), systemImage: T.icon.pickPhoto) }
         .buttonStyle(.sandbagSecond)
-      if !UIImagePickerController.isSourceTypeAvailable(.camera) {
-        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
-      }
       #if DEBUG
-      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)  // words-ok: no key
+      Button(S.t("photo.try_ours")) { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
       #endif
     }
   }
@@ -120,9 +120,9 @@ struct PhotoScreen: View {
   private var cropView: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       Text(S.t("photo.crop_title")).font(T.bodyBold).foregroundStyle(T.p.text)
-      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))  // words-ok: no key
-      Button("Review crop") {  // words-ok: no key
-        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }  // words-ok: no key
+      ChoiceRow(label: S.t("photo.crop_part"), options: AppModel.Crop.allCases.map { ($0, $0.label) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))
+      Button(S.t("photo.crop_review")) {
+        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = S.t("photo.crop_error"); return }
         cropFile = file
         request = app.cropRequest(file)
       }

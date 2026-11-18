@@ -26,11 +26,11 @@ struct PricesScreen: View {
         if !helpSeen { Text(S.t("prices.help")).font(T.small).foregroundStyle(T.p.secondText).onAppear { helpSeen = true } }
         if let wait { WaitCard(title: wait) }
         if let message { Text(message).font(T.small).foregroundStyle(T.p.text) }
-        if busy { ReadingMark() }
         let needing = rows.filter { $0.priceState == .none }
-        Button(app.online || app.ai.gate.isReady ? S.t("prices.suggest") : S.t("prices.when_connected")) { suggest(needing.map(\.id), grant: false) }
-          .buttonStyle(.sandbag).disabled(busy || needing.isEmpty)
-        ForEach(rows) { item in row(item) }
+        MainButton(title: app.online || app.ai.gate.isReady ? S.t("prices.suggest") : S.t("prices.when_connected"), id: "prices.suggest",
+                   why: needing.isEmpty ? "Every row has a price. Check each one." : nil,  // words-ok: no key
+                   fix: rows.first.map { .point("prices.row.\($0.id)") }, busy: busy ? S.t("common.reading") : nil) { suggest(needing.map(\.id), grant: false) }
+        ForEach(rows) { item in row(item).pointTarget("prices.row.\(item.id)") }
       }
     }
     .sheet(item: $request) { req in
@@ -92,7 +92,7 @@ struct PricesScreen: View {
       switch r {
       case let .applied(kept, none, s):
         side = s
-        message = none > 0 ? "\(kept) prices suggested. No price found for \(none). Type those." : "\(kept) prices suggested. Check each one."  // words-ok: no key
+        message = none > 0 ? S.t("prices.applied_none", ["n": kept, "m": none]) : S.t("prices.applied", ["n": kept])
       case let .needsSend(req): queued = ids; request = req
       case let .waiting(w): wait = w
       case .queued: message = S.t("wait.signal")

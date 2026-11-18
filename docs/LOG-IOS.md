@@ -389,7 +389,7 @@ Nothing is clipped. No sheet sits behind the tab bar.
 - After start, `connectCloud()` signs in and fetches Remote Config. When it works: `markFetched`, `remoteFresh = true`, and `cloud_enabled` from the fetch decides if the cloud is on (`remoteCloudEnabled`, region condition `cloud_allow_region`).
 - Cloud model lists come from Remote Config keys `cloud_models_light` and `cloud_models_heavy` through the kit's `KitConfig.modelList`. Defaults are read from `shared/tables/model-allowlist.json` (`AI/ModelLists.swift`). No model name is typed in Swift now. The queue uses the heavy list for F4 and the light list for the rest.
 - S20: the "Model: Apple Foundation Models" line is removed. The chip and the model name come from the answer's source, not from the button.
-- UI tests pass `-fakeModel`. New debug flag `-cloudConsent` (consent only, no fake fetch). New `tools/ios-release-fake-check.sh`.
+- UI tests pass `-fakeModel`. New debug flag `-cloudConsent` (consent only, no scripted fetch). New `tools/ios-release-fake-check.sh`.
 
 ### Red first (old code)
 
@@ -434,6 +434,110 @@ Pictures (looked at each one, `docs/ios-screens/`):
 - The repo's `firebase/remoteconfig.template.json` heavy list (three names) differs from the copy in the private configs folder (one name). Not touched here.
 - The cloud answer on S20 shows the model's own markdown stars (`**Refrigerators**`). It is the test sentence, not an app feature, and I left it.
 - `HybridKitTesting` is still linked into the release binary (class names only, no app code uses it). Dropping the link needs a per configuration dependency, which `project.yml` cannot say.
+- No push. The owner merges.
+
+DONE
+
+## Words from keys, no fixed date, greyed buttons say why (lane for the iPhone words, 17 Nov)
+
+Brief: the iPhone keys lane brief in the kit docs. Branch `ios-app`. Nothing pushed.
+
+### 1. The 109 lines with no key now read their keys
+
+Marked lines (`// words-ok: no key`) in `Screens/`, `UI/` and `Data/`: 110 before, 7 now.
+
+| Left | Why it stays |
+| --- | --- |
+| `S19More.swift:229` "Link Google and Sign in with Apple ..." | iPhone only, names Sign in with Apple |
+| `S19More.swift:231` "Sign in with Apple" button | iPhone only |
+| `S20Gate.swift:30` "Open Settings" | iPhone only, opens iOS Settings |
+| `S06Line.swift:59` demo line "microwave 2 years, 2 bar stools" | DEBUG only, never shown to a person |
+| `S17Export.swift:53` "Pick what to make first." | greyed button reason, no key in the shared file (see "For the lead") |
+| `S10Prices.swift:31` "Every row has a price. Check each one." | same |
+| `S07Item.swift:149` "Type a few words first." | same |
+
+("Model: Apple Foundation Models" on S20 is gone from the screen already.)
+
+What changed beyond swapping literals:
+
+- `HighwaterLogic` has `LogicWords` (in `Sentences.swift`). Due dates, the letter, the CSV and the byte line read keys from it. In the app `S.table` and `LogicWords.table` are one table. The logic tests load the shared table from `Shared.swift` on first use of `sharedURL`.
+- `AppInfo` (in `Data/Words.swift`) reads `shared/tables/app.json`: the top bar title and the export app name use it.
+- `AppModel.Crop` cases are ids now; the words come from `photo.crop_*` through `label`.
+- The cloud payload shown for F6 (the letter) was "Cause: ... Requests: ...". It is now the real prompt, built from `shared/prompts/f6_letter.txt`, so "exactly as sent" is true. The ask words come from `Letter.Ask.words`, the same words as the web (`more time to complete the list`, not `more time`). The device call uses the same words.
+- Count forms go through the shared plural rule (`up.sync_what`, `prices.applied_none`, `booklet.pick_line` and the rest).
+
+### 2. No fixed date in shipped code
+
+`wiring_gate --platform ios`: FAIL (6) before, PASS now. The six hints (S11Policy 327 and 331, S12Page 32 and 33, S19More 190 and 297) are built by `Dates.example(daysFromToday:)` from today. The checkF5 warning stays (F5 has no model call on iPhone by design).
+
+### 3. Greyed main buttons
+
+New part `MainButton` in `UI/Components.swift`: the button is greyed, the reason sits right under it, and a tap on the greyed button or on the reason points to the place. Pointing is `Fix.point(id)` (scroll to the field and outline it for 6 seconds, `T.pointSeconds`) or `Fix.open { ... }` (open another screen). A busy app shows a labelled spinner (`busy:`) and no tap target. `ScreenFrame` and `PointingScroll` can hold a pinned `bar`, so the button and its reason stay in view above the tab bar (rule card and Send sheet).
+
+Every `.disabled` in `ios/HighwaterList`, listed:
+
+| Screen | Button | Greyed when | Now |
+| --- | --- | --- | --- |
+| S17 Export | Make files | nothing ticked; letter ticked but not written | reason under it; points to the options, or opens the letter. Test. |
+| S08 Doubles | Same item | price, note or 12 photos not picked | reason under it; points to the choice. Test (price). |
+| S10 Prices | Suggest prices | every row already has a price | reason; points to the first row. App busy: "Reading" spinner. Test. |
+| S07 Item | Write it for me | note empty | reason; points to the note field. Busy: "Writing" spinner. Test (new item). |
+| S11 Rule card | Use this rule | quote not read, box not ticked, amount or date missing | reason pinned under it; points to the row or field. Test. |
+| S03 Add room | Add room | name empty or over 40 | reason; points to the name. Test. |
+| S06 Line | Add | nothing typed or over 300 | reason; points to the field. Busy keeps its Stop button. Test. |
+| S21 Send sheet | Send | two questions open, picture tick missing | reason pinned under it; points to the question or tick. Test (questions). |
+| S19 Eligibility sheet | Continue | question not answered | reason; points to the question. Test. |
+| S19 Typed rule sheet | Add | name empty | reason; points to the name. Test. |
+| S13 Booklet | Make the send file | no page kept | reason (was a line above the button); points to the pages. Test. |
+| S04 Damage choice | Keep | nothing picked | reason; points to the choice. Test. |
+| S20 Gate | Try it | no device model | reason names the model state; app busy: spinner. No pointing. |
+| S20 Gate | Try cloud | a cloud check fails, or no signal | reason names the check; opens More when the fix is there (switch off, answers missing). Test. |
+| S22 Ledger | Try now | no signal, or the cloud asked for a wait | reason names it ("0 bars", "Next try 3:00 PM"). No pointing. |
+| S05 Photo | Take photo | no camera | reason moved to sit right under the button (it was under the Pick photo button). |
+
+Already named, not changed: S19 Walkthrough claim (reason line under it), S19 Sign out and Sign in with Apple (secondary, placeholder, a line above says why), S13 page tick boxes and S06 field while busy (not main buttons), S02 Start my list (never greyed: it checks on tap and shows each error). No other `.disabled`, `opacity` or `allowsHitTesting(false)` greys a main action.
+
+### Tests
+
+| Check | Red first (old code) | Now |
+| --- | --- | --- |
+| `swift test` (logic package), new `LogicWordsTests` | `noSentenceIsTypedInTheLogicFiles` fails on the old sources | 76 tests, 11 suites, pass (6 runs in a row, no race) |
+| App tests, `StringsOnlyTests.onlyIPhoneOnlyLinesKeepTheNoKeyMark` | fails: 110 marked lines | pass: 7 marked lines, only the ones above |
+| App tests, new words and date tests in `WordsTests` | `Dates.example` did not exist | 97 tests, 9 suites, pass |
+| `wiring_gate --platform ios` | FAIL (6) | PASS |
+| UI `GreyedTests`, 14 tests (one per pointing button, plus the letter and cloud opens) | all 13 that existed then failed on the old code (no reason line, no flags); the 14th was added after | 14 pass |
+| All UI tests | | 18 pass, 2 skipped (`RealModelProofTests` needs the App Check token and was not asked for here) |
+
+Each pointing test checks the reason text under the button, a tap on the greyed button outlines the field, the outline goes, and a tap on the reason outlines it again.
+
+Two things the tests found: the six first failures were a stale store in the simulator (the tests now launch with `-fresh`); and the rule card's "Use this rule" and its reason sat below the fold, so they are pinned now. New debug flags: `-noLetter`, `-screen S3add`, `Srule`, `Sdamage` (all DEBUG only).
+
+### Done bar
+
+| Check | Result |
+| --- | --- |
+| Release build | `** BUILD SUCCEEDED **` |
+| `sh tools/ios-release-fake-check.sh` | `ok: no scripted model code outside #if DEBUG` |
+| `ios-theme-check.sh` | PASS |
+| `internal_names`, `model`, `public_text`, `secrets` gates | PASS, PASS, PASS, PASS (the public text gate had failed on one older line of this log; reworded) |
+| `wiring_gate --platform ios` | PASS |
+
+Pictures on the smallest phone (an iPhone SE, 3rd generation, own simulator `HighwaterSE26`), each looked at, in `docs/ios-screens/`: `greyed-se-line.png`, `greyed-se-prices.png`, `greyed-se-doubles.png`, `greyed-se-room.png`, `greyed-se-damage.png`, `greyed-se-send.png`. Each shows the greyed button with its reason right under it, nothing clipped, nothing behind the tab bar. The first Send picture had the reason at the very bottom edge; the pinned bar fixed that and the picture was retaken.
+
+### For the lead: lines with no key
+
+| File | Words | Where used |
+| --- | --- | --- |
+| `Screens/S17Export.swift:53` | Pick what to make first. | reason under Make files with nothing ticked |
+| `Screens/S10Prices.swift:31` | Every row has a price. Check each one. | reason under Suggest prices when no row needs one |
+| `Screens/S07Item.swift:149` | Type a few words first. | reason under Write it for me with an empty note |
+
+Keys reused for the other reasons: `export.letter_first`, `doubles.pick_price`, `doubles.pick_note`, `doubles.pick_photos`, `card.why_*`, `item.name_error`, `common.name_long`, `line.empty`, `line.long`, `up.adult`, `up.pick_country`, `up.image_tick`, `more.cloud_reason_age`, `booklet.one_page`, `room.pick_to_go`, `ledger.next_try`, `chip.offline`.
+
+### Open points
+
+- `item.brand` is used as the hint of the Brand field too, as the lead's table says ("Brand or model"); the label and the hint now read the same.
+- The S19 Cloud help switch answers a tap on its right edge (the switch itself), not a tap in the middle of the row. That was already so; the test taps the switch.
 - No push. The owner merges.
 
 DONE

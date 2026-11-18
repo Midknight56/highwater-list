@@ -29,6 +29,10 @@ final class Nav {
     case typedRule(String)
     case saveCopy
     case sendDemo
+    #if DEBUG
+    /// `-screen Sdamage`: the "what happened" choice on its own, for a test of its greyed Keep.
+    case damageDemo
+    #endif
 
     var id: String {
       switch self {
@@ -56,6 +60,9 @@ final class Nav {
       case let .typedRule(k): "typed-\(k)"
       case .saveCopy: "savecopy"
       case .sendDemo: "senddemo"
+      #if DEBUG
+      case .damageDemo: "damagedemo"
+      #endif
       }
     }
   }

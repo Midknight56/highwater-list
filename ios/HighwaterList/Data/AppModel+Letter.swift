@@ -61,12 +61,14 @@ extension AppModel {
     let canCloud = cloudBlock(text: "") == nil && online
     if grantSend, canCloud { grantText("F6_letter") }
     let cloudText = canCloud && consent.textFeatures.contains("F6_letter")
-    if !ai.gate.isReady, !cloudText, canCloud {
-      return .needsSend(sendRequest(feature: "F6_letter", text: "Cause: \(claim?.cause ?? "")\nRequests: \(asks.map(\.rawValue).joined(separator: ", "))"))  // words-ok: no key
-    }
     let started = Date()
     let overLimit = limits.contains { $0.result?.status.kind == .over }
     let cause = claim.flatMap { labels.cause[$0.cause]?.lowercased() }.map { "a \($0)" } ?? "a storm"
+    if !ai.gate.isReady, !cloudText, canCloud {
+      // The text the person is shown is the prompt that goes, built from the same file and the same ask words as the web.
+      let prompt = ai.prompts.f6(cause: cause, asks: asks.isEmpty ? "none" : asks.map(\.words).joined(separator: ", "), estimates: totals.estimates > 0, overLimit: overLimit)
+      return .needsSend(sendRequest(feature: "F6_letter", text: prompt))
+    }
     let r = await ai.writeLetter(cause: cause, asks: asks, estimates: totals.estimates > 0, overLimit: overLimit, template: letterTemplate, cloudText: cloudText)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)

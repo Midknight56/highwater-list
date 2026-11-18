@@ -28,7 +28,7 @@ extension AppModel {
       case .noFreshConfig: S.t("more.cloud_reason_fetch")
       case .personal: S.t("line.personal")
       case .offline: S.t("chip.offline")
-      case .noText: "Nothing to send"  // words-ok: no key
+      case .noText: S.t("more.cloud_reason_empty")
       }
     }
   }

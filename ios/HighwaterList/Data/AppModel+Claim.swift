@@ -23,7 +23,7 @@ extension AppModel {
     var e: FieldErrors = [:]
     if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = S.t("setup.date_error") }
     if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = S.t("setup.other_code_error") }
-    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }  // words-ok: no key
+    if !(0...3).contains(places) { e["places"] = S.t("setup.places_error") }
     return e
   }
 
@@ -136,16 +136,16 @@ extension AppModel {
   func itemErrors(_ i: Item, priceText: String? = nil) -> FieldErrors {
     var e: FieldErrors = [:]
     let n = i.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }  // words-ok: no key
+    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = S.t("common.name_long", ["max": 80]) }
     if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = S.t("item.qty_error") }
     if i.confirmed, i.damageState == nil { e["state"] = S.t("item.state_error") }
     if let a = i.ageYears, !(0...99).contains(a) { e["age"] = S.t("item.age_error") }
-    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }  // words-ok: no key
+    if i.damageNote.count > 200 { e["note"] = S.t("item.note_long", ["max": 200]) }
     if let t = priceText, !t.trimmingCharacters(in: .whitespaces).isEmpty {
       switch Money.parse(t, places: places) {
       case .success: break
       case let .failure(f):
-        e["price"] = f == .cap ? S.t("item.price_cap") : (f == .decimals ? "Use up to \(places) decimal places" : S.t("item.price_error"))  // words-ok: no key
+        e["price"] = f == .cap ? S.t("item.price_cap") : (f == .decimals ? S.t("item.places_error", ["n": places]) : S.t("item.price_error"))
       }
     }
     return e

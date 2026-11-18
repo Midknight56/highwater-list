@@ -108,11 +108,13 @@ struct QuoteLetterTests {
   }
 
   @Test func headBlockLeavesEmptyLinesOut() {
+    _ = sharedURL
     let l = Letter.compose(Letter.Head(today: "November 17, 2026"), filledBody: "Body.")
     #expect(l == "November 17, 2026\n\nDear Claims Team,\n\nBody.\n\nSincerely,")
   }
 
   @Test func proofDueText() {
+    _ = sharedURL
     #expect(Letter.proofDueText([], format: { $0 }) == "the date my policy sets")
     #expect(Letter.proofDueText(["2027-01-05", "2026-12-27"], format: { "on " + $0 }) == "on 2026-12-27")
   }

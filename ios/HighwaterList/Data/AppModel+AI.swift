@@ -79,7 +79,7 @@ extension AppModel {
 
   func submitLine(_ raw: String, roomId: String, grantSend: Bool = false) async -> LineResult {
     let line = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
-    guard !line.isEmpty else { return .failed("Type a line first") }  // words-ok: no key
+    guard !line.isEmpty else { return .failed(S.t("line.empty")) }
     let personal = PersonalScan.hit(line, values: page?.values ?? PersonalValues())
     let canCloud = !personal && cloudBlock(text: line) == nil && online
     if grantSend, canCloud { grantText("F2_line") }
@@ -255,7 +255,10 @@ extension AppModel {
   // MARK: F1 photo (S5)
 
   enum Crop: String, CaseIterable {
-    case whole = "Whole photo", centre = "Centre", left = "Left half", right = "Right half", top = "Top half", bottom = "Bottom half"  // words-ok: no key
+    case whole, centre, left, right, top, bottom
+
+    /// The words of `photo.crop_*`.
+    var label: String { S.t("photo.crop_\(rawValue)") }
 
     func rect(in size: CGSize) -> CGRect {
       switch self {
@@ -296,13 +299,13 @@ extension AppModel {
 
   func cropRequest(_ c: CropFile) -> SendRequest {
     var r = sendRequest(feature: "F1_photo", text: "", kind: .photo,
-                        attachments: [.init(kind: "image", name: "Crop \(c.width) x \(c.height) pixels", bytes: c.data.count)])  // words-ok: no key
+                        attachments: [.init(kind: "image", name: S.t("photo.crop_name", ["w": c.width, "h": c.height]), bytes: c.data.count)])
     r.needsCrop = true
     return r
   }
 
   func readCrop(photoId: String, roomId: String) async -> LineResult {
-    guard let r = room(roomId) else { return .failed("Pick a room first") }  // words-ok: no key
+    guard let r = room(roomId) else { return .failed(S.t("room.pick_first")) }
     let started = Date()
     let out = await ai.readPhotoCrop(roomKind: r.kind, cloudAllowed: cloudPhotoOffered)
     await refreshLedger()
@@ -315,7 +318,7 @@ extension AppModel {
         commit([("photo", p.id, p)])
       }
       log("photo_read_end", ["source": .word("cloud"), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil, left: [])  // words-ok: no key
+      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? S.t("photo.nothing") : nil, left: [])
     case let .failure(f):
       log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")]) // theme-ok: a log count, not a design value
       if f.isWaitingForCloud { return .failed(waitingWords(feature: "F1_photo")) }

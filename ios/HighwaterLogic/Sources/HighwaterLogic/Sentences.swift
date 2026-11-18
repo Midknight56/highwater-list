@@ -46,3 +46,12 @@ public struct WordTable: Sendable {
     return Sentences.fill(template, vars)
   }
 }
+
+/// The words the logic package writes itself (due dates, the letter, the CSV, byte counts), read from the same table
+/// as the screens. The app reads `shared/tables/strings.en.json` from its bundle; a test sets `table` first.
+public enum LogicWords {
+  nonisolated(unsafe) public static var table = WordTable(
+    url: Bundle.main.url(forResource: "shared", withExtension: nil)?.appending(path: "tables/strings.en.json") ?? URL(fileURLWithPath: "/dev/null"))
+
+  public static func t(_ key: String, _ vars: [String: String] = [:]) -> String { table.text(key, vars) }
+}

@@ -13,7 +13,7 @@ extension AppModel {
   func priceWords(_ i: Item) -> String {
     switch i.priceState {
     case .confirmed: i.unitPriceMinor.map(money) ?? S.t("room.no_price")
-    case .estimate: (i.estLowMinor.flatMap { lo in i.estHighMinor.map { "About \(money(Sums.mid(lo, $0)))" } }) ?? S.t("room.no_price")  // words-ok: no key
+    case .estimate: (i.estLowMinor.flatMap { lo in i.estHighMinor.map { S.t("room.about", ["amount": money(Sums.mid(lo, $0))]) } }) ?? S.t("room.no_price")
     case .none: S.t("room.no_price")
     }
   }
@@ -102,8 +102,8 @@ struct RoomScreen: View {
         .foregroundStyle(T.p.main).accessibilityLabel(S.t("common.back"))
       Menu {
         Button(S.t("room.rename")) { newName = room?.name ?? ""; renaming = true }
-        Button("Move up") { if let room { app.moveRoom(room, by: -1) } }  // words-ok: no key
-        Button("Move down") { if let room { app.moveRoom(room, by: 1) } }  // words-ok: no key
+        Button(S.t("room.move_up")) { if let room { app.moveRoom(room, by: -1) } }
+        Button(S.t("room.move_down")) { if let room { app.moveRoom(room, by: 1) } }
         Button(S.t("common.delete"), role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
       } label: {
         HStack(spacing: T.space.snug) {
@@ -111,7 +111,7 @@ struct RoomScreen: View {
           Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
         }
       }
-      .accessibilityLabel("\(room?.name ?? "Room"). Rename or delete.")  // words-ok: no key
+      .accessibilityLabel(S.t("room.menu_label", ["name": room?.name ?? S.t("item.room")]))
       Spacer(minLength: 0)
       if !app.priceRows(room: roomId).isEmpty {
         Button { nav.sheet = .prices(roomId) } label: { ChipView(text: S.t("room.prices"), kind: .waiting, icon: T.icon.tag) }.buttonStyle(.plain).frame(minHeight: T.size.touch)
@@ -186,15 +186,17 @@ extension AppModel {
 
 /// "What happened to these items?" Damaged, Destroyed or Missing, with nothing picked until the person picks (E20).
 struct DamageChoiceSheet: View {
+  @Environment(AppModel.self) private var app
   var picked: (String) -> Void
   @State private var choice: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: T.gap) {
-      Text(S.t("photo.what_happened")).font(T.title).foregroundStyle(T.p.text)
-      ChoiceRow(label: "Pick one", options: [("damaged", "Damaged"), ("destroyed", "Destroyed"), ("missing", "Missing")], selection: $choice)  // words-ok: no key
-      Button(S.t("common.keep")) { if let choice { picked(choice) } }.buttonStyle(.sandbag).disabled(choice == nil)
-      if choice == nil { Text("Pick one to go on.").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
+    PointingScroll {
+      VStack(alignment: .leading, spacing: T.gap) {
+        Text(S.t("photo.what_happened")).font(T.title).foregroundStyle(T.p.text)
+        ChoiceRow(label: S.t("common.pick_one"), options: ["damaged", "destroyed", "missing"].map { ($0, app.labels.damageState[$0] ?? $0) }, selection: $choice).pointTarget("damage.choice")
+        MainButton(title: S.t("common.keep"), id: "damage.keep", why: choice == nil ? S.t("room.pick_to_go") : nil, fix: .point("damage.choice")) { if let choice { picked(choice) } }
+      }
     }
     .padding(T.edge)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

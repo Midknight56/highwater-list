@@ -41,9 +41,9 @@ struct ItemScreen: View {
   }
 
   var body: some View {
-    ScreenFrame(title: isNew ? "New item" : S.t("item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {  // words-ok: no key
+    ScreenFrame(title: S.t(isNew ? "item.new" : "item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
       HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
-      HintField(label: S.t("item.brand"), hint: "Brand and model", text: $draft.brandModel)  // words-ok: no key
+      HintField(label: S.t("item.brand"), hint: S.t("item.brand"), text: $draft.brandModel)
       HStack(alignment: .top, spacing: T.gap) {
         VStack(alignment: .leading, spacing: T.space.snug) {
           Text(S.t("item.qty")).font(T.smallBold).foregroundStyle(T.p.secondText)
@@ -72,7 +72,7 @@ struct ItemScreen: View {
       noteBlock
       photosBlock
       HintField(label: S.t("item.paid"), hint: "0.00", text: $paidText, error: errors["paid"], keyboard: .decimalPad)
-      if !errors.isEmpty { ErrorLine(text: "Fix the marked fields to save.") }  // words-ok: no key
+      if !errors.isEmpty { ErrorLine(text: S.t("item.fix_fields")) }
       Button(S.t("common.save")) { save() }.buttonStyle(.sandbag)
       if !isNew { Button(S.t("common.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger) }
     }
@@ -143,13 +143,11 @@ struct ItemScreen: View {
       FieldBox(label: S.t("item.note")) {
         TextField("", text: $draft.damageNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
       }
+      .pointTarget("item.note")
       if let e = errors["note"] { ErrorLine(text: e) }
-      if noteBusy {
-        ReadingMark(word: S.t("common.writing"))
-      } else {
-        Button(S.t("item.write_it")) { noteWords = draft.damageNote; runNote(grant: false) }
-          .buttonStyle(.sandbagSecond).disabled(draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty)
-      }
+      let noteEmpty = draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty
+      MainButton(title: S.t("item.write_it"), id: "item.write_it", why: noteEmpty ? "Type a few words first." : nil,  // words-ok: no key
+                 fix: .point("item.note"), busy: noteBusy ? S.t("common.writing") : nil, kind: .second) { noteWords = draft.damageNote; runNote(grant: false) }
     }
   }
 
@@ -220,7 +218,7 @@ struct ItemScreen: View {
     if !paidTrim.isEmpty {
       if paidTrim.allSatisfy({ "0.,".contains($0) }) { paid = 0 }
       else if case let .success(v) = Money.parse(paidTrim, places: app.places, max: Money.lineMax) { paid = v }
-      else { e["paid"] = "Use up to \(app.places) decimal places" }  // words-ok: no key
+      else { e["paid"] = S.t("item.places_error", ["n": app.places]) }
     }
     errors = e
     guard e.isEmpty else { return }

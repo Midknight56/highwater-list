@@ -47,15 +47,18 @@ struct DoublesScreen: View {
       ItemRow(item: a)
       ItemRow(item: b)
       if priceDiffers {
-        ChoiceRow(label: S.t("doubles.pick_price"), options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 }))
+        ChoiceRow(label: S.t("doubles.pick_price"), options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 })).pointTarget("doubles.price")
       }
       if noteDiffers {
-        ChoiceRow(label: S.t("doubles.pick_note"), options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 }))
+        ChoiceRow(label: S.t("doubles.pick_note"), options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 })).pointTarget("doubles.note")
       }
-      if photoUnion.count > 12 { photoPicker(photoUnion) }
-      Button(S.t("doubles.same")) { same(a, b, priceDiffers: priceDiffers, noteDiffers: noteDiffers, union: photoUnion) }
-        .buttonStyle(.sandbag)
-        .disabled((priceDiffers && priceFrom == nil) || (noteDiffers && noteFrom == nil) || (photoUnion.count > 12 && picked.count != 12))
+      if photoUnion.count > 12 { photoPicker(photoUnion).pointTarget("doubles.photos") }
+      let missing: (words: String, target: String)? = priceDiffers && priceFrom == nil ? (S.t("doubles.pick_price"), "doubles.price")
+        : (noteDiffers && noteFrom == nil ? (S.t("doubles.pick_note"), "doubles.note")
+        : (photoUnion.count > 12 && picked.count != 12 ? (S.t("doubles.pick_photos"), "doubles.photos") : nil))
+      MainButton(title: S.t("doubles.same"), id: "doubles.same", why: missing?.words, fix: missing.map { .point($0.target) }) {
+        same(a, b, priceDiffers: priceDiffers, noteDiffers: noteDiffers, union: photoUnion)
+      }
       Button(S.t("doubles.two")) { app.keepBoth(a, b); reset() }.buttonStyle(.sandbagSecond)
     }
   }

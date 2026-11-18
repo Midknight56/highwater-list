@@ -255,7 +255,7 @@ class MoreTest {
         tap("more-delete-retry")
         assertEquals(null, w.core.claim)
         assertTrue(w.account.userDeleted)
-        assertTrue(w.account.written.keys.none { it.startsWith("users/uid-test/") }, "the synced list is gone from the account")
+        assertEquals(setOf("users/uid-test/deletion/marker"), w.account.written.keys.filter { it.startsWith("users/uid-test/") }.toSet(), "the synced list is gone; only the marker stays")
     }
 
     @Test fun askAgainTakesBackEveryPerFeatureYes() {

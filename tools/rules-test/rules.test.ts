@@ -4,7 +4,7 @@ import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc, type Firestore } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const rulesPath = process.env.RULES_FILE ?? `${root}firebase/firestore.rules`;
@@ -218,4 +218,37 @@ describe('T13 any other path', () => {
     await assertFails(setDoc(doc(db, `${base}/photos/${ITEM}`), { a: 1 }));
   });
   it('the user document itself is refused', async () => { await assertFails(setDoc(doc(db, 'users/alice'), { a: 1 })); });
+});
+
+describe('Delete my data marker (16.A4): users/{uid}/deletion/marker', () => {
+  const marker = 'users/alice/deletion/marker';
+  const mark = (d: Record<string, unknown> = { schema_version: 1, started_at: serverTimestamp() }) => setDoc(doc(db, marker), d);
+  it('the owner makes it once with the server time', async () => {
+    await assertSucceeds(mark());
+    await assertSucceeds(getDoc(doc(db, marker)));
+  });
+  it('a phone clock time, an extra key or another id is refused', async () => {
+    await assertFails(mark({ schema_version: 1, started_at: new Date() }));
+    await assertFails(mark({ schema_version: 1, started_at: serverTimestamp(), note: 'x' }));
+    await assertFails(setDoc(doc(db, 'users/alice/deletion/other'), { schema_version: 1, started_at: serverTimestamp() }));
+  });
+  it('it cannot be changed or deleted, and another user cannot make it', async () => {
+    await assertSucceeds(mark());
+    await assertFails(mark());
+    await assertFails(updateDoc(doc(db, marker), { schema_version: 1 }));
+    await assertFails(deleteDoc(doc(db, marker)));
+    const bob = env.authenticatedContext('bob').firestore() as unknown as Firestore;
+    await assertFails(setDoc(doc(bob, marker), { schema_version: 1, started_at: serverTimestamp() }));
+  });
+  for (const kind of Object.keys(KINDS) as Kind[]) {
+    it(`after the marker a ${kind} create and update are refused, and its delete is allowed`, async () => {
+      await seed(kind, true);
+      await assertSucceeds(mark());
+      await assertFails(write(kind, { ...KINDS[kind].make(), revision: 2, updated_at: T2 }));
+      await env.withSecurityRulesDisabled(async (ctx) => { await deleteDoc(doc(ctx.firestore() as unknown as Firestore, KINDS[kind].path)); });
+      await assertFails(write(kind, KINDS[kind].make()));
+      await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore() as unknown as Firestore, KINDS[kind].path), KINDS[kind].make()); });
+      await assertSucceeds(deleteDoc(doc(db, KINDS[kind].path)));
+    });
+  }
 });

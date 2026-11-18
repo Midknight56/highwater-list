@@ -60,6 +60,11 @@ export interface DeleteProgress { schema_version: 1; owner_key: string; scope: '
 
 /** The cloud side of a delete. Tests pass their own; the app uses Firestore and Firebase Auth. */
 export interface CloudDelete {
+  /** Writes users/{uid}/deletion/marker with the server time when the server does not have it yet. After it the rules
+   * refuse every record write from any device, so nothing can be written back during or after the delete. */
+  markDeletion(): Promise<void>;
+  /** True while the server still holds the claim (read from the server). */
+  claimLeft(): Promise<boolean>;
   /** Ids left in one child collection, read from the server (never the cache). */
   serverIds(kind: string): Promise<string[]>;
   deleteChildren(kind: string, ids: string[]): Promise<void>;
@@ -73,11 +78,16 @@ const ORDER: DeleteProgress['phase'][] = ['requested', 'children', 'claim', 'aut
 
 async function firestoreDelete(): Promise<CloudDelete | null> {
   if (!app.fb || !app.fb.kit.currentUser()) return null;
-  const { collection, getDocsFromServer, writeBatch, doc, deleteDoc, terminate, clearIndexedDbPersistence } = await import('firebase/firestore');
+  const { collection, getDocsFromServer, getDocFromServer, setDoc, serverTimestamp, writeBatch, doc, deleteDoc, terminate, clearIndexedDbPersistence } = await import('firebase/firestore');
   const db = app.fb.kit.db;
   const uid = app.fb.kit.currentUser()!.uid;
   const path = (k: string) => `users/${uid}/${claimPath}/${k}`;
   return {
+    async markDeletion() {
+      const m = doc(db, `users/${uid}/deletion/marker`);
+      if (!(await getDocFromServer(m)).exists()) await setDoc(m, { schema_version: 1, started_at: serverTimestamp() });
+    },
+    async claimLeft() { return (await getDocFromServer(doc(db, `users/${uid}/${claimPath}`))).exists(); },
     async serverIds(k) { return (await getDocsFromServer(collection(db, path(k)))).docs.map((d) => d.id); },
     async deleteChildren(k, ids) { const b = writeBatch(db); ids.forEach((id) => b.delete(doc(db, path(k), id))); await b.commit(); },
     async deleteClaim() { await deleteDoc(doc(db, `users/${uid}/${claimPath}`)); },
@@ -101,14 +111,20 @@ export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p
   app.hybrid.queue.stop();
   if (rec.scope === 'local_and_cloud') {
     const cloud = o.cloud !== undefined ? o.cloud : await firestoreDelete();
+    // No Firebase user to delete with: stop with the record kept, never clear only this device (16.A4). Fake mode
+    // (dev builds only) has no cloud to delete.
+    if (!cloud && !app.state.fake) throw new Error('delete: no account to delete from');
     if (cloud) {
       if (todo('children')) {
         await step('children');
+        await cloud.markDeletion();
         for (const k of CHILDREN) {
           for (let ids = await cloud.serverIds(k); ids.length; ids = await cloud.serverIds(k)) await cloud.deleteChildren(k, ids.slice(0, 400));
         }
       }
       if (todo('claim')) { await step('claim'); await cloud.deleteClaim(); }
+      // A read from the server that the claim is gone, before the sign in that could still reach it goes.
+      if (todo('auth') && (await cloud.claimLeft())) throw new Error('delete: the claim is still in the account');
       if (todo('auth')) { await step('auth'); await cloud.deleteUser(); }
       await cloud.clearCache();
     }

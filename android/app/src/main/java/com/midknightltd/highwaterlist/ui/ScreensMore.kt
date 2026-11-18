@@ -336,6 +336,8 @@ private fun DeleteCard(core: Core, onOpenExport: () -> Unit, onDone: () -> Unit)
             } else if (step == 1) {
                 Text(text = S("delete.scope_local", "items" to ws.items.size, "photos" to ws.photos.size), style = AppType.body, color = AppTheme.pal.text)
                 if (core.consent.syncOn) Text(text = S("delete.scope_cloud"), style = AppType.body, color = AppTheme.pal.text)
+                val archives = remember { core.env.store.archiveCount() }
+                if (archives > 0) Text(text = S("delete.scope_archives", "n" to archives), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-delete-archives"))
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     SandbagButton(text = S("delete.export_first"), primary = false, modifier = Modifier.weight(1f), onClick = onOpenExport)
                     SandbagButton(text = S("common.next"), kind = SandbagKind.Danger, modifier = Modifier.weight(1f).testTag("more-delete-next"), onClick = { step = 2 })

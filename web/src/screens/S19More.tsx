@@ -7,7 +7,7 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
-import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
+import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
 import type { Cause, HomeKind } from '../data/repo';
 
@@ -81,6 +81,8 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState(1);
   const [typed, setTyped] = useState('');
   const [phase, setPhase] = useState<string | null>(null);
+  const [archives, setArchives] = useState(0);
+  useEffect(() => { void archiveCount().then(setArchives); }, []);
   const cloud = s.account !== 'none' && s.consent.sync_on;
   // A stop (no signal, or a sign in that is too old) keeps the deletion record; "Try again" resumes from it (16.A4).
   const go2 = async (scope: 'local' | 'local_and_cloud') => {
@@ -105,6 +107,7 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
         <>
           <p>{t('delete.scope_local', { items: s.snap.items.length, photos: s.photos.length })}</p>
           {cloud && <p>{t('delete.scope_cloud')}</p>}
+          {archives > 0 && <p>{t('delete.scope_archives', { n: archives })}</p>}
           <div class="row-btns">
             <Button onClick={() => go('export')}>{t('delete.export_first')}</Button>
             <Button kind="danger" onClick={() => setStep(2)}>{t('common.next')}</Button>

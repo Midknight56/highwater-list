@@ -103,6 +103,11 @@ async function firestoreDelete(): Promise<CloudDelete | null> {
  * Firestore cache), then the local copy (16.A4). The deletion record is kept until the end, so a restart resumes at the
  * saved phase and rechecks the server rather than trusting an earlier call.
  */
+/** Older lists this device keeps ("Use account list", 16.A4): Delete my data names them and removes them. */
+export async function archiveCount(): Promise<number> {
+  return ((await app.boot.get<string[]>('archives')) ?? []).filter((k) => k !== app.store.ownerKey).length;
+}
+
 export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p: DeleteProgress['phase']) => void, o: { resume?: DeleteProgress; cloud?: CloudDelete | null; dropDb?: (ownerKey: string) => Promise<void> } = {}) {
   const rec: DeleteProgress = o.resume ? { ...o.resume } : { schema_version: 1, owner_key: app.store.ownerKey, scope, phase: 'requested', started_at: new Date().toISOString() };
   const from = ORDER.indexOf(rec.phase === 'failed' ? 'requested' : rec.phase);

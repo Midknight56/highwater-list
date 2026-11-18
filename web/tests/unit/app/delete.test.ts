@@ -47,6 +47,17 @@ async function storeRows(store: { all: (t: never) => Promise<unknown[]> }) {
 }
 
 describe('T34 delete my data', () => {
+  it('the first step names the older lists it removes, only when there are some', async () => {
+    await fill();
+    const { archiveCount } = await import('../../../src/app/account');
+    await core.app.boot.delete('archives');
+    expect(await archiveCount()).toBe(0);
+    await core.app.boot.set('archives', ['local/old-install-1', 'local/old-install-2']);
+    expect(await archiveCount()).toBe(2);
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../../../src/screens/S19More.tsx', import.meta.url), 'utf8');
+    expect(src).toContain("archives > 0 && <p>{t('delete.scope_archives', { n: archives })}</p>");
+  });
   it('drops the own lists of this device too: the active owner DB and every archived list (16.A4), and forgets the archives', async () => {
     await fill();
     const active = core.app.store.ownerKey;

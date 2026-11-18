@@ -65,6 +65,9 @@ export function createMemoryRemote() {
       const h = await recordHash(cur);
       if (h === afterHash) return 'same';
       if (h !== base) return 'conflict';
+      // As firestore.rules `stepped` (claim, room, item, card; jobs have no revision): an update keeps id and created_at
+      // and raises revision by exactly one.
+      if (cur && after && 'revision' in cur && !(after.id === cur.id && after.created_at === cur.created_at && after.revision === Number(cur.revision) + 1)) return 'denied';
       if (!validate(p, after)) return 'denied';
       if (after) docs.set(p, structuredClone(after)); else docs.delete(p);
       if (crashNext) { crashNext = false; throw new Error('killed after commit'); }

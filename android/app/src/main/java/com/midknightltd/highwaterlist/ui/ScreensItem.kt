@@ -38,6 +38,10 @@ import com.midknightltd.hybridkit.core.Side
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.midknightltd.highwaterlist.data.Money
+import com.midknightltd.highwaterlist.data.money
+import com.midknightltd.highwaterlist.logic.mid
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 
 /**
  * S7 Item: see and fix one item.
@@ -76,12 +80,16 @@ fun ItemScreen(
     var noteRead by remember { mutableStateOf(true) }
     var noting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var priceText by remember {
-        mutableStateOf(item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
-    }
-    var insurerPaidText by remember {
-        mutableStateOf(item.insurerPaidMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
-    }
+    val startPrice = remember { item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "" }
+    val startPaid = remember { item.insurerPaidMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "" }
+    var priceText by remember { mutableStateOf(startPrice) }
+    var insurerPaidText by remember { mutableStateOf(startPaid) }
+    // S7 as web S07Item.tsx: "Use {amount}" takes the middle of the estimate; only a typed price or
+    // "I checked this price" makes the price checked (spec A S7, Rev: E24, A5).
+    var usedEstimate by remember { mutableStateOf<Long?>(null) }
+    var checked by remember { mutableStateOf(item.priceChecked) }
+    var leaving by remember { mutableStateOf(false) }
+    var askingDelete by remember { mutableStateOf(false) }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var photoIds by remember { mutableStateOf(item.photoIds) }
     val photoActions = rememberPhotoActions { p ->
@@ -89,6 +97,16 @@ fun ItemScreen(
         val rec = core.addPhoto(p.jpeg, selectedRoomId, "image/jpeg", p.bitmap.width, p.bitmap.height)
         if (photoIds.size < 12) photoIds = photoIds + rec.id
     }
+
+    val priceTyped = priceText != startPrice
+    val dirty = name != item.name || brandModel != item.brandModel || qty != item.qty || selectedRoomId != item.roomId ||
+        category != item.category || ageText != (item.ageYears?.toString() ?: "") || condition != item.condition ||
+        damageState != (item.damageState ?: "damaged") || damageNote != item.damageNote || priceTyped ||
+        insurerPaidText != startPaid || photoIds != item.photoIds || usedEstimate != null || checked != item.priceChecked
+
+    // Back with unsaved changes asks Save, Discard or Keep editing (spec A S7, 16.A9); with none it just goes back.
+    fun leave() { if (dirty) leaving = true else nav.back() }
+    androidx.activity.compose.BackHandler(enabled = dirty && !leaving) { leaving = true }
 
     fun onSave() {
         val updated = item.copy(
@@ -126,11 +144,13 @@ fun ItemScreen(
         val parsedPrice = Money.parse(priceText, places)
         val parsedPaid = if (insurerPaidText.isNotBlank()) Money.parse(insurerPaidText, places) else null
 
+        val typedOk = priceTyped && parsedPrice != null && parsedPrice.ok
+        val used = usedEstimate
         val withPrices = updated.copy(
-            priceState = if (parsedPrice != null && parsedPrice.ok) "confirmed" else item.priceState,
-            unitPriceMinor = if (parsedPrice != null && parsedPrice.ok) parsedPrice.minor else item.unitPriceMinor,
-            priceOrigin = if (parsedPrice != null && parsedPrice.ok) "typed" else item.priceOrigin,
-            priceChecked = if (parsedPrice != null && parsedPrice.ok) true else item.priceChecked,
+            priceState = if (typedOk || used != null) "confirmed" else item.priceState,
+            unitPriceMinor = if (typedOk) parsedPrice!!.minor else used ?: item.unitPriceMinor,
+            priceOrigin = if (typedOk) "typed" else item.priceOrigin,
+            priceChecked = if (typedOk) true else checked,
             insurerPaidMinor = if (parsedPaid != null && parsedPaid.ok) parsedPaid.minor else item.insurerPaidMinor
         )
 
@@ -141,7 +161,7 @@ fun ItemScreen(
     ScreenFrame(
         title = if (isNew) S("item.new") else S("item.title"),
         modifier = modifier,
-        onClose = { nav.back() },
+        onClose = { leave() },
         closeLabel = S("common.back")
     ) {
         HintField(
@@ -174,6 +194,13 @@ fun ItemScreen(
                 }
             }
         }
+
+        ChoiceRow(
+            label = S("item.room"),
+            options = ws.orderedRooms.map { it.id to it.name },
+            selection = selectedRoomId,
+            onSelect = { selectedRoomId = it }
+        )
 
         // Category selection
         ChoiceRow(
@@ -220,6 +247,34 @@ fun ItemScreen(
             onSelect = { damageState = it }
         )
 
+        val low = item.estLowMinor
+        val high = item.estHighMinor
+        if (item.priceState == "estimate" && low != null && high != null && usedEstimate == null && !priceTyped) {
+            CardBox(modifier = Modifier.fillMaxWidth().testTag("item-estimate")) {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = S("item.suggested", "low" to core.money(low), "high" to core.money(high)), style = Type.body, color = Tokens.p.text, modifier = Modifier.weight(1f))
+                        SourceChip(side = if (item.priceOrigin == "cloud_estimate") "cloud" else "device")
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                        SandbagButton(text = S("item.use", "amount" to core.money(mid(low, high))), kind = SandbagKind.Second,
+                            onClick = { usedEstimate = mid(low, high); checked = false })
+                        QuietButton(text = S("item.type_own"), onClick = { priceText = ""; errors = errors - "price" })
+                    }
+                }
+            }
+        }
+        val accepted = usedEstimate ?: item.unitPriceMinor.takeIf { item.priceState == "confirmed" && item.priceOrigin != "typed" }
+        if (accepted != null && !priceTyped) {
+            CardBox(modifier = Modifier.fillMaxWidth().testTag("item-accepted")) {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Text(text = "${S("item.accepted")}: ${core.money(accepted)}", style = Type.body, color = Tokens.p.text)
+                    if (!checked) SandbagButton(text = S("item.i_checked"), kind = SandbagKind.Second, onClick = { checked = true })
+                    else Text(text = S("item.i_checked"), style = Type.small, color = Tokens.p.secondText)
+                }
+            }
+        }
+
         HintField(
             label = S("item.price"),
             hint = "0.00",
@@ -230,6 +285,11 @@ fun ItemScreen(
             },
             error = errors["price"]
         )
+        val unitTyped = Money.parse(priceText, ws.claim?.currencyPlaces ?: 2)?.takeIf { it.ok }?.minor
+        val unit = if (priceTyped || priceText.isNotBlank()) unitTyped else accepted
+        if (unit != null) {
+            Text(text = S("item.line_total", "amount" to core.money(unit * qty)), style = Type.small, color = Tokens.p.secondText)
+        }
 
         HintField(
             label = S("item.note"),
@@ -322,12 +382,33 @@ fun ItemScreen(
                 SandbagButton(
                     text = S("common.delete"),
                     kind = SandbagKind.Danger,
-                    onClick = {
-                        core.deleteItem(item)
-                        nav.back()
-                    }
+                    onClick = { askingDelete = true }
                 )
             }
+        }
+
+        if (askingDelete) {
+            AlertDialog(
+                modifier = Modifier.testTag("item-delete-ask"),
+                onDismissRequest = { askingDelete = false },
+                title = { Text(S("room.delete_item", "name" to item.name), style = Type.title) },
+                confirmButton = { TextButton(onClick = { askingDelete = false; core.deleteItem(item); nav.back() }) { Text(S("common.delete"), color = Tokens.p.error) } },
+                dismissButton = { TextButton(onClick = { askingDelete = false }) { Text(S("common.cancel"), color = Tokens.p.text) } },
+            )
+        }
+        if (leaving) {
+            AlertDialog(
+                modifier = Modifier.testTag("item-unsaved"),
+                onDismissRequest = { leaving = false },
+                title = { Text(S("item.unsaved"), style = Type.title) },
+                confirmButton = {
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = { leaving = false; onSave() }) { Text(S("common.save"), color = Tokens.p.text) }
+                        TextButton(onClick = { leaving = false; nav.back() }) { Text(S("common.discard"), color = Tokens.p.text) }
+                        TextButton(onClick = { leaving = false }) { Text(S("common.keep_editing"), color = Tokens.p.text) }
+                    }
+                },
+            )
         }
     }
 }

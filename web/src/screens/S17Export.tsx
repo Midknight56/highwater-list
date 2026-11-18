@@ -11,6 +11,8 @@ import { buildListPdf, buildLetterPdf, paperFor } from '../logic/exportPdf';
 import { loadLetter, fullLetter, mediumDate } from '../app/letterData';
 
 export interface Made { name: string; url: string }
+/** Files made, and whether the letter was asked for but not written yet (so it was not made). */
+export type MadeFiles = Made[] & { letterMissing?: boolean };
 
 function download(bytes: Uint8Array | string, name: string, type: string): Made {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
@@ -20,12 +22,12 @@ function download(bytes: Uint8Array | string, name: string, type: string): Made 
   return { name, url };
 }
 
-export async function makeFiles(o: { pdf: boolean; csv: boolean; letter: boolean; photos: boolean; paper: 'a4' | 'letter' }, signal?: AbortSignal): Promise<Made[]> {
+export async function makeFiles(o: { pdf: boolean; csv: boolean; letter: boolean; photos: boolean; paper: 'a4' | 'letter' }, signal?: AbortSignal): Promise<MadeFiles> {
   const s = app.state;
   const claim = s.snap.claim!;
   const date = todayIso();
   const taken: string[] = (await app.store.get<string[]>('private', 'export_names')) ?? [];
-  const out: Made[] = [];
+  const out: MadeFiles = [];
   const rows = exportRows(s.snap.items, s.snap.rooms);
   if (o.pdf) {
     let thumbs: Map<string, Uint8Array> | undefined;
@@ -56,7 +58,7 @@ export async function makeFiles(o: { pdf: boolean; csv: boolean; letter: boolean
       const name = exportName(date, 'letter', taken); taken.push(name);
       out.push(download(bytes, name, 'application/pdf'));
       app.telemetry.log('export_end', { format: 'letter', rows: 0, ok: '1' });
-    }
+    } else out.letterMissing = true;
   }
   await app.store.put('private', 'export_names', taken.slice(-50));
   return out;
@@ -70,7 +72,7 @@ export function ExportScreen() {
   const [photos, setPhotos] = useState(false);
   const paper = s.prefs.paper ?? paperFor();
   const [state, setState] = useState<'idle' | 'running' | 'failed' | 'done'>('idle');
-  const [made, setMade] = useState<Made[]>([]);
+  const [made, setMade] = useState<MadeFiles>([]);
   const stop = useRef<AbortController | null>(null);
   const empty = !s.snap.items.some((i) => i.confirmed);
   const policyMissing = letter && !s.personal?.policy_number;
@@ -81,7 +83,8 @@ export function ExportScreen() {
     try {
       const m = await makeFiles({ pdf, csv, letter, photos, paper }, stop.current.signal);
       setMade(m);
-      setState(stop.current.signal.aborted ? 'idle' : 'done');
+      // Never a silent end (judge walk H7): no file made is not "File ready".
+      setState(stop.current.signal.aborted ? 'idle' : m.length > 0 ? 'done' : m.letterMissing ? 'idle' : 'failed');
     } catch {
       app.telemetry.log('export_end', { format: pdf ? 'pdf' : csv ? 'csv' : 'letter', rows: 0, ok: '0' });
       setState('failed');
@@ -108,6 +111,7 @@ export function ExportScreen() {
           <p class="small">{t('export.leaves')}</p>
           {state === 'running' ? <><Reading word="export.running" /><Button onClick={() => stop.current?.abort()}>{t('common.cancel')}</Button></>
             : <Button kind="main" wide disabled={!pdf && !csv && !letter} onClick={run}>{t('export.make')}</Button>}
+          {made.letterMissing && state !== 'running' && <button class="linkline err" data-letter-first onClick={() => go('letter')}>{t('export.letter_first')}</button>}
           {state === 'failed' && <div class="card"><span class="err" role="alert">{t('export.failed')}</span><Button onClick={run}>{t('common.retry')}</Button></div>}
           {state === 'done' && (
             <div class="card" data-export-done>

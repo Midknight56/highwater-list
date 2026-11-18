@@ -27,7 +27,7 @@ export function Tour() {
         <h1 class="title flush">{c.title}</h1>
         <p class="flush">{c.line}</p>
       </div>
-      <div class="dots" aria-label={`${n + 1} / 3`}>{cards.map((_, i) => <span key={i} class={i === n ? 'dot on' : 'dot'} />)}</div>
+      <div class="dots" role="img" aria-label={`${n + 1} / 3`}>{cards.map((_, i) => <span key={i} class={i === n ? 'dot on' : 'dot'} />)}</div>
       {n < 2 ? <Button kind="main" wide onClick={() => setN(n + 1)}>{t('common.next')}</Button> : <Button kind="main" wide onClick={finish}>{t('common.start')}</Button>}
     </section>
   );

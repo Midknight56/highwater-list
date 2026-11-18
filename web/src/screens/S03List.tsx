@@ -104,8 +104,9 @@ export function List() {
           const st = roomStats(s, r.id);
           return (
             <button key={r.id} class="room-block" data-room={r.id} aria-current={wide && picked === r.id ? 'true' : undefined} onClick={() => openRoom(r.id)}>
-              <span class="top"><RoomIcon kind={r.kind} />{st.count > 0 && <span class="mono amount">{money(st.total)}</span>}</span>
-              <span class="stack-s"><span class="name">{r.name}</span><span class="small">{st.count === 0 ? t('list.nothing_yet') : st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></span>
+              <RoomIcon kind={r.kind} />
+              <span class="stack-s grow"><span class="name">{r.name}</span><span class="small">{st.count === 0 ? t('list.nothing_yet') : st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></span>
+              {st.count > 0 && <span class="mono amount">{money(st.total)}</span>}
             </button>
           );
         })}

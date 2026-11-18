@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { Timestamp, serverTimestamp, increment, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { Timestamp, serverTimestamp, increment, doc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { createMemoryOwnerStore } from '../../src/data/ownerStore';
 import { createRepo, blankCard, walkthroughRecords } from '../../src/data/repo';
 import { replay } from '../../src/data/journal';
@@ -18,7 +18,7 @@ import { syncPayloadsFile, type FirestoreFns, type SyncOp } from '../../kit/test
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const saved = `${root}shared/fixtures/sync-payloads/web.json`;
 const walk = JSON.parse(readFileSync(`${root}shared/fixtures/walkthrough/claim.json`, 'utf8'));
-const fs = { doc, setDoc, deleteDoc, Timestamp, serverTimestamp, increment } as unknown as FirestoreFns;
+const fs = { doc, setDoc, updateDoc, deleteDoc, Timestamp, serverTimestamp, increment } as unknown as FirestoreFns;
 const UID = 'uid-test';
 
 describe('sync payloads (web)', () => {

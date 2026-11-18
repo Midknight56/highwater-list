@@ -2,6 +2,8 @@
 // through the Firestore rules emulator with the app's real firestore.rules. Web and Android write their files on this
 // PC; the iPhone writes its file on the Mac. One format for all three (docs/SYNC-PAYLOADS.md).
 //
+// Ops: "set" (setDoc), "merge" (setDoc with merge), "update" (updateDoc: only the given fields, the document must
+// exist), "delete" (deleteDoc).
 // A value that is not plain JSON is a tagged object:
 //   { "$timestamp": "<ISO time>" }   a Firestore Timestamp
 //   { "$serverTimestamp": true }     FieldValue.serverTimestamp()
@@ -12,7 +14,7 @@
 export const SYNC_PAYLOADS_FORMAT = 'hybrid-sync-payloads/1';
 export const UID_TOKEN = '{uid}';
 
-export type SyncOp = 'set' | 'merge' | 'delete';
+export type SyncOp = 'set' | 'merge' | 'update' | 'delete';
 export interface SyncWrite { kind: string; path: string; op: SyncOp; data?: Record<string, unknown> }
 export interface SyncPayloads { format: string; app: string; platform: 'web' | 'android' | 'ios'; writes: SyncWrite[] }
 
@@ -20,6 +22,7 @@ export interface SyncPayloads { format: string; app: string; platform: 'web' | '
 export interface FirestoreFns {
   doc: (db: any, path: string) => any;
   setDoc: (ref: any, data: any, options?: { merge: boolean }) => Promise<unknown>;
+  updateDoc: (ref: any, data: any) => Promise<unknown>;
   deleteDoc: (ref: any) => Promise<unknown>;
   Timestamp: { fromDate: (d: Date) => any; new (...a: any[]): any };
   serverTimestamp: () => any;
@@ -39,7 +42,7 @@ export function checkSyncPayloads(p: unknown): string[] {
   (f.writes ?? []).forEach((w, i) => {
     if (!w.kind) out.push(`writes[${i}]: no kind`);
     if (typeof w.path !== 'string' || w.path.split('/').length % 2 !== 0) out.push(`writes[${i}]: path must name a document`);
-    if (!['set', 'merge', 'delete'].includes(w.op)) out.push(`writes[${i}]: op must be set, merge or delete`);
+    if (!['set', 'merge', 'update', 'delete'].includes(w.op)) out.push(`writes[${i}]: op must be set, merge, update or delete`);
     if (w.op !== 'delete' && (!w.data || typeof w.data !== 'object')) out.push(`writes[${i}]: no data`);
     walk(w.data, `writes[${i}].data`, out);
   });
@@ -131,6 +134,7 @@ export async function replaySyncPayloads(p: SyncPayloads, o: { db: unknown; uid:
     const ref = o.fs.doc(o.db, w.path.split(UID_TOKEN).join(o.uid));
     try {
       if (w.op === 'delete') await o.fs.deleteDoc(ref);
+      else if (w.op === 'update') await o.fs.updateDoc(ref, decodeValue(w.data, o.uid, o.fs));
       else await o.fs.setDoc(ref, decodeValue(w.data, o.uid, o.fs), w.op === 'merge' ? { merge: true } : undefined);
       out.push({ write: w, ok: true });
     } catch (e) {

@@ -14,6 +14,17 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
+/** Link Google, as the app sees it. [InUse.handle] is the other sign in (a Firebase credential in the real app). */
+sealed interface LinkOut {
+    data object Linked : LinkOut
+    data class InUse(val handle: Any) : LinkOut
+    data object Cancelled : LinkOut
+    data object Failed : LinkOut
+}
+
+/** One claim's records as the cloud holds them, for "Use my account". */
+data class CloudTree(val claim: JsonObject?, val rooms: List<JsonObject>, val items: List<JsonObject>, val cards: List<JsonObject>)
+
 interface Account {
     val state: StateFlow<SignInState>
     suspend fun ensure(online: Boolean): SignInState
@@ -22,6 +33,12 @@ interface Account {
     suspend fun listIds(collection: String): List<String>?
     suspend fun deleteUser(): Boolean
     suspend fun signOut()
+    suspend fun linkGoogle(idToken: String): LinkOut
+    /** How many items the other sign in's claim at [claimPath] holds (web: shown beside this device's count). */
+    suspend fun peekItems(handle: Any, claimPath: String): Int?
+    suspend fun useAccount(handle: Any): Boolean
+    /** The claim at [base] (users/<uid>/claims/<id>) with its rooms, items and cards. Null when the read fails. */
+    suspend fun readTree(base: String): CloudTree?
 }
 
 class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var acceptWrites: Boolean = false) : Account {
@@ -58,6 +75,21 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     override suspend fun signOut() {
         s.value = SignInState.Unknown
     }
+
+    /** Tests set what Link Google answers, the other account's list, and the trees the cloud holds. */
+    var linkAnswer: LinkOut = LinkOut.Failed
+    var otherItems: Int? = 0
+    val trees = mutableMapOf<String, CloudTree>()
+
+    override suspend fun linkGoogle(idToken: String): LinkOut = linkAnswer.also {
+        if (it == LinkOut.Linked) s.value = SignInState.SignedIn((s.value as? SignInState.SignedIn)?.uid ?: "uid-test", "person@gmail.com")
+    }
+    override suspend fun peekItems(handle: Any, claimPath: String): Int? = otherItems
+    override suspend fun useAccount(handle: Any): Boolean {
+        s.value = SignInState.SignedIn("uid-other", "person@gmail.com")
+        return true
+    }
+    override suspend fun readTree(base: String): CloudTree? = trees[base]
 }
 
 class FirestoreAccount(private val kit: KitFirebase) : Account {
@@ -84,6 +116,42 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     }.getOrDefault(false)
 
     override suspend fun signOut() = kit.signOut()
+
+    override suspend fun linkGoogle(idToken: String): LinkOut = when (val r = kit.linkGoogle(idToken)) {
+        is com.midknightltd.hybridkit.base.LinkResult.Linked -> LinkOut.Linked
+        is com.midknightltd.hybridkit.base.LinkResult.InUse -> LinkOut.InUse(r.credential)
+        com.midknightltd.hybridkit.base.LinkResult.Cancelled -> LinkOut.Cancelled
+        is com.midknightltd.hybridkit.base.LinkResult.Failed -> LinkOut.Failed
+    }
+
+    override suspend fun peekItems(handle: Any, claimPath: String): Int? =
+        kit.peek(handle as com.google.firebase.auth.AuthCredential) { db, uid ->
+            val base = "users/$uid/$claimPath"
+            if (!db.document(base).get().await().exists()) 0 else db.collection("$base/items").get().await().size()
+        }
+
+    override suspend fun useAccount(handle: Any): Boolean =
+        kit.signInWith(handle as com.google.firebase.auth.AuthCredential) is SignInState.SignedIn
+
+    override suspend fun readTree(base: String): CloudTree? = runCatching {
+        val claim = kit.firestore.document(base).get().await()
+        suspend fun all(c: String) = kit.firestore.collection("$base/$c").get().await().documents.mapNotNull { d -> d.data?.let { json(it) } }
+        CloudTree(claim.data?.let { json(it) }, all("rooms"), all("items"), all("cards"))
+    }.getOrNull()
+
+    /** A Firestore document as the app's JSON: a time becomes its ISO text, as the app stores it. */
+    private fun json(m: Map<String, Any?>): JsonObject = JsonObject(m.mapValues { (_, v) -> element(v) })
+
+    private fun element(v: Any?): JsonElement = when (v) {
+        null -> JsonNull
+        is com.google.firebase.Timestamp -> JsonPrimitive(v.toDate().toInstant().toString())
+        is String -> JsonPrimitive(v)
+        is Boolean -> JsonPrimitive(v)
+        is Number -> JsonPrimitive(v)
+        is Map<*, *> -> JsonObject(v.entries.associate { (k, x) -> k.toString() to element(x) })
+        is List<*> -> JsonArray(v.map { element(it) })
+        else -> JsonPrimitive(v.toString())
+    }
 
     private fun cloudMap(o: JsonObject): Map<String, Any?> = o.mapValues { (k, v) ->
         if (k in CloudShape.TIME_KEYS && v is JsonPrimitive && v.isString) {

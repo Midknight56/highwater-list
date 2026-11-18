@@ -270,6 +270,12 @@ class Core(val env: Env) {
         }
     }
 
+    /** Replaces the whole list ("Use my account"). Nothing is marked to send: it came from the account. */
+    fun replaceWorkspace(next: Workspace) {
+        runCatching { env.store.saveWorkspace(next) }
+        ws.value = next
+    }
+
     // ---- account sync ----
 
     private val syncLock = Mutex()

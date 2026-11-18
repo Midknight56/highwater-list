@@ -61,10 +61,10 @@ struct LedgerScreen: View {
           Spacer()
           Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
-        Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed ? T.p.error : T.p.text)
+        Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed || j.status == .blocked ? T.p.error : T.p.text)
         if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
         if j.deviceId == app.prefs.deviceId {
-          if j.isLive {
+          if app.canTryNow(j) {
             MainButton(title: S.t("ledger.try_now"), id: "ledger.try_now.\(j.id)", why: tryNowWhy(j)) { Task { await app.tryNow(j.id) } }
           }
           HStack(spacing: T.gap) {

@@ -73,6 +73,11 @@ struct PolicyScreen: View {
         if let job = app.jobs.last(where: { $0.kind == "booklet" && $0.status != .removed }), job.status != .done {
           if job.status == .failed {
             Text(S.t("booklet.failed")).font(T.small).foregroundStyle(T.p.error)
+          } else if job.status == .blocked {
+            // Kit V48: still refused after the one sign in refresh. Try now takes it back to waiting.
+            Text(app.jobState(job)).font(T.small).foregroundStyle(T.p.error)
+            Button(S.t("ledger.try_now")) { Task { await app.tryNow(job.id) } }.buttonStyle(.sandbag)
+              .accessibilityIdentifier("booklet.try_now")
           } else {
             WaitCard(title: job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.clock(job.nextTryAt)]) : app.jobState(job))
           }

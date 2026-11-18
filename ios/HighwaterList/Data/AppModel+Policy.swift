@@ -279,6 +279,15 @@ extension AppModel {
     log(kept == 0 ? "job_fail" : "job_done", ["kind": .word("booklet"), "reason": .word(kept == 0 ? "check_failed" : "unknown")])
   }
 
+  /// T39: a queued range lands only on a row whose name, category and price state did not change since the ask (web
+  /// jobs.ts rowHash). A job saved before price_state was in its rows still never overwrites a checked price.
+  static func stillAsked(_ now: Item, _ asked: [String: Any]) -> Bool {
+    guard now.priceState != .confirmed, now.name == asked["name"] as? String else { return false }
+    if let c = asked["category"] as? String, c != now.category { return false }
+    if let p = asked["price_state"] as? String, p != now.priceState.rawValue { return false }
+    return true
+  }
+
   private func applyPricesJob(job: CloudJob, result: String) {
     guard let root = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: Any],
           let ranges = root["ranges"] as? [[String: Any]],
@@ -286,8 +295,8 @@ extension AppModel {
           let rows = info["rows"] as? [[String: Any]] else { return }
     var put: [(kind: String, id: String, value: any Encodable)] = []
     for r in ranges {
-      guard let n = r["n"] as? Int, n >= 1, n <= rows.count, let id = rows[n - 1]["id"] as? String, var i = item(id), i.priceState != .confirmed,
-            i.name == (rows[n - 1]["name"] as? String) else { continue }
+      guard let n = r["n"] as? Int, n >= 1, n <= rows.count, let id = rows[n - 1]["id"] as? String, var i = item(id),
+            Self.stillAsked(i, rows[n - 1]) else { continue }
       i.priceState = .estimate
       i.estLowMinor = r["low"] as? Int
       i.estHighMinor = r["high"] as? Int
@@ -305,7 +314,7 @@ extension AppModel {
   /// Prices that need a job: offline with no device model, after the S21 yes.
   func queuePrices(itemIds: [String], request: SendRequest) async {
     recordSend(request)
-    let rows = itemIds.compactMap(item).map { ["id": $0.id, "name": $0.name, "category": $0.category] }
+    let rows = itemIds.compactMap(item).map { ["id": $0.id, "name": $0.name, "category": $0.category, "price_state": $0.priceState.rawValue] }
     let payload = try! String(data: JSONSerialization.data(withJSONObject: ["rows": rows, "work": Dates.newId()]), encoding: .utf8)!
     await registerHandlers()
     await enqueue(kind: "prices", feature: "F8_price", target: "prices-" + itemIds.sorted().joined(separator: ",").prefix(60), payload: payload, approved: true)

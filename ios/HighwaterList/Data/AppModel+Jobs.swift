@@ -139,8 +139,11 @@ extension AppModel {
     case .done: S.t("common.done")
     case .failed: S.t("ledger.failed")
     case .removed: S.t("ledger.cancelled")
+    case .blocked: S.t("ledger.blocked")
     }
   }
+
+  func canTryNow(_ j: CloudJob) -> Bool { j.isLive || j.status == .blocked }
 
   func jobTitle(_ kind: String) -> String {
     switch kind {

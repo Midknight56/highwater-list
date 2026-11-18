@@ -52,7 +52,7 @@ fun Core.closedReason(): String? {
         c.currentCountry !in cloudCountries -> "country"
         else -> when (config.cloudState(true)) {
             CloudState.NOT_CHECKED -> "fetch"
-            CloudState.ON -> null
+            CloudState.ON -> if (allowedListMatches()) null else "allowed_list"
             else -> "release_off"
         }
     }
@@ -63,7 +63,7 @@ fun reasonWords(why: String): String = S(
         "country" -> "more.cloud_reason_country"
         "age" -> "more.cloud_reason_age"
         "fetch" -> "more.cloud_reason_fetch"
-        "release_off" -> "more.cloud_reason_off"
+        "release_off", "allowed_list" -> "more.cloud_reason_off"
         "questions" -> "more.cloud_reason_none"
         else -> "err.cloud_help_off"
     }

@@ -90,15 +90,20 @@ struct PricesScreen: View {
       let r = await app.suggestPrices(itemIds: ids, grantSend: grant)
       busy = false
       switch r {
-      case let .applied(kept, none, s):
+      case let .applied(kept, none, changed, s):
         side = s
-        message = none > 0 ? S.t("prices.applied_none", ["n": kept, "m": none]) : S.t("prices.applied", ["n": kept])
+        message = Self.appliedWords(kept: kept, noPrice: none, changed: changed)
       case let .needsSend(req): queued = ids; request = req
       case let .waiting(w): wait = w
       case .queued: message = S.t("wait.signal")
       case let .message(m): message = m
       }
     }
+  }
+
+  static func appliedWords(kept: Int, noPrice: Int, changed: Int) -> String {
+    if changed > 0 { return S.t("prices.changed") }
+    return noPrice > 0 ? S.t("prices.applied_none", ["n": kept, "m": noPrice]) : S.t("prices.applied", ["n": kept])
   }
 
   /// After the S21 yes: ask now when online, else make a job that runs when signal returns.

@@ -312,4 +312,29 @@ class HybridRouterTest {
         assertEquals(2, result.value!!.items.size)
         assertEquals(1, result.rejects.size)
     }
+
+    // The device window is 4096 tokens for prompt, instructions, schema and answer together. A feature can cap the
+    // device answer so a runaway answer fails fast; the cloud never gets that cap (same as the iPhone kit, 97c5e28).
+    @Test fun theDeviceCapGoesOnlyWithATryThatCanStartOnTheDevice() = runTest {
+        val router = router().apply {
+            register(Feature("d", Mode.PREFER_ON_DEVICE, { models }, deviceAnswerTokens = 700))
+            register(Feature("c", Mode.ONLY_IN_CLOUD, { models }, deviceAnswerTokens = 700))
+            register(feature("n", Mode.ONLY_ON_DEVICE))
+        }
+        fake.script(FakeAnswer("d", text = "x"), FakeAnswer("c", text = "x"), FakeAnswer("n", text = "x"))
+        ok(router.text("d", KitPrompt("a")))
+        ok(router.text("c", KitPrompt("b")))
+        ok(router.text("n", KitPrompt("c")))
+        val by = router.builtSpecs().associateBy { it.feature }
+        assertEquals(700, by.getValue("d").deviceAnswerTokens)
+        assertNull(by.getValue("c").deviceAnswerTokens)
+        assertNull(by.getValue("n").deviceAnswerTokens)
+    }
+
+    @Test fun theEngineGivesTheDeviceItsCapAndTheCloudItsOwn() {
+        val spec = InstanceSpec("d", Mode.PREFER_ON_DEVICE, "gemini-a", DeviceOption.PREVIEW, maxOutputTokens = 2000, deviceAnswerTokens = 700)
+        assertEquals(700, FirebaseEngine.deviceTokens(spec))
+        assertEquals(2000, FirebaseEngine.deviceTokens(spec.copy(deviceAnswerTokens = null)))
+        assertNull(FirebaseEngine.deviceTokens(spec.copy(maxOutputTokens = null, deviceAnswerTokens = null)))
+    }
 }

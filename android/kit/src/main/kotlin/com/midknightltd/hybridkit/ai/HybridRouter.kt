@@ -39,6 +39,12 @@ data class Feature(
     val deviceAfterQuota: Boolean = true,
     val maxOutputTokens: Int? = null,
     val temperature: Float? = null,
+    /**
+     * The most tokens a device answer may use. The device window is 4096 tokens for the prompt, instructions,
+     * schema and answer together, so a runaway answer fails fast instead of filling it. Null means no cap beyond
+     * [maxOutputTokens]. The cloud never gets this cap (the iPhone kit's FeatureSpec.deviceAnswerTokens).
+     */
+    val deviceAnswerTokens: Int? = null,
 )
 
 /** A model answer the app can show. [side] comes only from the SDK's response. */
@@ -296,7 +302,8 @@ class HybridRouter(
     }
 
     private fun spec(f: Feature, mode: Mode, model: String, option: DeviceOption) =
-        InstanceSpec(f.id, mode, model, option, f.maxOutputTokens, f.temperature).also { specs += it }
+        InstanceSpec(f.id, mode, model, option, f.maxOutputTokens, f.temperature,
+            deviceAnswerTokens = if (mode == Mode.ONLY_IN_CLOUD) null else f.deviceAnswerTokens).also { specs += it }
 
     private fun timeoutFor(f: Feature, mode: Mode): Long = when (mode) {
         Mode.ONLY_ON_DEVICE -> f.deviceTimeoutMs

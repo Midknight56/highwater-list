@@ -1,6 +1,6 @@
 // S6 Typed line: a few words in, rows out. With no model and no cloud, plain code makes one row. Nothing is lost.
 import { useRef, useState } from 'preact/hooks';
-import { msBucket } from '@kit';
+import { msBucket, capCount } from '@kit';
 import { t, Button, Sheet, Reading } from '../ui/parts';
 import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
 import type { Item } from '../data/repo';
@@ -33,7 +33,7 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     const t0 = Date.now();
     const out = await readLine(line, s.snap.rooms, stop.current.signal);
     setBusy(false);
-    app.telemetry.log('line_read_end', { source: out.plain ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', rows: out.rows.length, ms: msBucket(Date.now() - t0), ok: out.plain ? '0' : '1' });
+    app.telemetry.log('line_read_end', { source: out.plain ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.plain ? '0' : '1' });
     if (out.why === 'personal') setNote('personal');
     else if (out.why === 'quota') { setNote('wait'); setNext(out.nextTry); }
     else if (out.plain && out.why === 'checks') setNote('error');

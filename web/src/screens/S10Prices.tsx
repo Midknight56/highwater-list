@@ -1,6 +1,6 @@
 // S10 Prices: every row without a checked price, a price box each, and "Suggest prices" (F8).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { msBucket } from '@kit';
+import { msBucket, capCount } from '@kit';
 import { t, Button, Empty, Reading, SourceChip } from '../ui/parts';
 import { TwoBoxes } from '../ui/art';
 import { WaitCard } from '../ui/modelCard';
@@ -64,7 +64,7 @@ export function Prices({ roomId }: { roomId: string | null }) {
       await guarded(() => app.repo.updateItem(id, { price_state: 'estimate', est_low_minor: r.low, est_high_minor: r.high, unit_price_minor: null, price_origin: r.side === 'cloud' ? 'cloud_estimate' : 'device_estimate', price_checked: false }));
     }
     setBusy(false);
-    app.telemetry.log('price_end', { source: out.ranges.size ? ([...out.ranges.values()][0]!.side === 'cloud' ? 'cloud' : 'device') : 'none', rows: open.length, kept: out.ranges.size, ms: msBucket(Date.now() - t0) });
+    app.telemetry.log('price_end', { source: out.ranges.size ? ([...out.ranges.values()][0]!.side === 'cloud' ? 'cloud' : 'device') : 'none', rows: capCount(open.length), kept: capCount(out.ranges.size), ms: msBucket(Date.now() - t0) });
     if (out.why === 'quota') { setMsg('wait'); setNext(out.nextTry); }
     else if (out.ranges.size === 0) setMsg('error');
   };

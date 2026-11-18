@@ -7,8 +7,8 @@ typed line becomes rows you review. Code checks every row against your own words
 
 ## Open it
 
-- Web: `https://highwater-list.web.app` in Chrome on a computer. **OWED: the site is not live yet.**
-- Android: **OWED: the test build link.**
+- Web: `https://highwater-list.web.app` in Chrome on a computer or a phone. **OWED: the site is not live yet.**
+- Android: `highwater-list.apk` on an Android phone (Android 8 or newer), from this repo's latest GitHub release and the Devpost upload. Link added at submit. The release notes give the file's SHA256 checksum. See **Install on Android** below.
 - iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
   this app. The app needs iOS 26.
 
@@ -17,24 +17,50 @@ typed line becomes rows you review. Code checks every row against your own words
 None. The app signs you in by itself with a guest account the first time it opens. No account, key or payment is
 needed.
 
+## Install on Android
+
+1. Download `highwater-list.apk` on the phone. Open it from the download notice, or from **Files**, **Downloads**.
+2. Android says "For your security, your phone currently isn't allowed to install unknown apps from this source."
+   Press **Settings**, turn on **Allow from this source**, then go back. Some phone makers word this a little
+   differently.
+3. "Do you want to install this app?" Press **Install**.
+4. "App installed." Press **Open**.
+5. The first card reads "Storm hit your home?" The test steps below are the same on Android.
+6. For the **Policy** step, **Use the walkthrough booklet** loads the test booklet from the app. Nothing to download.
+
+The cloud steps check that the app runs on a real phone with Google Play services (Firebase App Check with Play
+Integrity). They do not run on an Android emulator. Everything on the phone itself still works there.
+
 ## Test steps (web)
 
 1. The tour has three cards. Press **Next**, **Next**, then **Start**.
-2. **Your claim** asks the date of loss, what happened, the money and the home. Press **Start my list**.
-3. To see a full list at once: **More**, **Walkthrough claim**. It loads the built in claim into an empty list.
-   Or build your own from step 4.
-4. On **List**, press **Add items**. It opens the first room. Press **Photo** or **Type**.
-   - **Type**: write `55 inch tv, 3 years old` and press **Add**. Rows show for review with **Keep** and **Drop**.
-     If no model can read the line, it is saved as one row with your own words beside it.
+2. **Your claim** asks the date of loss, what happened, the money and the home. The fields can stay empty. Press
+   **Start my list**.
+3. Turn on Cloud help first, so the first AI answer comes in seconds on any computer or phone. Press **More**, then the
+   **Cloud help** switch, then **Continue**. Answer "Are you 18 or older?" with **Yes**, pick your country under
+   "Where do you live?", and press **Continue**. The switch is now on. On a computer where Chrome's own model is
+   ready, the app still reads on the device first.
+4. To see a full list at once: still on **More**, press **Walkthrough claim**, then **Start**. It loads the built in
+   claim, with 24 items. Or build your own from step 5.
+5. Press **List**, then **Add items**. It opens the first room. Press **Photo** or **Type**.
+   - **Type**: write `55 inch tv, 3 years old` and press **Add**. The first cloud send shows **What goes up** (the
+     feature, the model, the size and the words that leave): press **Send**. Rows show for review with the chip
+     **In the cloud** (or **On this device**), and **Keep** and **Drop**. Press **Keep**. "What happened to these
+     items?" asks **Damaged**, **Destroyed** or **Missing**: pick one. Press **Done** to close the box. If no model
+     can read the line, it is saved as one row with your own words beside it.
    - **Photo**: **Take photo** or **Pick photo**. Rows found in the photo show for review. Press **Keep all**, or
-     drop the ones you do not want.
-5. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
+     drop the ones you do not want. Then pick what happened, as above.
+6. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
    out, and **Left out** lists each one with why.
-6. **Policy**: **Add the policy booklet (PDF)**, then **Pick the PDF**. A booklet for testing is in the repo at
-   `shared/fixtures/walkthrough/policy-wording.pdf`. The cloud reads it. Each rule must quote the booklet's own
-   words, or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule
-   and why. The first cloud send asks the two Cloud help questions and shows **What goes up** before anything leaves.
-7. **Send**, **Export**: make the **Contents list (PDF)** or **(CSV)**, or the **Letter (PDF)**.
+7. **Policy**: press **Add the policy booklet (PDF)**, then **Use the walkthrough booklet**. It loads a 3 page test
+   booklet that comes with the app, so there is nothing to download. (**Pick the PDF** reads your own booklet
+   instead.) The pages show: press **Make the send file**. **What goes up**
+   shows before anything leaves: press **Send**. The cloud reads it. Each rule must quote the booklet's own words,
+   or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule and why.
+   If you skipped step 3, the app says the cloud is closed: press **Cloud help** and answer the two questions.
+8. **Send**, **Export**: tick the files you want (**Contents list (PDF)**, **Contents list (CSV)**, **Letter (PDF)**),
+   then press **Make files**. The files download, and **File ready** lists each one with **Open**. The letter needs
+   one first: if none is written, the screen says "Write the letter first." (**Send**, **Letter**, **Write it**).
 
 ## What each AI path shows
 
@@ -61,12 +87,12 @@ prices and photo crops (`shared/logic/freeTier.ts`, limits read 17 Nov 2026).
 
 ## More
 
-- **More**, **Delete my data**: removes the list on this device and in your account. It asks you to type
-  "Delete this list".
+- **More**, **Delete my data**: removes the list on this device and in your account. **Delete your list** shows
+  what goes: press **Next**. Then type "Delete this list" and press **Delete**.
 
 ## Android and iPhone
 
-- Android: **OWED.** The Android code is not on GitHub yet.
+- Android: on a phone on Google's Gemini Nano list, press **Get the model** on the model screen (**More**, **On device model**); typed lines are then read on the phone, with no signal too. On any other phone that screen says "No on device model here." and lines are read in the cloud with your yes.
 - iPhone: **OWED: the TestFlight link.** With Apple Intelligence on, typed lines run on the iPhone. A photo is read
   in the cloud only, one reviewed crop at a time, with your yes. Without Apple Intelligence, typed lines use the
   cloud with your yes.

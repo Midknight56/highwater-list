@@ -3,5 +3,6 @@
   "short_name": "Highwater",
   "maker": "Midknight Entertainment Ltd.",
   "app_id": "com.midknightltd.highwaterlist",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "privacy_url": "https://highwater-list.web.app/privacy"
 }

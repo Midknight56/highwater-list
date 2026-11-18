@@ -71,14 +71,22 @@ export async function waitingCount(store: OwnerStore): Promise<number> {
 
 export interface ReplayResult { sent: number; same: number; conflicts: number; denied: number; offline: boolean }
 
-/** Sends waiting rows in order. A conflict or refusal holds later rows of the same path and of its children. */
+/** Sends waiting rows in order. A conflict holds later rows of the same path and of its children. A refusal holds
+ *  only later rows of the same path: the refused row stays waiting with its reason, and one bad record cannot keep
+ *  the rest of the list from the account (judge walk H0, 18 Nov). A child the rules truly need the parent for is
+ *  refused on its own, and shows as refused too. */
 export async function replay(store: OwnerStore, remote: SyncRemote, o: { canSync: () => boolean }): Promise<ReplayResult> {
   const res: ReplayResult = { sent: 0, same: 0, conflicts: 0, denied: 0, offline: false };
   const held = new Set<string>();
+  const heldSelf = new Set<string>();
   for (const { key: k, value: c } of await changes(store)) {
     if (!o.canSync()) break;
     if (c.state === 'acknowledged') { await store.del('changes', k); continue; }
-    if (c.state === 'conflict' || c.state === 'rejected' || [...held].some((h) => c.path === h || c.path.startsWith(`${h}/`))) {
+    if (c.state === 'rejected' || heldSelf.has(c.path)) {
+      heldSelf.add(c.path);
+      continue;
+    }
+    if (c.state === 'conflict' || [...held].some((h) => c.path === h || c.path.startsWith(`${h}/`))) {
       held.add(c.path);
       continue;
     }
@@ -96,7 +104,7 @@ export async function replay(store: OwnerStore, remote: SyncRemote, o: { canSync
       out === 'ok' ? res.sent++ : res.same++;
     } else {
       await store.put('changes', k, { ...c, state: out === 'conflict' ? 'conflict' : 'rejected' });
-      held.add(c.path);
+      (out === 'conflict' ? held : heldSelf).add(c.path);
       out === 'conflict' ? res.conflicts++ : res.denied++;
     }
   }

@@ -8,6 +8,7 @@ import { app, useApp, guarded } from '../app/core';
 import { go } from '../app/route';
 import { parseAmount, plain } from '../app/format';
 import { blankCard, type Card } from '../data/repo';
+import { useBlock, storedCard } from '../logic/ruleCard';
 
 export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
   const s = useApp();
@@ -29,15 +30,12 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
   const exactErr = isDate && c.date_mode === 'exact_date' && !c.exact_due_date ? t('setup.date_error') : null;
   const scopeErr = isLimit && c.scope === 'selected_items' && c.item_ids.length === 0 ? t('card.select') : null;
   const titleErr = !c.title.trim() ? t('item.name_error') : null;
-  const ready = readQuote && tick && !amountErr && !daysErr && !exactErr && !scopeErr && !titleErr;
+  const block = useBlock(c, { readQuote, tick });
+  const ready = !block && !amountErr && !daysErr && !exactErr && !scopeErr && !titleErr;
   const items = s.snap.items.filter((i) => i.confirmed);
 
   const store = async (inUse: boolean) => {
-    const card: Card = {
-      ...c, title: c.title.trim().slice(0, 80), in_use: inUse, scope_confirmed: inUse || c.scope_confirmed,
-      amount_minor: isLimit && amount?.ok ? amount.minor : c.amount_minor, days: isDate && c.date_mode === 'calendar_days' ? days : null,
-      scope: isLimit ? c.scope : 'quote_only',
-    };
+    const card = storedCard(c, { inUse, amountMinor: isLimit && amount?.ok ? amount.minor : null, days: isDate && c.date_mode === 'calendar_days' ? days : null });
     if (saved) {
       await guarded(() => app.repo.putCard({ ...card, revision: saved.revision + 1, updated_at: new Date().toISOString() }));
     } else await guarded(() => app.repo.putCard(card));
@@ -111,6 +109,9 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
         </>
       )}
       <label class="check"><input type="checkbox" checked={tick} onChange={(e) => setTick(e.currentTarget.checked)} data-tick /> {t('card.tick')}</label>
+      {isDate && c.date_mode === 'quote_only' && <p class="small" data-why="no_math">{t('card.no_math')}</p>}
+      {block === 'limit' && <p class="small" data-why="limit">{t('card.why_limit')}</p>}
+      {block === 'date' && c.date_mode !== 'quote_only' && <p class="small" data-why="date">{t('card.why_date')}</p>}
       <div class="row-btns">
         <Button kind="main" disabled={!ready} onClick={() => store(true)}>{t('card.use')}</Button>
         {!isNew && <Button onClick={() => store(false)}>{t('card.not_mine')}</Button>}

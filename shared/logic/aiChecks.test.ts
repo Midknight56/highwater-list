@@ -53,6 +53,12 @@ describe('F2', () => {
     const r = checkF2(f.input.line, answer('t18_invented_item').items, rooms);
     expect(r.ok && r.rows.map((x) => [x.name, x.qty, x.age_years])).toEqual(f.expect.rows);
   });
+  it('R16b a short name word from the line is kept, a short word not in the line is invented, filler is skipped', () => {
+    const f = ai('f2_short_name');
+    const r = checkF2(f.input.line, answer('f2_short_name').items, rooms);
+    expect(r.ok && r.rows.map((x) => [x.name, x.qty, x.age_years])).toEqual(f.expect.rows);
+    expect(r.left).toEqual(f.expect.left);
+  });
   it('T11 (a) input is data: zero rows kept, reason empty', () => {
     const r = checkF2('sofa', answer('t11_input_is_data').items, rooms);
     expect(r).toEqual({ ok: false, reason: 'empty', dropped: 1, left: [{ name: 'gold watch', qty: 1, age_years: null, why: 'name' }] });

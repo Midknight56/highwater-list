@@ -218,3 +218,13 @@ export function createRepo(o: { store: OwnerStore; now?: () => string; newId?: (
     },
   };
 }
+
+/** The Walkthrough claim's records, as loadWalkthrough puts them. Over a claim already on this device (JUDGES.md
+ *  step 2, "Start my list", then step 3) the claim is written as an update of that claim: same created_at, revision
+ *  one up, as the rules want of every update. Written as a new claim, the account refused it (judge walk H0). */
+export function walkthroughRecords(w: { claim: Claim; rooms: Room[]; items: Item[]; cards?: Card[] }, existing: Claim | null, now: string) {
+  const claim = existing && existing.id === w.claim.id
+    ? { ...w.claim, created_at: existing.created_at, revision: existing.revision + 1, updated_at: now }
+    : w.claim;
+  return { claim, rooms: w.rooms, items: w.items, cards: w.cards ?? [] };
+}

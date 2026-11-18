@@ -12,6 +12,7 @@ in hybrid-kit, each with a planted fault that must fail.
 | `public_text_gate.mjs` | No dash between words and no banned word in public text. |
 | `internal_names_gate.mjs` | No internal planning names (plan file names, old working names, planning repo and lane names) in any tracked file, code included. The private kit skips `docs/` and its INTERFACE.md hand off notes with `internalNamesIgnore`. |
 | `release_gate.mjs` | The built release holds no test model and no debug token. |
+| `submit_ready.mjs` | Read only, run from the kit: for each app in `configs/submit_ready.apps.json`, the live site and privacy page, the judges preview against a build of main, debug tokens in the served bundle, the release APK signature against Firebase, secrets and the session trailer in git, and public text. Each check PASS or FAIL with its receipt. |
 | `layout_gate.mjs` | Every control fits its screen at five phone sizes and one desktop size (needs `layout.routes.json`). Not run while a game is up. |
 
 ## No whole gate and no browser while a game is up
@@ -54,6 +55,10 @@ their docs go public.
 
 - `publicText`: files and folders to read (default `README.md` and `docs`).
 - `publicTextAllow`: quoted names let through, such as another product's setting name.
+- `publicTextQuoteSource`: the saved contest rules file (for example `tools/gates/contest/judging-criteria.md`). A
+  quote of five or more words that holds a dash passes only when it is in that file word for word, so a judging
+  criterion can be quoted exactly ("non-obvious"). The same word outside the quote, or in a quote one word off, still
+  fails. A missing file fails the gate.
 - `publicTextSkip`: folders not read (default `docs/receipts/`, machine logs).
 - `publicTextIds`: ids that are names, not dashes (the `projectId` is always one).
 
@@ -164,3 +169,20 @@ declared feature. Screen code is a `Screens`, `UI` or `Views` folder or a file w
 targets (`*Tests/`) and the vendored `Kit/` are skipped. One more rule on iPhone:
 
 - **release-fake**: a `Fake`, `Demo`, `Mock` or `Stub` type, or `import HybridKitTesting`, outside `#if DEBUG`.
+
+## chrome_side (a real Chrome that never takes his game's focus)
+
+`node tools/gates/chrome_side.mjs --device` starts Chrome headless (no window at all) with a test profile, downloads
+Chrome's built-in model once if needed, and asks it one question with the page's network off, while `focus_log.ps1`
+records the foreground window every 250 ms and on every change. `--prove --method all` compares the ways to start it.
+Results on 17 Nov with a game up: headless 0 focus changes in 60 s and the model answered offline; every windowed way
+logged one short foreground change when its window was made. So device proofs run headless. Scripts import
+`startSideChrome` and attach Playwright with `connectOverCDP`.
+
+### wiring_gate counts only a call path
+
+A feature reaches a screen only when its id is passed to a router call that runs the model (`run`, `runChecked`,
+`text`, `obj`, `objChecked`, `checked`, `stream`), or to an app function that passes that parameter on to one, and a
+screen calls that path. An id in a label table (`mapOf`, `listOf`, a `Map`, an object or dictionary key), a `when`
+label, a lookup such as `label(id)`, or a call that runs nothing (`willUseCloud`, `describe`, `plan`) does not count.
+On iPhone the spec must go into a run call, or into a `let` that a run call in the same function takes.

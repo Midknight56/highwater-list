@@ -141,7 +141,13 @@ textarea.input { min-height: 96px; resize: vertical; }
 .toast { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--tab-h) + 24px); z-index: 50; display: flex; gap: var(--gap); align-items: center;
   padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); max-width: 640px; margin: 0 auto; }
 .toast .grow { flex: 1; }
+/* A toast is a note, not a lid: its words let a press through to what is under them; only its own button takes one
+   (judge walk H7, 18 Nov: the booklet toast sat on Make files). On a wide screen the tab bar is at the side, so the
+   space the toast keeps above it is empty and the toast would land on the page's last button: it goes to the top bar. */
+.toast { pointer-events: none; }
+.toast .btn { pointer-events: auto; }
 body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: auto; }
+@media (min-width: 900px) { .toast { top: 12px; bottom: auto; } }
 
 /* Layout helpers used by the screens */
 .stack { display: flex; flex-direction: column; gap: var(--gap); }

@@ -156,41 +156,53 @@ service cloud.firestore {
         && d.kind == old.kind && d.device_id == old.device_id && d.payload_ref == old.payload_ref;
     }
     function claimPath(uid, claimId) { return /databases/$(database)/documents/users/$(uid)/claims/$(claimId); }
+    // Delete my data (16.A4) writes users/{uid}/deletion/marker first. After it, no device can write a record back.
+    function noMarker(uid) { return !exists(/databases/$(database)/documents/users/$(uid)/deletion/marker); }
+    function writer(uid) { return owner(uid) && noMarker(uid); }
+
+    // The deletion marker: made once with the server's time, never changed or deleted by an app.
+    match /users/{uid}/deletion/{docId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && docId == 'marker'
+        && request.resource.data.keys().hasOnly(['schema_version', 'started_at'])
+        && request.resource.data.schema_version == 1
+        && request.resource.data.started_at == request.time;
+    }
 
     match /users/{uid}/claims/{claimId} {
       allow read, delete: if owner(uid);
-      allow create: if owner(uid) && validClaim(request.resource.data) && request.resource.data.id == claimId;
-      allow update: if owner(uid) && validClaim(request.resource.data)
+      allow create: if writer(uid) && validClaim(request.resource.data) && request.resource.data.id == claimId;
+      allow update: if writer(uid) && validClaim(request.resource.data)
         && stepped(request.resource.data, resource.data);
 
       match /rooms/{roomId} {
         allow read, delete: if owner(uid);
-        allow create: if owner(uid) && validRoom(request.resource.data) && request.resource.data.id == roomId
+        allow create: if writer(uid) && validRoom(request.resource.data) && request.resource.data.id == roomId
           && existsAfter(claimPath(uid, claimId));
-        allow update: if owner(uid) && validRoom(request.resource.data)
+        allow update: if writer(uid) && validRoom(request.resource.data)
           && stepped(request.resource.data, resource.data);
       }
       match /items/{itemId} {
         allow read, delete: if owner(uid);
-        allow create: if owner(uid) && validItem(request.resource.data) && request.resource.data.id == itemId
+        allow create: if writer(uid) && validItem(request.resource.data) && request.resource.data.id == itemId
           && existsAfter(claimPath(uid, claimId))
           && existsAfter(/databases/$(database)/documents/users/$(uid)/claims/$(claimId)/rooms/$(request.resource.data.room_id));
-        allow update: if owner(uid) && validItem(request.resource.data)
+        allow update: if writer(uid) && validItem(request.resource.data)
           && stepped(request.resource.data, resource.data)
           && existsAfter(/databases/$(database)/documents/users/$(uid)/claims/$(claimId)/rooms/$(request.resource.data.room_id));
       }
       match /cards/{cardId} {
         allow read, delete: if owner(uid);
-        allow create: if owner(uid) && validCard(request.resource.data) && request.resource.data.id == cardId
+        allow create: if writer(uid) && validCard(request.resource.data) && request.resource.data.id == cardId
           && existsAfter(claimPath(uid, claimId));
-        allow update: if owner(uid) && validCard(request.resource.data)
+        allow update: if writer(uid) && validCard(request.resource.data)
           && stepped(request.resource.data, resource.data);
       }
       match /jobs/{jobId} {
         allow read, delete: if owner(uid);
-        allow create: if owner(uid) && validJob(request.resource.data) && request.resource.data.id == jobId
+        allow create: if writer(uid) && validJob(request.resource.data) && request.resource.data.id == jobId
           && existsAfter(claimPath(uid, claimId));
-        allow update: if owner(uid) && validJob(request.resource.data) && sameJob(request.resource.data, resource.data);
+        allow update: if writer(uid) && validJob(request.resource.data) && sameJob(request.resource.data, resource.data);
       }
     }
     match /{document=**} { allow read, write: if false; }

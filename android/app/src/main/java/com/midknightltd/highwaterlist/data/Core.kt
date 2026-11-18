@@ -1,0 +1,354 @@
+package com.midknightltd.highwaterlist.data
+
+import com.midknightltd.highwaterlist.logic.DueInput
+import com.midknightltd.highwaterlist.logic.DueResult
+import com.midknightltd.highwaterlist.logic.MergeRow
+import com.midknightltd.highwaterlist.logic.PersonalValues
+import com.midknightltd.highwaterlist.logic.PricedRow
+import com.midknightltd.highwaterlist.logic.ReadyCheckResult
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.TotalsResult
+import com.midknightltd.hybridkit.ai.CloudSwitch
+import com.midknightltd.hybridkit.ai.Feature
+import com.midknightltd.hybridkit.ai.HybridRouter
+import com.midknightltd.hybridkit.ai.KitPrompt
+import com.midknightltd.hybridkit.ai.ModelEngine
+import com.midknightltd.hybridkit.ai.RunResult
+import com.midknightltd.hybridkit.base.CloudState
+import com.midknightltd.hybridkit.base.ModelConfig
+import com.midknightltd.hybridkit.base.SignInState
+import com.midknightltd.hybridkit.core.Clock
+import com.midknightltd.hybridkit.core.Ids
+import com.midknightltd.hybridkit.core.KeyValueStore
+import com.midknightltd.hybridkit.core.Mode
+import com.midknightltd.hybridkit.core.SignalSource
+import com.midknightltd.hybridkit.gate.DeviceModelControl
+import com.midknightltd.hybridkit.gate.ModelGate
+import com.midknightltd.hybridkit.ledger.HybridLedger
+import com.midknightltd.hybridkit.ledger.LedgerStore
+import com.midknightltd.hybridkit.preview.DenyList
+import com.midknightltd.hybridkit.preview.DenyRule
+import com.midknightltd.hybridkit.preview.PayloadLog
+import com.midknightltd.hybridkit.preview.PreviewPresenter
+import com.midknightltd.hybridkit.preview.WhatGoesUp
+import com.midknightltd.hybridkit.queue.CloudQueue
+import com.midknightltd.hybridkit.queue.ExponentialBackoff
+import com.midknightltd.hybridkit.queue.JobStore
+import java.time.Instant
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+class Env(
+    val store: DeviceStore,
+    val account: Account,
+    val engine: ModelEngine,
+    val deviceControl: DeviceModelControl,
+    val prefs: KeyValueStore,
+    val signal: SignalSource,
+    val configValue: (String) -> String?,
+    val refreshConfig: suspend () -> Boolean,
+    val ledgerStore: LedgerStore,
+    val jobStore: JobStore,
+    val clock: Clock,
+    val deviceId: String,
+    val scope: CoroutineScope,
+    val today: () -> String = { java.time.LocalDate.now().toString() },
+    /** Debug builds and tests refuse an event or value not in shared/tables/events.json; a release drops it. */
+    val strictEvents: Boolean = true,
+)
+
+class Core(val env: Env) {
+    companion object {
+        /** The in app Remote Config defaults: the same values as firebase/remoteconfig.template.json (a test holds them equal). */
+        val remoteDefaults: Map<String, String> = mapOf(
+            "cloud_enabled" to "false",
+            "cloud_allowed_countries" to "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]",
+            "cloud_policy_version" to "1",
+            "cloud_models_light" to "gemini-3.5-flash-lite,gemini-3.8-flash",
+            "cloud_models_heavy" to "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash",
+            "android_model_option" to "PREVIEW",
+            "photo_rows_max" to "8",
+            "price_batch_cloud" to "20",
+            "price_batch_device" to "5",
+            "queue_min_gap_ms" to "4000",
+        )
+
+        /** The models the app may name: shared/tables/model-allowlist.json. */
+        val allowList: Set<String> by lazy {
+            Json.parseToJsonElement(Shared.text("tables/model-allowlist.json")).jsonArray.map { it.jsonPrimitive.content }.toSet()
+        }
+        const val CLAIM_ID = "00000000-0000-4000-8000-000000000001"
+        val DEFAULT_ROOMS = listOf(
+            "Living room" to "living_room",
+            "Kitchen" to "kitchen",
+            "Bedroom" to "bedroom",
+            "Bathroom" to "bathroom",
+            "Garage" to "garage",
+            "Other" to "other",
+        )
+    }
+
+    private val ws = MutableStateFlow(env.store.loadWorkspace())
+    val workspace: StateFlow<Workspace> = ws.asStateFlow()
+
+    private val priv = MutableStateFlow(env.store.loadPrivate())
+    val privateData: StateFlow<PrivateData> = priv.asStateFlow()
+
+    val writeError = MutableStateFlow<String?>(null)
+    private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
+
+    data class MergeUndo(val keep: Item, val deleted: Item, val expiresMs: Long)
+    var lastMerge: MergeUndo? = null
+
+    val defaults: Map<String, String> = remoteDefaults
+
+    /** The app's events, as web logs them: kept in memory on this device only, cleared by Delete my data. */
+    val telemetry = com.midknightltd.hybridkit.telemetry.Telemetry(
+        com.midknightltd.hybridkit.telemetry.parseEventsTable(Shared.text("tables/events.json")),
+        strict = env.strictEvents,
+    )
+    val config = ModelConfig(env.configValue, defaults, allowList)
+
+    /** A number from Remote Config, or its in app default. */
+    fun configNumber(key: String): Double? = (env.configValue(key) ?: defaults[key])?.toDoubleOrNull()
+
+    /** Checks a model answer against its shared schema file (bounds included). */
+    val guard = com.midknightltd.hybridkit.guard.SchemaGuard { path -> Shared.text("schemas/$path") }
+
+    val gate = ModelGate(env.deviceControl, env.prefs) { config.deviceOption() }
+    val ledger = HybridLedger(env.ledgerStore, env.clock)
+
+    val router = HybridRouter(
+        engine = env.engine,
+        gate = gate,
+        signal = env.signal,
+        cloud = CloudSwitch { config.cloudOn(cloudHelpPasses()) },
+        clock = env.clock,
+        listener = ledger,
+    )
+
+    data class SheetRequest(val payload: com.midknightltd.hybridkit.preview.Payload, val answer: CompletableDeferred<com.midknightltd.hybridkit.preview.Decision>)
+    val sheetFlow = MutableStateFlow<SheetRequest?>(null)
+
+    val whatGoesUp = WhatGoesUp(
+        prefs = env.prefs,
+        deny = DenyList(
+            listOf(
+                DenyRule("email", Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")),
+                DenyRule("phone", Regex("""\+?\d[\d ()-]{7,}\d""")),
+            ),
+        ),
+        log = PayloadLog(env.prefs),
+        clock = env.clock,
+        presenter = PreviewPresenter { payload ->
+            val req = SheetRequest(payload, CompletableDeferred())
+            sheetFlow.value = req
+            try {
+                req.answer.await().also { d ->
+                    val kind = when (payload.attachments.firstOrNull()?.kind) { "image" -> "photo"; "pdf" -> "pdf"; else -> "text" }
+                    telemetry.log(if (d == com.midknightltd.hybridkit.preview.Decision.SEND) "preview_send" else "preview_not_now",
+                        mapOf("feature" to featureCode(payload.feature), "kind" to kind))
+                }
+            } finally { sheetFlow.value = null }
+        },
+    )
+
+    val queue = CloudQueue(
+        store = env.jobStore,
+        policy = ExponentialBackoff(),
+        models = { config.models("cloud_models_heavy") },
+        deviceId = env.deviceId,
+        clock = env.clock,
+    )
+
+    init {
+        // The mode is the one used after the per feature yes (web AFTER_YES); a call pins the device side first.
+        val light = { config.models("cloud_models_light") }
+        router.register(Feature(FeatureIds.F1, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F2, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F3, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F4, Mode.ONLY_IN_CLOUD, { config.models("cloud_models_heavy") }, cloudTimeoutMs = 120_000))
+        router.register(Feature(FeatureIds.F5, Mode.ONLY_ON_DEVICE, { emptyList() }))
+        router.register(Feature(FeatureIds.F6, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F7, Mode.PREFER_ON_DEVICE, light))
+        router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
+        registerBookletJob()
+    }
+
+    val claim: Claim? get() = ws.value.claim
+    val rooms: List<Room> get() = ws.value.orderedRooms
+    val items: List<Item> get() = ws.value.items.values.toList()
+    val confirmedItems: List<Item> get() = ws.value.confirmedItems
+    val cards: List<RuleCard> get() = ws.value.ruleCards.values.toList()
+    val page: PersonalPage? get() = priv.value.page
+    val letter: LetterRec? get() = priv.value.letter
+    val prefs: Prefs get() = priv.value.prefs ?: Prefs(deviceId = env.deviceId)
+    val consent: Consent get() = priv.value.consent ?: Consent(updatedAt = now())
+
+    val online: Boolean get() = env.signal.online.value
+    val waitingCount: Int get() = ws.value.unsynced.size
+    val syncWords: String get() = syncChipWords(consent.syncOn, env.account.state.value is SignInState.SignedIn, waitingCount)
+
+    private val stampFormatter = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC)
+    fun now(): String = stampFormatter.format(Instant.ofEpochMilli(env.clock.nowMs()))
+    fun today(): String = env.today()
+    fun newId(): String = UUID.randomUUID().toString().lowercase()
+
+    val cloudCountries: List<String> by lazy {
+        runCatching {
+            val root = Shared.json("rules/cloud-regions.json")
+            root["codes"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    fun cloudHelpPasses(): Boolean {
+        val c = consent
+        return c.cloudHelpOn && c.adult == "yes" && (c.currentCountry?.let { it in cloudCountries } ?: false)
+    }
+
+    suspend fun start() {
+        // As web (consent.ts makes the record at first start): the screens read the saved record, so it must exist.
+        if (priv.value.consent == null) savePrivate { it.copy(consent = Consent(updatedAt = now())) }
+        gate.refresh()
+        if (online) {
+            if (env.refreshConfig()) config.markFresh()
+            val s = env.account.ensure(true)
+            if (s is SignInState.SignedIn) syncNow()
+        }
+    }
+
+    suspend fun onSignal() {
+        if (!online) return
+        if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
+        if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
+        queue.runDue(true)
+        applyFinishedBooklets()
+    }
+
+    /**
+     * One lock around every read, change and write of the list: the sync runs on a background thread and the screens
+     * save on theirs, and a save made during the sync's last write was lost (WorkspaceRaceTest).
+     */
+    private val wsLock = Any()
+
+    fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
+        return try {
+            synchronized(wsLock) {
+                val changed = change(ws.value)
+                val next = changed.copy(unsynced = changed.unsynced + dirty)
+                env.store.saveWorkspace(next)
+                ws.value = next
+            }
+            writeError.value = null
+            if (dirty.isNotEmpty() && consent.syncOn) {
+                env.scope.launch { syncNow() }
+            }
+            true
+        } catch (e: Exception) {
+            writeError.value = e.message ?: "write failed"
+            false
+        }
+    }
+
+    fun savePrivate(change: (PrivateData) -> PrivateData): Boolean {
+        return try {
+            synchronized(wsLock) {
+                val next = change(priv.value)
+                env.store.savePrivate(next)
+                priv.value = next
+            }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Replaces the whole list ("Use my account"). Nothing is marked to send: it came from the account. */
+    fun replaceWorkspace(next: Workspace) = synchronized(wsLock) {
+        runCatching { env.store.saveWorkspace(next) }
+        ws.value = next
+    }
+
+    // ---- account sync ----
+
+    private val syncLock = Mutex()
+
+    suspend fun syncNow() = syncLock.withLock {
+        val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        val w = ws.value
+        val done = mutableSetOf<String>()
+        val problems = mutableMapOf<String, List<String>>()
+        val order = listOf("claim", "room", "item", "rule_card", "card")
+        for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
+            when (val r = cloudRecord(signed.uid, key, w)) {
+                // Gone on this device (a replaced room, a removed item): the account drops it too, as web does.
+                null -> { val gone = cloudPath(signed.uid, key, w); if (gone == null || env.account.delete(gone)) done += key }
+                is CloudRecord.Bad -> problems[key] = r.problems
+                is CloudRecord.Ok -> if (env.account.write(r.path, r.data)) done += key
+            }
+        }
+        problemsFlow.value = problems
+        if (done.isNotEmpty()) synchronized(wsLock) {
+            val next = ws.value.copy(unsynced = ws.value.unsynced - done)
+            runCatching { env.store.saveWorkspace(next) }
+            ws.value = next
+        }
+    }
+
+    sealed interface CloudRecord {
+        data class Ok(val path: String, val data: JsonObject) : CloudRecord
+        data class Bad(val problems: List<String>) : CloudRecord
+    }
+
+    /** Where a row the device no longer holds lives in the account. Null for the claim or a key with no claim. */
+    private fun cloudPath(uid: String, key: String, w: Workspace): String? {
+        val claimId = w.claim?.id ?: return null
+        val p = key.split('/')
+        if (p.size < 2) return null
+        val sub = when (p[0]) { "room" -> "rooms"; "item" -> "items"; "rule_card", "card" -> "cards"; else -> return null }
+        val present = when (sub) { "rooms" -> p[1] in w.rooms; "items" -> p[1] in w.items; else -> p[1] in w.ruleCards }
+        return if (present) null else "users/$uid/claims/$claimId/$sub/${p[1]}"
+    }
+
+    fun cloudRecord(uid: String, key: String, w: Workspace = ws.value): CloudRecord? {
+        val claimId = w.claim?.id ?: return null
+        val base = "users/$uid/claims/$claimId"
+        val p = key.split('/')
+        fun <T> enc(s: kotlinx.serialization.KSerializer<T>, v: T) = StoreJson.encodeToJsonElement(s, v).jsonObject
+        val (path, raw) = when (p[0]) {
+            "claim" -> w.claim?.let { base to enc(Claim.serializer(), it) }
+            "room" -> w.rooms[p[1]]?.let { "$base/rooms/${it.id}" to enc(Room.serializer(), it) }
+            "item" -> w.items[p[1]]?.let { "$base/items/${it.id}" to enc(Item.serializer(), it) }
+            "rule_card", "card" -> w.ruleCards[p[1]]?.let { "$base/cards/${it.id}" to enc(RuleCard.serializer(), it) }
+            else -> null
+        } ?: return null
+        return when (val r = CloudShape.shape(p[0], raw)) {
+            is CloudShape.Result.Ok -> CloudRecord.Ok(path, r.data)
+            is CloudShape.Result.Bad -> CloudRecord.Bad(r.problems)
+        }
+    }
+}
+
+/**
+ * The sync chip, as web App.tsx: with sync on, unsent rows show "{n} waiting"; with none waiting it says "All synced"
+ * only while an account holds the list, else "Saved here". Read from the unsent list, never from the switch alone.
+ */
+fun syncChipWords(syncOn: Boolean, signedIn: Boolean, waiting: Int): String = when {
+    syncOn && waiting > 0 -> com.midknightltd.highwaterlist.ui.S("chip.waiting", "n" to waiting)
+    !syncOn || !signedIn -> com.midknightltd.highwaterlist.ui.S("chip.saved_here")
+    else -> com.midknightltd.highwaterlist.ui.S("chip.synced")
+}

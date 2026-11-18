@@ -8,6 +8,10 @@
     ],
     "rewrites": [
       {
+        "source": "/privacy",
+        "destination": "/privacy.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
@@ -32,7 +36,34 @@
         ]
       },
       {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/index.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/privacy",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/privacy.html",
         "headers": [
           {
             "key": "Cache-Control",
@@ -50,6 +81,10 @@
     "template": "firebase/remoteconfig.template.json"
   },
   "emulators": {
+    "auth": {
+      "host": "127.0.0.1",
+      "port": 9101
+    },
     "firestore": {
       "host": "127.0.0.1",
       "port": 8081

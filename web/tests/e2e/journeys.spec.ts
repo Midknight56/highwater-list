@@ -266,6 +266,10 @@ test.describe('journey 1: happy path', () => {
     const card = page.locator('[data-screen="S14"]');
     await expect(card.locator('[data-quote]')).toContainText('USD 500.50');
     await card.getByLabel('I read the quote').check();
+    // Bad path: no scope picked yet (the booklet card is "quote only"), so Use stays off and says why.
+    await card.locator('[data-tick]').check();
+    await expect(card.getByRole('button', { name: 'Use this rule' })).toBeDisabled();
+    await expect(card.locator('[data-why="limit"]')).toBeVisible();
     await card.getByRole('button', { name: 'Select items', exact: true }).click();
     await card.locator('[data-select-items]').getByLabel('microwave', { exact: true }).check();
     await card.locator('[data-select-items]').getByLabel('bar stool', { exact: true }).check();
@@ -328,6 +332,36 @@ test.describe('journey 2: bad paths', () => {
     await expect(chip).toContainText(/Saved here|\d+ waiting/);
     await page.evaluate(() => (window as any).__hl.signal.set(true));
     await expect(chip).toContainText('All synced', { timeout: 30_000 });
+  });
+
+  test('1b JUDGES.md order: Start my list, then the Walkthrough claim, and every row reaches the account', async ({ page }) => {
+    // Judge walk H0 (18 Nov): the Walkthrough claim was written over the synced setup claim as revision 1, the account
+    // refused it, and its rooms and items waited behind it ("43 waiting" for good).
+    await begin(page, '');
+    const chip = page.locator('[data-chip="status"], [data-chip="sync"]');
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    await go(page, 'more');
+    await page.getByRole('button', { name: 'Walkthrough claim' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(page.locator('[data-screen="S3"]')).toBeVisible();
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    await go(page, 'ledger');
+    await expect(page.locator('[data-refused]')).toHaveCount(0);
+  });
+
+  test('1c a record the account refuses waits alone and says so in the Ledger; the rest still syncs', async ({ page }) => {
+    await begin(page, '');
+    const chip = page.locator('[data-chip="status"], [data-chip="sync"]');
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    // The fake account refuses one item by name, as the rules would refuse a bad record.
+    await page.evaluate(() => (window as any).__hl.remote.setValidator((_p: string, d: Record<string, unknown> | null) => d?.name !== 'kettle'));
+    await openRoom(page, 'Kitchen');
+    await addTyped(page, 'kettle', ['kettle']);
+    await addTyped(page, 'toaster', ['toaster']);
+    await expect(chip).toContainText('1 waiting', { timeout: 30_000 });
+    await go(page, 'ledger');
+    await expect(page.locator('[data-refused]')).toHaveCount(1);
+    await expect(page.locator('[data-refused]')).toContainText('kettle: The cloud would not take this request.');
   });
 
   test('2 a device answer with no name keeps the plain row', async ({ page }) => {
@@ -403,6 +437,63 @@ test.describe('journey 2: bad paths', () => {
     await go(page, 'policy');
     await drive(page, async () => (await bookletLine(page).getAttribute('data-booklet').catch(() => null)) === 'quota');
     await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/);
+  });
+
+  test('4w one press loads the walkthrough booklet, no file to fetch (judge walk: a phone judge cannot get the repo PDF)', async ({ page }) => {
+    const f4 = aiFixture('f4_good.json');
+    await begin(page, '&device=available&consent=yes', false);
+    await script(page, 'F4_booklet', [{ text: f4.answers[0]!.text!, source: 'cloud' }]);
+    await go(page, 'booklet');
+    await page.getByRole('button', { name: 'Use the walkthrough booklet', exact: true }).click();
+    await expect(page.locator('[data-step="pages"]')).toBeVisible();
+    await expect(page.locator('[data-page]')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Make the send file' }).click();
+    await giveYes(page, {});
+    await expect(page.locator('[data-step="sent"]')).toBeVisible();
+    await go(page, 'policy');
+    await drive(page, async () => (await bookletLine(page).getAttribute('data-booklet').catch(() => null)) === 'done');
+    await expect(bookletLine(page)).toContainText(f4.expect.words + '.');
+  });
+
+  test('4z More has a Privacy row that opens the policy page, with every event name, no sign in', async ({ page, context }) => {
+    await page.goto('/?fake=1&seed=walkthrough#/more');
+    const more = page.locator('[data-screen="S19"]');
+    await expect(more).toBeVisible();
+    const [policy] = await Promise.all([context.waitForEvent('page'), more.getByRole('link', { name: 'Privacy', exact: true }).click()]);
+    await policy.waitForLoadState();
+    expect(new URL(policy.url()).pathname).toBe('/privacy');
+    await expect(policy.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+    const html = await policy.content();
+    const events = JSON.parse(readFileSync(new URL('../../../shared/tables/events.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(events).filter((n) => !html.includes(`<code>${n}</code>`))).toEqual([]);
+  });
+
+  test('4x export never ends silent: the letter with no letter written says so, and makes no empty "File ready"', async ({ page }) => {
+    // Judge walk H7 (18 Nov): Make files gave no file and no message.
+    await page.goto('/?fake=1&seed=walkthrough#/export');
+    const ex = page.locator('[data-screen="S17"]');
+    await expect(ex).toBeVisible();
+    await ex.getByLabel('Contents list (PDF)').uncheck();
+    await ex.getByLabel('Contents list (CSV)').uncheck();
+    await ex.getByLabel('Letter (PDF)').check();
+    await ex.getByRole('button', { name: 'Make files' }).click();
+    await expect(ex.getByText('Write the letter first.')).toBeVisible({ timeout: 10_000 });
+    await expect(ex.locator('[data-export-done]')).toHaveCount(0);
+  });
+
+  test('4y a toast never takes the press meant for the button under it (judge walk H7: the booklet toast sat on Make files)', async ({ page }) => {
+    await page.goto('/?fake=1&seed=walkthrough#/export');
+    const ex = page.locator('[data-screen="S17"]');
+    await expect(ex).toBeVisible();
+    await ex.getByLabel('Letter (PDF)').check(); // its policy number line pushes Make files down, as in the walk
+    await page.evaluate(() => {
+      const h = (window as unknown as { __hl: { state: Record<string, unknown>; subs: Set<(s: unknown) => void> } }).__hl;
+      h.state = { ...h.state, toast: { text: '3 rules found, 0 dropped.' } };
+      h.subs.forEach((cb) => cb(h.state));
+    });
+    await expect(page.locator('.toast')).toBeVisible();
+    await ex.getByRole('button', { name: 'Make files' }).click({ timeout: 3000 });
+    await expect(ex.locator('[data-export-done]')).toBeVisible({ timeout: 10_000 });
   });
 
   test('4 a bad quote is dropped and counted', async ({ page }) => {

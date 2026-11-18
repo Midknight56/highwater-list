@@ -79,6 +79,8 @@ export interface Repo {
   addRoom(name: string, kind: string): Promise<Room>;
   updateRoom(id: string, patch: Partial<Room>): Promise<void>;
   deleteRoom(id: string): Promise<'ok' | { has: number }>;
+  /** Move a room one place up (-1) or down (+1); nothing at the ends (spec A 16.A9, as iPhone moveRoom). */
+  moveRoom(id: string, step: -1 | 1): Promise<void>;
   addItem(fields: Partial<Item> & { room_id: string }): Promise<Item>;
   updateItem(id: string, patch: Partial<Item>): Promise<void>;
   deleteItem(id: string): Promise<void>;
@@ -87,6 +89,11 @@ export interface Repo {
   putJob(job: JobDoc): Promise<void>;
   /** Puts whole records as they are (the walkthrough claim, a pulled account list). */
   putRecords(r: { claim: Claim; rooms: Room[]; items: Item[]; cards?: Card[] }): Promise<void>;
+}
+
+/** The saved list could not be read. Nothing was written; start up shows err.load (src/app/startMessage.ts). */
+export class LoadError extends Error {
+  constructor(readonly cause: unknown) { super('the saved list could not be read'); this.name = 'LoadError'; }
 }
 
 export function createRepo(o: { store: OwnerStore; now?: () => string; newId?: () => string; onWrite?: () => void }): Repo {
@@ -111,7 +118,9 @@ export function createRepo(o: { store: OwnerStore; now?: () => string; newId?: (
   return {
     async load() {
       const next: Snapshot = { claim: null, rooms: [], items: [], cards: [], jobs: [] };
-      for (const { key, value } of await o.store.all<Record<string, unknown>>('records')) {
+      let all: Array<{ key: string; value: Record<string, unknown> }>;
+      try { all = await o.store.all<Record<string, unknown>>('records'); } catch (e) { throw new LoadError(e); }
+      for (const { key, value } of all) {
         const parts = key.split('/');
         if (parts.length === 2) next.claim = value as unknown as Claim;
         else (next[parts[2] as Kind] as unknown[]).push(value);
@@ -158,6 +167,21 @@ export function createRepo(o: { store: OwnerStore; now?: () => string; newId?: (
       const next = bump(r, patch);
       await write(path('rooms', id), next as never);
       setLocal('rooms', next, id);
+      s = { ...s, rooms: [...s.rooms].sort((a, b) => a.order - b.order) };
+      emit();
+    },
+    async moveRoom(id, step) {
+      const list = [...s.rooms];
+      const i = list.findIndex((r) => r.id === id);
+      const j = i + step;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j]!, list[i]!];
+      for (const [n, r] of list.entries()) {
+        if (r.order === n) continue;
+        const next = bump(r, { order: n });
+        await write(path('rooms', r.id), next as never);
+        setLocal('rooms', next, r.id);
+      }
       s = { ...s, rooms: [...s.rooms].sort((a, b) => a.order - b.order) };
       emit();
     },

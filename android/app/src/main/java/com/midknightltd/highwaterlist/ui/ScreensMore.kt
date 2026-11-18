@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -255,6 +256,15 @@ fun ScreensMore(
 
         MoreLink(title = S("more.delete"), subtitle = "", tag = "more-delete", onClick = { toggle("delete") })
         if (open == "delete") DeleteCard(core, onOpenExport) { open = null }
+
+        // The policy page the web build makes from PRIVACY.md, opened in the browser (shared/tables/app.json privacy_url).
+        val uri = LocalUriHandler.current
+        MoreLink(
+            title = S("more.privacy"),
+            subtitle = "",
+            tag = "more-privacy",
+            onClick = { uri.openUri(Shared.json("tables/app.json")["privacy_url"]?.jsonPrimitive?.content.orEmpty()) },
+        )
 
         MoreLink(
             title = S("more.about"),

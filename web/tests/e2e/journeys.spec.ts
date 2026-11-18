@@ -439,6 +439,19 @@ test.describe('journey 2: bad paths', () => {
     await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/);
   });
 
+  test('4z More has a Privacy row that opens the policy page, with every event name, no sign in', async ({ page, context }) => {
+    await page.goto('/?fake=1&seed=walkthrough#/more');
+    const more = page.locator('[data-screen="S19"]');
+    await expect(more).toBeVisible();
+    const [policy] = await Promise.all([context.waitForEvent('page'), more.getByRole('link', { name: 'Privacy', exact: true }).click()]);
+    await policy.waitForLoadState();
+    expect(new URL(policy.url()).pathname).toBe('/privacy');
+    await expect(policy.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible();
+    const html = await policy.content();
+    const events = JSON.parse(readFileSync(new URL('../../../shared/tables/events.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+    expect(Object.keys(events).filter((n) => !html.includes(`<code>${n}</code>`))).toEqual([]);
+  });
+
   test('4x export never ends silent: the letter with no letter written says so, and makes no empty "File ready"', async ({ page }) => {
     // Judge walk H7 (18 Nov): Make files gave no file and no message.
     await page.goto('/?fake=1&seed=walkthrough#/export');

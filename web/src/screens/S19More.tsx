@@ -164,6 +164,7 @@ export function More({ sheet }: { sheet: string | null }) {
         <button class="rowlink" onClick={() => open('copy')}><span class="grow">{t('more.copy')}</span></button>
         <button class="rowlink" onClick={() => open('walkthrough')}><span class="grow">{t('more.walkthrough')}</span></button>
         <button class="rowlink" onClick={() => open('delete')}><span class="grow err">{t('more.delete')}</span></button>
+        <a class="rowlink" href="/privacy" target="_blank" rel="noopener"><span class="grow">{t('more.privacy')}</span></a>
         <button class="rowlink" onClick={() => go('about')}><span class="grow">{t('more.about')}</span></button>
       </div>
       {syncAsk && (

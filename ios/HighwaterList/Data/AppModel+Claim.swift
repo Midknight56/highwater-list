@@ -316,12 +316,15 @@ extension AppModel {
   }
 
   /// "Delete my data": the whole owner store, then back to the tour.
-  func deleteAllData() {
+  func deleteAllData() async {
     log("delete_data_start", [:])
     try? FileManager.default.removeItem(at: folder.appending(path: "originals"))
     try? FileManager.default.removeItem(at: folder.appending(path: "photos"))
     try? FileManager.default.removeItem(at: folder.appending(path: "thumbs"))
     try? FileManager.default.removeItem(at: folder.appending(path: "policies"))
+    try? FileManager.default.removeItem(at: folder.appending(path: "work"))
+    await jobStore.clear()
+    jobsUnreadable = false
     try? store.clear()
     try? privateStore.clear()
     jobs = []

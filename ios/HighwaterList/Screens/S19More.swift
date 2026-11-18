@@ -87,7 +87,7 @@ struct MoreScreen: View {
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: { Text(S.t("delete.scope_local", ["items": app.items.count, "photos": app.photos.count])) }
     .alert(S.t("delete.step1"), isPresented: $confirmDeleteAgain) {
-      Button(S.t("delete.go"), role: .destructive) { app.deleteAllData(); nav.tab = .list }
+      Button(S.t("delete.go"), role: .destructive) { Task { await app.deleteAllData() }; nav.tab = .list }
       Button(S.t("common.keep"), role: .cancel) {}
     } message: { Text(S.t("delete.last_step")) }
   }

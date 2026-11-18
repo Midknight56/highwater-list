@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.midknightltd.highwaterlist.data.Consent
 import com.midknightltd.highwaterlist.data.FeatureIds
+import com.midknightltd.highwaterlist.data.makeItem
+import com.midknightltd.highwaterlist.data.saveItem
 import com.midknightltd.highwaterlist.data.startClaim
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
@@ -117,5 +119,26 @@ class EaCloudPathTest {
         rule.waitUntil(10_000) { w.core.workspace.value.items.values.any { it.name == "sofa" && it.source == "cloud" } }
         rule.waitUntil(5_000) { count("The phone's model has done its share for now.") > 0 }
         assertTrue(w.engine.calls.size >= 2)
+    }
+
+    @Test fun noSignalPricesSayWhenConnectedThenTheJobRunsWhenTheSignalReturns() {
+        val w = world(device = false, online = true, answers = listOf(FakeAnswer(FeatureIds.F8, side = "IN_CLOUD", onSide = "IN_CLOUD", text = """{"estimates":[{"n":1,"low":300,"high":600}]}""")))
+        val id = runBlocking {
+            val sofa = w.core.makeItem(w.firstRoom(), "Sofa", confirmed = false).copy(category = "furniture", qty = 1)
+            w.core.saveItem(sofa)
+            w.core.saveItem(w.core.workspace.value.items.getValue(sofa.id).copy(confirmed = true, damageState = "destroyed"))
+            sofa.id
+        }
+        w.setOnline(false)
+        show(w, Screen.Prices)
+        rule.onNodeWithText("Send when connected", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("prices-later", useUnmergedTree = true).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("up-sheet"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("up-send", useUnmergedTree = true).performScrollTo().performClick()
+        rule.waitUntil(10_000) { count("Waiting for signal") > 0 }
+        assertEquals("nothing goes up with no signal", 0, w.engine.calls.size)
+        w.setOnline(true)
+        rule.waitUntil(15_000) { w.core.workspace.value.items[id]?.priceState == "estimate" }
+        assertEquals(1, w.engine.calls.size)
     }
 }

@@ -42,6 +42,8 @@ import com.midknightltd.highwaterlist.data.priceWords
 import com.midknightltd.highwaterlist.data.saveItem
 import com.midknightltd.highwaterlist.data.setTypedPrice
 import com.midknightltd.highwaterlist.data.unconfirmedPriceItems
+import com.midknightltd.highwaterlist.data.SendOut
+import com.midknightltd.highwaterlist.data.sendPricesLater
 
 @Composable
 fun ScreensPrices(
@@ -87,7 +89,20 @@ fun ScreensPrices(
                 val needingEstimate = rows.filter { it.priceState == "none" }
                 if (busy) ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); busy = false })
                 note?.let { Text(text = it, style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("prices-note")) }
-                SandbagButton(
+                // Spec A "No signal", web S10: with no signal and no phone model the cloud only action becomes
+                // "Send when connected"; on Send it queues a job that runs when the signal returns.
+                val online by core.env.signal.online.collectAsState()
+                val gateNow by core.gate.state.collectAsState()
+                if (!online && gateNow !is com.midknightltd.hybridkit.gate.GateState.Ready) SandbagButton(
+                    text = S("prices.when_connected"),
+                    modifier = Modifier.testTag("prices-later"),
+                    enabled = needingEstimate.isNotEmpty() && !busy,
+                    onClick = {
+                        scope.launch {
+                            if (core.sendPricesLater(needingEstimate) == SendOut.Queued) note = S("wait.signal")
+                        }
+                    },
+                ) else SandbagButton(
                     text = S("prices.suggest"),
                     modifier = Modifier.testTag("prices-suggest"),
                     enabled = needingEstimate.isNotEmpty() && !busy,

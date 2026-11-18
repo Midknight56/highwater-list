@@ -266,6 +266,7 @@ class Core(val env: Env) {
         router.register(Feature(FeatureIds.F7, Mode.ONLY_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
         registerBookletJob()
+        registerPricesJob()
     }
 
     val claim: Claim? get() = ws.value.claim
@@ -329,6 +330,7 @@ class Core(val env: Env) {
         // A signal coming back runs queued work only while the cloud is open (16.A2); each send checks its grant too.
         if (cloudOpen()) queue.runDue(true)
         applyFinishedBooklets()
+        clearFinishedPrices()
     }
 
     /**

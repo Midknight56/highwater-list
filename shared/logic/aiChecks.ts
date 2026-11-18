@@ -51,7 +51,9 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Res
   const rows: Array<LineRow & { room_id: string | null }> = [];
   const left: LeftRow[] = [];
   for (const r of items) {
-    const content = words(r.name).filter((w) => w.length >= 3 || /^\d+$/.test(w));
+    // Every word normal() keeps (it drops a an the of my our old new) must be in the line: short real names like "tv"
+    // stay, a short word the line never said ("pc") is invented (R16b, a real device answer of 17 Nov 2026).
+    const content = words(r.name);
     const invented = content.length === 0 || content.some((w) => !lineWords.has(w));
     const badQty = r.qty !== 1 && !stated.has(r.qty);
     const badAge = r.age_years != null && !stated.has(r.age_years);

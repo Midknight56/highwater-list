@@ -10,6 +10,7 @@ import { replay, waitingCount, changes, type Change } from '../data/journal';
 import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
 import { listPhotos, type PhotoMeta } from '../data/photos';
 import { createHybrid, type Hybrid } from '../ai/hybrid';
+import { traceBackend, traceRouter } from '../ai/trace';
 import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
 import { jobHandlers, onJobFinished } from '../ai/jobs';
@@ -299,6 +300,8 @@ export async function start(): Promise<void> {
   }
 
   app.hybrid = createHybrid({
+    // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
+    trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
     backend: backend!, source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
     ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished,
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),

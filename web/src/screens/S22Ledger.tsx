@@ -7,7 +7,7 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { matches } from '../ui/theme';
 import { time } from '../app/format';
-import { enqueue, type BookletPayload, type PricesPayload } from '../ai/jobs';
+import { enqueue, type BookletPayload, type PricesPayload, grantFor } from '../ai/jobs';
 
 const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6_letter', 'F7_room', 'F8_price'];
 const NAMES: Record<string, string> = { F1_photo: 'F1 Photo', F2_line: 'F2 Typed line', F3_note: 'F3 Note', F4_booklet: 'F4 Booklet', F5_page: 'F5 Your page', F6_letter: 'F6 Letter', F7_room: 'F7 What else', F8_price: 'F8 Prices' };
@@ -30,7 +30,7 @@ export function Ledger() {
   const retry = async (j: Job) => {
     const workId = await app.store.get<string>('work', `workid:${j.id}`);
     const payload = workId ? await app.store.get<BookletPayload | PricesPayload>('work', `work/${workId}/payload.json`) : null;
-    if (!payload) return;
+    if (!payload || !(await grantFor(payload))) return;
     await enqueue(j.kind as 'booklet' | 'prices', j.feature as 'F4_booklet' | 'F8_price', { ...payload, work_id: crypto.randomUUID() } as never, j.bytes);
   };
   const desk = matches('wide');

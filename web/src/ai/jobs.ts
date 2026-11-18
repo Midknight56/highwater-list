@@ -1,11 +1,11 @@
 // Cloud jobs: the booklet (F4) and prices made with no signal (F8). Payloads stay on the device (G4). A finished
 // job's result is checked by plain code, then applied once with stable ids (16.A3).
-import type { Job, JobHandler, Json } from '@kit';
+import { HybridError, type Job, type JobHandler, type Json } from '@kit';
 import f4 from '@shared/prompts/f4_booklet.txt?raw';
 import { findQuote, amountInQuote, norm, timingDays } from '@shared/logic/quoteCheck';
 import { parseMoney } from '@shared/logic/money';
 import { checkF8, type PriceEntry } from '@shared/logic/aiChecks';
-import { app, refreshWaiting, toast } from '../app/core';
+import { app, refreshWaiting, toast, cloudOpen, saveConsent } from '../app/core';
 import { sha256Hex } from '../data/journal';
 import { blankCard, type Card } from '../data/repo';
 import { jobDoc } from '../data/jobDoc';
@@ -18,6 +18,31 @@ export interface PricesPayload { work_id: string; rows: Array<{ id: string; name
 
 interface RawCard { kind: Card['kind']; title: string; quote: string; page: number; amount_text: string | null; timing_text: string | null }
 
+/** The prompt each grant is tied to: a new prompt version needs a new Send (16.A2). */
+export const PROMPT_VERSION = 1;
+
+/** The hash a Send covers: the reviewed content, not the work id (a retry of the same content keeps its yes). */
+export const payloadSha = (p: BookletPayload | PricesPayload) => sha256Hex(JSON.stringify({ ...p, work_id: null }));
+
+/** Records the Send for this job's exact content (16.A2 file_grants). Cloud help off clears every grant. */
+export async function grantJob(p: BookletPayload | PricesPayload) {
+  const grant = { work_id: p.work_id, payload_sha256: await payloadSha(p), prompt_version: PROMPT_VERSION, granted_at: new Date().toISOString() };
+  await saveConsent({ file_grants: [...app.state.consent.file_grants.filter((g) => g.work_id !== p.work_id), grant] });
+}
+
+/** The grant for this content, while it still stands (same owner, cloud help never turned off since, same prompt). */
+export async function grantFor(p: BookletPayload | PricesPayload) {
+  const sha = await payloadSha(p);
+  return app.state.consent.file_grants.find((g) => g.payload_sha256 === sha && g.prompt_version === PROMPT_VERSION) ?? null;
+}
+
+/** Every send checks consent again, right before it goes (16.A2): an open cloud and this job's own Send. */
+async function mayDispatch(p: BookletPayload | PricesPayload) {
+  const sha = await payloadSha(p);
+  const ok = cloudOpen() && app.state.consent.file_grants.some((g) => g.work_id === p.work_id && g.payload_sha256 === sha && g.prompt_version === PROMPT_VERSION);
+  if (!ok) throw new HybridError('forbidden', 'no standing yes for this job');
+}
+
 export function jobHandlers(): Record<string, JobHandler> {
   return {
     async booklet(job, ctx) {
@@ -29,6 +54,7 @@ export function jobHandlers(): Record<string, JobHandler> {
         const part = p.parts[i]!;
         const pageMap = part.map.map((orig, n) => ({ file_page: n + 1, original_page: orig }));
         const prompt = f4.replace('{page_map_json}', JSON.stringify(pageMap)).trimEnd();
+        await mayDispatch(p);
         try {
           const r = await app.hybrid.router.run<{ cards: RawCard[]; more_possible: boolean }>('F4_booklet', { prompt, attachments: [{ mimeType: 'application/pdf', base64: part.base64, bytes: part.bytes, label: t('up.part', { n: i + 1 }) }] },
             { mode: 'ONLY_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
@@ -45,6 +71,7 @@ export function jobHandlers(): Record<string, JobHandler> {
     },
     async prices(_job, ctx) {
       const p = ctx.payload as unknown as PricesPayload;
+      await mayDispatch(p);
       const r = await app.hybrid.router.run<{ estimates: PriceEntry[] }>('F8_price', { prompt: pricePrompt(p.rows, p.country, p.currency) }, { mode: 'PREFER_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
       return { estimates: r.value?.estimates ?? [], side: r.source } as unknown as Json;
     },
@@ -145,7 +172,9 @@ export async function mirror(job: Job, workId: string) {
 }
 
 /** Makes a consented job. Its payload never leaves the device. */
+/** Queues a job. The caller has the Send for this content: a new Send (grant) or a grant that still stands (retry). */
 export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' | 'F8_price', payload: BookletPayload | PricesPayload, bytes: number) {
+  await grantJob(payload);
   await app.store.put('work', `work/${payload.work_id}/payload.json`, payload);
   const job = await app.hybrid.queue.enqueue(kind, feature, payload as unknown as Json, { private: true, bytes });
   await app.store.put('work', `workid:${job.id}`, payload.work_id);

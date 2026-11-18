@@ -119,6 +119,8 @@ export async function savePrefs(patch: Partial<Prefs>) {
 
 export async function saveConsent(patch: Partial<Consent>) {
   const consent: Consent = { ...app.state.consent, ...patch, owner_key: app.store.ownerKey, updated_at: nowIso() };
+  // Turning Cloud help off takes back every Send for queued work (16.A2): a later yes does not revive them.
+  if (!consent.cloud_help_on) consent.file_grants = [];
   await app.store.put('private', 'consent', consent);
   set({ consent });
   if (!consent.cloud_help_on) await cancelUnsent();

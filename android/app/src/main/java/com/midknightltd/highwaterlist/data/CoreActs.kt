@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import com.midknightltd.hybridkit.queue.JobStatus
 import java.io.File
 import com.midknightltd.highwaterlist.logic.CsvItem
 import com.midknightltd.hybridkit.base.SignInState
@@ -607,7 +608,9 @@ private fun Core.setSync0(on: Boolean) {
 
 fun Core.setCloudHelp(on: Boolean) {
     telemetry.log("cloud_switch", mapOf("on" to if (on) "1" else "0"))
-    savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(cloudHelpOn = on, updatedAt = now())) }
+    // Off takes back every Send for queued work, and work not yet sent is cancelled (16.A2): a later yes revives none.
+    if (!on) env.scope.launch { for (j in env.jobStore.all()) if (j.status == JobStatus.WAITING || j.status == JobStatus.WAITING_QUOTA) env.jobStore.remove(j.id) }
+    savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(cloudHelpOn = on, fileGrants = if (on) it.consent?.fileGrants.orEmpty() else emptyList(), updatedAt = now())) }
 }
 
 fun Core.answerEligibility(adult: Boolean, country: String?) {

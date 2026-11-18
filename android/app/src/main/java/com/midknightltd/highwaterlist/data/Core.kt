@@ -255,7 +255,8 @@ class Core(val env: Env) {
         if (!online) return
         if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
         if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
-        queue.runDue(true)
+        // A signal coming back runs queued work only while the cloud is open (16.A2); each send checks its grant too.
+        if (cloudOpen()) queue.runDue(true)
         applyFinishedBooklets()
     }
 

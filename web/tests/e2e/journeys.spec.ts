@@ -439,6 +439,34 @@ test.describe('journey 2: bad paths', () => {
     await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/);
   });
 
+  test('4x export never ends silent: the letter with no letter written says so, and makes no empty "File ready"', async ({ page }) => {
+    // Judge walk H7 (18 Nov): Make files gave no file and no message.
+    await page.goto('/?fake=1&seed=walkthrough#/export');
+    const ex = page.locator('[data-screen="S17"]');
+    await expect(ex).toBeVisible();
+    await ex.getByLabel('Contents list (PDF)').uncheck();
+    await ex.getByLabel('Contents list (CSV)').uncheck();
+    await ex.getByLabel('Letter (PDF)').check();
+    await ex.getByRole('button', { name: 'Make files' }).click();
+    await expect(ex.getByText('Write the letter first.')).toBeVisible({ timeout: 10_000 });
+    await expect(ex.locator('[data-export-done]')).toHaveCount(0);
+  });
+
+  test('4y a toast never takes the press meant for the button under it (judge walk H7: the booklet toast sat on Make files)', async ({ page }) => {
+    await page.goto('/?fake=1&seed=walkthrough#/export');
+    const ex = page.locator('[data-screen="S17"]');
+    await expect(ex).toBeVisible();
+    await ex.getByLabel('Letter (PDF)').check(); // its policy number line pushes Make files down, as in the walk
+    await page.evaluate(() => {
+      const h = (window as unknown as { __hl: { state: Record<string, unknown>; subs: Set<(s: unknown) => void> } }).__hl;
+      h.state = { ...h.state, toast: { text: '3 rules found, 0 dropped.' } };
+      h.subs.forEach((cb) => cb(h.state));
+    });
+    await expect(page.locator('.toast')).toBeVisible();
+    await ex.getByRole('button', { name: 'Make files' }).click({ timeout: 3000 });
+    await expect(ex.locator('[data-export-done]')).toBeVisible({ timeout: 10_000 });
+  });
+
   test('4 a bad quote is dropped and counted', async ({ page }) => {
     const bad = aiFixture('t02_quote_off.json');
     await begin(page, '&device=available&consent=yes', false);

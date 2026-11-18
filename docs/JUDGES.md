@@ -20,21 +20,32 @@ needed.
 ## Test steps (web)
 
 1. The tour has three cards. Press **Next**, **Next**, then **Start**.
-2. **Your claim** asks the date of loss, what happened, the money and the home. Press **Start my list**.
-3. To see a full list at once: **More**, **Walkthrough claim**. It loads the built in claim into an empty list.
-   Or build your own from step 4.
-4. On **List**, press **Add items**. It opens the first room. Press **Photo** or **Type**.
-   - **Type**: write `55 inch tv, 3 years old` and press **Add**. Rows show for review with **Keep** and **Drop**.
-     If no model can read the line, it is saved as one row with your own words beside it.
+2. **Your claim** asks the date of loss, what happened, the money and the home. The fields can stay empty. Press
+   **Start my list**.
+3. Turn on Cloud help first, so the first AI answer comes in seconds on any computer. Press **More**, then the
+   **Cloud help** switch, then **Continue**. Answer "Are you 18 or older?" with **Yes**, pick your country under
+   "Where do you live?", and press **Continue**. The switch is now on. On a computer where Chrome's own model is
+   ready, the app still reads on the device first.
+4. To see a full list at once: still on **More**, press **Walkthrough claim**, then **Start**. It loads the built in
+   claim, with 24 items. Or build your own from step 5.
+5. Press **List**, then **Add items**. It opens the first room. Press **Photo** or **Type**.
+   - **Type**: write `55 inch tv, 3 years old` and press **Add**. The first cloud send shows **What goes up** (the
+     feature, the model, the size and the words that leave): press **Send**. Rows show for review with the chip
+     **In the cloud** (or **On this device**), and **Keep** and **Drop**. Press **Keep**. "What happened to these
+     items?" asks **Damaged**, **Destroyed** or **Missing**: pick one. Press **Done** to close the box. If no model
+     can read the line, it is saved as one row with your own words beside it.
    - **Photo**: **Take photo** or **Pick photo**. Rows found in the photo show for review. Press **Keep all**, or
-     drop the ones you do not want.
-5. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
+     drop the ones you do not want. Then pick what happened, as above.
+6. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
    out, and **Left out** lists each one with why.
-6. **Policy**: **Add the policy booklet (PDF)**, then **Pick the PDF**. A booklet for testing is in the repo at
-   `shared/fixtures/walkthrough/policy-wording.pdf`. The cloud reads it. Each rule must quote the booklet's own
-   words, or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule
-   and why. The first cloud send asks the two Cloud help questions and shows **What goes up** before anything leaves.
-7. **Send**, **Export**: make the **Contents list (PDF)** or **(CSV)**, or the **Letter (PDF)**.
+7. **Policy**: press **Add the policy booklet (PDF)**, then **Pick the PDF**. A booklet for testing is in the repo at
+   `shared/fixtures/walkthrough/policy-wording.pdf`. The pages show: press **Make the send file**. **What goes up**
+   shows before anything leaves: press **Send**. The cloud reads it. Each rule must quote the booklet's own words,
+   or it is left out. The screen says "N rules found, D dropped." Press that line to see each dropped rule and why.
+   If you skipped step 3, the app says the cloud is closed: press **Cloud help** and answer the two questions.
+8. **Send**, **Export**: tick the files you want (**Contents list (PDF)**, **Contents list (CSV)**, **Letter (PDF)**),
+   then press **Make files**. The files download, and **File ready** lists each one with **Open**. The letter needs
+   one first: if none is written, the screen says "Write the letter first." (**Send**, **Letter**, **Write it**).
 
 ## What each AI path shows
 
@@ -61,8 +72,8 @@ prices and photo crops (`shared/logic/freeTier.ts`, limits read 17 Nov 2026).
 
 ## More
 
-- **More**, **Delete my data**: removes the list on this device and in your account. It asks you to type
-  "Delete this list".
+- **More**, **Delete my data**: removes the list on this device and in your account. **Delete your list** shows
+  what goes: press **Next**. Then type "Delete this list" and press **Delete**.
 
 ## Android and iPhone
 

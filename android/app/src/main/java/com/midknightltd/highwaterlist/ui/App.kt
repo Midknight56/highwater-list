@@ -113,7 +113,7 @@ fun HighwaterListApp(
                 is Screen.Booklet -> ScreensBooklet(core = core, onBack = { nav.back() })
                 is Screen.RuleCardDetail -> ScreensCard(core = core, cardId = currentScreen.cardId, kind = currentScreen.kind, onBack = { nav.back() })
                 is Screen.LetterScreen -> ScreensLetter(core = core, onBack = { nav.back() })
-                is Screen.ExportScreen -> ScreensExport(core = core, onBack = { nav.back() }, onOpenPage = { nav.to(Screen.PersonalPageScreen) })
+                is Screen.ExportScreen -> ScreensExport(core = core, onBack = { nav.back() }, onOpenPage = { nav.to(Screen.PersonalPageScreen) }, onOpenLetter = { nav.to(Screen.LetterScreen) })
                 is Screen.OfferCheckScreen -> ScreensOffer(core = core, onBack = { nav.back() }, onOpenAbout = { nav.to(Screen.AboutScreen) })
                 is Screen.GateScreen -> ScreensModel(core = core, onBack = { nav.back() })
                 is Screen.WhatGoesUpScreen -> ScreensWhatGoesUp(core = core, onBack = { nav.back() }, ask = currentScreen.ask)

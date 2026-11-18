@@ -1,6 +1,7 @@
 package com.midknightltd.highwaterlist.data
 
 import com.midknightltd.highwaterlist.logic.CsvItem
+import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.highwaterlist.logic.CsvRoom
 import com.midknightltd.highwaterlist.logic.DueInput
 import com.midknightltd.highwaterlist.logic.DueResult
@@ -747,6 +748,36 @@ fun Core.builtinLetterBody(asks: List<String>): String {
         estimates = totals.estimates > 0,
         asks = asks,
     )
+}
+
+/**
+ * Delete my data (16.A4). With [cloud] (signed in with sync on), the same steps in the same order as web
+ * (app/account.ts deleteData): each claim's items, rooms, cards and jobs, read again from the server until none are
+ * left, then the claim, a read that no claim is left, the sign in, and only then the phone copy. False when a step
+ * fails or there is no signal: the sign in and the phone copy stay, and Try again runs it again from the top (every
+ * step can run twice). Without [cloud] only the phone copy goes.
+ */
+suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
+    if (cloud) {
+        val acc = env.account
+        if (!online) return false
+        val uid = (acc.ensure(true) as? SignInState.SignedIn)?.uid ?: return false
+        val claims = "users/$uid/claims"
+        for (claim in acc.listIds(claims) ?: return false) {
+            for (sub in listOf("items", "rooms", "cards", "jobs")) {
+                while (true) {
+                    val ids = acc.listIds("$claims/$claim/$sub") ?: return false
+                    if (ids.isEmpty()) break
+                    for (id in ids) if (!acc.delete("$claims/$claim/$sub/$id")) return false
+                }
+            }
+            if (!acc.delete("$claims/$claim")) return false
+        }
+        if (acc.listIds(claims)?.isEmpty() != true) return false
+        if (!acc.deleteUser()) return false
+    }
+    deleteAllData()
+    return true
 }
 
 fun Core.deleteAllData() {

@@ -35,7 +35,7 @@ import com.midknightltd.highwaterlist.data.linkGoogle
 import com.midknightltd.highwaterlist.data.useAccountList
 import com.midknightltd.highwaterlist.data.copyArchive
 import com.midknightltd.highwaterlist.data.copyName
-import com.midknightltd.highwaterlist.data.deleteAllData
+import com.midknightltd.highwaterlist.data.deleteMyData
 import com.midknightltd.highwaterlist.data.proofDueOn
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.loadWalkthrough
@@ -313,10 +313,26 @@ private fun DeleteCard(core: Core, onOpenExport: () -> Unit, onDone: () -> Unit)
     val ws by core.workspace.collectAsState()
     var step by remember { mutableStateOf(1) }
     var typed by remember { mutableStateOf("") }
+    // Web DeleteSheet: null, "working", or "failed" (the delete stopped; the sign in and this copy stay, Try again).
+    var phase by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val cloud = core.consent.syncOn && core.env.account.state.value is com.midknightltd.hybridkit.base.SignInState.SignedIn
+    fun go(withCloud: Boolean) {
+        phase = "working"
+        scope.launch { if (core.deleteMyData(withCloud)) { phase = null; onDone() } else phase = "failed" }
+    }
     CardBox(modifier = Modifier.testTag("more-delete-card")) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(text = S("delete.step1"), style = AppType.bodyBold, color = AppTheme.pal.text)
-            if (step == 1) {
+            if (phase == "failed") {
+                Text(text = S("delete.failed"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-delete-failed"))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    SandbagButton(text = S("common.retry"), kind = SandbagKind.Danger, modifier = Modifier.weight(1f).testTag("more-delete-retry"), onClick = { go(cloud) })
+                    SandbagButton(text = S("common.cancel"), primary = false, modifier = Modifier.weight(1f), onClick = onDone)
+                }
+            } else if (phase == "working") {
+                Text(text = S("delete.working") + "...", style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-delete-working"))
+            } else if (step == 1) {
                 Text(text = S("delete.scope_local", "items" to ws.items.size, "photos" to ws.photos.size), style = AppType.body, color = AppTheme.pal.text)
                 if (core.consent.syncOn) Text(text = S("delete.scope_cloud"), style = AppType.body, color = AppTheme.pal.text)
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
@@ -325,11 +341,13 @@ private fun DeleteCard(core: Core, onOpenExport: () -> Unit, onDone: () -> Unit)
                 }
             } else {
                 HintField(label = S("delete.type"), value = typed, onValueChange = { typed = it }, placeholder = "", modifier = Modifier.testTag("more-delete-type"))
+                val noSignal = cloud && !core.online
+                if (noSignal) Text(text = S("delete.needs_signal"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-delete-needs-signal"))
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                     SandbagButton(
-                        text = S("delete.go"), kind = SandbagKind.Danger, enabled = typed.trim() == S("delete.phrase"),
+                        text = if (noSignal) S("delete.local_only") else S("delete.go"), kind = SandbagKind.Danger, enabled = typed.trim() == S("delete.phrase"),
                         modifier = Modifier.weight(1f).testTag("more-delete-go"),
-                        onClick = { core.deleteAllData(); onDone() },
+                        onClick = { go(cloud && !noSignal) },
                     )
                     SandbagButton(text = S("common.cancel"), primary = false, modifier = Modifier.weight(1f), onClick = onDone)
                 }

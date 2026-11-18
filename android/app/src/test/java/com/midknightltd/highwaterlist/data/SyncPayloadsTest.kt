@@ -14,7 +14,7 @@ import kotlin.test.fail
 
 /**
  * What the Android sync sends to Firestore, one record of every kind plus the update the Walkthrough makes over a
- * synced claim, saved as shared/fixtures/sync-payloads/android.json. tools/rules-test/sync-payloads.test.ts replays
+ * synced claim, then every delete of Delete my data with the cloud copy, saved as shared/fixtures/sync-payloads/android.json. tools/rules-test/sync-payloads.test.ts replays
  * the file through the Firestore emulator with firebase/firestore.rules, so a write the rules refuse fails there.
  * Seen 18 Nov: times went up as Timestamps and every claim, room and item write was refused on the phone.
  * After a change to what the sync writes: run with UPDATE_SYNC_PAYLOADS=1, then npm run test:rules, then commit.
@@ -34,7 +34,14 @@ class SyncPayloadsTest {
                 when (val r = core.cloudRecord(uid, k)) {
                     is Core.CloudRecord.Ok -> SyncPayloads.Write(collectionKind.getValue(k.substringBefore('/')), r.path, "set", cloudFields(r.data))
                     is Core.CloudRecord.Bad -> fail("$k does not fit its schema: ${r.problems}")
-                    null -> null
+                    // A row gone from the phone: syncNow deletes it in the same place in the order (Core.cloudPath).
+                    null -> {
+                        val (type, id) = k.split('/').let { it[0] to it[1] }
+                        val sub = mapOf("room" to "rooms", "item" to "items", "rule_card" to "cards", "card" to "cards")[type]
+                        val claimId = core.workspace.value.claim?.id
+                        if (sub == null || claimId == null) null
+                        else SyncPayloads.Write(collectionKind.getValue(type), "users/$uid/claims/$claimId/$sub/$id", "delete", null)
+                    }
                 }
             }
 
@@ -61,6 +68,16 @@ class SyncPayloadsTest {
         sync()
         assertEquals(setOf("claim", "room", "item", "card"), writes.map { it.kind }.toSet(), "one record of every kind")
         assertEquals(2, writes.count { it.kind == "claim" }, "the claim is made, then updated by the walkthrough")
+        // Delete my data with the cloud copy: every delete the phone sends, in order (16.A4, as web deleteData).
+        val before = w.account.log.size
+        assertEquals(true, core.deleteMyData(cloud = true), "the cloud delete finished")
+        val deletes = w.account.log.drop(before).map { d ->
+            val p = d.path.removePrefix("users/$uid/claims/").split('/')
+            val kind = if (p.size == 1) "claim" else mapOf("rooms" to "room", "items" to "item", "cards" to "card", "jobs" to "job").getValue(p[1])
+            SyncPayloads.Write(kind, d.path, "delete", null)
+        }
+        assertEquals("claim", deletes.last().kind, "the claim goes last")
+        writes += deletes
 
         val text = SyncPayloads.file("highwater-list", "android", writes, uid)
         val saved = File(System.getProperty("kit.fixtures") ?: "../../shared/fixtures", "sync-payloads/android.json")

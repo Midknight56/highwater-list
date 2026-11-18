@@ -2,6 +2,7 @@
 import { app, set, adoptAccount, refreshWaiting, claimPath, savePrefs, signIn } from './core';
 import { deleteOwnerDb, TABLES } from '../data/ownerStore';
 import { waitingCount } from '../data/journal';
+import { walkthroughRecords } from '../data/repo';
 import walkthrough from '@shared/fixtures/walkthrough/claim.json';
 
 export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: unknown; theirs: { items: number; saved: string | null } } | { kind: 'cancelled' } | { kind: 'failed' };
@@ -147,7 +148,7 @@ export async function loadWalkthrough(): Promise<boolean> {
   if (app.state.snap.claim) {
     for (const r of app.state.snap.rooms) await app.repo.deleteRoom(r.id);
   }
-  await app.repo.putRecords({ claim: w.claim, rooms: w.rooms, items: w.items, cards: w.cards ?? [] });
+  await app.repo.putRecords(walkthroughRecords(w, app.state.snap.claim, new Date().toISOString()));
   await savePrefs({ tour_done: true });
   await refreshWaiting();
   app.telemetry.log('walkthrough_load_end', { ok: '1' });

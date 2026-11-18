@@ -334,6 +334,36 @@ test.describe('journey 2: bad paths', () => {
     await expect(chip).toContainText('All synced', { timeout: 30_000 });
   });
 
+  test('1b JUDGES.md order: Start my list, then the Walkthrough claim, and every row reaches the account', async ({ page }) => {
+    // Judge walk H0 (18 Nov): the Walkthrough claim was written over the synced setup claim as revision 1, the account
+    // refused it, and its rooms and items waited behind it ("43 waiting" for good).
+    await begin(page, '');
+    const chip = page.locator('[data-chip="status"], [data-chip="sync"]');
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    await go(page, 'more');
+    await page.getByRole('button', { name: 'Walkthrough claim' }).click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(page.locator('[data-screen="S3"]')).toBeVisible();
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    await go(page, 'ledger');
+    await expect(page.locator('[data-refused]')).toHaveCount(0);
+  });
+
+  test('1c a record the account refuses waits alone and says so in the Ledger; the rest still syncs', async ({ page }) => {
+    await begin(page, '');
+    const chip = page.locator('[data-chip="status"], [data-chip="sync"]');
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    // The fake account refuses one item by name, as the rules would refuse a bad record.
+    await page.evaluate(() => (window as any).__hl.remote.setValidator((_p: string, d: Record<string, unknown> | null) => d?.name !== 'kettle'));
+    await openRoom(page, 'Kitchen');
+    await addTyped(page, 'kettle', ['kettle']);
+    await addTyped(page, 'toaster', ['toaster']);
+    await expect(chip).toContainText('1 waiting', { timeout: 30_000 });
+    await go(page, 'ledger');
+    await expect(page.locator('[data-refused]')).toHaveCount(1);
+    await expect(page.locator('[data-refused]')).toContainText('kettle: The cloud would not take this request.');
+  });
+
   test('2 a device answer with no name keeps the plain row', async ({ page }) => {
     await begin(page, '&device=available');
     await openRoom(page, 'Kitchen');

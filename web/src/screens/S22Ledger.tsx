@@ -37,6 +37,12 @@ export function Ledger() {
     <section data-screen="S22" class="stack">
       <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
       <h1 class="title">{t('ledger.title')}</h1>
+      {/* A record the account refused stays on this device and waits; it holds no other record (journal replay). */}
+      {s.conflicts.filter((c) => c.change.state === 'rejected').map((c) => {
+        const after = c.change.after as Record<string, unknown> | null;
+        const name = (after?.name as string) || (after?.title as string) || (c.change.path.split('/').length === 2 ? t('setup.title') : t('ledger.waiting'));
+        return <p key={c.key} class="small" data-refused={c.change.path}><strong>{name}</strong>: {t('err.cloud_refused')}</p>;
+      })}
       <div class="tablewrap">
         <table class="table" data-ledger>
           <thead><tr><th></th><th class="num">{t('ledger.device')}</th><th class="num">{t('ledger.cloud')}</th><th class="num">{t('ledger.waiting')}</th><th class="num">{t('ledger.rejected')}</th></tr></thead>

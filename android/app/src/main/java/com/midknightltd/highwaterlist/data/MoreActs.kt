@@ -39,7 +39,9 @@ private val CopyJson = Json { prettyPrint = true; prettyPrintIndent = "  "; enco
  * S19 "Save a copy" (16.A8), as web exportCopy: a local file with the records and the private fields. Photos stay here.
  * Logs save_copy_end.
  */
-fun Core.copyArchive(): ByteArray {
+fun Core.copyArchive(): ByteArray = logged("archive", mapOf("action" to "save"), { _: ByteArray -> "success" }) { copyArchive0() }
+
+private fun Core.copyArchive0(): ByteArray {
     val ws = workspace.value
     val p = privateData.value
     val c = consent

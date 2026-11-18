@@ -5,6 +5,7 @@ import { EmptyRoom } from '../ui/art';
 import { Thumb } from '../ui/thumb';
 import { DamageSheet } from '../ui/review';
 import { app, useApp, savePrefs, guarded, toast } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { money } from '../app/format';
 import { rowValue } from '@shared/logic/totals';
@@ -18,9 +19,9 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const failed = useApp().storageError;
   const price = item.price_state === 'none' ? t('room.no_price') : money(rowValue(item));
   const [ask, setAsk] = useState(false);
-  const keepAs = async (d: Item['damage_state']) => { setAsk(false); await guarded(() => app.repo.updateItem(item.id, { confirmed: true, damage_state: d })); app.telemetry.log('item_keep', { made_by: item.made_by }); };
+  const keepAs = async (d: Item['damage_state']) => { setAsk(false); await act('item_change', { action: 'keep', made_by: item.made_by }, () => app.repo.updateItem(item.id, { confirmed: true, damage_state: d })); app.telemetry.log('item_keep', { made_by: item.made_by }); };
   const keep = () => (item.damage_state ? keepAs(item.damage_state) : setAsk(true));
-  const drop = async () => { await guarded(() => app.repo.deleteItem(item.id)); app.telemetry.log('item_drop', { made_by: item.made_by }); };
+  const drop = async () => { await act('item_change', { action: 'drop', made_by: item.made_by }, () => app.repo.deleteItem(item.id)); app.telemetry.log('item_drop', { made_by: item.made_by }); };
   const chip = item.source === 'device' || item.source === 'cloud' ? item.source : null;
   return (
     <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ '--swipe': String(Math.min(0, Math.max(dx, -80))) }}
@@ -55,7 +56,7 @@ function RoomHead({ id }: { id: string }) {
   const [ask, setAsk] = useState(false);
   const [refused, setRefused] = useState<number | null>(null);
   const del = async () => {
-    const r = await guarded(() => app.repo.deleteRoom(id));
+    const r = await act('room_change', { action: 'delete' }, () => app.repo.deleteRoom(id), (x) => (x === 'ok' ? 'success' : 'blocked'));
     if (r && r !== 'ok') { setRefused(r.has); setAsk(false); return; }
     if (r === 'ok') { setOpen(false); go('list'); }
   };
@@ -67,10 +68,10 @@ function RoomHead({ id }: { id: string }) {
           <Field id="rn" label={t('room.rename')}>
             <input id="rn" class="input" maxLength={40} value={name} onInput={(e) => setName(e.currentTarget.value)} />
           </Field>
-          <Button kind="main" wide disabled={!name.trim()} onClick={async () => { await guarded(() => app.repo.updateRoom(id, { name: name.trim() })); setOpen(false); }}>{t('common.save')}</Button>
+          <Button kind="main" wide disabled={!name.trim()} onClick={async () => { await act('room_change', { action: 'rename' }, () => app.repo.updateRoom(id, { name: name.trim() })); setOpen(false); }}>{t('common.save')}</Button>
           <div class="row-btns">
-            <Button disabled={first} onClick={() => guarded(() => app.repo.moveRoom(id, -1))}>{t('room.move_up')}</Button>
-            <Button disabled={last} onClick={() => guarded(() => app.repo.moveRoom(id, 1))}>{t('room.move_down')}</Button>
+            <Button disabled={first} onClick={() => act('room_change', { action: 'move' }, () => app.repo.moveRoom(id, -1))}>{t('room.move_up')}</Button>
+            <Button disabled={last} onClick={() => act('room_change', { action: 'move' }, () => app.repo.moveRoom(id, 1))}>{t('room.move_down')}</Button>
           </div>
           {refused != null && <p class="err" role="alert">{t('room.delete_refused', { n: refused })}</p>}
           {!ask ? <Button kind="danger" wide onClick={() => setAsk(true)}>{t('common.delete')}</Button> : (
@@ -106,7 +107,7 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
   const needPrice = items.some((i) => i.confirmed && (i.price_state !== 'confirmed' || !i.price_checked));
   const close = () => go(embedded ? 'list' : `room/${id}`);
   const del = async (i: Item) => {
-    await guarded(() => app.repo.deleteItem(i.id));
+    await act('item_change', { action: 'delete', made_by: i.made_by }, () => app.repo.deleteItem(i.id));
     app.telemetry.log('item_delete', { made_by: i.made_by });
     setAsking(null);
     toast(t('common.delete'));

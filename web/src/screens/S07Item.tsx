@@ -7,6 +7,7 @@ import { LINE_MAX } from '@shared/logic/money';
 import { t, Button, Field, Seg, Sheet, Reading, SourceChip, type ChipSource } from '../ui/parts';
 import { Thumb } from '../ui/thumb';
 import { app, useApp, guarded, refreshPhotos } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { money, parseAmount, plain } from '../app/format';
 import { blankItem, type Item } from '../data/repo';
@@ -74,7 +75,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
     };
     if (priceTyped) patch = { ...patch, price_state: 'confirmed', unit_price_minor: typedPrice, price_origin: 'typed', price_checked: true, est_low_minor: null, est_high_minor: null };
     else if (!d.priceText.trim() && it.price_origin === 'typed') patch = { ...patch, price_state: 'none', unit_price_minor: null, price_origin: 'none', price_checked: false };
-    const ok = await guarded(async () => {
+    const ok = await act('item_change', { action: isNew ? 'manual' : 'edit', made_by: isNew ? 'manual' : it.made_by }, async () => {
       if (isNew) await app.repo.addItem({ ...patch, room_id: it.room_id, made_by: 'manual', source: 'typed', confirmed: true });
       else await app.repo.updateItem(it.id, patch);
       return true;
@@ -88,7 +89,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
 
   const leave = () => (dirty ? setLeaving(true) : backTo());
   const del = async () => {
-    await guarded(() => app.repo.deleteItem(it.id));
+    await act('item_change', { action: 'delete', made_by: it.made_by }, () => app.repo.deleteItem(it.id));
     await app.store.del('private', draftKey(id));
     app.telemetry.log('item_delete', { made_by: it.made_by });
     backTo();
@@ -106,7 +107,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
   };
 
   const addPhoto = async (f: File) => {
-    const meta = await guarded(() => savePhoto(app.store, f, it.room_id, new Date().toISOString()));
+    const meta = await act('photo_action', { action: 'attach' }, () => savePhoto(app.store, f, it.room_id, new Date().toISOString()));
     if (!meta) return;
     await refreshPhotos();
     if (it.photo_ids.length < 12) set({ photo_ids: [...it.photo_ids, meta.id] });

@@ -5,6 +5,7 @@ import labels from '@shared/tables/labels.json';
 import { CLAIM_MAX } from '@shared/logic/money';
 import { t, Button, Field, Seg, SourceChip } from '../ui/parts';
 import { app, useApp, guarded } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { parseAmount, plain } from '../app/format';
 import { blankCard, type Card } from '../data/repo';
@@ -37,8 +38,8 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
   const store = async (inUse: boolean) => {
     const card = storedCard(c, { inUse, amountMinor: isLimit && amount?.ok ? amount.minor : null, days: isDate && c.date_mode === 'calendar_days' ? days : null });
     if (saved) {
-      await guarded(() => app.repo.putCard({ ...card, revision: saved.revision + 1, updated_at: new Date().toISOString() }));
-    } else await guarded(() => app.repo.putCard(card));
+      await act('rule_change', { action: inUse ? 'activate' : 'deactivate', kind: c.kind }, () => app.repo.putCard({ ...card, revision: saved.revision + 1, updated_at: new Date().toISOString() }));
+    } else await act('rule_change', { action: inUse ? 'activate' : 'deactivate', kind: c.kind }, () => app.repo.putCard(card));
     app.telemetry.log(inUse ? 'rule_use' : 'rule_not_mine', { kind: c.kind });
     if (isLimit && inUse) app.telemetry.log('limit_scope_end', { scope: c.scope === 'whole_claim' ? 'whole_claim' : 'selected_items', ok: '1' });
     go('policy');

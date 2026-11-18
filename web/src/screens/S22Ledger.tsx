@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { LedgerCounts, Job } from '@kit';
 import { t, Button } from '../ui/parts';
 import { app, useApp, refreshWaiting } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { matches } from '../ui/theme';
 import { time } from '../app/format';
@@ -66,8 +67,8 @@ export function Ledger() {
                 {here && (
                   <div class="row-btns">
                     {(j.status === 'waiting' || j.status === 'waiting_quota') && s.online && !early && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}
-                    {(j.status === 'waiting' || j.status === 'waiting_quota') && <Button small onClick={async () => { await app.hybrid.queue.remove(j.id); await refreshWaiting(); }}>{t('common.cancel')}</Button>}
-                    {j.status === 'failed' && <Button small onClick={() => retry(j)}>{t('ledger.retry')}</Button>}
+                    {(j.status === 'waiting' || j.status === 'waiting_quota') && <Button small onClick={async () => { await act('job_action', { action: 'cancel', kind: j.kind }, () => app.hybrid.queue.remove(j.id)); await refreshWaiting(); }}>{t('common.cancel')}</Button>}
+                    {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, () => retry(j))}>{t('ledger.retry')}</Button>}
                   </div>
                 )}
               </div>

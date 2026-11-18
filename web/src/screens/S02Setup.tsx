@@ -4,6 +4,7 @@ import { t, Button, Field, Seg } from '../ui/parts';
 import labels from '@shared/tables/labels.json';
 import currencies from '@shared/tables/currencies.json';
 import { app, useApp, kickSync, guarded } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { todayIso } from '../app/format';
 import { formatMoney } from '@shared/logic/money';
@@ -34,7 +35,7 @@ export function Setup() {
   const start = async () => {
     if (dateErr || codeErr || busy) return;
     setBusy(true);
-    const made = await guarded(() => app.repo.createClaim({ loss_date: date, cause, currency: code, currency_places: plc, home_kind: home }));
+    const made = await act('claim_create', {}, () => app.repo.createClaim({ loss_date: date, cause, currency: code, currency_places: plc, home_kind: home }));
     setBusy(false);
     if (!made) return;
     app.telemetry.log('claim_create', { cause, home_kind: home });

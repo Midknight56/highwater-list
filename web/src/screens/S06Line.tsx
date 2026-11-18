@@ -6,6 +6,7 @@ import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
 import type { Item } from '../data/repo';
 import { WaitCard } from '../ui/modelCard';
 import { app, useApp, guarded, toast } from '../app/core';
+import { act } from '../app/act';
 import { parse } from '../app/route';
 import { readLine } from '../ai/features';
 import type { LeftRow } from '@shared/logic/aiChecks';
@@ -50,7 +51,7 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const keepAs = async (key: string, state: Item['damage_state']) => {
     const p = rows.find((r) => r.key === key)!;
     const target = p.room_id && s.snap.rooms.some((r) => r.id === p.room_id) ? p.room_id : roomId;
-    const item = await guarded(() => app.repo.addItem({
+    const item = await act('item_change', { action: 'keep', made_by: 'line' }, () => app.repo.addItem({
       room_id: target, name: p.name.trim().slice(0, 80), qty: p.qty, category: p.cat, age_years: p.age_years ?? null, damage_state: state,
       source: p.side === 'device' || p.side === 'cloud' ? p.side : 'typed', made_by: 'line', confirmed: true,
       original_words: p.original_words ?? '', photo_ids: photoId ? [photoId] : [],

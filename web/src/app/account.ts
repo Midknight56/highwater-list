@@ -1,5 +1,6 @@
 // Account lifecycle (16.A4): Link Google, a sign in that already has a list, sign out, and deleting the data.
 import { app, set, adoptAccount, refreshWaiting, claimPath, savePrefs, signIn } from './core';
+import { act } from './act';
 import { deleteOwnerDb, TABLES } from '../data/ownerStore';
 import { waitingCount } from '../data/journal';
 import { walkthroughRecords } from '../data/repo';
@@ -159,6 +160,10 @@ export async function resumeDeletion(o: { cloud?: CloudDelete | null } = {}): Pr
 
 /** Loads the built in walkthrough claim into an empty list. */
 export async function loadWalkthrough(): Promise<boolean> {
+  return (await act('walkthrough', {}, loadWalkthrough0, (ok) => (ok ? 'success' : 'failed'))) ?? false;
+}
+
+async function loadWalkthrough0(): Promise<boolean> {
   if (app.state.snap.items.length > 0) return false;
   const w = walkthrough as unknown as { claim: never; rooms: never[]; items: never[]; cards?: never[] };
   if (app.state.snap.claim) {

@@ -1,9 +1,14 @@
 // "Save a copy" (16.A8): a local archive file with the validated records and private fields. Photos stay here.
 import appInfo from '@shared/tables/app.json';
 import { app } from './core';
+import { act } from './act';
 import { todayIso } from './format';
 
 export async function exportCopy(): Promise<void> {
+  await act('archive', { action: 'save' }, exportCopy0);
+}
+
+async function exportCopy0(): Promise<void> {
   const s = app.state;
   const archive = {
     format: 'highwater-list-copy', version: 1, app_version: appInfo.version, made_on: todayIso(),

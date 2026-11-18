@@ -5,6 +5,7 @@ import { t, Button, Reading } from '../ui/parts';
 import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
 import { WaitCard, gateReason } from '../ui/modelCard';
 import { app, useApp, guarded, refreshPhotos, askUp, cloudOpen } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { savePhoto, jpegCopy, cropJpeg, blobBase64, type PhotoMeta } from '../data/photos';
 import { readPhoto, photoInput } from '../ai/features';
@@ -112,7 +113,7 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
   async function keepRows(keys: string[], state: Item['damage_state']) {
     for (const key of keys) {
       const p = rows.find((r) => r.key === key)!;
-      const item = await guarded(() => app.repo.addItem({
+      const item = await act('item_change', { action: 'keep', made_by: 'photo' }, () => app.repo.addItem({
         room_id: roomId, name: p.name.trim().slice(0, 80), qty: p.qty, category: p.cat, damage_state: state, made_by: 'photo',
         source: p.side === 'cloud' ? 'cloud' : 'device', confirmed: true, photo_ids: [photo!.id],
       }));

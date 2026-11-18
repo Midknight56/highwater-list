@@ -129,8 +129,17 @@ describe('T34 delete my data', () => {
   it('the cloud delete with no Firebase user stops instead of clearing only this device', async () => {
     await fill();
     const { deleteData } = await import('../../../src/app/account');
+    core.app.state.fake = false;
     await expect(deleteData('local_and_cloud', () => {}, { cloud: null })).rejects.toThrow();
     expect(await storeRows(core.app.store)).toBeGreaterThan(0);
     expect(await core.app.boot.get<DeleteProgress>('deletion')).toBeDefined();
+  });
+
+  it('fake mode (dev builds) has no cloud: the delete clears this device', async () => {
+    await fill();
+    expect(core.app.state.fake).toBe(true);
+    const { deleteData } = await import('../../../src/app/account');
+    await deleteData('local_and_cloud', () => {}, { cloud: null });
+    expect(await storeRows(core.app.store)).toBe(0);
   });
 });

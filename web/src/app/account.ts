@@ -111,9 +111,10 @@ export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p
   app.hybrid.queue.stop();
   if (rec.scope === 'local_and_cloud') {
     const cloud = o.cloud !== undefined ? o.cloud : await firestoreDelete();
-    // No Firebase user to delete with: stop with the record kept, never clear only this device (16.A4).
-    if (!cloud) throw new Error('delete: no account to delete from');
-    {
+    // No Firebase user to delete with: stop with the record kept, never clear only this device (16.A4). Fake mode
+    // (dev builds only) has no cloud to delete.
+    if (!cloud && !app.state.fake) throw new Error('delete: no account to delete from');
+    if (cloud) {
       if (todo('children')) {
         await step('children');
         await cloud.markDeletion();

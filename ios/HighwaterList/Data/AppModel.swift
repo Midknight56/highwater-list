@@ -181,7 +181,8 @@ final class AppModel {
     }
     reload()
     refreshStandingYes()
-    Task { await refreshJobs() }
+    // Loads the jobs, then applies a result saved before the app died (row R09), signal or not. Once only: appliedJobs.
+    Task { await applyFinishedJobs() }
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
     if firebase {

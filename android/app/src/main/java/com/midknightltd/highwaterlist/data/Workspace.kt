@@ -52,6 +52,7 @@ interface DeviceStore {
     /** Photo files (photos/<id>.jpg) and job payloads (work/<id>/...). They stay on this device. */
     fun putFile(path: String, bytes: ByteArray)
     fun getFile(path: String): ByteArray?
+    fun deleteFile(path: String)
 }
 
 class FileStore(private val dir: File) : DeviceStore {
@@ -90,6 +91,7 @@ class FileStore(private val dir: File) : DeviceStore {
     }
 
     override fun getFile(path: String): ByteArray? = runCatching { safe(path).takeIf { it.exists() }?.readBytes() }.getOrNull()
+    override fun deleteFile(path: String) { runCatching { safe(path).delete() } }
 
     private fun read(f: File): String? = runCatching { if (f.exists()) f.readText(Charsets.UTF_8) else null }.getOrNull()
 
@@ -130,4 +132,5 @@ class MemoryStore(
         files[path] = bytes
     }
     override fun getFile(path: String): ByteArray? = files[path]
+    override fun deleteFile(path: String) { files.remove(path) }
 }

@@ -1,6 +1,15 @@
 package com.midknightltd.highwaterlist.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import com.midknightltd.highwaterlist.data.addPhoto
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
@@ -31,6 +40,7 @@ import com.midknightltd.highwaterlist.data.Money
 /**
  * S7 Item: see and fix one item.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ItemScreen(
     core: Core,
@@ -71,6 +81,12 @@ fun ItemScreen(
         mutableStateOf(item.insurerPaidMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "")
     }
     var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var photoIds by remember { mutableStateOf(item.photoIds) }
+    val photoActions = rememberPhotoActions { p ->
+        if (p == null) return@rememberPhotoActions
+        val rec = core.addPhoto(p.jpeg, selectedRoomId, "image/jpeg", p.bitmap.width, p.bitmap.height)
+        if (photoIds.size < 12) photoIds = photoIds + rec.id
+    }
 
     fun onSave() {
         val updated = item.copy(
@@ -83,6 +99,7 @@ fun ItemScreen(
             condition = condition,
             damageState = damageState,
             damageNote = damageNote.trim(),
+            photoIds = photoIds,
             confirmed = true
         )
         val errs = core.itemErrors(updated, priceText) + (if (!noteRead) mapOf("note" to S("item.read_note")) else emptyMap())
@@ -239,6 +256,28 @@ fun ItemScreen(
             )
         }
 
+        Text(text = S("item.photos"), style = Type.small, color = Tokens.p.secondText)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().testTag("item-photos"),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+        ) {
+            photoIds.forEach { p ->
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    Box(
+                        modifier = Modifier
+                            .semantics { role = Role.Button; contentDescription = S("viewer.title") }
+                            .clickable { nav.to(Screen.PhotoScreen(p)) }
+                            .testTag("item-photo-$p")
+                    ) { Thumb(core = core, photoId = p, category = category, big = true) }
+                    QuietButton(text = S("viewer.unlink"), onClick = { photoIds = photoIds - p })
+                }
+            }
+            if (photoIds.size < 12) {
+                QuietButton(text = S("item.add_photo"), modifier = Modifier.testTag("item-add-photo"), onClick = { photoActions.pick() })
+            }
+        }
+
         HintField(
             label = "Insurer paid (optional)",
             hint = "0.00",
@@ -257,7 +296,8 @@ fun ItemScreen(
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             SandbagButton(
-                text = "Save",
+                text = S("common.save"),
+                modifier = Modifier.testTag("item-save"),
                 onClick = { onSave() }
             )
 

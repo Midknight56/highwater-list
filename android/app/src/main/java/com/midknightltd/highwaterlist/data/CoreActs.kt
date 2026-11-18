@@ -351,9 +351,39 @@ fun Core.addPhoto(
         sharedCrop = false,
     )
     env.store.putFile(p.file, bytes)
+    thumbOf(bytes)?.let { env.store.putFile(p.thumbFile, it) }
     save({ it.copy(photos = it.photos + (id to p)) }, "photo/$id")
     return p
 }
+
+/** S24 Delete photo, as web: every link to it goes, then its files and its record. */
+fun Core.deletePhoto(photoId: String): Boolean {
+    val p = workspace.value.photos[photoId] ?: return false
+    val t = now()
+    val unlinked = workspace.value.items.values.filter { photoId in it.photoIds }
+        .associate { it.id to it.copy(photoIds = it.photoIds - photoId, updatedAt = t) }
+    val ok = save({ it.copy(items = it.items + unlinked, photos = it.photos - photoId) }, "photo/$photoId", *unlinked.keys.map { "item/$it" }.toTypedArray())
+    if (ok) listOf(p.originalFile, p.file, p.thumbFile).distinct().forEach { env.store.deleteFile(it) }
+    return ok
+}
+
+/** S24 "Add it here", as web addMissingOriginal: only a file whose hash matches the missing original is taken. */
+fun Core.addMissingOriginal(p: PhotoRec, bytes: ByteArray): Boolean {
+    val sha = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    if (sha != p.originalSha256) return false
+    env.store.putFile(p.originalFile, bytes)
+    if (p.file != p.originalFile) env.store.putFile(p.file, bytes)
+    thumbOf(bytes)?.let { env.store.putFile(p.thumbFile, it) }
+    return true
+}
+
+/** The same thumbnail as web (web/src/data/photos.ts): longest side 240 px, JPEG quality 75. Null when the bytes do not decode. */
+fun thumbOf(bytes: ByteArray, side: Int = 240): ByteArray? = runCatching {
+    val src = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    val k = side.toFloat() / maxOf(src.width, src.height)
+    val bm = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(src, maxOf(1, (src.width * k).toInt()), maxOf(1, (src.height * k).toInt()), true) else src
+    java.io.ByteArrayOutputStream().also { bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 75, it) }.toByteArray()
+}.getOrNull()
 
 fun Core.addProposals(
     rows: List<LineRow>,

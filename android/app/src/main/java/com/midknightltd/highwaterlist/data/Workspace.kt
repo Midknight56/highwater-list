@@ -59,6 +59,18 @@ interface DeviceStore {
     fun archiveCount(): Int = 0
 }
 
+/** The only folders a store keeps files in. FileStore and the tests' MemoryStore both use this rule, so a test can
+ *  never pass a save the phone refuses (StoreParityTest). */
+val FILE_FOLDERS = listOf("photos", "work", "archive")
+
+/** True when [path] is a relative path inside one of [FILE_FOLDERS], with no way out of it. */
+fun fileAllowed(path: String): Boolean {
+    val p = java.nio.file.Paths.get(path)
+    if (p.isAbsolute) return false
+    val n = p.normalize()
+    return n.nameCount >= 2 && n.getName(0).toString() in FILE_FOLDERS && n.joinToString("/") == path
+}
+
 class FileStore(private val dir: File) : DeviceStore {
     private val workspaceFile get() = File(dir, "local/workspace.json")
     private val privateFile get() = File(dir, "local/private.json")
@@ -118,7 +130,7 @@ class FileStore(private val dir: File) : DeviceStore {
 
     private fun safe(path: String): File {
         val f = File(dir, path).canonicalFile
-        require(listOf("photos", "work", "archive").any { f.path.startsWith(File(dir, it).canonicalPath) }) { "file path outside photos, work and archive" }
+        require(fileAllowed(path) && FILE_FOLDERS.any { f.path.startsWith(File(dir, it).canonicalPath) }) { "file path outside photos, work and archive" }
         return f
     }
 
@@ -169,6 +181,7 @@ class MemoryStore(
         files.clear()
     }
     override fun putFile(path: String, bytes: ByteArray) {
+        require(fileAllowed(path)) { "file path outside photos, work and archive" }
         check(!failWrites) { "write failed" }
         files[path] = bytes
     }

@@ -588,6 +588,10 @@ fun Core.setTourDone(done: Boolean) {
     savePrivate { it.copy(prefs = (it.prefs ?: Prefs(deviceId = env.deviceId)).copy(tourDone = done)) }
 }
 
+fun Core.savePaper(paper: String) {
+    savePrivate { it.copy(prefs = (it.prefs ?: Prefs(deviceId = env.deviceId)).copy(paper = paper)) }
+}
+
 fun Core.merge(a: Item, b: Item) = mergeDoubles(a, b)
 
 fun Core.setSync(on: Boolean) {

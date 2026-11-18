@@ -222,6 +222,7 @@ data class Prefs(
     @SerialName("last_room_id") val lastRoomId: String? = null,
     @SerialName("shown_prompts") val shownPrompts: Map<String, List<String>> = emptyMap(),
     val paper: String? = null,
+    @SerialName("export_names") val exportNames: List<String> = emptyList(),
     @SerialName("private_device") val privateDevice: String = "unknown",
 )
 

@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import com.midknightltd.hybridkit.telemetry.buckets
 import android.graphics.Bitmap
 import com.midknightltd.highwaterlist.logic.F2Row
 import com.midknightltd.highwaterlist.logic.F5Result
@@ -45,7 +46,8 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Web's short feature code for events: "F1_photo" is "f1". */
 fun featureCode(id: String): String = id.substringBefore('_').lowercase()
 
-private fun Core.msSince(t0: Long) = com.midknightltd.hybridkit.telemetry.msBucket(env.clock.nowMs() - t0)
+/** Time taken, as the events table's own buckets (every timed Highwater event uses the same ms list). */
+private fun Core.msSince(t0: Long) = com.midknightltd.hybridkit.telemetry.msBucket(env.clock.nowMs() - t0, telemetry.table.buckets("photo_read_end", "ms"))
 private fun cap(n: Int) = com.midknightltd.hybridkit.telemetry.capCount(n)
 
 object FeatureIds {

@@ -1,10 +1,11 @@
+#if DEBUG
 import Foundation
 import HighwaterLogic
 import HybridKit
 import HybridKitTesting
 
 /// Scripted answers for the kit's `FakeBackend`, made from the input so screens and tests run with no model and no
-/// network. A real build swaps the backend for the kit's Firebase one; nothing else changes.
+/// network. Debug builds only, and only with the launch flag `-fakeModel`: a release build has no scripted model.
 enum DemoScript {
   private static func json(_ any: Any) -> String {
     String(data: try! JSONSerialization.data(withJSONObject: any, options: [.sortedKeys]), encoding: .utf8)!
@@ -119,3 +120,4 @@ enum DemoScript {
     return [.answer(json(["more_possible": false, "cards": cards]), source: .inCloud, model: "gemini-4-hydrogen")]
   }
 }
+#endif

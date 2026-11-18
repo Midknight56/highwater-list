@@ -379,4 +379,61 @@ Nothing is clipped. No sheet sits behind the tab bar.
 - The S11 pictures use the seeded outcome (`-demoLeftRules`), not a real booklet run. The real run is covered by the three app tests on the scripted backend.
 - No push. The owner merges.
 
+## Real model lane (17 Nov): no scripted model in a release build
+
+### What changed
+
+- `Launch.swift`, `DemoScript.swift` and every `HybridKitTesting` import are inside `#if DEBUG`. A release build reads no launch flag.
+- `AppModel` with no backend: debug with `-fakeModel` gets the scripted model; everything else calls `HybridStart.backend(appCheck:remoteDefaults:)` (`.debug` in DEBUG, `.appAttest` in release). With no config in the bundle, or in a unit test process, that is `NoModelBackend`, the gate reads `missing(unknown)` and S20 shows "No on device model on this iPhone right now."
+- `project.yml`: `HybridKitFirebase` linked, post build script `copy-firebase-config.sh highwater-list`. `GoogleService-Info.plist` is in `.gitignore` and only in the built app.
+- After start, `connectCloud()` signs in and fetches Remote Config. When it works: `markFetched`, `remoteFresh = true`, and `cloud_enabled` from the fetch decides if the cloud is on (`remoteCloudEnabled`, region condition `cloud_allow_region`).
+- Cloud model lists come from Remote Config keys `cloud_models_light` and `cloud_models_heavy` through the kit's `KitConfig.modelList`. Defaults are read from `shared/tables/model-allowlist.json` (`AI/ModelLists.swift`). No model name is typed in Swift now. The queue uses the heavy list for F4 and the light list for the rest.
+- S20: the "Model: Apple Foundation Models" line is removed. The chip and the model name come from the answer's source, not from the button.
+- UI tests pass `-fakeModel`. New debug flag `-cloudConsent` (consent only, no fake fetch). New `tools/ios-release-fake-check.sh`.
+
+### Red first (old code)
+
+| Test | Old code |
+| --- | --- |
+| `RealBackendTests/noBackendMeansNoModelBackendNotTheScriptedOne` | FAILED (backend was `FakeBackend`) |
+| `RealBackendTests/theGateIsNotReadyWithNoBackend` | FAILED (gate ready) |
+| `RealBackendTests/aTypedLineWithNoBackendGivesNoModelRows` | FAILED (scripted rows, no failure) |
+| Release build | Built (`BUILD SUCCEEDED`), so the grep is the red proof: `sh tools/ios-release-fake-check.sh` printed 24 lines of `FakeBackend`, `DemoScript`, `HybridKitTesting` and `Launch.demo*` outside `#if DEBUG` in `AIService.swift`, `DemoScript.swift` and `AppModel.swift`, exit 1 |
+
+### Green
+
+| Check | Result |
+| --- | --- |
+| `swift test` in `ios/HighwaterLogic` | PASS, 73 tests |
+| App tests on EF1FE33D | PASS, 93 tests (89 plus 4 new) |
+| UI tests on EF1FE33D | PASS, 4 run, plus `RealModelProofTests` (2, skipped without the token) |
+| Release build, last line | `** BUILD SUCCEEDED **` |
+| `sh tools/ios-release-fake-check.sh` | `ok: no scripted model code outside #if DEBUG` |
+| `ios-theme-check.sh` | PASS |
+| `internal_names`, `model`, `public_text`, `secrets` gates | PASS, PASS, PASS, PASS |
+
+### Two real calls (free tier, no loops, token only through the environment)
+
+| Call | Screen | Result |
+| --- | --- | --- |
+| Device | S6, line "microwave 2 years, 2 bar stools" | Row "microwave" with the chip "On this device". Source `device`, no model name (Apple model). 13.9 s test time. |
+| Cloud | S20, "Try cloud" then Send, locale en_CA | Chip "In the cloud", model `gemini-3.5-flash-lite`, 1,940 ms. The Try cloud button turned on only after the real Remote Config fetch. |
+
+No App Check or HTTP error on either call. The token is not in any log or picture (grep of the test log for it: 0 hits).
+
+Pictures (looked at each one, `docs/ios-screens/`):
+
+| File | What it shows |
+| --- | --- |
+| `real-device-line.png` | S6 after the real device call: "Put in Kitchen", "Check each row", row "microwave" with the device chip, age 2. The keyboard hides the second row. |
+| `real-cloud-call.png` | S20 with the cloud answer: cloud chip, 1,940 ms, `gemini-3.5-flash-lite`, three kitchen things. |
+
+### Open points for the owner
+
+- `shared/tables/model-allowlist.json` is a flat list with no light and heavy split, so both defaults are the whole list in file order. Before a fetch the cloud is off, so a default list never reaches a call. After a fetch the template lists decide. A split in `shared/` would make the default exact.
+- The repo's `firebase/remoteconfig.template.json` heavy list (three names) differs from the copy in the private configs folder (one name). Not touched here.
+- The cloud answer on S20 shows the model's own markdown stars (`**Refrigerators**`). It is the test sentence, not an app feature, and I left it.
+- `HybridKitTesting` is still linked into the release binary (class names only, no app code uses it). Dropping the link needs a per configuration dependency, which `project.yml` cannot say.
+- No push. The owner merges.
+
 DONE

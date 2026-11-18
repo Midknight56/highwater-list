@@ -11,9 +11,9 @@ extension AppModel {
 
   /// The checks that do not depend on the exact payload. A cached true and compiled defaults can never grant
   /// permission: only a Remote Config fetch made in this session does (G? lead ruling 17 Nov), so `remoteFresh` is
-  /// false until the lead wires Remote Config.
+  /// false until `connectCloud` has fetched, and then `cloud_enabled` must be on for this region.
   var cloudHelpPassesGlobal: Bool {
-    consent.cloudHelpOn && consent.adult == "yes" && remoteFresh
+    consent.cloudHelpOn && consent.adult == "yes" && remoteFresh && remoteCloudEnabled
       && (consent.currentCountry.map { cloudCountries.contains($0) } ?? false)
   }
 
@@ -44,6 +44,7 @@ extension AppModel {
     if consent.adult != "yes" { return .needsAge }
     guard let country = consent.currentCountry else { return .needsCountry }
     if !remoteFresh { return .noFreshConfig }
+    if !remoteCloudEnabled { return .notOffered(country) }
     if !cloudCountries.contains(country) { return .notOffered(country) }
     if PersonalScan.hit(text, values: page?.values ?? PersonalValues(), kind: kind) { return .personal }
     return nil
@@ -93,6 +94,7 @@ extension AppModel {
     if consent.adult == "no" { return S.t("more.cloud_reason_age") }
     if let c = consent.currentCountry, !cloudCountries.contains(c) { return S.t("more.cloud_reason_country") }
     if !remoteFresh { return S.t("more.cloud_reason_fetch") }
+    if !remoteCloudEnabled { return S.t("more.cloud_reason_country") }
     return nil
   }
 

@@ -2,7 +2,9 @@ import Foundation
 import FoundationModels
 import HighwaterLogic
 import HybridKit
+#if DEBUG
 import HybridKitTesting
+#endif
 
 /// The signal and the cloud switch the router reads at call time. The app sets them; a lock keeps them safe to read
 /// from the router's tasks.
@@ -55,11 +57,9 @@ struct AIFailure: Error, Equatable {
 /// `FeatureSpec` with its mode, runs the router, and applies the plain code check before any answer is shown.
 @MainActor
 final class AIService {
-  nonisolated static let heavyDefault = ["gemini-4-hydrogen"]
-  nonisolated static let lightDefault = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
-
   let backend: any ModelBackend
   let flags: AIFlags
+  let config: KitConfig
   let router: HybridRouter
   let ledger: Ledger
   let prompts: Prompts
@@ -67,15 +67,19 @@ final class AIService {
   let counter = ToolCallCounter()
   let stop: [String]
   let builtinReminders: [String: [AIChecks.BuiltinReminder]]
-  var heavy = AIService.heavyDefault
-  var light = AIService.lightDefault
-  /// When on, a scripted answer is pushed before each call (screens and tests without a real model).
+  /// Cloud models from Remote Config, kept to the allow list (`ModelLists`).
+  var heavy: [String] { config.modelList(ModelLists.heavyKey) }
+  var light: [String] { config.modelList(ModelLists.lightKey) }
+  #if DEBUG
+  /// When on, a scripted answer is pushed before each call (screens and tests run with `-fakeModel`).
   var autoScript = false
+  #endif
   var photoRowsMax = 8
 
-  init(backend: any ModelBackend, flags: AIFlags, shared: URL, ledger: Ledger = Ledger(), clock: any HybridKit.Clock = SystemClock()) {
+  init(backend: any ModelBackend, flags: AIFlags, config: KitConfig, shared: URL, ledger: Ledger = Ledger(), clock: any HybridKit.Clock = SystemClock()) {
     self.backend = backend
     self.flags = flags
+    self.config = config
     self.ledger = ledger
     prompts = Prompts(shared: shared)
     bounds = AnswerBounds(guards: Schemas.load(shared: shared))
@@ -103,10 +107,12 @@ final class AIService {
     FeatureSpec(id: id, mode: cloudText ? .preferOnDevice : .onlyOnDevice, allowedModes: [.onlyOnDevice, .preferOnDevice], cloudModels: light)
   }
 
+  #if DEBUG
   private func script(_ steps: [FakeBackend.Step]) {
     guard autoScript, let fake = backend as? FakeBackend else { return }
     for s in steps { fake.push(s) }
   }
+  #endif
 
   // MARK: F2 typed line
 
@@ -130,7 +136,9 @@ final class AIService {
     let spec = textSpec("F2_line", cloudText: cloudText)
     let sink = ProposalSink(bounds: bounds)
     let tool = AddItemTool(line: line, rooms: rooms, sink: sink, counter: counter)
+    #if DEBUG
     script(DemoScript.f2(line: line, invented: Launch.demoLeftOut))
+    #endif
     // The proven iPhone route: the device model calls add_item once for each item.
     let first = await router.run(spec, prompt: prompts.f2Tool(line: line, rooms: rooms.map(\.name)), tools: [tool])
     var source = first.answer?.source ?? .byApp
@@ -181,7 +189,9 @@ final class AIService {
 
   func writeNote(name: String, state: String, words: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
     if !gate.isReady && !cloudText { return .failure(.missing) }
+    #if DEBUG
     script(DemoScript.f3(name: name, state: state, words: words))
+    #endif
     let out = await router.run(textSpec("F3_note", cloudText: cloudText), prompt: prompts.f3(name: name, state: state, words: words)) { text in
       switch AIChecks.checkF3(text, notes: words, itemName: name) {
       case .ok: .pass
@@ -201,7 +211,9 @@ final class AIService {
   func writeLetter(cause: String, asks: [Letter.Ask], estimates: Bool, overLimit: Bool, template: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
     if !gate.isReady && !cloudText { return .failure(.missing) }
     let askWords = asks.map { ["advance": "an advance payment", "adjuster_visit": "an adjuster visit", "more_time": "more time"][$0.rawValue] ?? $0.rawValue }
+    #if DEBUG
     script(DemoScript.f6(template: template, estimates: estimates, asks: asks))
+    #endif
     let prompt = prompts.f6(cause: cause, asks: askWords.isEmpty ? "none" : askWords.joined(separator: ", "), estimates: estimates, overLimit: overLimit)
     let out = await router.run(textSpec("F6_letter", cloudText: cloudText), prompt: prompt) { text in
       if let rule = Letter.checkDraft(text, estimates: estimates) { return .fail(rule: "the letter broke the \(rule) rule") }
@@ -226,7 +238,9 @@ final class AIService {
     if !gate.isReady && !cloudText {
       return Pills(pills: AIChecks.builtinPills(onList: onList, shown: shown, builtin: table), source: nil, model: nil)
     }
+    #if DEBUG
     script(DemoScript.f7(builtin: table, onList: onList, shown: shown))
+    #endif
     let out = await router.run(textSpec("F7_room", cloudText: cloudText), prompt: prompts.f7(roomKind: roomKind, names: onList.suffix(40).map { String($0.prefix(30)) }),
                                generating: RoomPromptsAnswer.self)
     switch out {
@@ -259,7 +273,9 @@ final class AIService {
       // A cloud batch of 20 that falls back to the device is split into batches of 5 by the caller (5c F8).
       let sent = chunk.map(\.n)
       let lines = chunk.map { "\($0.n)|\($0.name)|\($0.category)" }
+      #if DEBUG
       script(DemoScript.f8(rows: chunk, source: cloud ? .inCloud : .onDevice))
+      #endif
       let bounds = bounds
       let out = await router.run(spec, prompt: prompts.f8(country: country, currency: currency, rows: lines), generating: PricesAnswer.self) { answer in
         if case let .fail(rule) = bounds.check(answer, "f8_prices.schema.json") { return .fail(rule: rule) }
@@ -286,7 +302,9 @@ final class AIService {
   func readPhotoCrop(roomKind: String, cloudAllowed: Bool) async -> Result<Sourced<[AIChecks.PhotoRow]>, AIFailure> {
     if !cloudAllowed { return .failure(.cloudOff) }
     let spec = FeatureSpec(id: "F1_photo", mode: .onlyInCloud, cloudModels: light)
+    #if DEBUG
     script(DemoScript.f1(roomKind: roomKind))
+    #endif
     let bounds = bounds
     let out = await router.run(spec, prompt: prompts.f1(max: photoRowsMax, roomKind: roomKind), generating: PhotoItemsAnswer.self) {
       bounds.check($0, "f1_photo_items.schema.json")
@@ -309,7 +327,9 @@ final class AIService {
 
   func readBookletPart(pageMap: String) async -> Result<BookletRead, AIFailure> {
     let spec = FeatureSpec(id: "F4_booklet", mode: .onlyInCloud, cloudModels: heavy)
+    #if DEBUG
     script(DemoScript.f4())
+    #endif
     let bounds = bounds
     let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), generating: RuleCardsAnswer.self) {
       bounds.check($0, "f4_rule_cards.schema.json")
@@ -323,22 +343,26 @@ final class AIService {
   // MARK: S20 try it
 
   /// A full sentence request, ONLY_ON_DEVICE, never to the cloud (a one word request drifted 3 times in 10).
-  func tryDevice() async -> Result<(text: String, ms: Int), AIFailure> {
+  func tryDevice() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?), AIFailure> {
     let spec = FeatureSpec(id: "F7_room", mode: .onlyOnDevice)
+    #if DEBUG
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .onDevice)])
+    #endif
     let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
-    case let .answer(a): return .success((a.value, a.milliseconds))
+    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }
 
-  func tryCloud() async -> Result<(text: String, ms: Int), AIFailure> {
+  func tryCloud() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?), AIFailure> {
     let spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: light)
+    #if DEBUG
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .inCloud, model: light.first)])
+    #endif
     let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
-    case let .answer(a): return .success((a.value, a.milliseconds))
+    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }

@@ -40,9 +40,16 @@ targets:
       - package: HybridKit
         product: HybridKit
       - package: HybridKit
+        product: HybridKitFirebase
+      # Only debug code imports the testing product (inside #if DEBUG); a release build has no scripted model.
+      - package: HybridKit
         product: HybridKitTesting
       - package: HighwaterLogic
         product: HighwaterLogic
+    postBuildScripts:
+      - name: Copy the Firebase config into the built app
+        script: sh "$SRCROOT/Kit/tools/copy-firebase-config.sh" highwater-list
+        basedOnDependencyAnalysis: false
   HighwaterListTests:
     type: bundle.unit-test
     platform: iOS

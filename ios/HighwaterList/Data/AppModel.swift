@@ -3,7 +3,10 @@ import Foundation
 import FoundationModels
 import HighwaterLogic
 import HybridKit
+import HybridKitFirebase
+#if DEBUG
 import HybridKitTesting
+#endif
 import Observation
 import UIKit
 
@@ -22,6 +25,10 @@ final class AppModel {
   let defaults: UserDefaults
   let flags: AIFlags
   let ai: AIService
+  /// The kit's settings: model lists and the cloud switch from Remote Config, in app defaults until a fetch worked.
+  let config: KitConfig
+  /// True when the backend is the real Firebase one, so the app fetches Remote Config after start.
+  let usesFirebase: Bool
   let telemetry = Telemetry()
   let events: EventTable
   /// The pages and words the offer check cites (`shared/rules/offer-sources.json`).
@@ -48,8 +55,10 @@ final class AppModel {
   var gateState: ModelGate.State
   var modelDownloadPercent: Int?
   var signedIn = false
-  /// True only after a Remote Config fetch in this session. The lead wires the fetch; until then the cloud stays off.
+  /// True only after a Remote Config fetch in this session (`connectCloud`); until then the cloud stays off.
   var remoteFresh = false
+  /// `cloud_enabled` from the last fetch: on only in the allowed regions (condition `cloud_allow_region`).
+  var remoteCloudEnabled = true
 
   // Jobs (S22) and the last merge (S8).
   var jobs: [CloudJob] = []
@@ -69,7 +78,7 @@ final class AppModel {
   }
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard, backend: (any ModelBackend)? = nil, online: Bool = true,
-       autoScript: Bool = false, now: @escaping () -> String = { Dates.today() }) {
+       now: @escaping () -> String = { Dates.today() }) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     self.shared = sharedURL
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
@@ -83,22 +92,59 @@ final class AppModel {
     self.defaults = defaults
     today = now
     flags = AIFlags(online: online, cloudOn: false)
-    let fake = backend ?? FakeBackend([], availability: Launch.modelMissing ? .appleIntelligenceNotEnabled : (Launch.modelDownloading ? .modelNotReady : .available))
-    ai = AIService(backend: fake, flags: flags, shared: sharedURL)
-    ai.autoScript = autoScript || (backend == nil)
+    // The backend: the one passed in (tests), else the scripted one in a debug build run with `-fakeModel`, else the real one.
+    // A release build has no scripted model at all.
+    var picked = backend
+    #if DEBUG
+    var scripted = false
+    if picked == nil, Launch.fakeModel {
+      picked = FakeBackend([], availability: Launch.modelMissing ? .appleIntelligenceNotEnabled : (Launch.modelDownloading ? .modelNotReady : .available))
+      scripted = true
+    }
+    #endif
+    let remoteDefaults = ModelLists.remoteDefaults(shared: sharedURL)
+    #if DEBUG
+    let appCheck = AppCheckMode.debug
+    #else
+    let appCheck = AppCheckMode.appAttest
+    #endif
+    let chosen = picked ?? HybridStart.backend(appCheck: appCheck, remoteDefaults: remoteDefaults)
+    let firebase = picked == nil && !(chosen is NoModelBackend)
+    usesFirebase = firebase
+    let source: any ConfigSource = firebase ? RemoteConfigSource() : DictionaryConfigSource()
+    let kit = KitConfig(defaults: remoteDefaults, allowList: Set(ModelLists.allow(shared: sharedURL)), source: source, store: UserDefaultsStore(defaults))
+    config = kit
+    ai = AIService(backend: chosen, flags: flags, config: kit, shared: sharedURL)
+    #if DEBUG
+    ai.autoScript = scripted
+    #endif
     self.online = online
     gateState = ai.gate.state
-    modelDownloadPercent = Launch.modelDownloading ? 42 : nil
+    #if DEBUG
+    modelDownloadPercent = scripted && Launch.modelDownloading ? 42 : nil
+    #else
+    modelDownloadPercent = nil
+    #endif
     let owner = "device"
     let loadedPrefs = privateStore.get("prefs", "self", as: Prefs.self) ?? Prefs(deviceId: Dates.newId())
     prefs = loadedPrefs
     consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
     _jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
     queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
-                       models: { _ in AIService.lightDefault })
+                       models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) })
     reload()
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
+    if firebase { Task { await connectCloud() } }
+  }
+
+  /// Signs in and fetches Remote Config. When the fetch worked the cloud follows the live `cloud_enabled`.
+  func connectCloud() async {
+    guard await HybridStart.connect() else { return }
+    config.markFetched()
+    remoteCloudEnabled = config.bool(KitConfig.cloudEnabledKey)
+    remoteFresh = true
+    refreshCloudFlag()
   }
 
   static let emptyLabels = Labels()

@@ -7,7 +7,7 @@ final class LeftOutTests: XCTestCase {
 
   private func launch(_ flags: [String]) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-seed", "-fakeCloud"] + flags
+    app.launchArguments = ["-seed", "-fakeCloud", "-fakeModel"] + flags
     app.launch()
     return app
   }

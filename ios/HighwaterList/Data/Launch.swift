@@ -1,7 +1,9 @@
 import Foundation
 
-/// Launch flags for screen tests. `-screen S7` opens a screen; `-seed` (debug builds only) fills an empty install
-/// with the walkthrough claim; `-offline` shows "0 bars"; `-fakeCloud` turns on the scripted cloud for pictures.
+#if DEBUG
+/// Launch flags for screen tests, in debug builds only. `-screen S7` opens a screen; `-seed` fills an empty install
+/// with the walkthrough claim; `-offline` shows "0 bars"; `-fakeCloud` turns on the scripted cloud for pictures;
+/// `-fakeModel` swaps the real model for the scripted one, and every demo flag below needs it to show answers.
 enum Launch {
   private static var args: [String] { ProcessInfo.processInfo.arguments }
 
@@ -14,6 +16,11 @@ enum Launch {
   static var seed: Bool { args.contains("-seed") }
   static var offline: Bool { args.contains("-offline") }
   static var fakeCloud: Bool { args.contains("-fakeCloud") }
+  /// `-cloudConsent` (with `-seed`) gives the walkthrough claim the person's cloud yes, age and country, and nothing else:
+  /// the cloud still turns on only after a real Remote Config fetch.
+  static var cloudConsent: Bool { args.contains("-cloudConsent") }
+  /// `-fakeModel` is the one way a scripted model runs. Without it a debug build uses the real backend too.
+  static var fakeModel: Bool { args.contains("-fakeModel") }
   /// `-fresh` starts from an empty store (a new folder), so a picture shows first run.
   static var fresh: Bool { args.contains("-fresh") }
   /// `-modelMissing` shows the missing model states; `-modelDownloading` the download bar.
@@ -32,3 +39,13 @@ enum Launch {
   static var demoLeftSheet: Bool { args.contains("-demoLeftSheet") }
   static var textScale: Double? { value("-textScale").flatMap(Double.init) }
 }
+#else
+/// A release build reads no launch flag: every one answers "not set".
+enum Launch {
+  static func value(_ flag: String) -> String? { nil }
+  static var screen: String? { nil }
+  static var offline: Bool { false }
+  static var fresh: Bool { false }
+  static var textScale: Double? { nil }
+}
+#endif

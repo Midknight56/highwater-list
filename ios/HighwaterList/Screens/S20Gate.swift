@@ -8,6 +8,7 @@ struct GateScreen: View {
   @Environment(Nav.self) private var nav
   @State private var result: String?
   @State private var ms: Int?
+  @State private var model: String?
   @State private var side: SourceChip.Side?
   @State private var busy = false
   @State private var request: AppModel.SendRequest?
@@ -22,7 +23,6 @@ struct GateScreen: View {
             Image(systemName: app.gateState == .ready ? T.icon.ready : T.icon.notReady).font(T.glyph.status).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
             Text(ModelGate.defaultSentence(app.gateState)).font(T.bodyBold).foregroundStyle(T.p.text)
           }
-          Text("Model: Apple Foundation Models").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
           if let p = app.modelDownloadPercent { Text(S.t("gate.bar", ["pct": p])).font(T.moneySmall).foregroundStyle(T.p.waiting) }
         }
       }
@@ -34,6 +34,7 @@ struct GateScreen: View {
       if busy { ReadingMark() }
       Button(S.t("gate.try")) { tryIt(cloud: false) }.buttonStyle(.sandbag).disabled(busy || app.gateState != .ready)
       Button(S.t("gate.try_cloud")) { request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt")) }
+        .accessibilityIdentifier("gate.try_cloud")
         .buttonStyle(.sandbagSecond).disabled(busy || app.cloudBlock(text: "") != nil || !app.online)
       if let e = app.cloudBlock(text: "") , e != .offline { Text(e.words).font(T.small).foregroundStyle(T.p.secondText) }
       if let error { ErrorLine(text: error) }
@@ -43,8 +44,9 @@ struct GateScreen: View {
             HStack {
               if let side { SourceChip(side: side) }
               if let ms { Text("\(ms) ms").font(T.moneyNote).foregroundStyle(T.p.secondText) }
+              if let model { Text(model).font(T.moneyNote).foregroundStyle(T.p.secondText).accessibilityIdentifier("gate.result_model") }
             }
-            Text(result).font(T.body).foregroundStyle(T.p.text)
+            Text(result).font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("gate.result")
           }
         }
       }
@@ -62,7 +64,7 @@ struct GateScreen: View {
       let r = cloud ? await app.ai.tryCloud() : await app.ai.tryDevice()
       busy = false
       switch r {
-      case let .success(v): result = v.text; ms = v.ms; side = cloud ? .cloud : .device
+      case let .success(v): result = v.text; ms = v.ms; side = v.source == .inCloud ? .cloud : .device; model = v.model
       case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."  // words-ok: no key
       }
       await app.refreshLedger()

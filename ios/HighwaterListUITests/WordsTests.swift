@@ -16,7 +16,7 @@ final class UnfilledWordsTests: XCTestCase {
     var found: [String] = []
     for (id, flags) in Self.screens {
       let app = XCUIApplication()
-      app.launchArguments = ["-seed", "-fakeCloud"] + flags + ["-screen", id]
+      app.launchArguments = ["-seed", "-fakeCloud", "-fakeModel"] + flags + ["-screen", id]
       app.launch()
       XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15), "\(id): no window")
       sleep(4)

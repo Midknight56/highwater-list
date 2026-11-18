@@ -61,7 +61,7 @@ struct SendSheet: View {
         }
         .buttonStyle(.plain)
       }
-      Button(S.t("up.send")) { send() }.buttonStyle(.sandbag).disabled(!canSend)
+      Button(S.t("up.send")) { send() }.buttonStyle(.sandbag).disabled(!canSend).accessibilityIdentifier("up.send")
       Button(S.t("up.not_now")) { app.notNow(request); onNotNow() }.buttonStyle(.sandbagSecond)
     }
     .interactiveDismissDisabled()

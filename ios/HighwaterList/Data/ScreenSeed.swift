@@ -79,6 +79,8 @@ extension AppModel {
       consent.cloudHelpOn = true; consent.adult = "yes"; consent.currentCountry = "CA"; saveConsent()
       remoteFresh = true
       refreshCloudFlag()
+    } else if Launch.cloudConsent {
+      consent.cloudHelpOn = true; consent.adult = "yes"; consent.currentCountry = "CA"; saveConsent()
     }
   }
 

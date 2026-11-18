@@ -29,7 +29,7 @@ struct ExportScreen: View {
         if letterPDF, app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
         switch state {
         case .running:
-          ReadingMark(word: S.t("common.writing"))
+          ReadingMark(word: S.t("export.running"))
           Button(S.t("common.cancel")) { task?.cancel(); state = .idle }.buttonStyle(.sandbagSecond)
         case .failed:
           ErrorLine(text: S.t("export.failed"))

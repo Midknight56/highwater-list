@@ -3,7 +3,8 @@ import SwiftUI
 /// S1 Tour (first run only): three cards. Who it is for, what to do, what leaves.
 struct TourScreen: View {
   @Environment(AppModel.self) private var app
-  var done: () -> Void
+  /// Skip passes true: tour_end is logged once, in finishTour, with skipped 1.
+  var done: (_ skipped: Bool) -> Void
   @State private var card = Launch.value("-tourCard").flatMap(Int.init) ?? 0
 
   private var deviceModel: Bool {
@@ -17,7 +18,7 @@ struct TourScreen: View {
     VStack(spacing: T.space.none) {
       HStack {
         Spacer()
-        Button(S.t("common.skip")) { app.log("tour_end", ["skipped": .word("1")]); done() }.buttonStyle(QuietButtonStyle())
+        Button(S.t("common.skip")) { done(true) }.buttonStyle(QuietButtonStyle())
       }
       .padding(.horizontal, T.edge)
       TabView(selection: $card) {
@@ -37,7 +38,7 @@ struct TourScreen: View {
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(S.t("tour.card", ["n": card + 1, "total": 3]))
       Button(card == 2 ? S.t("common.start") : S.t("common.next")) {
-        if card == 2 { done() } else { withAnimation { card += 1 } }
+        if card == 2 { done(false) } else { withAnimation { card += 1 } }
       }
       .buttonStyle(.sandbag)
       .padding(.horizontal, T.edge)

@@ -91,6 +91,18 @@ extension AppModel {
     saveConsent()
   }
 
+  /// Why the cloud is closed, in the words of web S21 and Android UpSheet: help off, or "The cloud is closed: {why}".
+  func cloudClosedWords() -> String? {
+    if !consent.cloudHelpOn { return S.t("err.cloud_help_off") }
+    if let why = cloudReason ?? cloudBlock(text: "")?.words { return S.t("up.blocked", ["why": why]) }
+    return nil
+  }
+
+  /// A try that gave nothing: the cloud refused it, or the device had no answer.
+  static func tryFailureWords(_ f: AIFailure, cloud: Bool) -> String {
+    cloud ? S.t("err.cloud_refused") : S.t("gate.no_answer")
+  }
+
   /// Why the cloud switch cannot do work right now, for the line under it on S19.
   var cloudReason: String? {
     if !consent.cloudHelpOn { return nil }

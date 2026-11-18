@@ -144,6 +144,8 @@ struct ItemScreen: View {
         TextField("", text: $draft.damageNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
       }
       .pointTarget("item.note")
+      // A model wrote the note: the person reads it before the save.
+      if noteSide != nil { Text(S.t("item.read_note")).font(T.smallBold).foregroundStyle(T.p.waiting) }
       if let e = errors["note"] { ErrorLine(text: e) }
       let noteEmpty = draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty
       MainButton(title: S.t("item.write_it"), id: "item.write_it", why: noteEmpty ? "Type a few words first." : nil,  // words-ok: no key

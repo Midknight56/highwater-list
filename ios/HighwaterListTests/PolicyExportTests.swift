@@ -134,7 +134,7 @@ struct PolicyExportTests {
     await sent(r)
     let o = try #require(r.app.lastBooklet)
     #expect(r.app.cards.isEmpty && o.kept == 0 && o.left.count == 3 && o.left.allSatisfy { $0.why == .quote })
-    #expect(o.words.hasPrefix("0 rules found, 3 dropped."))
+    #expect(o.words == S.t("booklet.failed"), "as web: no rule kept is a failed read; the left out list still opens")
     #expect(o.leftEntries.map(\.title) == ["Furniture limit", "Proof of loss", "Repair report"])
   }
 

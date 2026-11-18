@@ -53,7 +53,7 @@ struct RootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(T.p.background)
       } else if !app.prefs.tourDone {
-        TourScreen { app.finishTour() }
+        TourScreen { app.finishTour(skipped: $0) }
       } else if app.claim == nil {
         SetupScreen { nav.tab = .list }
       } else {

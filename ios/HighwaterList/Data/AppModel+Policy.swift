@@ -435,6 +435,7 @@ struct BookletOutcome: Equatable {
   }
 
   var words: String {
+    if kept == 0 { return S.t("booklet.failed") }
     let found = unreadableParts > 0 ? S.t("booklet.partly", ["n": kept, "p": unreadableParts]) : S.t("policy.rules_found", ["n": kept, "d": dropped])
     guard let pages else { return found }
     return "\(found) \(S.t("booklet.pages_line", ["read": pages.read, "left": pages.left, "bad": pages.bad]))"

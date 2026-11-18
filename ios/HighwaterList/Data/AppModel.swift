@@ -26,6 +26,7 @@ final class AppModel {
   let defaults: UserDefaults
   /// Firestore's offline cache and this install's id; nil with no Firebase (tests, debug runs).
   @ObservationIgnored var localCache: (any LocalCache)?
+  @ObservationIgnored var pathSignal: PathSignal?
   /// What the events already told: ledger rows read, and each job's last state.
   @ObservationIgnored var ledgerRowsSeen = 0
   @ObservationIgnored var jobStatusSeen: [String: CloudJob.Status] = [:]
@@ -155,12 +156,17 @@ final class AppModel {
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
     if firebase {
       localCache = FirebaseLocalCache()
+      // The real app follows the phone's signal (before this, it always thought it had signal).
+      let path = PathSignal()
+      path.onChange = { [weak self] on in Task { @MainActor in self?.setOnline(on) } }
+      pathSignal = path
       Task { await connectCloud() }
     }
   }
 
   /// Signs in and fetches Remote Config. When the fetch worked the cloud follows the live `cloud_enabled`.
   func connectCloud() async {
+    await retryInstallationDelete()
     guard await HybridStart.connect() else { return }
     config.markFetched()
     remoteCloudEnabled = config.bool(KitConfig.cloudEnabledKey)
@@ -349,6 +355,14 @@ final class AppModel {
     online = value
     flags.set(online: value)
     refreshCloudFlag()
+    if value { Task { await retryInstallationDelete() } }
+  }
+
+  /// A Delete my data whose Firebase install id step failed with no signal tries that step again at start and when
+  /// signal returns (kit `installationsDeletePending`, kept across restarts; row 7.9).
+  func retryInstallationDelete() async {
+    guard localCache != nil, online, FirebaseBase.installationsDeletePending else { return }
+    try? await FirebaseBase.deleteInstallation()
   }
 
   func refreshCloudFlag() {

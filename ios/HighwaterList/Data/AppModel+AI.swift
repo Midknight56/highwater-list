@@ -131,6 +131,8 @@ extension AppModel {
                           "ok": .word(out.plain == nil ? "1" : "0")])
     var note: String?
     if out.failure?.isWaitingForCloud == true { note = waitingWords(feature: "F2_line") }
+    // No model answer passed the checks: the line is kept as one plain row, and the screen says so (web, Android).
+    if out.plain != nil, out.failure == .badOutput { note = S.t("line.error") }
     if personal { note = S.t("line.personal") }
     return .added(rows: rows, putIn: putIn, note: note, left: out.left)
   }

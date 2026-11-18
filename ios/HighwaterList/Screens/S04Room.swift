@@ -69,6 +69,11 @@ struct RoomScreen: View {
   @State private var refusal: String?
   @State private var keepingAll = false
   @State private var pendingKeep: [String] = []
+  @State private var askDeleteRoom = false
+  /// A Keep or Drop that did not save, by row: the row says "Not saved, retry" and a tap runs it again.
+  @State private var retry: [String: RowAction] = [:]
+
+  enum RowAction { case keep(String?), drop }
 
   private var room: Room? { app.room(roomId) }
   private var rows: [Item] { app.items(in: roomId) }
@@ -93,7 +98,11 @@ struct RoomScreen: View {
       Button(S.t("common.delete"), role: .destructive) { if let i = confirmDelete { app.deleteItem(i) } }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
-    .sheet(isPresented: $keepingAll) { DamageChoiceSheet { state in app.keep(pendingKeep, damage: state); keepingAll = false } }
+    .alert(S.t("room.delete_ask", ["name": room?.name ?? ""]), isPresented: $askDeleteRoom) {
+      Button(S.t("common.delete"), role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
+      Button(S.t("common.cancel"), role: .cancel) {}
+    }
+    .sheet(isPresented: $keepingAll) { DamageChoiceSheet { state in run(pendingKeep, .keep(state)); keepingAll = false } }
   }
 
   private var header: some View {
@@ -104,7 +113,7 @@ struct RoomScreen: View {
         Button(S.t("room.rename")) { newName = room?.name ?? ""; renaming = true }
         Button(S.t("room.move_up")) { if let room { app.moveRoom(room, by: -1) } }
         Button(S.t("room.move_down")) { if let room { app.moveRoom(room, by: 1) } }
-        Button(S.t("common.delete"), role: .destructive) { if let room { refusal = app.deleteRoom(room); if refusal == nil { nav.listPath = [] } } }
+        Button(S.t("common.delete"), role: .destructive) { askDeleteRoom = true }
       } label: {
         HStack(spacing: T.space.snug) {
           Text(room?.name ?? S.t("item.room")).font(T.title).foregroundStyle(T.p.text).lineLimit(1)
@@ -136,7 +145,7 @@ struct RoomScreen: View {
       if unconfirmed.count > 1 {
         HStack(spacing: T.gap) {
           Button(S.t("photo.keep_all")) { pendingKeep = unconfirmed.map(\.id); keepingAll = true }.buttonStyle(.sandbag)
-          Button(S.t("photo.drop_all")) { app.drop(unconfirmed.map(\.id)) }.buttonStyle(.sandbagDanger)
+          Button(S.t("photo.drop_all")) { run(unconfirmed.map(\.id), .drop) }.buttonStyle(.sandbagDanger)
         }
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 4, leading: T.edge, bottom: 4, trailing: T.edge))
@@ -147,8 +156,11 @@ struct RoomScreen: View {
           if !item.confirmed {
             HStack(spacing: T.gap) {
               Button(S.t("common.keep")) { pendingKeep = [item.id]; keepingAll = true }.buttonStyle(.sandbag)
-              Button(S.t("common.drop")) { app.drop([item.id]) }.buttonStyle(.sandbagSecond)
+              Button(S.t("common.drop")) { run([item.id], .drop) }.buttonStyle(.sandbagSecond)
             }
+          }
+          if let again = retry[item.id] {
+            Button(S.t("common.not_saved")) { run([item.id], again) }.buttonStyle(.sandbagDanger).accessibilityIdentifier("row.retry")
           }
         }
         .listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -158,6 +170,14 @@ struct RoomScreen: View {
     }
     .listStyle(.plain)
     .scrollContentBackground(.hidden)
+  }
+
+  private func run(_ ids: [String], _ action: RowAction) {
+    let ok = switch action {
+    case let .keep(state): app.keep(ids, damage: state)
+    case .drop: app.drop(ids)
+    }
+    for id in ids { retry[id] = ok ? nil : action }
   }
 
   /// "Photo", "Type", "What else?" and "By hand". At 320 wide they wrap to two rows; they never shrink below the rules.

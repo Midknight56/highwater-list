@@ -57,7 +57,7 @@ struct GateScreen: View {
   }
 
   /// Why Try cloud is greyed: the first failed cloud check, or no signal.
-  private var cloudWhy: String? { app.cloudBlock(text: "")?.words ?? (app.online ? nil : AppModel.CloudBlock.offline.words) }
+  private var cloudWhy: String? { app.cloudClosedWords() ?? (app.online ? nil : AppModel.CloudBlock.offline.words) }
 
   /// A missing answer or a switch that is off is fixed in More; the rest cannot be fixed here.
   private var cloudFix: Fix? {
@@ -75,7 +75,7 @@ struct GateScreen: View {
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = v.source == .inCloud ? .cloud : .device; model = v.model
-      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : S.t("gate.no_answer")
+      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : AppModel.tryFailureWords(f, cloud: cloud)
       }
       await app.refreshLedger()
     }

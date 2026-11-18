@@ -203,7 +203,7 @@ struct ClaimDetailsScreen: View {
       Button(S.t("more.confirm")) { apply() }
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: {
-      Text(app.dueChange(newLossDate: date).map { "\($0.title): \($0.before) to \($0.after)" }.joined(separator: "\n"))
+      Text(app.lossChangeWords(newLossDate: date) ?? app.dueChange(newLossDate: date).map { "\($0.title): \($0.before) to \($0.after)" }.joined(separator: "\n"))
     }
   }
 

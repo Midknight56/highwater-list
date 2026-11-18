@@ -12,10 +12,10 @@ extension AppModel {
   var firstRunDone: Bool { prefs.tourDone }
   var hasClaim: Bool { claim != nil }
 
-  func finishTour() {
+  func finishTour(skipped: Bool = false) {
     prefs.tourDone = true
     savePrefs()
-    log("tour_end", ["skipped": .word("0")])
+    log("tour_end", ["skipped": .word(skipped ? "1" : "0")])
   }
 
   // MARK: Claim (S2)
@@ -78,6 +78,16 @@ extension AppModel {
       let after = DueDates.dueFor(.init(dateMode: c.dateMode, start: newLossDate, days: c.days, exactDueDate: nil), today: today()).due ?? "none"
       return (c.title, Dates.medium(before), Dates.medium(after))
     }
+  }
+
+  /// "Proof of loss moves from {a} to {b}." when a new loss date moves the proof of loss due date (web S19More), else nil.
+  func lossChangeWords(newLossDate: String) -> String? {
+    guard let claim, newLossDate != claim.lossDate,
+          let c = cards.first(where: { $0.kind == "deadline" && $0.inUse && $0.deadlineTask == "proof_of_loss" && $0.dateMode == "calendar_days" && $0.countsFrom == "loss_date" })
+    else { return nil }
+    let due = { (start: String) in DueDates.dueFor(.init(dateMode: c.dateMode, start: start, days: c.days, exactDueDate: nil), today: self.today()).due }
+    guard let a = due(claim.lossDate), let b = due(newLossDate), a != b else { return nil }
+    return S.t("more.loss_change", ["a": Dates.medium(a), "b": Dates.medium(b)])
   }
 
   // MARK: Rooms (S3, S4)
@@ -264,7 +274,8 @@ extension AppModel {
     return made
   }
 
-  func keep(_ ids: [String], damage: String?) {
+  @discardableResult
+  func keep(_ ids: [String], damage: String?) -> Bool {
     act("item_change", ["action": "keep", "made_by": ids.first.flatMap(item)?.madeBy ?? "manual"]) { keepNow(ids, damage: damage) }
   }
 
@@ -284,9 +295,10 @@ extension AppModel {
     return ok
   }
 
-  func drop(_ ids: [String]) {
+  @discardableResult
+  func drop(_ ids: [String]) -> Bool {
     let made = ids.compactMap { item($0)?.madeBy }
-    act("item_change", ["action": "drop", "made_by": made.first ?? "manual"]) {
+    return act("item_change", ["action": "drop", "made_by": made.first ?? "manual"]) {
       let ok = commit(remove: ids.compactMap { id in item(id).map { _ in ("item", id) } })
       if ok { for m in made { log("item_drop", ["made_by": .word(m)]) } }
       return ok

@@ -71,7 +71,11 @@ struct PolicyScreen: View {
       VStack(alignment: .leading, spacing: T.pad) {
         Text(S.t("policy.booklet")).font(T.bodyBold).foregroundStyle(T.p.text)
         if let job = app.jobs.last(where: { $0.kind == "booklet" && $0.status != .removed }), job.status != .done {
-          WaitCard(title: job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.clock(job.nextTryAt)]) : app.jobState(job))
+          if job.status == .failed {
+            Text(S.t("booklet.failed")).font(T.small).foregroundStyle(T.p.error)
+          } else {
+            WaitCard(title: job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.clock(job.nextTryAt)]) : app.jobState(job))
+          }
         } else if let o = app.lastBooklet {
           // A count of rules left out opens the list of each one and why.
           if o.left.isEmpty { Text(o.words).font(T.small).foregroundStyle(T.p.text) }
@@ -202,6 +206,10 @@ struct RuleCardScreen: View {
         ChipView(text: c.kind.replacingOccurrences(of: "_", with: " "), kind: .plain)
         if c.origin == "cloud" { ChipView(text: S.t("chip.cloud"), kind: .cloud, icon: T.icon.cloud) } else { ChipView(text: S.t("policy.typed"), kind: .plain) }
       }
+      HintField(label: S.t("card.title_field"), hint: c.title, text: Binding(get: { c.title }, set: { t in
+        let v = String(t.prefix(80))
+        if !v.trimmingCharacters(in: .whitespaces).isEmpty { var x = c; x.title = v; app.saveCard(x) }
+      }))
       if let q = c.quote {
         VStack(alignment: .leading, spacing: T.space.snug) {
           Text("\u{201C}\(q)\u{201D}").font(T.body).foregroundStyle(T.p.text).textSelection(.enabled)

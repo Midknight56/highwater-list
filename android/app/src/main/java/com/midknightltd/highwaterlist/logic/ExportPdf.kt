@@ -371,6 +371,19 @@ fun buildLetterPdf(text: String, paper: String, appName: String, exportDate: Str
     return w.finish(S("pdf.made_with", "app" to appName, "date" to exportDate))
 }
 
+/** Test hook: the next export file write fails once, so a test can reach the failed state and Retry. */
+object ExportFaults {
+    @Volatile var failNextWrite: Boolean = false
+}
+
+private fun writeExport(dir: File, name: String, bytes: ByteArray): File {
+    if (ExportFaults.failNextWrite) {
+        ExportFaults.failNextWrite = false
+        throw java.io.IOException("export write failed")
+    }
+    return File(dir, name).apply { writeBytes(bytes) }
+}
+
 data class ExportOptions(
     val pdf: Boolean = true,
     val csv: Boolean = true,
@@ -450,7 +463,7 @@ suspend fun makeFiles(
         )
         val name = exportName(date, "pdf", taken)
         taken.add(name)
-        val file = File(exportDir, name).apply { writeBytes(bytes) }
+        val file = writeExport(exportDir, name, bytes)
         out.add(MadeFile(name, file, "application/pdf"))
         core.telemetry.log("export_end", mapOf("format" to "pdf", "rows" to rowCount, "ok" to "1"))
     }
@@ -459,7 +472,7 @@ suspend fun makeFiles(
         val text = buildCsv(core.items.map { it.toCsvItem() }, core.rooms.map { it.toCsvRoom() }, claim.currencyPlaces, labels)
         val name = exportName(date, "csv", taken)
         taken.add(name)
-        val file = File(exportDir, name).apply { writeBytes(text.toByteArray(Charsets.UTF_8)) }
+        val file = writeExport(exportDir, name, text.toByteArray(Charsets.UTF_8))
         out.add(MadeFile(name, file, "text/csv;charset=utf-8"))
         core.telemetry.log("export_end", mapOf("format" to "csv", "rows" to rowCount, "ok" to "1"))
     }
@@ -471,7 +484,7 @@ suspend fun makeFiles(
             val bytes = buildLetterPdf(fullText, o.paper, appName, mediumDate(date))
             val name = exportName(date, "letter", taken)
             taken.add(name)
-            val file = File(exportDir, name).apply { writeBytes(bytes) }
+            val file = writeExport(exportDir, name, bytes)
             out.add(MadeFile(name, file, "application/pdf"))
             core.telemetry.log("export_end", mapOf("format" to "letter", "rows" to 0, "ok" to "1"))
         }

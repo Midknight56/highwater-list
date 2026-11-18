@@ -17,6 +17,7 @@ import com.midknightltd.highwaterlist.data.saveLetter
 import com.midknightltd.highwaterlist.data.totals
 import com.midknightltd.highwaterlist.data.savePage
 import com.midknightltd.highwaterlist.debug.DebugWorld
+import com.midknightltd.highwaterlist.logic.ExportFaults
 import com.midknightltd.highwaterlist.logic.ListPdfIn
 import com.midknightltd.highwaterlist.logic.Shared
 import com.midknightltd.highwaterlist.logic.TestShared
@@ -182,6 +183,30 @@ class ExportTest {
         assertEquals("content", uri.scheme)
         assertEquals("${context.packageName}.camera", uri.authority)
         assertEquals(pdf, uri.lastPathSegment)
+    }
+
+    @Test
+    fun aFailedWriteShowsTheFailureAndRetryMakesTheFiles() {
+        val w = world()
+        show(w)
+        ExportFaults.failNextWrite = true
+        try {
+            rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-retry"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            ExportFaults.failNextWrite = false
+        }
+        rule.onNodeWithText(S("export.failed")).assertExists()
+        rule.onNodeWithTag("export-done", useUnmergedTree = true).assertDoesNotExist()
+        // As web: the failure logs one export_end with ok "0" and no rows.
+        assertEquals(listOf(mapOf("format" to "pdf", "rows" to 0, "ok" to "0")),
+            exports(w).map { e -> e.params.mapValues { (k, v) -> if (k == "rows") (v as Number).toInt() else v.toString() } })
+
+        rule.onNodeWithTag("export-retry", useUnmergedTree = true).performScrollTo().performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-done"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("export-retry", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(File(exportDir, exportName(w.core.today(), "pdf")).exists())
+        assertEquals(listOf("0", "1", "1"), exports(w).map { it.params["ok"].toString() })
     }
 
     @Test

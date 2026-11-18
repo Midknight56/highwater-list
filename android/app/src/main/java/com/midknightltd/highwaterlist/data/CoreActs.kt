@@ -344,17 +344,18 @@ private fun Core.addPhoto0(
     val p = PhotoRec(
         id = id,
         roomId = roomId,
-        originalFile = "photos/$id.jpg",
+        originalFile = "",
         originalMime = mime,
         originalBytes = bytes.size.toLong(),
         originalSha256 = sha,
-        file = "photos/$id.jpg",
-        thumbFile = "photos/${id}_thumb.jpg",
+        file = "",
+        thumbFile = "",
         width = width,
         height = height,
         takenAt = t,
         sharedCrop = false,
-    )
+    ).schemaNamed()
+    env.store.putFile(p.originalFile, bytes)
     env.store.putFile(p.file, bytes)
     thumbOf(bytes)?.let { env.store.putFile(p.thumbFile, it) }
     save({ it.copy(photos = it.photos + (id to p)) }, "photo/$id")

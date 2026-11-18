@@ -6,7 +6,7 @@
 import appInfo from '@shared/tables/app.json';
 import { app, copyStore, loadPrivate, openOwner, refreshWaiting, set, type PersonalPage } from './core';
 import { CLAIM_ID, createRepo, type Snapshot } from '../data/repo';
-import { blobBase64, deletePhoto, listPhotos, type PhotoMeta } from '../data/photos';
+import { blobBase64, deletePhoto, listPhotos, oldPhotoNames, photoNames, type PhotoMeta } from '../data/photos';
 import { sha256Hex } from '../data/journal';
 import { todayIso } from './format';
 
@@ -38,11 +38,10 @@ async function blobOf(store: { get<T>(t: 'blobs', k: string): Promise<T | undefi
   return b ? blobBase64(b) : '';
 }
 
-const EXT: Record<PhotoMeta['original_mime'], string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif' };
-/** A photo row as the shared photo schema names its files (the same on every platform). */
-const toCopyMeta = (m: PhotoMeta): PhotoMeta => ({ ...m, original_file: `originals/${m.id}.${EXT[m.original_mime]}`, file: `photos/${m.id}.jpg`, thumb_file: `thumbs/${m.id}.jpg` });
-/** The same photo row with this app's own file names. */
-const toStoreMeta = (m: PhotoMeta): PhotoMeta => ({ ...m, original_file: `photos/${m.id}/original`, file: `photos/${m.id}/display.jpg`, thumb_file: `photos/${m.id}/thumb.jpg` });
+/** A photo row with the schema's file names. A copy made before the names moved may carry the old ones. */
+const toCopyMeta = (m: PhotoMeta): PhotoMeta => ({ ...m, ...photoNames(m.id, m.original_mime) });
+const OLD = (m: PhotoMeta) => { const o = oldPhotoNames(m.id); return m.original_file === o.original_file && m.file === o.file && m.thumb_file === o.thumb_file; };
+const toStoreMeta = toCopyMeta;
 
 async function photosOf(store: Awaited<ReturnType<typeof openOwner>>): Promise<CopyPhoto[]> {
   const out: CopyPhoto[] = [];
@@ -98,10 +97,10 @@ export async function checkCopy(raw: unknown): Promise<CopyFile | null> {
   if (c.personal != null && !ok('local/personal_page.schema.json', c.personal)) return null;
   for (const p of c.photos) {
     const m = p?.meta;
-    if (!m || !ok('local/photo.schema.json', m) || !ID.test(m.id)) return null;
+    if (!m || !ok('local/photo.schema.json', OLD(m) ? toCopyMeta(m) : m) || !ID.test(m.id)) return null;
     // Only the app's own file names: no folder of the copy's choosing, no "..".
     const named = toCopyMeta(m);
-    if (m.original_file !== named.original_file || m.file !== named.file || m.thumb_file !== named.thumb_file) return null;
+    if (!OLD(m) && (m.original_file !== named.original_file || m.file !== named.file || m.thumb_file !== named.thumb_file)) return null;
     const bytes = typeof p.original === 'string' ? bytesOf(p.original) : null;
     if (!bytes || bytes.length !== m.original_bytes || (await sha256Hex(bytes)) !== m.original_sha256) return null;
     if (typeof p.display !== 'string' || typeof p.thumb !== 'string' || !bytesOf(p.display) || !bytesOf(p.thumb)) return null;

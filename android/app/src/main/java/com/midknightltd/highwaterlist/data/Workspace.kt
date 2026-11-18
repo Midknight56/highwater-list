@@ -63,7 +63,8 @@ interface DeviceStore {
 
 /** The only folders a store keeps files in. FileStore and the tests' MemoryStore both use this rule, so a test can
  *  never pass a save the phone refuses (StoreParityTest). */
-val FILE_FOLDERS = listOf("photos", "work", "archive")
+/** originals/, photos/ and thumbs/ are the shared photo schema's folders (local/photo.schema.json). */
+val FILE_FOLDERS = listOf("originals", "photos", "thumbs", "work", "archive")
 
 /** True when [path] is a relative path inside one of [FILE_FOLDERS], with no way out of it. */
 fun fileAllowed(path: String): Boolean {
@@ -123,7 +124,9 @@ class FileStore(private val dir: File) : DeviceStore {
         File(dir, "local").listFiles()?.filter { it.name.contains(".damaged") }?.forEach { it.delete() }
         workspaceFile.delete()
         privateFile.delete()
+        File(dir, "originals").deleteRecursively()
         File(dir, "photos").deleteRecursively()
+        File(dir, "thumbs").deleteRecursively()
         File(dir, "work").deleteRecursively()
         File(dir, "archive").deleteRecursively()
     }

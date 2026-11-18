@@ -8,7 +8,7 @@ import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, typ
 import { createRepo, CLAIM_ID, type Repo, type Snapshot } from '../data/repo';
 import { replay, waitingCount, changes, type Change } from '../data/journal';
 import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
-import { listPhotos, type PhotoMeta } from '../data/photos';
+import { listPhotos, movePhotoNames, type PhotoMeta } from '../data/photos';
 import { createHybrid, type Hybrid } from '../ai/hybrid';
 import { traceBackend, traceRouter } from '../ai/trace';
 import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
@@ -104,6 +104,7 @@ export async function copyStore(from: OwnerStore, to: OwnerStore) {
 
 export async function loadPrivate() {
   const s = app.store;
+  await movePhotoNames(s).catch(() => 0);
   const prefs = (await s.get<Prefs>('private', 'prefs')) ?? app.state.prefs;
   const consent = (await s.get<Consent>('private', 'consent')) ?? defaultConsent(s.ownerKey, nowIso());
   const personal = (await s.get<PersonalPage>('private', 'personal')) ?? null;

@@ -38,10 +38,40 @@ private fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b
 private fun b64(b: ByteArray?) = if (b == null) "" else Base64.encodeToString(b, Base64.NO_WRAP)
 private fun unb64(s: String): ByteArray? = runCatching { Base64.decode(s, Base64.DEFAULT) }.getOrNull()
 
-/** A photo row as the shared photo schema names its files (the same on every platform). */
-private fun PhotoRec.copyNamed() = copy(originalFile = "originals/$id.${EXT[originalMime] ?: "jpg"}", file = "photos/$id.jpg", thumbFile = "thumbs/$id.jpg")
-/** The same photo row with this app's own file names (the original is the display file here). */
-private fun PhotoRec.storeNamed() = copy(originalFile = "photos/$id.jpg", file = "photos/$id.jpg", thumbFile = "photos/${id}_thumb.jpg")
+/** A photo row as the shared photo schema names its files (local/photo.schema.json, the same on every platform). */
+internal fun PhotoRec.schemaNamed() = copy(originalFile = "originals/$id.${EXT[originalMime] ?: "jpg"}", file = "photos/$id.jpg", thumbFile = "thumbs/$id.jpg")
+private fun PhotoRec.copyNamed() = schemaNamed()
+private fun PhotoRec.storeNamed() = schemaNamed()
+/** The names this app used before 18 Nov 2026 (the original was the display file). */
+internal fun PhotoRec.oldNamed() = copy(originalFile = "photos/$id.jpg", file = "photos/$id.jpg", thumbFile = "photos/${id}_thumb.jpg")
+
+/**
+ * One time, at start: photos saved under the old names move to the schema names. Crash safe: each file is copied and
+ * read back and compared first; only then the row changes, and only then the old files go. A move cut short runs
+ * again on the next start (the row still has the old names), and an old file left after the row changed is removed.
+ */
+fun Core.movePhotoNames(): Int {
+    var moved = 0
+    for (p in workspace.value.photos.values) {
+        val to = p.schemaNamed()
+        val old = p.oldNamed()
+        if (p.originalFile == to.originalFile && p.file == to.file && p.thumbFile == to.thumbFile) {
+            if (old.thumbFile != to.thumbFile && env.store.getFile(old.thumbFile) != null) env.store.deleteFile(old.thumbFile)
+            continue
+        }
+        val pairs = listOf(p.originalFile to to.originalFile, p.file to to.file, p.thumbFile to to.thumbFile).filter { it.first != it.second }
+        val copied = pairs.all { (from, dest) ->
+            val b = env.store.getFile(from) ?: return@all true
+            runCatching { env.store.putFile(dest, b) }.isSuccess && env.store.getFile(dest)?.contentEquals(b) == true
+        }
+        if (!copied) continue
+        if (!save({ w -> w.photos[p.id]?.let { w.copy(photos = w.photos + (p.id to it.schemaNamed())) } ?: w }, "photo/${p.id}")) continue
+        val keep = setOf(to.originalFile, to.file, to.thumbFile)
+        pairs.map { it.first }.filter { it !in keep }.distinct().forEach { env.store.deleteFile(it) }
+        moved++
+    }
+    return moved
+}
 
 /** The copy file of the list in use. */
 internal fun Core.buildCopy(): ByteArray {
@@ -151,7 +181,8 @@ private fun Core.restoreCopy0(size: Long, open: () -> InputStream): RestoreOut {
                             val original = parts["original"] ?: throw BadCopy()
                             if (original.size.toLong() != m.originalBytes || sha256(original) != m.originalSha256) throw BadCopy()
                             val here = m.storeNamed()
-                            put("archive/$name/${here.file}", original)
+                            put("archive/$name/${here.originalFile}", original)
+                            put("archive/$name/${here.file}", parts["display"]?.takeIf { it.isNotEmpty() } ?: original)
                             parts["thumb"]?.takeIf { it.isNotEmpty() }?.let { put("archive/$name/${here.thumbFile}", it) }
                             photos.add(here)
                         }
@@ -192,9 +223,8 @@ fun Core.olderLists(): List<OlderList> = env.store.archiveLists().mapNotNull { n
 private fun Core.keepCurrent() {
     val name = "list-${newId()}"
     val ws = workspace.value
-    for (p in ws.photos.values) {
-        env.store.getFile(p.file)?.let { env.store.putFile("archive/$name/${p.file}", it) }
-        env.store.getFile(p.thumbFile)?.let { env.store.putFile("archive/$name/${p.thumbFile}", it) }
+    for (p in ws.photos.values) for (f in listOf(p.originalFile, p.file, p.thumbFile).distinct()) {
+        env.store.getFile(f)?.let { env.store.putFile("archive/$name/$f", it) }
     }
     privateData.value.page?.let { env.store.putFile("archive/$name/personal.json", StoreJson.encodeToString(PersonalPage.serializer(), it).toByteArray()) }
     env.store.putFile("archive/$name.json", StoreJson.encodeToString(Workspace.serializer(), ws.copy(unsynced = emptySet())).toByteArray())
@@ -212,9 +242,8 @@ fun Core.openOlderList(name: String): Boolean {
     keepCurrent()
     val ws = workspace.value
     for (p in ws.photos.values) listOf(p.originalFile, p.file, p.thumbFile).distinct().forEach { env.store.deleteFile(it) }
-    for (p in t.photos.values) {
-        env.store.getFile("archive/$name/${p.file}")?.let { env.store.putFile(p.file, it) }
-        env.store.getFile("archive/$name/${p.thumbFile}")?.let { env.store.putFile(p.thumbFile, it) }
+    for (p in t.photos.values) for (f in listOf(p.originalFile, p.file, p.thumbFile).distinct()) {
+        env.store.getFile("archive/$name/$f")?.let { env.store.putFile(f, it) }
     }
     val claim = t.claim?.let { c -> ws.claim?.takeIf { it.id == c.id }?.let { old -> c.copy(createdAt = old.createdAt, revision = old.revision + 1) } ?: c }
     val dirty = listOf("claim") + (ws.rooms.keys + t.rooms.keys).map { "room/$it" } + (ws.items.keys + t.items.keys).map { "item/$it" } +
@@ -222,7 +251,7 @@ fun Core.openOlderList(name: String): Boolean {
     val ok = save({ it.copy(claim = claim, rooms = t.rooms, items = t.items, ruleCards = t.ruleCards, photos = t.photos) }, *dirty.distinct().toTypedArray())
     if (!ok) return false
     savePrivate { it.copy(page = personal) }
-    for (p in t.photos.values) listOf(p.file, p.thumbFile).distinct().forEach { env.store.deleteFile("archive/$name/$it") }
+    for (p in t.photos.values) listOf(p.originalFile, p.file, p.thumbFile).distinct().forEach { env.store.deleteFile("archive/$name/$it") }
     env.store.deleteFile("archive/$name/personal.json")
     env.store.deleteFile("archive/$name.json")
     return true

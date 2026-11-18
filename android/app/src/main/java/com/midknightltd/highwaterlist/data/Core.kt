@@ -235,6 +235,7 @@ class Core(val env: Env) {
     }
 
     suspend fun start() {
+        movePhotoNames()
         // As web (consent.ts makes the record at first start): the screens read the saved record, so it must exist.
         if (priv.value.consent == null) savePrivate { it.copy(consent = Consent(updatedAt = now())) }
         gate.refresh()

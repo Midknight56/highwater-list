@@ -9,6 +9,50 @@ export interface PhotoMeta {
 
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif'];
 
+const EXT: Record<PhotoMeta['original_mime'], string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/heif': 'heif' };
+
+/** A photo's file names, as the shared photo schema names them (local/photo.schema.json, the same on every platform). */
+export function photoNames(id: string, mime: PhotoMeta['original_mime']): Pick<PhotoMeta, 'original_file' | 'file' | 'thumb_file'> {
+  return { original_file: `originals/${id}.${EXT[mime] ?? 'jpg'}`, file: `photos/${id}.jpg`, thumb_file: `thumbs/${id}.jpg` };
+}
+
+/** The names this app used before 18 Nov 2026; a copy or a store that still has them is moved (movePhotoNames). */
+export function oldPhotoNames(id: string): Pick<PhotoMeta, 'original_file' | 'file' | 'thumb_file'> {
+  return { original_file: `photos/${id}/original`, file: `photos/${id}/display.jpg`, thumb_file: `photos/${id}/thumb.jpg` };
+}
+
+const same = (a: Blob | undefined, b: Blob | undefined) =>
+  !!a && !!b && a.size === b.size && Promise.all([a.arrayBuffer(), b.arrayBuffer()]).then(([x, y]) => {
+    const u = new Uint8Array(x), v = new Uint8Array(y);
+    return u.every((n, i) => n === v[i]);
+  });
+
+/**
+ * One time, at start: photos saved under the old names move to the schema names. Crash safe: the files are copied,
+ * read back and compared, then the row and the old files change in one transaction. A move cut short runs again on
+ * the next start (the row still has the old names, and the copy is simply written again).
+ */
+export async function movePhotoNames(store: OwnerStore): Promise<number> {
+  let moved = 0;
+  for (const m of await listPhotos(store)) {
+    const to = photoNames(m.id, m.original_mime);
+    if (m.original_file === to.original_file && m.file === to.file && m.thumb_file === to.thumb_file) continue;
+    const pairs = ([['original_file', 'original_file'], ['file', 'file'], ['thumb_file', 'thumb_file']] as const)
+      .map(([k]) => [m[k], to[k]] as const).filter(([a, b]) => a !== b);
+    const blobs = await Promise.all(pairs.map(([from]) => store.get<Blob>('blobs', from)));
+    await store.tx(['blobs'], (t) => { pairs.forEach(([, dest], i) => { if (blobs[i]) t.put('blobs', dest, blobs[i]); }); });
+    for (const [i, [, dest]] of pairs.entries()) {
+      if (blobs[i] && !(await same(blobs[i], await store.get<Blob>('blobs', dest)))) return moved;
+    }
+    await store.tx(['blobs', 'private'], (t) => {
+      t.put('private', `photo:${m.id}`, { ...m, ...to });
+      for (const [i, [from]] of pairs.entries()) if (blobs[i]) t.del('blobs', from);
+    });
+    moved++;
+  }
+  return moved;
+}
+
 async function decode(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob);
 }
@@ -47,8 +91,8 @@ export async function savePhoto(store: OwnerStore, file: Blob, roomId: string, n
   const disp = await jpegCopy(file, 1600);
   const thumb = await jpegCopy(file, 240, 0.75);
   const meta: PhotoMeta = {
-    id, schema_version: 1, room_id: roomId, original_file: `photos/${id}/original`, original_mime: mime, original_bytes: bytes.length,
-    original_sha256: await sha256Hex(bytes), file: `photos/${id}/display.jpg`, thumb_file: `photos/${id}/thumb.jpg`,
+    id, schema_version: 1, room_id: roomId, ...photoNames(id, mime), original_mime: mime, original_bytes: bytes.length,
+    original_sha256: await sha256Hex(bytes),
     width: disp.width, height: disp.height, taken_at: now, shared_crop: false,
   };
   await store.tx(['blobs', 'private'], (t) => {

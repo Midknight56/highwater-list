@@ -100,10 +100,13 @@ final class LocalStore {
     records = next
   }
 
+  /// Delete my data: the file and any damaged copy of it go.
   func clear() throws {
     loadError = nil
-    try write([:])
     records = [:]
+    for file in [url, url.appendingPathExtension("damaged")] where FileManager.default.fileExists(atPath: file.path) {
+      try FileManager.default.removeItem(at: file)
+    }
   }
 
   /// The schemas list every nullable field under `required`, and Swift leaves a nil out; a missing key becomes null.

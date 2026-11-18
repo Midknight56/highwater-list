@@ -39,7 +39,7 @@ struct BookletScreen: View {
       guard case let .success(url) = r else { return }
       let scoped = url.startAccessingSecurityScopedResource()
       defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-      let copy = FileManager.default.temporaryDirectory.appending(path: "booklet-\(UUID().uuidString).pdf")
+      let copy = app.exportFolder.appending(path: "booklet-\(UUID().uuidString).pdf")
       try? FileManager.default.copyItem(at: url, to: copy)
       load(copy)
     }

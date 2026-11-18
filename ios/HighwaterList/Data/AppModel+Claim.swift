@@ -326,6 +326,7 @@ extension AppModel {
     try? FileManager.default.removeItem(at: folder.appending(path: "thumbs"))
     try? FileManager.default.removeItem(at: folder.appending(path: "policies"))
     try? FileManager.default.removeItem(at: folder.appending(path: "work"))
+    try? FileManager.default.removeItem(at: exportFolder)
     // The kit's stores: its keys, the ledger, the queue file, and with Firebase the Firestore cache and the install id.
     // With no signal the install id stays (that call needs the network); every other step still runs.
     do {
@@ -341,9 +342,8 @@ extension AppModel {
     jobs = []
     prefs = Prefs(deviceId: Dates.newId())
     consent = Consent(ownerKey: "device", updatedAt: Dates.stamp())
+    // Nothing is written back: the fresh settings are saved with the next change, or at the next start.
     reload()
-    savePrefs()
-    saveConsent()
     log("delete_data_end", [:])
   }
 }
@@ -359,7 +359,7 @@ extension AppModel {
     let root: [String: Any] = ["format": "highwater-list-copy", "version": 1, "saved_at": Dates.stamp(), "workspace": dump(store), "private": dump(privateStore), "photos": photosOut]
     guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys]) else { return nil }
     let name = "highwater-copy-\(today()).json"
-    let url = Exporter.exportFolder().appending(path: name)
+    let url = exportFolder.appending(path: name)
     do { try data.write(to: url, options: .atomic); return url } catch { return nil }
   }
 }

@@ -26,6 +26,12 @@ final class AppModel {
   let defaults: UserDefaults
   /// Firestore's offline cache and this install's id; nil with no Firebase (tests, debug runs).
   @ObservationIgnored var localCache: (any LocalCache)?
+  /// Files made for the share sheet ("Save a copy", the export PDFs and CSV) and booklet copies picked to import.
+  var exportFolder: URL {
+    try? FileManager.default.createDirectory(at: exportsURL, withIntermediateDirectories: true)
+    return exportsURL
+  }
+  private let exportsURL: URL
   let flags: AIFlags
   let ai: AIService
   /// The kit's settings: model lists and the cloud switch from Remote Config, in app defaults until a fetch worked.
@@ -90,6 +96,7 @@ final class AppModel {
     self.shared = sharedURL
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
     self.folder = base
+    exportsURL = folder == nil ? FileManager.default.temporaryDirectory.appending(path: "exports") : base.appending(path: "exports")
     guards = Schemas.load(shared: sharedURL)
     store = LocalStore(file: "workspace.json", folder: base, guards: guards)
     privateStore = LocalStore(file: "private.json", folder: base, guards: guards)

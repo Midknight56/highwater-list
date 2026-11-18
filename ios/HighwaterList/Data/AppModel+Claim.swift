@@ -1,4 +1,7 @@
 import Foundation
+#if DEBUG
+import os
+#endif
 import HighwaterLogic
 import HybridKit
 
@@ -323,7 +326,15 @@ extension AppModel {
     try? FileManager.default.removeItem(at: folder.appending(path: "thumbs"))
     try? FileManager.default.removeItem(at: folder.appending(path: "policies"))
     try? FileManager.default.removeItem(at: folder.appending(path: "work"))
-    await jobStore.clear()
+    // The kit's stores: its keys, the ledger, the queue file, and with Firebase the Firestore cache and the install id.
+    // With no signal the install id stays (that call needs the network); every other step still runs.
+    do {
+      try await deleteDeviceData(stores: [UserDefaultsStore(defaults)], ledger: ai.ledger.store, queue: queue, cache: localCache)
+    } catch {
+      #if DEBUG
+      os_log("delete my data: %{public}@", String(describing: error))
+      #endif
+    }
     jobsUnreadable = false
     try? store.clear()
     try? privateStore.clear()

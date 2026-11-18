@@ -102,3 +102,32 @@ struct DamagedJobStoreTests {
     #expect(!text.contains("j1"))
   }
 }
+
+/// Delete my data clears the kit's own stores too (kit deleteDeviceData): its UserDefaults keys, the ledger, the queue
+/// and, with Firebase, the Firestore cache and the install id.
+@MainActor
+struct DeleteKitDataTests {
+  final class Cache: LocalCache, @unchecked Sendable {
+    var cleared = 0
+    func clearLocalCache() async throws { cleared += 1 }
+  }
+
+  @Test func deleteMyDataClearsTheKitKeysLedgerQueueAndCache() async throws {
+    let suite = "hw-kit-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    let folder = FileManager.default.temporaryDirectory.appending(path: suite)
+    let app = AppModel(shared: Rig.sharedURL, folder: folder, defaults: defaults, backend: FakeBackend([]), online: true, now: { "2026-11-17" })
+    UserDefaultsStore(defaults).set(true, for: "seen")
+    await app.ai.ledger.record(LedgerEntry(feature: "F1_photo", source: .onDevice, ok: true, at: Date()))
+    try await app.jobStore.save(CloudJob(id: "j1", kind: "booklet", feature: "F4_booklet", payload: "{}", deviceId: "d1", now: Date()))
+    let cache = Cache()
+    app.localCache = cache
+
+    await app.deleteAllData()
+
+    #expect(!defaults.bool(forKey: "hybridkit.seen"), "the kit's keys are gone")
+    #expect(await app.ai.ledger.store.entries().isEmpty, "the ledger is empty")
+    #expect(try await app.jobStore.all().isEmpty)
+    #expect(cache.cleared == 1, "the Firestore cache and install id are cleared")
+  }
+}

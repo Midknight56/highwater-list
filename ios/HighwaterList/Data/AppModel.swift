@@ -24,6 +24,8 @@ final class AppModel {
   let privateStore: LocalStore
   let labels: Labels
   let defaults: UserDefaults
+  /// Firestore's offline cache and this install's id; nil with no Firebase (tests, debug runs).
+  @ObservationIgnored var localCache: (any LocalCache)?
   let flags: AIFlags
   let ai: AIService
   /// The kit's settings: model lists and the cloud switch from Remote Config, in app defaults until a fetch worked.
@@ -141,7 +143,10 @@ final class AppModel {
     Task { await refreshJobs() }
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
-    if firebase { Task { await connectCloud() } }
+    if firebase {
+      localCache = FirebaseLocalCache()
+      Task { await connectCloud() }
+    }
   }
 
   /// Signs in and fetches Remote Config. When the fetch worked the cloud follows the live `cloud_enabled`.

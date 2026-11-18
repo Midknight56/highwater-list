@@ -57,8 +57,8 @@ class AcceptanceAndroidTest {
             assertEquals(2, w.engine.calls.count { it.spec.feature == FeatureIds.F2 }, "one retry")
             val rejected = w.env.ledgerStore.all().filter { it.feature == FeatureIds.F2 && !it.ok }
             assertEquals(2, rejected.size, "the ledger shows 2 rejected: ${w.env.ledgerStore.all()}")
-            // The kit keeps the rule as the reason; a schema reject starts with the word schema.
-            assertTrue(rejected.all { it.rejectReason!!.startsWith("schema") }, "each for the schema: ${rejected.map { it.rejectReason }}")
+            // Spec A ledger_entry reject_reason: the code word, never the rule text.
+            assertEquals(listOf("schema", "schema"), rejected.map { it.rejectReason }, "each for the schema")
             assertEquals(2, w.core.ledger.counts(listOf(FeatureIds.F2)).single().rejected, "the ledger screen count")
         }
     }

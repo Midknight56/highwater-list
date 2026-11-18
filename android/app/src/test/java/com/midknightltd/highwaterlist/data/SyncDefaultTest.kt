@@ -30,10 +30,12 @@ class SyncDefaultTest {
             assertEquals(true, w.core.privateData.value.consent?.syncOn, "the saved record the screens read says on too")
             w.core.startClaim("2026-11-17", "flood", "USD", 2, "house")
             val room = w.core.workspace.value.orderedRooms.first().id
-            w.core.saveItem(w.core.makeItem(room, "Chair"))
+            assertTrue(w.core.saveItem(w.core.makeItem(room, "Chair", confirmed = false)), "the Chair is saved")
+            val chair = w.core.items.single { it.name == "Chair" }
             w.core.syncNow()
             assertEquals(emptySet(), w.core.workspace.value.unsynced.map { it.substringBefore("/") + " " + (w.core.syncProblems.value[it] ?: "") }.toSet(), "the rows reach the account")
             assertEquals("All synced", w.core.syncWords)
+            assertTrue(w.account.written.keys.any { it.endsWith("/items/${chair.id}") }, "the Chair reaches the account")
         } finally { scope.cancel() }
     }
 

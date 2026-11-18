@@ -30,9 +30,9 @@ class CloudFieldsTest {
         try {
             w.core.start()
             w.core.startClaim("2026-11-17", "flood", "USD", 2, "house")
-            w.core.saveItem(w.core.makeItem(w.core.workspace.value.orderedRooms.first().id, "Chair"))
+            assertTrue(w.core.saveItem(w.core.makeItem(w.core.workspace.value.orderedRooms.first().id, "Chair", confirmed = false)), "the Chair is saved")
             val keys = w.core.workspace.value.unsynced.toList()
-            assertTrue(keys.size >= 3, "a claim, rooms and an item")
+            assertTrue(keys.any { it.startsWith("item/") } && keys.size >= 3, "a claim, rooms and an item: $keys")
             for (k in keys) {
                 val r = w.core.cloudRecord("uid", k) as Core.CloudRecord.Ok
                 val f = cloudFields(r.data)

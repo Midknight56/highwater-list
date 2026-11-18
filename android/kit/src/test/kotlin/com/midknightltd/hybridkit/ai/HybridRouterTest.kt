@@ -236,6 +236,27 @@ class HybridRouterTest {
         assertEquals(Mode.ONLY_ON_DEVICE, second.spec.mode)
     }
 
+    @Test fun aRejectStoresItsReasonCodeAndTheRetryQuotesItsRule() = runTest {
+        val router = router().apply { register(feature("f", Mode.ONLY_ON_DEVICE)) }
+        fake.script(FakeAnswer("f", text = "bad"))
+        val result = router.checkedWithReason(
+            "f", KitPrompt("Line: tv"),
+            call = { p, side -> router.text("f", p, side) },
+            check = { Reject("schema", "every row needs a name") },
+        )
+        assertNull(result.value)
+        assertEquals(listOf("schema", "schema"), records.map { it.rejectReason }, "the ledger stores the code")
+        assertTrue(fake.calls[1].prompt.endsWith("Your last answer broke this rule: every row needs a name. Follow every rule."))
+        assertEquals(listOf("every row needs a name", "every row needs a name"), result.rejects)
+    }
+
+    @Test fun aPlainCheckStillStoresItsRuleAsTheReason() = runTest {
+        val router = router().apply { register(feature("f", Mode.ONLY_ON_DEVICE)) }
+        fake.script(FakeAnswer("f", text = "bad"))
+        router.checked("f", KitPrompt("Line: tv"), call = { p, side -> router.text("f", p, side) }, check = { "no empty name" })
+        assertEquals(listOf("no empty name", "no empty name"), records.map { it.rejectReason })
+    }
+
     @Test fun checkedAsksTheCloudOnceThenHandsToTheApp() = runTest {
         val router = router().apply { register(feature("f", Mode.PREFER_ON_DEVICE)) }
         fake.script(FakeAnswer("f", text = "bad"))

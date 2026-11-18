@@ -28,6 +28,7 @@ import com.midknightltd.highwaterlist.logic.plainRow
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
 import com.midknightltd.hybridkit.ai.ModelReply
+import com.midknightltd.hybridkit.ai.Reject
 import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
@@ -150,7 +151,7 @@ private suspend fun <T> Core.textCall(
     promptText: String,
     scanText: String,
     call: suspend (KitPrompt, Side?) -> RunResult<T>,
-    check: (T) -> String?,
+    check: (T) -> Reject?,
 ): Got<T> {
     val personal = personalHit(scanText, personalValues())
     fun cloudOk() = cloudOpen() && online && !personal
@@ -158,7 +159,7 @@ private suspend fun <T> Core.textCall(
     textMode(feature, feature in consent.textFeatures)
 
     if (gate.isReady) {
-        val r = router.checked(
+        val r = router.checkedWithReason(
             feature, kp,
             call = { p, side -> call(p, side ?: Side.DEVICE) },
             check = check,
@@ -180,7 +181,7 @@ private suspend fun <T> Core.textCall(
     // The yes covers this exact text: only now may a cloud capable instance exist; afterwards the saved yes decides.
     textMode(feature, true)
     val r = try {
-        router.checked(feature, kp, call = { p, side -> call(p, side) }, check = check)
+        router.checkedWithReason(feature, kp, call = { p, side -> call(p, side) }, check = check)
     } finally {
         textMode(feature, feature in consent.textFeatures)
     }
@@ -194,7 +195,7 @@ private suspend fun <T : Any> Core.objCall(
     promptText: String,
     scanText: String,
     schema: KitSchema<T>,
-    check: (T) -> String?,
+    check: (T) -> Reject?,
 ): Got<T> {
     var lastText = ""
     // An answer that does not decode into the type (a row with no name, T01) is a schema reject like any other: it is
@@ -202,7 +203,7 @@ private suspend fun <T : Any> Core.objCall(
     val got: Got<T?> = textCall(
         feature, promptText, scanText,
         call = { p, side -> router.obj(feature, p, schema, side).also { lastText = if (it is RunResult.Ok) it.reply.text else "" }.schemaMissAsNull(side) },
-        check = { v -> if (v == null) SCHEMA_RULE else schemaRule(schema.guardFile!!, lastText) ?: check(v) },
+        check = { v -> if (v == null) Reject("schema", SCHEMA_RULE) else schemaRule(schema.guardFile!!, lastText)?.let { Reject("schema", it) } ?: check(v) },
     )
     @Suppress("UNCHECKED_CAST")
     return got as Got<T>
@@ -214,8 +215,19 @@ private fun <T : Any> RunResult<T>.schemaMissAsNull(side: Side?): RunResult<T?> 
     is RunResult.Failed -> if (failure.kind != FailureKind.BAD_OUTPUT) this else RunResult.Ok(ModelReply<T?>(null, "", side ?: Side.DEVICE, null, 0, null, 1))
 }
 
+/**
+ * A check's own reason as one of the ledger's codes (spec A ledger_entry reject_reason: schema, empty, quote, digits,
+ * length, ids, range, personal, refusal, truncated, context). A number or money sign is digits; a size limit (letters,
+ * words, lines, paragraphs) is length; a missing or unknown slot or a forbidden mark is the answer's shape, schema.
+ */
+internal fun reasonCode(reason: String?): String = when (reason) {
+    "digit", "digits", "currency" -> "digits"
+    "length", "words", "lines", "paragraphs" -> "length"
+    else -> "schema"
+}
+
 /** The retry line for an answer that does not fit the schema at all. */
-internal const val SCHEMA_RULE = "schema: answer in the exact JSON shape asked for, every field of every item filled"
+internal const val SCHEMA_RULE = "answer in the exact JSON shape asked for, every field of every item filled"
 
 /** The first schema error as a rule line, or null when the answer passes the full shared schema. */
 internal fun Core.schemaRule(file: String, text: String): String? {
@@ -283,7 +295,7 @@ private suspend fun Core.readLineInner(line: String): LineOut {
     var left = emptyList<LeftRow>()
     val got = objCall(FeatureIds.F2, p, "$text ${names.joinToString(" ")}", lineSchema) { v ->
         val c = checkF2(text, v.items.map { LineRow(it.name, it.qty.toLong(), it.cat, it.age_years, it.room) }, refs)
-        if (!c.ok) "use only items the line names, with the line's own numbers" else {
+        if (!c.ok) Reject("empty", "use only items the line names, with the line's own numbers") else {
             kept = c.rows
             left = c.left
             null
@@ -320,7 +332,7 @@ private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
         call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
         check = { text ->
             val c = checkF3(text, w, item.name)
-            if (!c.ok) "one sentence, no new numbers" else { kept = c.text ?: text; null }
+            if (!c.ok) Reject(reasonCode(c.reason), "one sentence, no new numbers") else { kept = c.text ?: text; null }
         })
     return if (got is Got.Ok) NoteOut(kept, got.side) else NoteOut(w, null, (got as Got.Fallback).why)
 }
@@ -398,7 +410,9 @@ private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
         check = { text ->
             val c = checkLetterDraft(text.trim(), i.hasEstimates)
-            if (!c.ok) (if (c.reason == "digit") "write no digits, use the slots" else "letter rule: ${c.reason}") else { kept = text.trim(); null }
+            if (!c.ok) {
+                if (c.reason == "digit") Reject("digits", "write no digits, use the slots") else Reject(reasonCode(c.reason), "letter rule: ${c.reason}")
+            } else { kept = text.trim(); null }
         })
     if (got is Got.Ok) return LetterOut(kept, got.side, builtin = false, model = got.model)
     val template = Shared.text("tables/letter_builtin.txt")
@@ -447,7 +461,7 @@ private suspend fun Core.suggestPricesInner(rows: List<Item>): PricesOut {
         var res: com.midknightltd.highwaterlist.logic.F8Result? = null
         val got = objCall(FeatureIds.F8, p, batch.joinToString(" ") { it.name }, priceSchema) { v ->
             val c = checkF8(batch.indices.map { it + 1 }, v.estimates.map { PriceEntry(it.n, it.low?.toLong(), it.high?.toLong()) }, places)
-            if (!c.ok) "one entry for each n sent, each n once" else { res = c; null }
+            if (!c.ok) Reject("ids", "one entry for each n sent, each n once") else { res = c; null }
         }
         val r = res
         if (got !is Got.Ok || r == null) {
@@ -525,8 +539,8 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
     var rows = emptyList<PhotoRow>()
     var cut = false
     var lastText = ""
-    val check: (PhotoAnswer) -> String? = { v ->
-        schemaRule(photoSchema.guardFile!!, lastText) ?: run {
+    val check: (PhotoAnswer) -> Reject? = { v ->
+        schemaRule(photoSchema.guardFile!!, lastText)?.let { Reject("schema", it) } ?: run {
             cut = v.items.size > max
             rows = checkF1(v.items.map { PhotoRow(it.name, it.qty.toLong(), it.cat) }, stop, max)
             null
@@ -540,7 +554,7 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
             ?: return PhotoOut(emptyList(), null, false, Why.PERSONAL)
         if (d != Decision.SEND) return PhotoOut(emptyList(), null, false, Why.DECLINED)
     }
-    val r = router.checked(FeatureIds.F1, KitPrompt(p, image, bytes),
+    val r = router.checkedWithReason(FeatureIds.F1, KitPrompt(p, image, bytes),
         call = { kp, s -> router.obj(FeatureIds.F1, kp, photoSchema, s ?: side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = check)
     return if (r.value != null) PhotoOut(rows, r.side, cut) else PhotoOut(emptyList(), null, cut, failOf(r.failure).why)
@@ -560,9 +574,9 @@ private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
     if (!gate.isReady) return null
     val places = claim?.currencyPlaces ?: 2
     var lastText = ""
-    val r = router.checked(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
+    val r = router.checkedWithReason(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
-        check = { schemaRule(pageSchema.guardFile!!, lastText) })
+        check = { schemaRule(pageSchema.guardFile!!, lastText)?.let { Reject("schema", it) } })
     val v = r.value ?: return null
     return checkF5(PageAnswer(v.insured_name, v.address, v.policy_number, v.contents_limit_text, v.deductible_text, v.period_start, v.period_end), places)
 }

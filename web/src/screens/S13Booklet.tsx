@@ -44,7 +44,7 @@ export function BookletScreen() {
     const sendPages = selected.map((p) => ({ page: p.page, text: p.text }));
     const whole = await buildSendPdf(sendPages);
     const partList: BookletPart[] = [];
-    for (const group of parts(sendPages, 20)) {
+    for (const group of parts(sendPages)) {
       const built = await buildSendPdf(group);
       partList.push({ base64: await blobBase64(new Blob([built.bytes as BlobPart], { type: 'application/pdf' })), bytes: built.bytes.length, map: built.map });
     }

@@ -1,5 +1,6 @@
 // Booklet PDF on the device (S13): read each page's text, mark pages, build the text only send file (16.A2),
 // and split it into parts of at most 20 selected pages with one page of overlap (16.A6, decision 44).
+import { BOOKLET_PART_PAGES } from '@shared/logic/freeTier';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { pageReadable, isScan } from '@shared/logic/quoteCheck';
 import { personalHit, type PersonalValues } from '@shared/logic/personalScan';
@@ -87,7 +88,7 @@ export async function buildSendPdf(pages: Array<{ page: number; text: string }>)
 }
 
 /** Parts of at most `size` selected pages with one page of overlap. */
-export function parts<T>(pages: T[], size = 20): T[][] {
+export function parts<T>(pages: T[], size = BOOKLET_PART_PAGES): T[][] {
   if (pages.length <= size) return [pages];
   const out: T[][] = [];
   for (let i = 0; i < pages.length; i += size - 1) {

@@ -101,7 +101,7 @@ export function UpLog() {
       <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
       <h1 class="title">{t('up.title')}</h1>
       {q.get('ask') === '1' && <div class="card"><Questions onDone={() => go('more')} /></div>}
-      <div class="seg" role="tablist">
+      <div class="seg" role="group" aria-label={t('up.title')}>
         <Button aria-pressed={tab === 'model' ? 'true' : 'false'} onClick={() => setTab('model')}>{t('up.tab_model')}</Button>
         <Button aria-pressed={tab === 'sync' ? 'true' : 'false'} onClick={() => setTab('sync')}>{t('up.tab_sync')}</Button>
       </div>

@@ -15,5 +15,11 @@
     { "rule": "fixed-date", "file": "web/src/logic/exportPdf.ts", "text": "2026-01-01", "why": "PDF file metadata: the created and changed time are fixed on purpose, so the PDF carries no real time and the same list gives the same bytes. Not a today value." },
     { "rule": "fixed-date", "file": "web/src/logic/pdfPages.ts", "text": "2026-01-01", "why": "PDF file metadata: the created and changed time are fixed on purpose, so the PDF carries no real time and the same list gives the same bytes. Not a today value." },
     { "rule": "feature-no-caller", "file": "android/app/src/main/java/com/midknightltd/highwaterlist/data/Core.kt", "text": "FeatureIds.F4", "why": "F4 runs as a queued job, as on web: S13 Booklet calls sendBooklet, which queues the job, and the queue runs runBooklet, which makes the F4 router call. The job handler is set up in the Core init block, which has no function name for the gate to follow. ui/ScreenCallsTest f4BuildTheSendFileQueuesTheBookletAndTheJobCallsTheCloud taps the screen and proves the F4 call with its PDF." }
+  ],
+  "deviceUntilYes": [
+    {"feature": "F2_line", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."},
+    {"feature": "F3_note", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."},
+    {"feature": "F6_letter", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."},
+    {"feature": "F7_room", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."}
   ]
 }

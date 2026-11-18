@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import com.midknightltd.hybridkit.core.Mode
 import com.midknightltd.hybridkit.telemetry.buckets
 import android.graphics.Bitmap
 import com.midknightltd.highwaterlist.logic.F2Row
@@ -128,6 +129,17 @@ private suspend fun Core.askUp(feature: String, text: String, alwaysAsk: Boolean
     null
 }
 
+/** The text features that are device only until the text yes (spec A "Consent before the instance"). */
+private val DEVICE_FIRST = setOf(FeatureIds.F2, FeatureIds.F3, FeatureIds.F6, FeatureIds.F7)
+
+/** Registers [feature] as PREFER_ON_DEVICE only with a text yes for it, else ONLY_ON_DEVICE. */
+private fun Core.textMode(feature: String, yes: Boolean) {
+    if (feature !in DEVICE_FIRST) return
+    val f = router.feature(feature)
+    val m = if (yes) Mode.PREFER_ON_DEVICE else Mode.ONLY_ON_DEVICE
+    if (f.mode != m) router.register(f.copy(mode = m))
+}
+
 /**
  * A text feature (F2, F3, F6, F7, F8): the device first when it is ready; the cloud only with the per feature yes, an
  * open gate and a clean personal scan. [call] makes the model call on the side given (null: the feature's own mode).
@@ -142,6 +154,7 @@ private suspend fun <T> Core.textCall(
     val personal = personalHit(scanText, personalValues())
     fun cloudOk() = cloudOpen() && online && !personal
     val kp = KitPrompt(promptText)
+    textMode(feature, feature in consent.textFeatures)
 
     if (gate.isReady) {
         val r = router.checked(
@@ -163,7 +176,13 @@ private suspend fun <T> Core.textCall(
         if (d != Decision.SEND) return Got.Fallback(Why.DECLINED)
     }
     if (!cloudOk()) return Got.Fallback(Why.CLOSED)
-    val r = router.checked(feature, kp, call = { p, side -> call(p, side) }, check = check)
+    // The yes covers this exact text: only now may a cloud capable instance exist; afterwards the saved yes decides.
+    textMode(feature, true)
+    val r = try {
+        router.checked(feature, kp, call = { p, side -> call(p, side) }, check = check)
+    } finally {
+        textMode(feature, feature in consent.textFeatures)
+    }
     if (r.value != null) return Got.Ok(r.value!!, r.side, r.reply?.cloudModel ?: r.reply?.deviceModelName)
     return if (r.failure == null) Got.Fallback(Why.CHECKS) else failOf(r.failure)
 }

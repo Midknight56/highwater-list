@@ -33,6 +33,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val core = DebugHook.core(this, lifecycleScope) ?: realCore()
         setContent { HighwaterListUiApp(core) }
+        // Spec A 11: the phone model runs only while the app is the top foreground app; a blocked call waits for this.
+        lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> core.inFront.value = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> core.inFront.value = false
+                else -> {}
+            }
+        })
     }
 
     private fun realCore(): Core {

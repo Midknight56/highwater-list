@@ -29,6 +29,7 @@ import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
 import com.midknightltd.hybridkit.ai.ModelReply
 import com.midknightltd.hybridkit.ai.Reject
+import kotlinx.coroutines.flow.first
 import com.midknightltd.hybridkit.ai.RunResult
 import com.midknightltd.hybridkit.core.FailureKind
 import com.midknightltd.hybridkit.core.KitFailure
@@ -116,6 +117,27 @@ private fun Core.failOf(f: KitFailure?): Got.Fallback = when (f?.kind) {
 
 private val deviceStepOn = setOf(FailureKind.DEVICE_MISSING, FailureKind.DEVICE_BUSY, FailureKind.DEVICE_QUOTA)
 
+/**
+ * Spec A 11: ErrorCode.BACKGROUND_USE_BLOCKED, "inference is permitted only when the app is the top foreground
+ * application". The call waits until the app is back in front, then runs again (at most 3 times).
+ */
+private suspend fun <T> Core.checkedInFront(
+    featureId: String,
+    prompt: KitPrompt,
+    call: suspend (KitPrompt, Side?) -> RunResult<T>,
+    check: (T) -> Reject?,
+    cloudOnSecondFail: Boolean = false,
+): com.midknightltd.hybridkit.ai.Checked<T> {
+    var r = router.checkedWithReason(featureId, prompt, call, check, cloudOnSecondFail)
+    var tries = 0
+    while (r.value == null && r.failure?.kind == FailureKind.BACKGROUND && tries < 3) {
+        inFront.first { it }
+        tries++
+        r = router.checkedWithReason(featureId, prompt, call, check, cloudOnSecondFail)
+    }
+    return r
+}
+
 /** Saves the per feature yes ("Do not ask again" on the sheet), so the sheet is not shown again for this feature. */
 fun Core.grantText(feature: String) {
     savePrivate { p ->
@@ -160,7 +182,7 @@ private suspend fun <T> Core.textCall(
     var steppedFromDevice = false
 
     if (gate.isReady) {
-        val r = router.checkedWithReason(
+        val r = checkedInFront(
             feature, kp,
             call = { p, side -> call(p, side ?: Side.DEVICE) },
             check = check,
@@ -193,7 +215,7 @@ private suspend fun <T> Core.textCall(
     textMode(feature, true)
     val r = try {
         // A feature that prefers the phone would pick the phone again; after the phone failed, this call is the cloud's.
-        router.checkedWithReason(feature, kp, call = { p, side -> call(p, side ?: if (steppedFromDevice) Side.CLOUD else null) }, check = check)
+        checkedInFront(feature, kp, call = { p, side -> call(p, side ?: if (steppedFromDevice) Side.CLOUD else null) }, check = check)
     } finally {
         textMode(feature, feature in consent.textFeatures)
     }
@@ -566,7 +588,7 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
             ?: return PhotoOut(emptyList(), null, false, Why.PERSONAL)
         if (d != Decision.SEND) return PhotoOut(emptyList(), null, false, Why.DECLINED)
     }
-    val r = router.checkedWithReason(FeatureIds.F1, KitPrompt(p, image, bytes),
+    val r = checkedInFront(FeatureIds.F1, KitPrompt(p, image, bytes),
         call = { kp, s -> router.obj(FeatureIds.F1, kp, photoSchema, s ?: side).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = check)
     return if (r.value != null) PhotoOut(rows, r.side, cut) else PhotoOut(emptyList(), null, cut, failOf(r.failure).why)
@@ -586,7 +608,7 @@ private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
     if (!gate.isReady) return null
     val places = claim?.currencyPlaces ?: 2
     var lastText = ""
-    val r = router.checkedWithReason(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
+    val r = checkedInFront(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = { schemaRule(pageSchema.guardFile!!, lastText)?.let { Reject("schema", it) } })
     val v = r.value ?: return null

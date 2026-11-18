@@ -135,6 +135,9 @@ class Core(val env: Env) {
     internal val deviceNoteFlow = MutableStateFlow<String?>(null)
     val deviceNote: StateFlow<String?> = deviceNoteFlow.asStateFlow()
 
+    /** True while the app is the top foreground app. MainActivity sets it on start and stop (spec A 11, BACKGROUND_USE_BLOCKED). */
+    val inFront = MutableStateFlow(true)
+
     /** "Use this version": this device's record goes up over the account one (web journal.ts keepLocal). */
     suspend fun keepMine(key: String) {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return

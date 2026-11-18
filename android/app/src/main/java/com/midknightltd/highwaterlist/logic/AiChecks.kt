@@ -160,7 +160,8 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
     for (r in items) {
-        val content = aiWords(r.name).filter { it.length >= 3 || it.all { c -> c.isDigit() } }
+        // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
+        val content = aiWords(r.name)
         val invented = content.isEmpty() || content.any { !lineWords.contains(it) }
         val badQty = r.qty != 1L && !stated.contains(r.qty)
         val badAge = r.age_years != null && !stated.contains(r.age_years.toLong())

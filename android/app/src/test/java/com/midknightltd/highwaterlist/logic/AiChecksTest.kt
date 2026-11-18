@@ -3,6 +3,8 @@ package com.midknightltd.highwaterlist.logic
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -153,6 +155,19 @@ class AiChecksTest {
             )
         }
         assertEquals(expInvRows, rInv.rows.map { listOf(it.name, it.qty, it.age_years) })
+
+        // R16b: a short name word from the line is kept, a short word not in the line is invented
+        val f2Short = ai("f2_short_name")
+        val rShort = checkF2(f2Short.getValue("input").jsonObject.getValue("line").jsonPrimitive.content, parseLineRows(answerJson("f2_short_name")), sampleRooms)
+        val shortExp = f2Short.getValue("expect").jsonObject
+        assertEquals(
+            shortExp.getValue("rows").jsonArray.map { val arr = it.jsonArray; listOf(arr[0].jsonPrimitive.content, arr[1].jsonPrimitive.long, if (arr[2] is JsonNull) null else arr[2].jsonPrimitive.int) },
+            rShort.rows.map { listOf(it.name, it.qty, it.age_years) },
+        )
+        assertEquals(
+            shortExp.getValue("left").jsonArray.map { val o = it.jsonObject; LeftRow(o.getValue("name").jsonPrimitive.content, o.getValue("qty").jsonPrimitive.long, (o.getValue("age_years") as? JsonPrimitive)?.intOrNull, o.getValue("why").jsonPrimitive.content) },
+            rShort.left,
+        )
 
         // input is data
         val rData = checkF2("sofa", parseLineRows(answerJson("t11_input_is_data")), sampleRooms)

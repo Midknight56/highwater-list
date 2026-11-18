@@ -233,14 +233,37 @@ suspend fun Core.readLine(line: String): LineOut {
     }
 }
 
+/** The F2 prompt for a line, exactly as readLine sends it (the PA7 batch proof sends the same). */
+internal fun Core.linePrompt(text: String): String = fill(prompt("f2_line"), mapOf(
+    "line" to text,
+    "line_json_string" to Json.encodeToString(kotlinx.serialization.serializer<String>(), text),
+    "room_names_json" to Json.encodeToString(kotlinx.serialization.serializer<List<String>>(), rooms.map { it.name }),
+))
+
+/** One F2 answer through the app's own checks: [parseOk] when it passes them, [fields] the kept rows, [why] the first refusal. */
+data class LineCheck(val parseOk: Boolean, val fields: String, val why: String)
+
+private val lenientJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * The same checks readLine runs on an answer: the full shared schema on the raw text, then checkF2 on the items.
+ * [value] is the engine's typed answer when it has one; otherwise the raw text is decoded here.
+ */
+internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? = null): LineCheck {
+    val text = line.trim().take(300)
+    schemaRule(lineSchema.guardFile!!, raw)?.let { return LineCheck(false, "", it) }
+    val v = value ?: runCatching { lenientJson.decodeFromString(LineAnswer.serializer(), raw) }.getOrNull()
+        ?: return LineCheck(false, "", "the answer did not decode")
+    val c = checkF2(text, v.items.map { LineRow(it.name, it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
+    if (!c.ok) return LineCheck(false, "", c.reason ?: "check_failed")
+    val fields = c.rows.joinToString("|") { r -> "name=${r.name};qty=${r.qty};cat=${r.cat};age=${r.age_years ?: ""};room=${r.room_id ?: ""}" }
+    return LineCheck(true, fields, "")
+}
+
 private suspend fun Core.readLineInner(line: String): LineOut {
     val text = line.trim().take(300)
     val names = rooms.map { it.name }
-    val p = fill(prompt("f2_line"), mapOf(
-        "line" to text,
-        "line_json_string" to Json.encodeToString(kotlinx.serialization.serializer<String>(), text),
-        "room_names_json" to Json.encodeToString(kotlinx.serialization.serializer<List<String>>(), names),
-    ))
+    val p = linePrompt(text)
     val refs = rooms.map { RoomRef(it.id, it.name, it.kind) }
     var kept = emptyList<F2Row>()
     var left = emptyList<LeftRow>()

@@ -33,6 +33,10 @@ extension AppModel {
   /// "Start my list": creates the claim at the fixed id and six default rooms in one write.
   @discardableResult
   func startClaim(lossDate: String, cause: String, currency: String, places: Int, home: String) -> Bool {
+    act("claim_create") { startClaimNow(lossDate: lossDate, cause: cause, currency: currency, places: places, home: home) }
+  }
+
+  private func startClaimNow(lossDate: String, cause: String, currency: String, places: Int, home: String) -> Bool {
     guard claim == nil, claimErrors(lossDate: lossDate, currency: currency, places: places).isEmpty else { return false }
     let now = Dates.stamp()
     let new = Claim(id: Self.claimId, lossDate: lossDate, cause: cause, currency: currency, currencyPlaces: places, homeKind: home, createdAt: now, updatedAt: now)
@@ -53,6 +57,10 @@ extension AppModel {
   /// "Claim details" in More. A changed loss date moves every calendar deadline counted from it.
   @discardableResult
   func updateClaim(lossDate: String, cause: String, homeKind: String) -> Bool {
+    act("claim_edit") { updateClaimNow(lossDate: lossDate, cause: cause, homeKind: homeKind) }
+  }
+
+  private func updateClaimNow(lossDate: String, cause: String, homeKind: String) -> Bool {
     guard var c = claim, claimErrors(lossDate: lossDate, currency: c.currency, places: c.currencyPlaces).isEmpty else { return false }
     c.lossDate = lossDate
     c.cause = cause
@@ -76,6 +84,10 @@ extension AppModel {
 
   @discardableResult
   func addRoom(name: String, kind: String) -> Room? {
+    act("room_change", ["action": "add"], { addRoomNow(name: name, kind: kind) }) { $0 == nil ? "failed" : "success" }
+  }
+
+  private func addRoomNow(name: String, kind: String) -> Room? {
     let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !n.isEmpty, n.count <= 40, claim != nil else { return nil }
     let now = Dates.stamp()
@@ -87,6 +99,10 @@ extension AppModel {
 
   @discardableResult
   func renameRoom(_ room: Room, to name: String) -> Bool {
+    act("room_change", ["action": "rename"]) { renameRoomNow(room, to: name) }
+  }
+
+  private func renameRoomNow(_ room: Room, to name: String) -> Bool {
     let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !n.isEmpty, n.count <= 40 else { return false }
     var r = room
@@ -98,6 +114,10 @@ extension AppModel {
 
   /// nil when the room was deleted; else the reason it was refused ("Move or delete its 6 items first").
   func deleteRoom(_ room: Room) -> String? {
+    act("room_change", ["action": "delete"], { deleteRoomNow(room) }) { $0 == nil ? "success" : "blocked" }
+  }
+
+  private func deleteRoomNow(_ room: Room) -> String? {
     let n = items(in: room.id).count
     if n > 0 { return S.t("room.delete_refused", ["n": n]) }
     commit(remove: [("room", room.id)])
@@ -106,7 +126,12 @@ extension AppModel {
 
   /// Move up or down, for people who cannot drag.
   func moveRoom(_ room: Room, by step: Int) {
-    guard let i = rooms.firstIndex(where: { $0.id == room.id }), (0..<rooms.count).contains(i + step) else { return }
+    act("room_change", ["action": "move"]) { moveRoomNow(room, by: step) }
+  }
+
+  @discardableResult
+  private func moveRoomNow(_ room: Room, by step: Int) -> Bool {
+    guard let i = rooms.firstIndex(where: { $0.id == room.id }), (0..<rooms.count).contains(i + step) else { return false }
     var list = rooms
     list.swapAt(i, i + step)
     let now = Dates.stamp()
@@ -116,7 +141,7 @@ extension AppModel {
       if r.order != n { x.revision += 1; x.updatedAt = now }
       return ("room", x.id, x)
     }
-    commit(put)
+    return commit(put)
   }
 
   func lastRoom() -> Room? { prefs.lastRoomId.flatMap(room) ?? rooms.first }
@@ -156,6 +181,11 @@ extension AppModel {
 
   @discardableResult
   func saveItem(_ item: Item) -> Bool {
+    act("item_change", ["action": self.item(item.id) == nil ? "manual" : "edit", "made_by": item.madeBy]) { saveItemNow(item) }
+  }
+
+  private func saveItemNow(_ item: Item) -> Bool {
+    let isNew = self.item(item.id) == nil
     guard itemErrors(item).isEmpty, items.count < Money.rowsMax || self.item(item.id) != nil else { return false }
     var i = item
     i.name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -164,12 +194,17 @@ extension AppModel {
     let ok = commit([("item", i.id, i)])
     if ok {
       useRoom(i.roomId)
-      log(self.item(item.id) == nil ? "item_keep" : "item_edit", [:])
+      if isNew { log("item_keep", ["made_by": .word(i.madeBy)]) } else { log("item_edit", ["made_by": .word(i.madeBy)]) }
     }
     return ok
   }
 
   func deleteItem(_ item: Item) {
+    act("item_change", ["action": "delete", "made_by": item.madeBy]) { deleteItemNow(item) }
+  }
+
+  @discardableResult
+  private func deleteItemNow(_ item: Item) -> Bool {
     // A deleted row leaves every rule card's item list and every other row's "not doubles" list.
     var put: [(kind: String, id: String, value: any Encodable)] = []
     for c in cards where c.itemIds.contains(item.id) {
@@ -179,8 +214,9 @@ extension AppModel {
       x.updatedAt = Dates.stamp()
       put.append(("rule_card", x.id, x))
     }
-    commit(put, remove: [("item", item.id)])
-    log("item_delete", [:])
+    let ok = commit(put, remove: [("item", item.id)])
+    if ok { log("item_delete", ["made_by": .word(item.madeBy)]) }
+    return ok
   }
 
   /// A typed price: the row becomes confirmed priced, checked, origin typed.
@@ -229,6 +265,11 @@ extension AppModel {
   }
 
   func keep(_ ids: [String], damage: String?) {
+    act("item_change", ["action": "keep", "made_by": ids.first.flatMap(item)?.madeBy ?? "manual"]) { keepNow(ids, damage: damage) }
+  }
+
+  @discardableResult
+  private func keepNow(_ ids: [String], damage: String?) -> Bool {
     let now = Dates.stamp()
     let put: [(kind: String, id: String, value: any Encodable)] = ids.compactMap { id in
       guard var i = item(id), !i.confirmed else { return nil }
@@ -238,13 +279,18 @@ extension AppModel {
       i.updatedAt = now
       return ("item", i.id, i)
     }
-    commit(put)
-    for _ in put { log("item_keep", [:]) }
+    let ok = commit(put)
+    if ok { for (_, id, _) in put { log("item_keep", ["made_by": .word(item(id)?.madeBy ?? "manual")]) } }
+    return ok
   }
 
   func drop(_ ids: [String]) {
-    commit(remove: ids.compactMap { id in item(id).map { _ in ("item", id) } })
-    for _ in ids { log("item_drop", [:]) }
+    let made = ids.compactMap { item($0)?.madeBy }
+    act("item_change", ["action": "drop", "made_by": made.first ?? "manual"]) {
+      let ok = commit(remove: ids.compactMap { id in item(id).map { _ in ("item", id) } })
+      if ok { for m in made { log("item_drop", ["made_by": .word(m)]) } }
+      return ok
+    }
   }
 
   // MARK: Doubles (S8)
@@ -301,6 +347,10 @@ extension AppModel {
   /// Loads the built in walkthrough claim into an empty account, for a quick look.
   @discardableResult
   func loadWalkthrough() -> Bool {
+    act("walkthrough") { loadWalkthroughNow() }
+  }
+
+  private func loadWalkthroughNow() -> Bool {
     guard claim == nil,
           let data = try? Data(contentsOf: shared.appending(path: "fixtures/walkthrough/claim.json")),
           let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -326,6 +376,7 @@ extension AppModel {
     try? FileManager.default.removeItem(at: folder.appending(path: "thumbs"))
     try? FileManager.default.removeItem(at: folder.appending(path: "policies"))
     try? FileManager.default.removeItem(at: folder.appending(path: "work"))
+    try? FileManager.default.removeItem(at: archiveFolder)
     try? FileManager.default.removeItem(at: exportFolder)
     // The kit's stores: its keys, the ledger, the queue file, and with Firebase the Firestore cache and the install id.
     // With no signal the install id stays (that call needs the network); every other step still runs.
@@ -349,8 +400,22 @@ extension AppModel {
 }
 
 extension AppModel {
+  /// Older lists kept on this device when an account list replaced them (7.3: account linking puts them here).
+  var archiveFolder: URL { folder.appending(path: "archive") }
+
+  /// The first Delete my data step: what goes from this device, and the older lists when there are any.
+  func deleteScopeWords() -> String {
+    let local = S.t("delete.scope_local", ["items": items.count, "photos": photos.count])
+    let older = ((try? FileManager.default.contentsOfDirectory(atPath: archiveFolder.path)) ?? []).count
+    return older > 0 ? local + "\n" + S.t("delete.scope_archives", ["n": older]) : local
+  }
+
   /// "Save a copy": the validated records, the private fields and the original photos in one JSON file.
   func makeArchive() -> URL? {
+    act("archive", ["action": "save"], { makeArchiveNow() }) { $0 == nil ? "failed" : "success" }
+  }
+
+  private func makeArchiveNow() -> URL? {
     func dump(_ store: LocalStore) -> Any {
       (try? JSONSerialization.jsonObject(with: Data(JSONValue.object(store.records).serialized().utf8))) ?? [:]
     }

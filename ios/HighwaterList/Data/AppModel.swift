@@ -26,6 +26,9 @@ final class AppModel {
   let defaults: UserDefaults
   /// Firestore's offline cache and this install's id; nil with no Firebase (tests, debug runs).
   @ObservationIgnored var localCache: (any LocalCache)?
+  /// What the events already told: ledger rows read, and each job's last state.
+  @ObservationIgnored var ledgerRowsSeen = 0
+  @ObservationIgnored var jobStatusSeen: [String: CloudJob.Status] = [:]
   /// Files made for the share sheet ("Save a copy", the export PDFs and CSV) and booklet copies picked to import.
   var exportFolder: URL {
     try? FileManager.default.createDirectory(at: exportsURL, withIntermediateDirectories: true)
@@ -210,6 +213,7 @@ final class AppModel {
       return true
     } catch {
       lastError = "Not saved. \(error)"  // words-ok: for logs and tests, no screen shows it
+      log("error_shown", ["code": .word("save_failed")])
       return false
     }
   }
@@ -353,6 +357,22 @@ final class AppModel {
 
   // MARK: Telemetry
 
+  /// Spec A 16.A9, web act.ts: `<base>_start`, the action, then exactly one `<base>_end` with its result (success,
+  /// failed, cancelled or blocked). The same parameters go on both.
+  @discardableResult
+  func act<T>(_ base: String, _ params: [String: String] = [:], _ run: () -> T, result: (T) -> String) -> T {
+    let p = params.mapValues { TelemetryValue.word($0) }
+    log("\(base)_start", p)
+    let out = run()
+    log("\(base)_end", p.merging(["result": .word(result(out))]) { $1 })
+    return out
+  }
+
+  @discardableResult
+  func act(_ base: String, _ params: [String: String] = [:], _ run: () -> Bool) -> Bool {
+    act(base, params, run) { $0 ? "success" : "failed" }
+  }
+
   func log(_ name: String, _ params: [String: TelemetryValue] = [:]) {
     guard events.allows(name, params) else {
       lastError = nil
@@ -375,6 +395,8 @@ struct EventTable {
     let any = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
     table = any.compactMapValues { $0 as? [String: Any] }
   }
+
+  var names: Set<String> { Set(table.keys) }
 
   /// The name is in the table.
   func knows(_ name: String) -> Bool { table[name] != nil }

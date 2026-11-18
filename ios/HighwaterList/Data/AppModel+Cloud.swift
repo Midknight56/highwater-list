@@ -77,8 +77,11 @@ extension AppModel {
   }
 
   func setSync(_ on: Bool) {
-    consent.syncOn = on
-    saveConsent()
+    act("sync_change", ["on": on ? "1" : "0"]) {
+      consent.syncOn = on
+      saveConsent()
+      return true
+    }
     log("sync_switch", ["on": .word(on ? "1" : "0")])
   }
 

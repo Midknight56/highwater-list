@@ -123,6 +123,9 @@ struct OfferScreen: View {
       app.log("offer_check_start", ["rows_with_paid": .number(app.items.filter { $0.insurerPaidMinor != nil }.count), "flat_flag": .word("0")])
       for i in app.items { if let p = i.insurerPaidMinor { texts[i.id] = Money.plainAmount(p, places: app.places) } }
     }
+    .onDisappear {
+      app.log("offer_check_end", ["rows_with_paid": .number(app.items.filter { $0.insurerPaidMinor != nil }.count), "flat_flag": .word("0")])
+    }
   }
 
   private func row(_ i: Item, _ s: OfferSummary) -> some View {

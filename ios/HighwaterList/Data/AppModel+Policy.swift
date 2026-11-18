@@ -327,11 +327,12 @@ extension AppModel {
     return commit([("rule_card", c.id, c)]) ? c : nil
   }
 
-  func saveCard(_ c: RuleCard) {
+  @discardableResult
+  func saveCard(_ c: RuleCard) -> Bool {
     var x = c
     x.revision += 1
     x.updatedAt = Dates.stamp()
-    commit([("rule_card", x.id, x)])
+    return commit([("rule_card", x.id, x)])
   }
 
   /// "Use this rule" is enabled only after the person read the quote, confirmed the amount or the date rule, chose the
@@ -369,7 +370,13 @@ extension AppModel {
     var x = shownTask(c)
     x.inUse = true
     x.scopeConfirmed = true
-    saveCard(x)
+    act("rule_change", ["action": "activate", "kind": c.kind]) { saveCard(x) }
+    // A limit that is used names its scope (web S14Card.tsx).
+    if c.kind == "sub_limit" {
+      let scope: TelemetryValue = .word(c.scope == "whole_claim" ? "whole_claim" : "selected_items")
+      log("limit_scope_start", ["scope": scope])
+      log("limit_scope_end", ["scope": scope, "ok": .word("1")])
+    }
     log("rule_use", ["kind": .word(c.kind)])
   }
 
@@ -377,7 +384,7 @@ extension AppModel {
     var x = shownTask(c)
     x.inUse = false
     x.scopeConfirmed = false
-    saveCard(x)
+    act("rule_change", ["action": "deactivate", "kind": c.kind]) { saveCard(x) }
     log("rule_not_mine", ["kind": .word(c.kind)])
   }
 

@@ -35,8 +35,29 @@ extension AppModel {
   }
 
   func refreshLedger() async {
+    // Each answer the checks refused, once (web events.ts logReject).
+    let rows = await ai.ledger.store.entries()
+    for row in rows.dropFirst(min(ledgerRowsSeen, rows.count)) {
+      if let why = row.rejectReason {
+        log("check_reject", ["feature": .word(row.feature.prefix(2).lowercased()), "reason": .word(reasonWord("check_reject", why))])
+      }
+    }
+    ledgerRowsSeen = rows.count
     ledgerCounts = await ai.ledger.counts(waiting: (try? await queue.waitingCounts()) ?? [:])
     bytesUp = await ai.ledger.bytesUp()
+  }
+
+  /// A reason as the events table lists it; anything else is "unknown".
+  func reasonWord(_ event: String, _ raw: String?) -> String {
+    let word = switch raw {
+    case FailureKind.rateLimited.rawValue: "http_429"
+    case FailureKind.serverBusy.rawValue: "http_503"
+    case FailureKind.unauthenticated.rawValue, FailureKind.appCheck.rawValue: "http_401"
+    case FailureKind.forbidden.rawValue: "http_403"
+    case FailureKind.tooLarge.rawValue: "http_413"
+    default: raw ?? "unknown"
+    }
+    return events.allows(event, ["reason": .word(word)]) ? word : "unknown"
   }
 
   var roomRefs: [AIChecks.RoomRef] { rooms.map { AIChecks.RoomRef(id: $0.id, name: $0.name, kind: $0.kind) } }
@@ -45,6 +66,7 @@ extension AppModel {
   func waitingWords(feature: String) -> String {
     let at = waitingUntil[feature] ?? Self.topOfNextHour()
     log("wait_cloud_shown", ["feature": .word(feature.prefix(2).lowercased())])
+    log("error_shown", ["code": .word("http_429")])
     return S.t("wait.cloud", ["time": Dates.clock(at)])
   }
 
@@ -88,6 +110,7 @@ extension AppModel {
     if !ai.gate.isReady, !cloudText, canCloud {
       return .needsSend(sendRequest(feature: "F2_line", text: line))
     }
+    log("line_read_start")
     let started = Date()
     let out = await ai.readLine(line, rooms: roomRefs, cloudText: cloudText)
     await refreshLedger()
@@ -141,6 +164,7 @@ extension AppModel {
     if !ai.gate.isReady, !cloudText, canCloud {
       return .needsSend(sendRequest(feature: "F3_note", text: scanText))
     }
+    log("note_write_start")
     let started = Date()
     let state = item.damageState.flatMap { labels.damageState[$0] } ?? "damaged"
     let r = await ai.writeNote(name: item.name, state: state, words: notes, cloudText: cloudText)
@@ -176,6 +200,7 @@ extension AppModel {
     if !ai.gate.isReady, !cloudText, canCloud {
       return Suggestion(pills: [], side: nil, needsSend: sendRequest(feature: "F7_room", text: scanText))
     }
+    log("room_prompt_start")
     let out = await ai.suggest(roomKind: r.kind, onList: onList, shown: shown, cloudText: cloudText)
     await refreshLedger()
     prefs.shownPrompts[roomId] = Array(Set(shown + out.pills.map(\.name)))
@@ -222,12 +247,14 @@ extension AppModel {
       }
       return .message(cloudBlock(text: text)?.words ?? "\(S.t("gate.missing")) \(S.t("gate.type_it"))")
     }
+    log("price_start")
     let started = Date()
     let result = await ai.prices(rows: numbered, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: cloudText)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
     switch result {
     case let .failure(f):
+      log("price_end", ["source": .word("none"), "rows": .number(rows.count), "kept": .number(0), "ms": .word(Self.msWord(ms))])
       if f.isWaitingForCloud { return .waiting(waitingWords(feature: "F8_price")) }
       return .message(f.isModelMissing ? "\(S.t("gate.missing")) \(S.t("gate.type_it"))" : S.t("prices.error"))
     case let .success(p):
@@ -306,6 +333,7 @@ extension AppModel {
 
   func readCrop(photoId: String, roomId: String) async -> LineResult {
     guard let r = room(roomId) else { return .failed(S.t("room.pick_first")) }
+    log("photo_read_start")
     let started = Date()
     let out = await ai.readPhotoCrop(roomKind: r.kind, cloudAllowed: cloudPhotoOffered)
     await refreshLedger()

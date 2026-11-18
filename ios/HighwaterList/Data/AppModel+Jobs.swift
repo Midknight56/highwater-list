@@ -80,6 +80,14 @@ extension AppModel {
   func refreshJobs() async {
     jobsUnreadable = await jobStore.loadError != nil
     jobs = await jobStore.all().filter { $0.status != .removed }
+    // Each job's move to a spent quota or to failed, once (web events.ts logJobChanges). Done is logged where the answer is used.
+    for j in jobs {
+      let was = jobStatusSeen[j.id]
+      jobStatusSeen[j.id] = j.status
+      guard let was, was != j.status else { continue }
+      if j.status == .waitingQuota { log("job_wait", ["kind": .word(j.kind), "reason": .word(reasonWord("job_wait", j.lastError?.rawValue))]) }
+      if j.status == .failed { log("job_fail", ["kind": .word(j.kind), "reason": .word(reasonWord("job_fail", j.lastError?.rawValue))]) }
+    }
     ledgerCounts = await ai.ledger.counts(waiting: (try? await queue.waitingCounts()) ?? [:])
     bytesUp = await ai.ledger.bytesUp()
   }
@@ -100,16 +108,23 @@ extension AppModel {
   }
 
   func cancelJob(_ id: String) {
+    let p: [String: TelemetryValue] = ["action": .word("cancel"), "kind": .word(jobs.first { $0.id == id }?.kind ?? "")]
+    log("job_action_start", p)
     Task {
-      try? await queue.remove(id: id)
+      let ok = (try? await queue.remove(id: id)) != nil
+      log("job_action_end", p.merging(["result": .word(ok ? "success" : "failed")]) { $1 })
       await refreshJobs()
     }
   }
 
   /// A failed job is retried as a new job with the same payload (S22).
   func retryJob(_ job: CloudJob) async {
+    let p: [String: TelemetryValue] = ["action": .word("retry"), "kind": .word(job.kind)]
+    log("job_action_start", p)
     try? await queue.remove(id: job.id)
-    await enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)
+    let ok = (try? await queue.enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)) != nil
+    await refreshJobs()
+    log("job_action_end", p.merging(["result": .word(ok ? "success" : "failed")]) { $1 })
   }
 
   func jobState(_ j: CloudJob) -> String {

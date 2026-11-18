@@ -24,6 +24,8 @@ struct DeleteLeavesNothingTests {
     let csv = try Exporter.write(Data("a,b".utf8), localDate: "2026-11-17", kind: .csv, folder: app.exportFolder)
     try Data("damaged".utf8).write(to: folder.appending(path: "workspace.json.damaged"))
     try Data("damaged".utf8).write(to: folder.appending(path: "jobs.json.damaged"))
+    try FileManager.default.createDirectory(at: app.archiveFolder, withIntermediateDirectories: true)
+    try Data("{}".utf8).write(to: app.archiveFolder.appending(path: "list-1.json"))
     #expect(!files(in: folder).isEmpty)
 
     await app.deleteAllData()
@@ -31,5 +33,14 @@ struct DeleteLeavesNothingTests {
     #expect(files(in: folder).isEmpty, "files left: \(files(in: folder))")
     for url in [archive, csv] { #expect(!FileManager.default.fileExists(atPath: url.path), "left: \(url.lastPathComponent)") }
     #expect((defaults.persistentDomain(forName: suite) ?? [:]).isEmpty, "keys left: \(defaults.persistentDomain(forName: suite)?.keys.sorted() ?? [])")
+  }
+
+  /// HW-IOS-GAPS 7.2: the first step names older lists kept on this device, only when there are any.
+  @Test func theFirstDeleteStepNamesOlderListsOnlyWhenThereAreAny() throws {
+    let r = Rig()
+    #expect(!r.app.deleteScopeWords().contains("older"))
+    try FileManager.default.createDirectory(at: r.app.archiveFolder, withIntermediateDirectories: true)
+    for n in 1...2 { try Data("{}".utf8).write(to: r.app.archiveFolder.appending(path: "list-\(n).json")) }
+    #expect(r.app.deleteScopeWords().contains("2 older lists kept on this device."), "\(r.app.deleteScopeWords())")
   }
 }

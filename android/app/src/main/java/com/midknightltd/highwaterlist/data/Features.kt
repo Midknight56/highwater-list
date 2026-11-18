@@ -199,21 +199,19 @@ private suspend fun <T : Any> Core.objCall(
     var lastText = ""
     // An answer that does not decode into the type (a row with no name, T01) is a schema reject like any other: it is
     // counted as rejected and asked once more, not taken as a failed call. The value is then null and never kept.
-    val got = textCall<T?>(
+    val got: Got<T?> = textCall(
         feature, promptText, scanText,
-        call = { p, side ->
-            when (val r = router.obj(feature, p, schema, side)) {
-                is RunResult.Ok -> r.also { lastText = it.reply.text }
-                is RunResult.Failed -> if (r.failure.kind != FailureKind.BAD_OUTPUT) r else {
-                    lastText = ""
-                    RunResult.Ok(ModelReply<T?>(null, "", side ?: Side.DEVICE, null, 0, null, 1))
-                }
-            }
-        },
+        call = { p, side -> router.obj(feature, p, schema, side).also { lastText = if (it is RunResult.Ok) it.reply.text else "" }.schemaMissAsNull(side) },
         check = { v -> if (v == null) SCHEMA_RULE else schemaRule(schema.guardFile!!, lastText) ?: check(v) },
     )
     @Suppress("UNCHECKED_CAST")
     return got as Got<T>
+}
+
+/** A typed answer that did not decode (BAD_OUTPUT) as an answer with no value, so the check can refuse it as schema. */
+private fun <T : Any> RunResult<T>.schemaMissAsNull(side: Side?): RunResult<T?> = when (this) {
+    is RunResult.Ok -> this
+    is RunResult.Failed -> if (failure.kind != FailureKind.BAD_OUTPUT) this else RunResult.Ok(ModelReply<T?>(null, "", side ?: Side.DEVICE, null, 0, null, 1))
 }
 
 /** The retry line for an answer that does not fit the schema at all. */

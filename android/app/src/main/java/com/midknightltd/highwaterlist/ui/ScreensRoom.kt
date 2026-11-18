@@ -70,6 +70,11 @@ fun RoomScreen(
     var renameText by remember { mutableStateOf(room?.name ?: "") }
     var refusal by remember { mutableStateOf<String?>(null) }
     var keepingItem by remember { mutableStateOf<String?>(null) }
+    // As web S4: a row action that did not save keeps itself; "Not saved, retry" on the row runs it again.
+    var retries by remember { mutableStateOf<Map<String, () -> Boolean>>(emptyMap()) }
+    fun saved(ids: List<String>, run: () -> Boolean) {
+        retries = if (run()) retries - ids.toSet() else retries + ids.associateWith { { run() } }
+    }
 
     // As web S04: "No price", or the row's value (shared rowValue, the same number the totals use).
     fun priceWords(item: Item): String =
@@ -197,7 +202,7 @@ fun RoomScreen(
                             text = S("damage_state.$state"),
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                core.keep(keepIds, damageState = state)
+                                saved(keepIds) { core.keep(keepIds, damageState = state) }
                                 keepingItem = null
                             }
                         )
@@ -291,15 +296,23 @@ fun RoomScreen(
                                     text = S("common.keep"),
                                     modifier = Modifier.weight(1f),
                                     // As web: a row that already has a damage state is kept without asking.
-                                    onClick = { item.damageState?.let { core.keep(listOf(item.id), damageState = it) } ?: run { keepingItem = item.id } }
+                                    onClick = { item.damageState?.let { d -> saved(listOf(item.id)) { core.keep(listOf(item.id), damageState = d) } } ?: run { keepingItem = item.id } }
                                 )
                                 SandbagButton(
                                     text = S("common.drop"),
                                     kind = SandbagKind.Second,
                                     modifier = Modifier.weight(1f),
-                                    onClick = { core.drop(listOf(item.id)) }
+                                    onClick = { saved(listOf(item.id)) { core.drop(listOf(item.id)) } }
                                 )
                             }
+                        }
+                        retries[item.id]?.let { again ->
+                            SandbagButton(
+                                text = S("common.not_saved"),
+                                kind = SandbagKind.Danger,
+                                modifier = Modifier.fillMaxWidth().testTag("room-retry-${item.id}"),
+                                onClick = { saved(listOf(item.id), again) }
+                            )
                         }
                     }
                 }

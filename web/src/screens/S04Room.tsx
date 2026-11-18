@@ -16,12 +16,14 @@ import { ElseSheet } from './S09Else';
 function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const x0 = useRef(0);
   const [dx, setDx] = useState(0);
-  const failed = useApp().storageError;
+  // A row action that did not save keeps itself here; "Not saved, retry" runs it again (spec S4).
+  const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
+  const saved = async (run: () => Promise<boolean>) => { const again = async () => { if (await run()) setRetry(null); else setRetry(() => again); }; await again(); };
   const price = item.price_state === 'none' ? t('room.no_price') : money(rowValue(item));
   const [ask, setAsk] = useState(false);
-  const keepAs = async (d: Item['damage_state']) => { setAsk(false); await act('item_change', { action: 'keep', made_by: item.made_by }, () => app.repo.updateItem(item.id, { confirmed: true, damage_state: d })); app.telemetry.log('item_keep', { made_by: item.made_by }); };
+  const keepAs = async (d: Item['damage_state']) => { setAsk(false); await saved(async () => { let ok = false; await act('item_change', { action: 'keep', made_by: item.made_by }, async () => { await app.repo.updateItem(item.id, { confirmed: true, damage_state: d }); ok = true; }); return ok; }); app.telemetry.log('item_keep', { made_by: item.made_by }); };
   const keep = () => (item.damage_state ? keepAs(item.damage_state) : setAsk(true));
-  const drop = async () => { await act('item_change', { action: 'drop', made_by: item.made_by }, () => app.repo.deleteItem(item.id)); app.telemetry.log('item_drop', { made_by: item.made_by }); };
+  const drop = async () => { await saved(async () => { let ok = false; await act('item_change', { action: 'drop', made_by: item.made_by }, async () => { await app.repo.deleteItem(item.id); ok = true; }); return ok; }); app.telemetry.log('item_drop', { made_by: item.made_by }); };
   const chip = item.source === 'device' || item.source === 'cloud' ? item.source : null;
   return (
     <div role="listitem" class={`rowlink ${item.confirmed ? '' : 'dashed'}`} data-item={item.name} style={{ '--swipe': String(Math.min(0, Math.max(dx, -80))) }}
@@ -39,7 +41,7 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
           <Button small onClick={drop}>{t('common.drop')}</Button>
         </span>
       )}
-      {failed && <span class="err small">{t('common.not_saved')}</span>}
+      {retry && <Button small class="err" data-retry onClick={() => { void retry(); }}>{t('common.not_saved')}</Button>}
       {ask && <DamageSheet onClose={() => setAsk(false)} onPick={keepAs} />}
     </div>
   );

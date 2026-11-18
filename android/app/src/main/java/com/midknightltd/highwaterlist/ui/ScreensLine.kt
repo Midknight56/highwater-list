@@ -1,5 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
+import com.midknightltd.highwaterlist.data.saveItem
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +37,8 @@ fun LineScreen(
     core: Core,
     roomId: String,
     nav: NavState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    photoId: String? = null,
 ) {
     val ws by core.workspace.collectAsState()
     val scope = rememberCoroutineScope()
@@ -48,6 +52,8 @@ fun LineScreen(
     // As web: the first Keep asks "What happened to these items?"; later Keeps on this screen use the same answer.
     var damage by remember { mutableStateOf<String?>(null) }
     var askFor by remember { mutableStateOf<String?>(null) }
+    // A line that names another room puts the row there and says so, with Undo (spec S6).
+    var putIn by remember { mutableStateOf<String?>(null) }
 
     fun submit() {
         val line = text.trim()
@@ -75,9 +81,11 @@ fun LineScreen(
                     source = source,
                     madeBy = "line",
                     originalWords = if (out.plain) line else "",
+                    photoIds = listOfNotNull(photoId),
                 )
             }
             proposalIds = added.map { it.id } + proposalIds
+            putIn = added.lastOrNull { it.roomId != roomId }?.id
             left = out.left
             text = ""
             busy = false
@@ -110,6 +118,23 @@ fun LineScreen(
         }
 
         note?.let { Text(text = it, style = Type.small, color = Tokens.p.secondText, modifier = Modifier.testTag("line-note")) }
+
+        putIn?.let { id -> ws.item(id) }?.takeIf { it.roomId != roomId }?.let { moved ->
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                Text(
+                    text = S("line.put_in", "room" to (ws.rooms[moved.roomId]?.name ?: "")),
+                    style = Type.small,
+                    color = Tokens.p.text,
+                    modifier = Modifier.testTag("line-put-in"),
+                )
+                SandbagButton(
+                    text = S("common.undo"),
+                    kind = SandbagKind.Second,
+                    modifier = Modifier.testTag("line-undo"),
+                    onClick = { core.saveItem(moved.copy(roomId = roomId)); putIn = null }
+                )
+            }
+        }
 
         if (left.isNotEmpty()) {
             Text(
@@ -171,6 +196,17 @@ fun LineScreen(
                         ) {
                             Text(text = item.name, style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.weight(1f))
                             SourceChip(side = item.source)
+                        }
+                        HintField(
+                            label = S("line.age"),
+                            value = item.ageYears?.toString() ?: "",
+                            onValueChange = { v -> core.saveItem(item.copy(ageYears = v.filter(Char::isDigit).take(2).toIntOrNull())) },
+                            placeholder = S("line.age"),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.testTag("row-age-${item.id}"),
+                        )
+                        if (item.originalWords.isNotBlank()) {
+                            Text(text = "${S("line.original")}: ${item.originalWords}", style = Type.small, color = Tokens.p.secondText)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),

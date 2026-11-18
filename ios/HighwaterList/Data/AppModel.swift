@@ -48,7 +48,10 @@ final class AppModel {
   var prefs: Prefs
   var consent: Consent
   var payloads: [PayloadLogRec] = []
-  var storeUnreadable = false
+  /// The owner store or the cloud job queue did not read: the app shows the error and Try again, and writes nothing.
+  var storeUnreadable: Bool { localUnreadable || jobsUnreadable }
+  var localUnreadable = false
+  var jobsUnreadable = false
   var lastError: String?
   var today: () -> String = { Dates.today() }
 
@@ -135,6 +138,7 @@ final class AppModel {
     queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
                        models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) })
     reload()
+    Task { await refreshJobs() }
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
     if firebase { Task { await connectCloud() } }
@@ -158,10 +162,14 @@ final class AppModel {
   func retryLoad() {
     for s in [store, privateStore] { s.load() }
     reload()
+    Task {
+      await jobStore.load()
+      await refreshJobs()
+    }
   }
 
   func reload() {
-    storeUnreadable = [store, privateStore].contains { $0.loadError != nil }
+    localUnreadable = [store, privateStore].contains { $0.loadError != nil }
     claim = store.all("claim", as: Claim.self).first
     rooms = store.all("room", as: Room.self).sorted { ($0.order, $0.id) < ($1.order, $1.id) }
     items = store.all("item", as: Item.self).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }

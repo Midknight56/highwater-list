@@ -177,11 +177,11 @@ struct DataTests {
     #expect(!r.app.loadWalkthrough())
   }
 
-  @Test func deleteMyDataClearsEverything() {
+  @Test func deleteMyDataClearsEverything() async {
     let r = Rig()
     r.add("Sofa")
     _ = r.app.savePage(PersonalPage(insuredName: "Pat", updatedAt: Dates.stamp()))
-    r.app.deleteAllData()
+    await r.app.deleteAllData()
     #expect(r.app.claim == nil && r.app.items.isEmpty && r.app.page == nil)
     #expect(!r.app.prefs.tourDone)
   }

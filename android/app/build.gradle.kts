@@ -23,6 +23,10 @@ val syncShared by tasks.registering(Sync::class) {
     from(sharedDir) {
         exclude("fixtures/**", "logic/**")
     }
+    // "Walkthrough claim" (More) reads the built in claim at run time; it is product data. Other fixtures are test data.
+    from(sharedDir) {
+        include("fixtures/walkthrough/claim.json")
+    }
     into(sharedAssets.map { it.dir("shared") })
 }
 

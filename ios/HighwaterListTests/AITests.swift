@@ -12,7 +12,7 @@ struct AITests {
   @Test func theDeviceModelCallsAddItemForTheLine() async {
     let args = Rig.json(["name": "microwave", "qty": 1, "cat": "appliances", "age_years": 2, "room": NSNull()])
     let r = Rig(steps: [.callTools(args, then: "done", source: .onDevice)])
-    guard case let .added(rows, _, _) = await r.app.submitLine("microwave 2 years", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.submitLine("microwave 2 years", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["microwave"] && rows[0].ageYears == 2 && rows[0].source == "device" && !rows[0].confirmed)
     #expect(r.fake.requests.count == 1 && r.fake.requests[0].tools.count == 1)
     #expect(r.app.ledgerCounts["F2_line"]?.device == 1)
@@ -21,7 +21,7 @@ struct AITests {
   @Test func noRowFromTheToolsAsksOnceMoreWithGuidedGeneration() async {
     let json = Self.lines([["name": "bar stool", "qty": 2, "cat": "furniture", "age_years": NSNull(), "room": NSNull()]])
     let r = Rig(steps: [.answer("done", source: .onDevice), .answer(json, source: .onDevice)])
-    guard case let .added(rows, _, _) = await r.app.submitLine("2 bar stools", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.submitLine("2 bar stools", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["bar stool"] && rows[0].qty == 2)
     #expect(r.fake.requests.count == 2)
   }
@@ -29,13 +29,51 @@ struct AITests {
   @Test func anInventedItemIsDroppedAndTheLineBecomesOnePlainRow() async {
     let bad = Self.lines([["name": "diamond ring", "qty": 1, "cat": "jewelry_watches", "age_years": NSNull(), "room": NSNull()]])
     let r = Rig(steps: [.answer("done", source: .onDevice), .answer(bad, source: .onDevice), .answer(bad, source: .onDevice)])
-    guard case let .added(rows, _, _) = await r.app.submitLine("sofa", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.submitLine("sofa", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["sofa"] && rows[0].source == "typed" && rows[0].originalWords == "sofa")
+  }
+
+  @Test func aRowThatFailsAContentCheckIsCountedAndListedBesideTheGoodRow() async {
+    let both = Self.lines([["name": "kettle", "qty": 1, "cat": "appliances", "age_years": NSNull(), "room": NSNull()],
+                           ["name": "diamond ring", "qty": 1, "cat": "jewelry_watches", "age_years": NSNull(), "room": NSNull()]])
+    let r = Rig(steps: [.answer("done", source: .onDevice), .answer(both, source: .onDevice)])
+    let out = await r.app.ai.readLine("a kettle", rooms: r.app.roomRefs, cloudText: false)
+    #expect(out.rows.map(\.row.name) == ["kettle"] && out.plain == nil)
+    #expect(out.dropped == 1 && out.left == [AIChecks.LeftRow(name: "diamond ring", qty: 1, ageYears: nil, why: .name)])
+  }
+
+  @Test func theLeftOutLineAndItsSheetReadTheSharedWords() async {
+    let both = Self.lines([["name": "kettle", "qty": 1, "cat": "appliances", "age_years": NSNull(), "room": NSNull()],
+                           ["name": "diamond ring", "qty": 1, "cat": "jewelry_watches", "age_years": NSNull(), "room": NSNull()],
+                           ["name": "lamp", "qty": 4, "cat": "furniture", "age_years": 9, "room": NSNull()]])
+    let r = Rig(steps: [.answer("done", source: .onDevice), .answer(both, source: .onDevice)])
+    guard case let .added(rows, _, _, left) = await r.app.submitLine("a kettle and a lamp", roomId: r.living.id) else { Issue.record("no rows"); return }
+    #expect(rows.map(\.name) == ["kettle"] && left.count == 2)
+    #expect(AppModel.leftOutWords(left.count) == "2 items left out. They were not in your words.")
+    #expect(AppModel.leftOutWords(1) == "1 item left out. It was not in your words.")
+    let sheet = AppModel.leftOutEntries(left)
+    #expect(sheet.map(\.title) == ["diamond ring", "lamp"])
+    #expect(sheet.map(\.reason) == ["This name is not in your words.", "The number 4 is not in your words."])
+    #expect(AppModel.leftOutEntries([.init(name: "", qty: 1, ageYears: 9, why: .age)]).map { [$0.title, $0.reason] } == [["No name", "The age 9 is not in your words."]])
+  }
+
+  @Test func aRowTheToolPassRefusedIsListedToo() async {
+    let bad = Rig.json(["name": "diamond ring", "qty": 1, "cat": "jewelry_watches", "age_years": NSNull(), "room": NSNull()])
+    let good = Self.lines([["name": "sofa", "qty": 1, "cat": "furniture", "age_years": NSNull(), "room": NSNull()]])
+    let r = Rig(steps: [.callTools(bad, then: "done", source: .onDevice), .answer(good, source: .onDevice)])
+    guard case let .added(rows, _, _, left) = await r.app.submitLine("sofa", roomId: r.living.id) else { Issue.record("no rows"); return }
+    #expect(rows.map(\.name) == ["sofa"] && left.map(\.name) == ["diamond ring"])
+  }
+
+  @Test func aLineWithNothingLeftOutShowsNoLine() async {
+    let r = Rig(steps: [.answer("done", source: .onDevice), .answer(Self.lines([["name": "sofa", "qty": 1, "cat": "furniture", "age_years": NSNull(), "room": NSNull()]]), source: .onDevice)])
+    guard case let .added(_, _, _, left) = await r.app.submitLine("sofa", roomId: r.living.id) else { Issue.record("no rows"); return }
+    #expect(left.isEmpty)
   }
 
   @Test func noModelAndNoCloudMakesOneRowByPlainCode() async {
     let r = Rig(availability: .appleIntelligenceNotEnabled)
-    guard case let .added(rows, _, _) = await r.app.submitLine("sofa, 2 lamps", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.submitLine("sofa, 2 lamps", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.count == 1 && rows[0].name == "sofa, 2 lamps" && rows[0].originalWords == "sofa, 2 lamps")
     #expect(r.fake.requests.isEmpty)
   }
@@ -45,7 +83,7 @@ struct AITests {
     let r = Rig(steps: [.answer("done", source: .onDevice), .answer(json, source: .onDevice)])
     r.cloudOn(text: ["F2_line"])
     _ = r.app.savePage(PersonalPage(insuredName: "Adrian Ferguson", updatedAt: Dates.stamp()))
-    guard case let .added(_, _, note) = await r.app.submitLine("Ferguson family photo albums", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(_, _, note, _) = await r.app.submitLine("Ferguson family photo albums", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(note == "This line has personal details. It stays on this device.")
     #expect(r.fake.requests.allSatisfy { $0.route == .device })
   }
@@ -162,7 +200,7 @@ struct AITests {
     guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("cloud is off, expected a refusal"); return }
     #expect(r.fake.requests.isEmpty)
     r.cloudOn()
-    guard case let .added(rows, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["sofa"] && rows[0].source == "cloud" && rows[0].photoIds == [p.id])
     #expect(r.app.photo(p.id)?.sharedCrop == true)
   }

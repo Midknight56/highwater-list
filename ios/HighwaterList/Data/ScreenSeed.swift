@@ -9,6 +9,12 @@ extension AppModel {
   /// cards, a letter and an offer. `-fakeCloud` also turns the scripted cloud on.
   func seedForScreens() {
     if !prefs.tourDone { prefs.tourDone = true; savePrefs() }
+    if Launch.demoLeftRules {
+      lastBooklet = BookletOutcome(kept: 2, dropped: 2, left: [
+        AIChecks.LeftCard(kind: "sub_limit", title: "Jewelry limit", quote: "The limit for jewelry is USD 1,500 in total.", why: .amount),
+        AIChecks.LeftCard(kind: "deadline", title: "Repair report", quote: "A repair report is due within ten (10) business days after a written request.", why: .quote),
+      ], sourceId: "demo", unreadableParts: 0, pages: nil)
+    }
     guard claim == nil else { return }
     loadWalkthrough()
     guard let claim else { return }

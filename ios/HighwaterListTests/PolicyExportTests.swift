@@ -21,6 +21,15 @@ struct PolicyExportTests {
     ]])
   }
 
+  /// The three cards, changed by `edit` before they are sent as the model's answer.
+  static func cards(editing edit: (inout [[String: Any]]) -> Void) -> String {
+    var root = try! JSONSerialization.jsonObject(with: Data(cards().utf8)) as! [String: Any]
+    var list = root["cards"] as! [[String: Any]]
+    edit(&list)
+    root["cards"] = list
+    return Rig.json(root)
+  }
+
   func sent(_ r: Rig) async {
     guard case let .success(draft) = r.app.analyzeBooklet(url: Self.booklet) else { Issue.record("booklet not read"); return }
     await r.app.sendBooklet(draft, request: r.app.bookletRequest(draft))
@@ -88,6 +97,45 @@ struct PolicyExportTests {
     await sent(r)
     #expect(r.app.cards.count == 2 && r.app.lastBooklet?.dropped == 1)
     #expect(r.app.lastBooklet?.words.hasPrefix("2 rules found, 1 dropped. ") == true)
+  }
+
+  @Test func aRuleLeftOutIsKeptWithItsReasonAndTheSheetListsIt() async throws {
+    let off = "A repair report is due within ten (10) business days after a verbal request."
+    let r = Rig(steps: [.answer(Self.cards(off), source: .inCloud, model: "gemini-4-hydrogen")])
+    r.cloudOn()
+    await sent(r)
+    let o = try #require(r.app.lastBooklet)
+    #expect(o.left == [AIChecks.LeftCard(kind: "deadline", title: "Repair report", quote: off, why: .quote)])
+    #expect(o.dropped == o.left.count)
+    let sheet = o.leftEntries
+    #expect(sheet.map(\.title) == ["Repair report"] && sheet.map(\.reason) == ["Its quoted words are not in your PDF."] && sheet.map(\.quote) == [off])
+    #expect(S.t("booklet.left_title") == "Rules left out")
+  }
+
+  @Test func anAmountOrATimeLimitThatIsNotInTheQuotedWordsIsListedWithThatReason() async throws {
+    let answer = Self.cards { list in
+      list[0]["amount_text"] = "USD 900.00"
+      list[1]["timing_text"] = "within ninety (90) calendar days"
+    }
+    let r = Rig(steps: [.answer(answer, source: .inCloud, model: "gemini-4-hydrogen")])
+    r.cloudOn()
+    await sent(r)
+    let o = try #require(r.app.lastBooklet)
+    #expect(o.left.map(\.why) == [.amount, .timing] && r.app.cards.count == 1)
+    #expect(o.leftEntries.map(\.reason) == ["Its amount is not in its quoted words.", "Its time limit is not in its quoted words."])
+  }
+
+  @Test func whenEveryRuleFailsTheCheckTheRulesAreStillListed() async throws {
+    let answer = Self.cards { list in
+      for i in list.indices { list[i]["quote"] = "Words that are nowhere in the booklet, number \(i)." }
+    }
+    let r = Rig(steps: [.answer(answer, source: .inCloud, model: "gemini-4-hydrogen")])
+    r.cloudOn()
+    await sent(r)
+    let o = try #require(r.app.lastBooklet)
+    #expect(r.app.cards.isEmpty && o.kept == 0 && o.left.count == 3 && o.left.allSatisfy { $0.why == .quote })
+    #expect(o.words.hasPrefix("0 rules found, 3 dropped."))
+    #expect(o.leftEntries.map(\.title) == ["Furniture limit", "Proof of loss", "Repair report"])
   }
 
   @Test func theQuotaWaitKeepsTheJobAndMakesNoCards() async {

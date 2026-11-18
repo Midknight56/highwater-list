@@ -62,8 +62,11 @@ enum DemoScript {
 
   /// The tool run gives no rows on purpose (a real model would call `add_item`); the guided answer follows. This is
   /// the documented fallback of 5c F2.
-  static func f2(line: String) -> [FakeBackend.Step] {
-    [.answer("done", source: .onDevice), .answer(json(["items": parseLine(line)]), source: .onDevice)]
+  static func f2(line: String, invented: Bool = false) -> [FakeBackend.Step] {
+    var rows = parseLine(line)
+    // One row the line never names, so the check leaves it out and the screen shows why.
+    if invented { rows.append(["name": "diamond ring", "qty": 1, "cat": "jewelry_watches", "age_years": NSNull(), "room": NSNull()]) }
+    return [.answer("done", source: .onDevice), .answer(json(["items": rows]), source: .onDevice)]
   }
 
   static func f3(name: String, state: String, words: String) -> [FakeBackend.Step] {

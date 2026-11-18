@@ -56,8 +56,23 @@ extension AppModel {
 
   // MARK: F2 typed line (S6)
 
+  /// The words of the left out line on S6: "1 item left out. It was not in your words."
+  static func leftOutWords(_ n: Int) -> String { S.t("line.left_out", ["n": n]) }
+
+  /// The sheet behind it: one entry for each row, with its own words and the reason.
+  static func leftOutEntries(_ rows: [AIChecks.LeftRow]) -> [LeftOutEntry] {
+    rows.map { r in
+      let why: String = switch r.why {
+      case .name: S.t("line.why_name")
+      case .qty: S.t("line.why_qty", ["qty": r.qty])
+      case .age: S.t("line.why_age", ["age": r.ageYears.map(String.init) ?? ""])
+      }
+      return LeftOutEntry(title: r.name.isEmpty ? S.t("line.no_name") : r.name, reason: why)
+    }
+  }
+
   enum LineResult {
-    case added(rows: [Item], putIn: String?, note: String?)
+    case added(rows: [Item], putIn: String?, note: String?, left: [AIChecks.LeftRow])
     case needsSend(SendRequest)
     case failed(String)
   }
@@ -94,7 +109,7 @@ extension AppModel {
     var note: String?
     if out.failure?.isWaitingForCloud == true { note = waitingWords(feature: "F2_line") }
     if personal { note = S.t("line.personal") }
-    return .added(rows: rows, putIn: putIn, note: note)
+    return .added(rows: rows, putIn: putIn, note: note, left: out.left)
   }
 
   /// "Undo" after "Put in Kitchen": the rows go back to the room the person was in.
@@ -300,7 +315,7 @@ extension AppModel {
         commit([("photo", p.id, p)])
       }
       log("photo_read_end", ["source": .word("cloud"), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil)  // words-ok: no key
+      return .added(rows: rows, putIn: nil, note: rows.isEmpty ? "Nothing listed. Type the items." : nil, left: [])  // words-ok: no key
     case let .failure(f):
       log("photo_read_end", ["source": .word("none"), "rows": .number(0), "ms": .word(Self.msWord(ms)), "ok": .word("0")]) // theme-ok: a log count, not a design value
       if f.isWaitingForCloud { return .failed(waitingWords(feature: "F1_photo")) }

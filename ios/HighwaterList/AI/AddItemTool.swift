@@ -10,6 +10,8 @@ actor ProposalSink {
   private(set) var rows: [AIChecks.CheckedLine] = []
   /// Every row taken, as the model sent it, so the whole answer can be checked against its limits at the end.
   private(set) var taken: [AIChecks.LineRow] = []
+  /// Rows the content checks refused, with the reason, so the person is shown them (a valid row is never dropped unseen).
+  private(set) var left: [AIChecks.LeftRow] = []
   let bounds: AnswerBounds?
 
   init(bounds: AnswerBounds? = nil) { self.bounds = bounds }
@@ -23,6 +25,7 @@ actor ProposalSink {
     return String(decoding: data, as: UTF8.self)
   }
   private var ids: [String: Int] = [:]
+  private var refusedKeys: Set<String> = []
   private(set) var cancelled = false
 
   func cancel() { cancelled = true }
@@ -34,12 +37,14 @@ actor ProposalSink {
     if ids[key] != nil { return "ok" }
     if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") { return "rejected: \(rule)" }
     switch AIChecks.checkF2(line: line, items: [row], rooms: rooms) {
-    case let .ok(checked, _):
+    case let .ok(checked, _, _):
       ids[key] = rows.count
       rows.append(contentsOf: checked)
       taken.append(row)
       return "ok"
-    case .empty:
+    case let .empty(_, refused):
+      // The same refused row offered twice is listed once.
+      if refusedKeys.insert(key).inserted { left.append(contentsOf: refused) }
       return "rejected: use only words, counts and ages the line states"
     }
   }

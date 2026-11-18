@@ -232,14 +232,22 @@ extension AppModel {
     let pages = pagesJSON.map { SentPage(page: $0["page"] as! Int, text: $0["text"] as! String) }
     let source = sources.first { $0.id == sourceId }
     var kept = 0
-    var dropped = 0
     var put: [(kind: String, id: String, value: any Encodable)] = []
     let now = Dates.stamp()
-    for c in cards {
-      let quote = c["quote"] as? String ?? ""
-      let amountText = c["amount_text"] as? String
-      let timingText = c["timing_text"] as? String
-      guard case let .found(page, endPage, _) = QuoteCheck.findQuote(pages, quote, amountText: amountText, timingText: timingText) else { dropped += 1; continue }
+    // Every rule the check leaves out is kept with its reason, so S11 can show it (a valid rule is never dropped unseen).
+    let raw = cards.map { c in
+      AIChecks.RawCard(kind: c["kind"] as? String ?? "duty", title: c["title"] as? String ?? "Rule", quote: c["quote"] as? String ?? "",
+                       amountText: c["amount_text"] as? String, timingText: c["timing_text"] as? String)
+    }
+    let checked = AIChecks.checkCards(raw, pages: pages)
+    let dropped = checked.dropped
+    for k in checked.kept {
+      let c = cards[k.index]
+      let quote = raw[k.index].quote
+      let amountText = raw[k.index].amountText
+      let timingText = raw[k.index].timingText
+      let page = k.page
+      let endPage = k.endPage
       let kind = c["kind"] as? String ?? "duty"
       var amount: Int?
       if let t = amountText, case let .success(v) = Money.parse(t, places: places, max: 199_799_998_002_000) { amount = v }
@@ -264,7 +272,7 @@ extension AppModel {
     }
     commit(put)
     let counts = (info["left_out"] as? Int).flatMap { left in (info["unreadable"] as? Int).map { (read: pages.count, left: left, bad: $0) } }
-    lastBooklet = BookletOutcome(kept: kept, dropped: dropped, sourceId: sourceId, unreadableParts: root["unreadable_parts"] as? Int ?? 0, pages: counts)
+    lastBooklet = BookletOutcome(kept: kept, dropped: dropped, left: checked.left, sourceId: sourceId, unreadableParts: root["unreadable_parts"] as? Int ?? 0, pages: counts)
     log("booklet_end", ["pages": .number(pages.count), "kept": .number(kept), "dropped": .number(dropped), "state": .word(kept == 0 ? "failed" : "done")])
     log(kept == 0 ? "job_fail" : "job_done", ["kind": .word("booklet"), "reason": .word(kept == 0 ? "check_failed" : "unknown")])
   }
@@ -378,13 +386,27 @@ extension AppModel {
 struct BookletOutcome: Equatable {
   var kept: Int
   var dropped: Int
+  /// The rules the quote check left out, each with its reason. S11 lists them.
+  var left: [AIChecks.LeftCard] = []
   var sourceId: String
   var unreadableParts: Int
   /// Pages read, left out and unreadable, when the job record has them.
   var pages: (read: Int, left: Int, bad: Int)?
 
   static func == (a: BookletOutcome, b: BookletOutcome) -> Bool {
-    a.kept == b.kept && a.dropped == b.dropped && a.sourceId == b.sourceId && a.unreadableParts == b.unreadableParts && a.pages?.read == b.pages?.read && a.pages?.left == b.pages?.left && a.pages?.bad == b.pages?.bad
+    a.kept == b.kept && a.dropped == b.dropped && a.left == b.left && a.sourceId == b.sourceId && a.unreadableParts == b.unreadableParts && a.pages?.read == b.pages?.read && a.pages?.left == b.pages?.left && a.pages?.bad == b.pages?.bad
+  }
+
+  /// The sheet behind the result line: each rule left out, why, and its quoted words.
+  var leftEntries: [LeftOutEntry] {
+    left.map { c in
+      let why: String = switch c.why {
+      case .quote: S.t("booklet.why_quote")
+      case .amount: S.t("booklet.why_amount")
+      case .timing: S.t("booklet.why_timing")
+      }
+      return LeftOutEntry(title: c.title, reason: why, quote: c.quote)
+    }
   }
 
   var words: String {

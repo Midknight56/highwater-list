@@ -373,6 +373,7 @@
   "ledger.jobs": "Jobs",
   "ledger.try_now": "Try now",
   "ledger.retry": "Retry",
+  "job.uncertain": "The app closed while this was sending. It may have reached the cloud. Check, then tap Try again if needed.",
   "ledger.on_phone": "Waiting on your phone",
   "ledger.copy": "Copy as text",
   "ledger.copied": "Copied",

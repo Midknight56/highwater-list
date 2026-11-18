@@ -190,6 +190,8 @@ class Core(val env: Env) {
     val queue = CloudQueue(
         store = env.jobStore,
         policy = ExponentialBackoff(),
+        // R10: a run that lapsed with no saved answer may have reached the cloud: held as uncertain until Try now.
+        holdLapsed = true,
         models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,

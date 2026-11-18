@@ -1,4 +1,5 @@
 // S22 Ledger: per feature counts (device, cloud, waiting, rejected), then the jobs with Try now, Cancel and Retry.
+import { jobNote } from '../ai/jobNote';
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerCounts, Job } from '@kit';
 import { t, Button } from '../ui/parts';
@@ -63,12 +64,13 @@ export function Ledger() {
                 <div class="row-line"><strong class="grow">{NAMES[j.feature] ?? j.kind}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
                 {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused')}</span>}
+                {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
                 {here && (
                   <div class="row-btns">
                     {(((j.status === 'waiting' || j.status === 'waiting_quota') && !early) || j.status === 'blocked') && s.online && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}
                     {(j.status === 'waiting' || j.status === 'waiting_quota') && <Button small onClick={async () => { await act('job_action', { action: 'cancel', kind: j.kind }, () => app.hybrid.queue.remove(j.id)); await refreshWaiting(); }}>{t('common.cancel')}</Button>}
-                    {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, () => retry(j))}>{t('ledger.retry')}</Button>}
+                    {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, async () => { if (j.uncertain) { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); } else await retry(j); })}>{t('ledger.retry')}</Button>}
                   </div>
                 )}
               </div>

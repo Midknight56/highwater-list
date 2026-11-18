@@ -114,7 +114,7 @@ fun HighwaterListApp(
                 }
                 is Screen.RoomDetail -> RoomScreen(core = core, roomId = currentScreen.roomId, nav = nav)
                 is Screen.PhotoReview -> PhotoScreen(core = core, roomId = currentScreen.roomId, nav = nav)
-                is Screen.LineScreen -> LineScreen(core = core, roomId = currentScreen.roomId, nav = nav)
+                is Screen.LineScreen -> LineScreen(core = core, roomId = currentScreen.roomId, nav = nav, photoId = currentScreen.photoId)
                 is Screen.ItemDetail -> ItemScreen(core = core, itemId = currentScreen.itemId, nav = nav)
                 is Screen.Doubles -> DoublesScreen(core = core, nav = nav)
                 is Screen.WhatElse -> ScreensWhatElse(core = core, roomId = currentScreen.roomId, onDone = { nav.back() })

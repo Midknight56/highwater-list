@@ -34,7 +34,8 @@ sealed interface Screen {
     data object AboutScreen : Screen
     data class PhotoScreen(val photoId: String) : Screen
     data class PhotoReview(val roomId: String) : Screen
-    data class LineScreen(val roomId: String) : Screen
+    /** S6; [photoId] links the rows to a saved photo ("Type them" from S5). */
+    data class LineScreen(val roomId: String, val photoId: String? = null) : Screen
 }
 
 /**

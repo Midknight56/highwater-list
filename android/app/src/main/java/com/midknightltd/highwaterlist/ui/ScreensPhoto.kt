@@ -1,5 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +23,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import android.graphics.Bitmap
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.CropBox
+import com.midknightltd.highwaterlist.data.cropForCloud
+import com.midknightltd.highwaterlist.data.markSharedCrop
 import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.highwaterlist.data.addPhoto
 import com.midknightltd.highwaterlist.data.addProposals
@@ -56,15 +70,18 @@ fun PhotoScreen(
     var note by remember { mutableStateOf<String?>(null) }
     var cut by remember { mutableStateOf(false) }
     var noModel by remember { mutableStateOf(false) }
+    var cropping by remember { mutableStateOf(false) }
     val kind = ws.rooms[roomId]?.kind ?: "other"
 
-    fun read(p: PickedPhoto, id: String, cloud: Boolean) {
+    fun read(image: Bitmap, bytes: Int, id: String, cloud: Boolean) {
         reading = true
         note = null
         readJob = scope.launch {
-            val out = core.readPhoto(p.bitmap, p.jpeg.size, kind, cloud)
+            val out = core.readPhoto(image, bytes, kind, cloud)
             reading = false
-            noModel = out.why == Why.NO_MODEL
+            // A cloud read that did not go (Not now, closed) leaves the card as it was; one that went marks the photo.
+            if (!cloud) noModel = out.why == Why.NO_MODEL
+            else if (out.why == null) { noModel = false; core.markSharedCrop(id) }
             cut = out.cut
             note = when (out.why) {
                 null, Why.NO_MODEL, Why.DECLINED -> null
@@ -87,7 +104,7 @@ fun PhotoScreen(
         picked = p
         photoId = rec.id
         proposalIds = emptyList()
-        read(p, rec.id, cloud = false)
+        read(p.bitmap, p.jpeg.size, rec.id, cloud = false)
     }
 
     ScreenFrame(
@@ -105,6 +122,16 @@ fun PhotoScreen(
                 SandbagButton(text = S("photo.pick"), kind = SandbagKind.Second, onClick = actions.pick, modifier = Modifier.testTag("photo-pick"))
                 SandbagButton(text = S("photo.type_them"), kind = SandbagKind.Second, onClick = { nav.to(Screen.LineScreen(roomId)) })
             }
+        } else if (cropping) {
+            CropStep(
+                bitmap = p.bitmap,
+                onDone = { box ->
+                    cropping = false
+                    val (crop, bytes) = cropForCloud(p.bitmap, box)
+                    read(crop, bytes.size, id, cloud = true)
+                },
+                onCancel = { cropping = false },
+            )
         } else {
             Image(
                 bitmap = p.bitmap.asImageBitmap(),
@@ -118,9 +145,10 @@ fun PhotoScreen(
             } else if (noModel) {
                 Text(text = S("photo.saved"), style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.testTag("photo-saved"))
                 Text(text = S("gate.missing"), style = Type.small, color = Tokens.p.secondText)
-                SandbagButton(text = S("photo.type_them"), onClick = { nav.to(Screen.LineScreen(roomId)) })
+                SandbagButton(text = S("photo.type_them"), onClick = { nav.to(Screen.LineScreen(roomId, id)) }, modifier = Modifier.testTag("photo-type"))
+                // "Review photo" only when online and cloud help is allowed (16.A2); it opens the crop step first.
                 if (core.online && core.cloudOpen()) {
-                    SandbagButton(text = S("gate.use_cloud"), kind = SandbagKind.Second, onClick = { read(p, id, cloud = true) }, modifier = Modifier.testTag("photo-cloud"))
+                    SandbagButton(text = S("photo.review"), kind = SandbagKind.Second, onClick = { cropping = true }, modifier = Modifier.testTag("photo-review"))
                 }
             } else {
                 note?.let { Text(text = it, style = Type.small, color = Tokens.p.error, modifier = Modifier.testTag("photo-note")) }
@@ -152,9 +180,56 @@ fun PhotoScreen(
                     }
                 }
                 if (cut) Text(text = S("photo.more"), style = Type.small, color = Tokens.p.secondText)
-                SandbagButton(text = S("photo.add_row"), kind = SandbagKind.Second, onClick = { nav.to(Screen.LineScreen(roomId)) })
+                SandbagButton(text = S("photo.add_row"), kind = SandbagKind.Second, onClick = { nav.to(Screen.LineScreen(roomId, id)) })
             }
             SandbagButton(text = S("photo.take"), kind = SandbagKind.Second, onClick = actions.take)
+        }
+    }
+}
+
+/**
+ * The crop step before "Review photo" (spec S5): household objects only. The person drags a box; Next sends only that
+ * box to the What goes up sheet, which shows the exact crop and its size.
+ */
+@Composable
+private fun CropStep(bitmap: Bitmap, onDone: (CropBox) -> Unit, onCancel: () -> Unit) {
+    var box by remember { mutableStateOf(CropBox()) }
+    var start by remember { mutableStateOf<Offset?>(null) }
+    val line = Tokens.p.text
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+        Text(text = S("photo.crop_title"), style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.semantics { heading() })
+        Text(text = S("photo.crop_line"), style = Type.small, color = Tokens.p.secondText)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1))
+                .testTag("photo-crop")
+                .pointerInput(Unit) {
+                    fun part(o: Offset) = Offset((o.x / size.width).coerceIn(0f, 1f), (o.y / size.height).coerceIn(0f, 1f))
+                    detectDragGestures(
+                        onDragStart = { start = part(it) },
+                        onDragEnd = { start = null },
+                        onDrag = { change, _ ->
+                            val s0 = start ?: return@detectDragGestures
+                            val q = part(change.position)
+                            box = CropBox(minOf(s0.x, q.x), minOf(s0.y, q.y), maxOf(0.05f, kotlin.math.abs(q.x - s0.x)), maxOf(0.05f, kotlin.math.abs(q.y - s0.y)))
+                        },
+                    )
+                },
+        ) {
+            Image(bitmap = bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize())
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    color = line,
+                    topLeft = Offset(box.x * size.width, box.y * size.height),
+                    size = Size(box.w * size.width, box.h * size.height),
+                    style = Stroke(width = 3f * density),
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            SandbagButton(text = S("common.next"), modifier = Modifier.weight(1f).testTag("photo-crop-next"), onClick = { onDone(box) })
+            SandbagButton(text = S("common.cancel"), modifier = Modifier.weight(1f), kind = SandbagKind.Second, onClick = onCancel)
         }
     }
 }

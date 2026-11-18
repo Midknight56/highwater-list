@@ -360,14 +360,16 @@ test.describe('journey 2: bad paths', () => {
     await expect(bookletLine(page)).toContainText(f4.expect.words + '.');
   });
 
-  test('3b a booklet 429 shows the wait words with a time', async ({ page }) => {
-    // The job stays `waiting` after one 429 on this list, so S11 reads "Reading 0 of 1 part" and not the wait words.
-    test.fail(true, 'kit waiting_quota change pending');
+  test('3b every booklet model answers 429: the wait words show a time', async ({ page }) => {
+    // One 429 on a list of two names steps to the next name (3a). When the last name also answers 429 with a server
+    // delay, the job waits for that delay (waiting_quota) and S11 says when the next try is.
     await begin(page, '&device=available&consent=yes', false);
-    await script(page, 'F4_booklet', [{ error: { status: 429, message: 'Please retry in 30s', retryAfterMs: 30_000 } }]);
+    const busy = { error: { status: 429, message: 'Please retry in 11h24m11.89s', retryAfterMs: 41_051_890 } };
+    await script(page, 'F4_booklet', [busy, busy, busy, busy]);
     await sendBooklet(page, BOOKLET_PDF);
     await go(page, 'policy');
-    await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/, { timeout: 15_000 });
+    await drive(page, async () => (await bookletLine(page).getAttribute('data-booklet').catch(() => null)) === 'quota');
+    await expect(bookletLine(page)).toContainText(/Waiting for the cloud\. Saved\. Next try \d{1,2}:\d{2}/);
   });
 
   test('4 a bad quote is dropped and counted', async ({ page }) => {

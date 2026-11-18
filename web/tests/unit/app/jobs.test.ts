@@ -101,8 +101,7 @@ describe('T22 queue on 429', () => {
     await until(() => core.app.state.snap.items.find((i) => i.id === items[0]!.id)!.price_state === 'estimate');
   }, 30000);
 
-  // RED until the kit takes a long server retry delay as a spent list (kit change requested 17 Nov). `it.fails`
-  // turns this file red the day the kit change lands, so the marker cannot be forgotten.
+  // The kit reads the server's retry delay from the message and, on a one name list, waits for it (waiting_quota).
   it('booklet on a one name heavy list, 429 "Please retry in 11h24m11.89s": waiting_quota at now + that delay', async () => {
     core = await boot('&seed=walkthrough');
     await openGate(core);

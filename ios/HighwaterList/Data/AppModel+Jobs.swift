@@ -58,7 +58,7 @@ actor FileJobStore: JobStore {
   }
 
   /// Delete my data: the queue and its damaged copy go, even when the file did not read.
-  func clear() {
+  func clearLocal() {
     jobs = [:]
     loadError = nil
     try? FileManager.default.removeItem(at: url)

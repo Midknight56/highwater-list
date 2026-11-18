@@ -75,3 +75,32 @@ export function Booklet() {
     </svg>
   );
 }
+
+/** One line icon per room kind (the room blocks on S3). Drawn here, in the palette; no stock icons. */
+const ROOM_PATHS: Record<string, string> = {
+  living_room: 'M8 30 v-8 a4 4 0 0 1 4 -4 h24 a4 4 0 0 1 4 4 v8 M6 30 h36 v8 H6 Z M10 38 v4 M38 38 v4',
+  kitchen: 'M10 20 h28 v6 a8 8 0 0 1 -8 8 h-12 a8 8 0 0 1 -8 -8 Z M38 22 h4 M16 14 v-4 M24 14 v-6 M32 14 v-4',
+  bedroom: 'M6 38 V14 M6 30 h36 v8 M42 38 V28 a6 6 0 0 0 -6 -6 H20 v8 M10 26 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0',
+  bathroom: 'M6 24 h36 v6 a10 10 0 0 1 -10 10 H16 A10 10 0 0 1 6 30 Z M10 24 V12 a4 4 0 0 1 8 0 M14 40 l-2 4 M34 40 l2 4',
+  dining_room: 'M8 22 h32 M12 22 v18 M36 22 v18 M16 16 q8 -8 16 0',
+  office: 'M8 12 h32 v18 H8 Z M20 30 v6 M28 30 v6 M14 38 h20',
+  garage: 'M6 20 L24 8 L42 20 V42 H6 Z M12 26 h24 M12 32 h24 M12 38 h24',
+};
+export function RoomIcon({ kind }: { kind: string }) {
+  const d = ROOM_PATHS[kind] ?? 'M8 24 L24 10 L40 24 V40 H8 Z M20 40 V30 h8 v10';
+  return (
+    <svg class="room-icon" viewBox="0 0 48 48" aria-hidden="true">
+      <path d={d} fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  );
+}
+
+/** The camera line icon of the photo slot (S7). */
+export function Camera() {
+  return (
+    <svg class="room-icon" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M6 16 h8 l4 -6 h12 l4 6 h8 v24 H6 Z M16 27 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />
+    </svg>
+  );
+}
+

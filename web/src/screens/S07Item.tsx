@@ -4,7 +4,8 @@ import { msBucket } from '@kit';
 import labels from '@shared/tables/labels.json';
 import { mid } from '@shared/logic/totals';
 import { LINE_MAX } from '@shared/logic/money';
-import { t, Button, Field, Seg, Sheet, Reading, SourceChip, type ChipSource } from '../ui/parts';
+import { t, Button, Field, Seg, Sheet, Reading, SourceChip, BottomAction, type ChipSource } from '../ui/parts';
+import { Camera } from '../ui/art';
 import { Thumb } from '../ui/thumb';
 import { app, useApp, guarded, refreshPhotos } from '../app/core';
 import { act } from '../app/act';
@@ -123,6 +124,20 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
         <h1 class="title grow">{t('item.title')}</h1>
         {!isNew && it.source !== 'typed' && it.source !== 'builtin' && <SourceChip source={it.source as ChipSource} />}
       </div>
+      <div class="field"><span class="label">{t('item.photos')}</span>
+        {it.photo_ids.length < 12 && (
+          <button type="button" class="photo-slot" data-photo-slot onClick={() => fileRef.current?.click()}><Camera />{t('item.add_photo')}</button>
+        )}
+        {it.photo_ids.length > 0 && <div class="strip">
+          {it.photo_ids.map((p) => (
+            <span key={p} class="strip-item">
+              <button class="plainbtn" aria-label={t('viewer.title')} onClick={() => go(`photo/${p}`)}><Thumb photoId={p} category={it.category} big /></button>
+              <Button small aria-label={t('viewer.unlink')} onClick={() => set({ photo_ids: it.photo_ids.filter((x) => x !== p) })}>x</Button>
+            </span>
+          ))}
+        </div>}
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) addPhoto(f); }} />
+      </div>
       <Field id="iname" label={t('item.name')} error={it.name || dirty ? nameErr : null}>
         <input id="iname" class="input" maxLength={80} value={it.name} aria-invalid={nameErr && dirty ? 'true' : 'false'} onInput={(e) => set({ name: e.currentTarget.value })} />
       </Field>
@@ -188,27 +203,15 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
         </div>
       )}
 
-      <div class="field"><span class="label">{t('item.photos')}</span>
-        <div class="strip">
-          {it.photo_ids.map((p) => (
-            <span key={p} class="strip-item">
-              <button class="plainbtn" aria-label={t('viewer.title')} onClick={() => go(`photo/${p}`)}><Thumb photoId={p} category={it.category} big /></button>
-              <Button small aria-label={t('viewer.unlink')} onClick={() => set({ photo_ids: it.photo_ids.filter((x) => x !== p) })}>x</Button>
-            </span>
-          ))}
-          {it.photo_ids.length < 12 && <Button small onClick={() => fileRef.current?.click()}>{t('item.add_photo')}</Button>}
-        </div>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) addPhoto(f); }} />
-      </div>
       <Field id="ipaid" label={t('item.paid')} error={paidErr}>
         <input id="ipaid" class="input mono" inputMode="decimal" value={d.paidText} onInput={(e) => { setD((x) => ({ ...x, paidText: e.currentTarget.value })); setDirty(true); }} />
       </Field>
 
       {err && dirty && <p class="err" role="alert" data-save-reason>{err}</p>}
-      <div class="row-btns">
+      <BottomAction>
         <Button kind="main" disabled={!!err} onClick={async () => { if (await save()) backTo(); }}>{t('common.save')}</Button>
         {!isNew && <Button kind="danger" onClick={() => setAsking(true)}>{t('common.delete')}</Button>}
-      </div>
+      </BottomAction>
       {asking && (
         <Sheet title={t('room.delete_item', { name: it.name })} onClose={() => setAsking(false)}>
           <div class="row-btns"><Button kind="danger" onClick={del}>{t('common.delete')}</Button><Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button></div>

@@ -1,7 +1,7 @@
 // S15 Send: the ready check (6i) with a link to each fix, then Letter, Export and Offer check.
 import { useEffect, useState } from 'preact/hooks';
 import { readyCheck } from '@shared/logic/readyCheck';
-import { t, Button } from '../ui/parts';
+import { t, Button, StatusPill } from '../ui/parts';
 import { useApp } from '../app/core';
 import { go } from '../app/route';
 import { pairsOf } from '../app/derive';
@@ -33,7 +33,7 @@ export function Send() {
     <section data-screen="S15" class="stack">
       <h1 class="title">{t('tab.send')}</h1>
       <div class="card" data-ready={r.ready ? 'yes' : 'no'}>
-        {r.empty ? <strong>{t('send.add_first')}</strong> : r.ready && fixes.length === 0 ? <strong>{t('send.ready')}</strong> : (
+        {r.empty ? <StatusPill tone="wait">{t('send.add_first')}</StatusPill> : r.ready && fixes.length === 0 ? <StatusPill tone="ok">{t('send.ready')}</StatusPill> : (
           <div class="list">
             {fixes.map(([line, fix]) => <button key={line} class="rowlink" onClick={fix}><span class="grow">{line}</span></button>)}
           </div>

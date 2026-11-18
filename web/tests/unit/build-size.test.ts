@@ -15,7 +15,10 @@ type Chunk = { file: string; imports?: string[]; dynamicImports?: string[]; css?
 
 beforeAll(() => {
   if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
-  execSync(`npx vite build --outDir dist-size --manifest --logLevel error`, { cwd: WEB, stdio: 'pipe' });
+  // A production build stops without its Firebase keys (requireKeys); stand-in values are enough to measure sizes.
+  const keys = ['VITE_FIREBASE_API_KEY', 'VITE_FIREBASE_APP_ID', 'VITE_FIREBASE_AUTH_DOMAIN', 'VITE_FIREBASE_PROJECT_ID', 'VITE_RECAPTCHA_ENTERPRISE_SITE_KEY'];
+  const env = { ...process.env, ...Object.fromEntries(keys.map((k) => [k, process.env[k] || 'stand-in'])) };
+  execSync(`npx vite build --outDir dist-size --manifest --logLevel error`, { cwd: WEB, stdio: 'pipe', env });
 }, 180000);
 
 describe('T31 first load size', () => {

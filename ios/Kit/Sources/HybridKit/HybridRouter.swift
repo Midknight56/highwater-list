@@ -46,7 +46,9 @@ public final class HybridRouter: Sendable {
 
   enum Pin: Equatable { case device, cloud }
 
-  static let deviceFailures: Set<FailureKind> = [.contextTooLong, .deviceMissing, .deviceBusy, .deviceQuota, .guardrail]
+  /// Device failures that may try the cloud. Not `.guardrail`: a refusal opens manual work and is never sent on to
+  /// get past it (spec C 3815, and A and B).
+  static let deviceFailures: Set<FailureKind> = [.contextTooLong, .deviceMissing, .deviceBusy, .deviceQuota]
 
   // MARK: Planning
 

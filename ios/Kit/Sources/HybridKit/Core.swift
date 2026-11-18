@@ -49,7 +49,8 @@ public enum FailureKind: String, Codable, Sendable, CaseIterable {
   case background
   /// The prompt is longer than Apple's model can read. iPhone only.
   case contextTooLong = "context_too_long"
-  /// Apple's model refused the content. iPhone only.
+  /// The model or its safety filter refused the content: Apple's model, or a cloud SAFETY stop or blocked prompt.
+  /// Never asked again.
   case guardrail
   case badOutput = "bad_output"
   case timeout

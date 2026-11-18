@@ -47,6 +47,9 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
 function RoomHead({ id }: { id: string }) {
   const s = useApp();
   const room = s.snap.rooms.find((r) => r.id === id)!;
+  const at = s.snap.rooms.findIndex((r) => r.id === id);
+  const first = at === 0;
+  const last = at === s.snap.rooms.length - 1;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(room.name);
   const [ask, setAsk] = useState(false);
@@ -65,6 +68,10 @@ function RoomHead({ id }: { id: string }) {
             <input id="rn" class="input" maxLength={40} value={name} onInput={(e) => setName(e.currentTarget.value)} />
           </Field>
           <Button kind="main" wide disabled={!name.trim()} onClick={async () => { await guarded(() => app.repo.updateRoom(id, { name: name.trim() })); setOpen(false); }}>{t('common.save')}</Button>
+          <div class="row-btns">
+            <Button disabled={first} onClick={() => guarded(() => app.repo.moveRoom(id, -1))}>{t('room.move_up')}</Button>
+            <Button disabled={last} onClick={() => guarded(() => app.repo.moveRoom(id, 1))}>{t('room.move_down')}</Button>
+          </div>
           {refused != null && <p class="err" role="alert">{t('room.delete_refused', { n: refused })}</p>}
           {!ask ? <Button kind="danger" wide onClick={() => setAsk(true)}>{t('common.delete')}</Button> : (
             <div class="card">

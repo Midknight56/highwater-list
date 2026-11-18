@@ -6,11 +6,12 @@ import '@fontsource/jetbrains-mono/400.css';
 import './ui/tokens.css';
 import { start } from './app/core';
 import { App } from './app/App';
+import { startMessage } from './app/startMessage';
 
 const palette = new URLSearchParams(location.search).get('palette');
 if (palette && /^[abc]$/.test(palette)) document.documentElement.dataset.palette = palette;
 
 start().then(() => render(<App />, document.getElementById('app')!)).catch((e) => {
-  document.getElementById('app')!.textContent = 'Highwater List could not start on this browser.';
+  document.getElementById('app')!.textContent = startMessage(e) ?? 'Highwater List could not start on this browser.';
   console.error(e);
 });

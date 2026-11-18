@@ -25,6 +25,8 @@ fun HighwaterListApp(
     val privateData by core.privateData.collectAsState()
 
     val defaultScreen = when {
+        // A saved list that could not be read opens on the List with its error, never the tour or a new claim.
+        core.loadProblem.value != null -> Screen.Main(MainTab.List)
         !ws.tourDone -> Screen.Tour
         ws.claim == null -> Screen.Setup
         else -> Screen.Main(MainTab.List)

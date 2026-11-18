@@ -47,6 +47,8 @@ class DebugWorld(
     online: Boolean = true,
     signedIn: Boolean = false,
     today: String = "2026-11-17",
+    /** Tests only: a real file store in place of the memory one (the damaged file tests). */
+    deviceStore: com.midknightltd.highwaterlist.data.DeviceStore? = null,
 ) {
     val engine = FakeEngine(world, answers)
     val signal = FixedSignal(online)
@@ -54,7 +56,7 @@ class DebugWorld(
     val account = LocalOnlyAccount(if (signedIn) SignInState.SignedIn("uid-test", null) else SignInState.NeedsSignal, acceptWrites = signedIn)
     val clock = StepClock()
     val env = Env(
-        store = store,
+        store = deviceStore ?: store,
         account = account,
         engine = engine,
         deviceControl = device,

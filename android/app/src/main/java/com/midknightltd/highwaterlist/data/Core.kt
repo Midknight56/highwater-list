@@ -108,6 +108,16 @@ class Core(val env: Env) {
     val privateData: StateFlow<PrivateData> = priv.asStateFlow()
 
     val writeError = MutableStateFlow<String?>(null)
+
+    /** Set when a saved file exists but could not be read: nothing is saved until [reload] reads it (FileStore). */
+    val loadProblem = MutableStateFlow(env.store.loadProblem)
+
+    /** "Try again" on the load error: read the saved files again. */
+    fun reload() = synchronized(wsLock) {
+        ws.value = env.store.loadWorkspace()
+        priv.value = env.store.loadPrivate()
+        loadProblem.value = env.store.loadProblem
+    }
     private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
 
@@ -246,6 +256,7 @@ class Core(val env: Env) {
     private val wsLock = Any()
 
     fun save(change: (Workspace) -> Workspace, vararg dirty: String): Boolean {
+        if (loadProblem.value != null) return false
         return try {
             synchronized(wsLock) {
                 val changed = change(ws.value)
@@ -265,6 +276,7 @@ class Core(val env: Env) {
     }
 
     fun savePrivate(change: (PrivateData) -> PrivateData): Boolean {
+        if (loadProblem.value != null) return false
         return try {
             synchronized(wsLock) {
                 val next = change(priv.value)

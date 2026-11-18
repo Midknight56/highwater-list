@@ -158,6 +158,8 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // E-A: feeds the system photo picker a fixture photo and catches the share sheet (test only, never in a release APK).
+    androidTestImplementation("androidx.test.espresso:espresso-intents:3.7.0")
 }
 
 // Batch proof build (-Pproof only): kit proof.gradle.

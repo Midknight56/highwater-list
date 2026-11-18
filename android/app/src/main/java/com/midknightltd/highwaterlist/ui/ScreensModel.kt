@@ -41,7 +41,7 @@ fun ScreensModel(
 
     val words = when (val g = gate) {
         GateState.Checking -> S("common.reading")
-        GateState.Missing -> S("gate.missing")
+        GateState.Missing -> S("gate.phone_none") // spec A 11, Android UNAVAILABLE
         is GateState.CanDownload -> S("gate.downloadable")
         is GateState.Downloading -> S("gate.downloading", "pct" to (g.bytesTotal?.takeIf { it > 0 }?.let { g.bytesDownloaded * 100 / it } ?: 0))
         is GateState.Ready -> S("gate.available")

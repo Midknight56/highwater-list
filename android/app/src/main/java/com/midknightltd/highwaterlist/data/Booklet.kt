@@ -254,6 +254,7 @@ suspend fun Core.runJobsNow() {
         }
     }
     applyFinishedBooklets()
+    clearFinishedPrices()
 }
 
 /** Applies every finished booklet job once: cards in, the result line saved, the job and its files removed. */
@@ -320,4 +321,99 @@ fun Core.bookletStatus(jobs: List<CloudJob>, online: Boolean): BookletStatus? {
     if (job?.status == JobStatus.FAILED || res?.failed == true) return BookletStatus.Failed(res?.left.orEmpty())
     if (res != null && (src == null || src.sourceId == res.sourceId)) return BookletStatus.Done(res, src)
     return null
+}
+
+// ---------- prices, Send when connected (spec A "No signal", web S10 sendLater and jobs.ts prices) ----------
+
+const val PRICES_JOB = "prices"
+
+@Serializable
+data class PriceJobRow(val id: String, val name: String, val category: String, val hash: String)
+
+@Serializable
+data class PricesPayload(
+    @SerialName("work_id") val workId: String,
+    val rows: List<PriceJobRow>,
+    val country: String?,
+    val currency: String,
+)
+
+/** The row as it was asked: a row renamed, recategorised or priced since keeps what the person did (web rowHash). */
+internal fun rowHash(i: Item): String = sha256("${i.name}|${i.category}|${i.priceState}".toByteArray())
+
+internal fun payloadSha(p: PricesPayload): String =
+    sha256(StoreJson.encodeToString(PricesPayload.serializer(), p.copy(workId = "")).toByteArray())
+
+/** With no signal and no phone model, "Suggest prices" becomes "Send when connected" (web S10: !online && noDevice). */
+fun Core.pricesLater(): Boolean = !online && !gate.isReady
+
+/**
+ * Shows the first 20 rows on the What goes up sheet; on Send, records the yes for F8 and this job's exact content and
+ * queues the job. Nothing goes up now: the queue sends it when the signal returns, after checking the yes again.
+ */
+suspend fun Core.sendPricesLater(rows: List<Item>): SendOut {
+    val batch = rows.filter { it.priceState == "none" }.take(20)
+    if (batch.isEmpty()) return SendOut.NotSent
+    if (!cloudOpen()) return SendOut.Closed
+    val cl = claim
+    val payload = PricesPayload(newId(), batch.map { PriceJobRow(it.id, it.name, it.category, rowHash(it)) }, cl?.country, cl?.currency ?: "USD")
+    val prompt = pricePrompt(payload.rows.map { it.name to it.category }, payload.country, payload.currency)
+    // A plain try block (not `val x = try`), so the wiring gate sees the ask before the enqueue.
+    val decision: Decision
+    try {
+        decision = whatGoesUp.ask(Payload(FeatureIds.F8, prompt), alwaysAsk = true)
+    } catch (e: PersonalDataLeak) {
+        return SendOut.NotSent
+    }
+    if (decision != Decision.SEND) return SendOut.NotSent
+    savePrivate { pd -> val c = pd.consent ?: Consent(updatedAt = now()); pd.copy(consent = c.copy(textFeatures = (c.textFeatures + FeatureIds.F8).distinct(), updatedAt = now())) }
+    if (!cloudOpen()) return SendOut.Closed
+    env.store.putFile("work/${payload.workId}/payload.json", StoreJson.encodeToString(PricesPayload.serializer(), payload).toByteArray())
+    val g = FileGrant(payload.workId, payloadSha(payload), PROMPT_VERSION, now())
+    savePrivate { pd -> val c = pd.consent ?: Consent(updatedAt = now()); pd.copy(consent = c.copy(fileGrants = c.fileGrants.filter { it.workId != payload.workId } + g)) }
+    queue.enqueue(PRICES_JOB, payloadRef = "work/${payload.workId}/payload.json", id = payload.workId, approved = true)
+    return SendOut.Queued
+}
+
+fun Core.registerPricesJob() {
+    queue.register(PRICES_JOB) { job, _ -> runPrices(job) }
+}
+
+internal suspend fun Core.runPrices(job: CloudJob): HandlerResult {
+    val p = job.payloadRef?.let { env.store.getFile(it) }
+        ?.let { runCatching { StoreJson.decodeFromString(PricesPayload.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
+        ?: return HandlerResult.Fail("payload_missing")
+    val sha = payloadSha(p)
+    if (!(cloudOpen() && consent.fileGrants.any { it.workId == p.workId && it.payloadSha256 == sha && it.promptVersion == PROMPT_VERSION })) {
+        return HandlerResult.Fail("no_consent")
+    }
+    val prompt = pricePrompt(p.rows.map { it.name to it.category }, p.country, p.currency)
+    return when (val r = router.obj(FeatureIds.F8, KitPrompt(prompt), priceSchema, Side.CLOUD)) {
+        is RunResult.Ok -> {
+            val places = claim?.currencyPlaces ?: 2
+            val c = com.midknightltd.highwaterlist.logic.checkF8(
+                p.rows.indices.map { it + 1 },
+                r.reply.value.estimates.map { com.midknightltd.highwaterlist.logic.PriceEntry(it.n, it.low?.toLong(), it.high?.toLong()) },
+                places,
+            )
+            if (c.ok) {
+                for ((n, row) in p.rows.withIndex()) {
+                    val item = workspace.value.items[row.id] ?: continue
+                    val range = c.ranges[n + 1] ?: continue
+                    if (item.priceState != "none" || rowHash(item) != row.hash) continue
+                    saveItem(item.copy(priceState = "estimate", estLowMinor = range.low, estHighMinor = range.high,
+                        priceOrigin = "cloud_estimate", updatedAt = now()))
+                }
+            }
+            HandlerResult.Done()
+        }
+        is RunResult.Failed -> if (r.failure.kind == FailureKind.BAD_OUTPUT) HandlerResult.Done() else HandlerResult.Retry(r.failure)
+    }
+}
+
+/** A finished prices job saved its ranges as it ran; the job and its payload are then removed (web clears it too). */
+suspend fun Core.clearFinishedPrices() {
+    for (job in env.jobStore.all().filter { it.kind == PRICES_JOB && (it.status == JobStatus.DONE || it.status == JobStatus.FAILED) }) {
+        queue.remove(job.id)
+    }
 }

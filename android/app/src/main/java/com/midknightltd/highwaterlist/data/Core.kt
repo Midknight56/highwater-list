@@ -127,6 +127,60 @@ class Core(val env: Env) {
     private val problemsFlow = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val syncProblems: StateFlow<Map<String, List<String>>> = problemsFlow.asStateFlow()
 
+    /** R27: rows changed here and on another device since the last sync. Both versions are kept until the person picks. */
+    private val conflictsFlow = MutableStateFlow<Set<String>>(emptySet())
+    val conflicts: StateFlow<Set<String>> = conflictsFlow.asStateFlow()
+
+    /** The phone model's own words after its last try (spec A 11): busy, or its battery share used. Null after an answer. */
+    internal val deviceNoteFlow = MutableStateFlow<String?>(null)
+    val deviceNote: StateFlow<String?> = deviceNoteFlow.asStateFlow()
+
+    /** True while the app is the top foreground app. MainActivity sets it on start and stop (spec A 11, BACKGROUND_USE_BLOCKED). */
+    val inFront = MutableStateFlow(true)
+
+    /** "Use this version": this device's record goes up over the account one (web journal.ts keepLocal). */
+    suspend fun keepMine(key: String) {
+        val signed = env.account.state.value as? SignInState.SignedIn ?: return
+        val path = (cloudRecord(signed.uid, key) as? CloudRecord.Ok)?.path ?: return
+        val cloudRev = revisionOf(env.account.read(path)) ?: return
+        val t = now()
+        val id = key.substringAfter('/')
+        save({ w ->
+            when (key.substringBefore('/')) {
+                "claim" -> w.copy(claim = w.claim?.copy(revision = cloudRev + 1, updatedAt = t))
+                "room" -> w.rooms[id]?.let { w.copy(rooms = w.rooms + (id to it.copy(revision = cloudRev + 1, updatedAt = t))) } ?: w
+                "item" -> w.items[id]?.let { w.copy(items = w.items + (id to it.copy(revision = cloudRev + 1, updatedAt = t))) } ?: w
+                "rule_card", "card" -> w.ruleCards[id]?.let { w.copy(ruleCards = w.ruleCards + (id to it.copy(revision = cloudRev + 1, updatedAt = t))) } ?: w
+                else -> w
+            }
+        }, key)
+        conflictsFlow.value = conflictsFlow.value - key
+    }
+
+    /** "Use account version": the account record replaces this device's one and the change stops waiting (web takeCloud). */
+    suspend fun takeCloud(key: String) {
+        val signed = env.account.state.value as? SignInState.SignedIn ?: return
+        val path = (cloudRecord(signed.uid, key) as? CloudRecord.Ok)?.path ?: return
+        val cloud = env.account.read(path) ?: return
+        val id = key.substringAfter('/')
+        synchronized(wsLock) {
+            val w = ws.value
+            val replaced = when (key.substringBefore('/')) {
+                "claim" -> w.copy(claim = StoreJson.decodeFromJsonElement(Claim.serializer(), cloud))
+                "room" -> w.copy(rooms = w.rooms + (id to StoreJson.decodeFromJsonElement(Room.serializer(), cloud)))
+                "item" -> w.copy(items = w.items + (id to StoreJson.decodeFromJsonElement(Item.serializer(), cloud)))
+                "rule_card", "card" -> w.copy(ruleCards = w.ruleCards + (id to StoreJson.decodeFromJsonElement(RuleCard.serializer(), cloud)))
+                else -> w
+            }
+            val next = replaced.copy(unsynced = replaced.unsynced - key)
+            env.store.saveWorkspace(next)
+            ws.value = next
+        }
+        conflictsFlow.value = conflictsFlow.value - key
+    }
+
+    private fun revisionOf(o: JsonObject?): Int? = (o?.get("revision") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+
     data class MergeUndo(val keep: Item, val deleted: Item, val expiresMs: Long)
     var lastMerge: MergeUndo? = null
 
@@ -213,6 +267,7 @@ class Core(val env: Env) {
         router.register(Feature(FeatureIds.F7, Mode.ONLY_ON_DEVICE, light))
         router.register(Feature(FeatureIds.F8, Mode.PREFER_IN_CLOUD, light))
         registerBookletJob()
+        registerPricesJob()
     }
 
     val claim: Claim? get() = ws.value.claim
@@ -278,6 +333,7 @@ class Core(val env: Env) {
         // A signal coming back runs queued work only while the cloud is open (16.A2); each send checks its grant too.
         if (cloudOpen()) queue.runDue(true)
         applyFinishedBooklets()
+        clearFinishedPrices()
     }
 
     /**
@@ -335,6 +391,7 @@ class Core(val env: Env) {
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()
+        val conflicted = mutableSetOf<String>()
         val order = listOf("claim", "room", "item", "rule_card", "card")
         for (key in w.unsynced.sortedBy { order.indexOf(it.substringBefore('/')) }) {
             when (val r = cloudRecord(signed.uid, key, w)) {
@@ -343,9 +400,19 @@ class Core(val env: Env) {
                 is CloudRecord.Bad -> problems[key] = r.problems
                 // T15: a kill after the write and before the journal clear leaves the row waiting. The rules refuse
                 // the same revision twice, so a refused write whose record the account already holds is done (web "same").
-                is CloudRecord.Ok -> if (env.account.write(r.path, r.data) || sameRecord(env.account.read(r.path), r.data)) done += key
+                is CloudRecord.Ok -> {
+                    if (env.account.write(r.path, r.data)) { done += key; continue }
+                    val have = env.account.read(r.path)
+                    // R27: the account moved on from the revision this edit was made on (another device saved first).
+                    // Both versions stay; the person picks one on the conflict sheet. Nothing is written over.
+                    val haveRev = revisionOf(have)
+                    val wantRev = revisionOf(r.data)
+                    if (sameRecord(have, r.data)) done += key
+                    else if (haveRev != null && wantRev != null && haveRev >= wantRev) conflicted += key
+                }
             }
         }
+        conflictsFlow.value = (conflictsFlow.value - done) + conflicted
         problemsFlow.value = problems
         if (done.isNotEmpty()) synchronized(wsLock) {
             val next = ws.value.copy(unsynced = ws.value.unsynced - done)

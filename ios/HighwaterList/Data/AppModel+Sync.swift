@@ -80,9 +80,7 @@ extension AppModel {
         if report.skipped == nil { signedIn = true }
         if report.skipped == "sign_in" { signedIn = false }
       }
-      let left = (try? await accountSync.waiting()) ?? []
-      syncWaiting = left.count
-      syncProblems = Dictionary(left.filter { $0.state != .pending }.map { ($0.path, $0.reason ?? $0.state.rawValue) }) { a, _ in a }
+      await refreshWaiting()
     }
     syncChain = run
     await run.value

@@ -57,6 +57,10 @@ final class AppModel {
   /// Changes not yet in the account, and the ones that wait on a problem (path: reason).
   var syncWaiting = 0
   var syncProblems: [String: String] = [:]
+  /// Changes the account holds another revision of (AppModel+Conflict.swift); the sheet shows the first.
+  var syncConflicts: [SyncChange] = []
+  var syncJournal: (any SyncJournal)?
+  var syncRemote: (any AccountRemote)?
 
   var claim: Claim?
   var rooms: [Room] = []
@@ -167,7 +171,10 @@ final class AppModel {
     var remote: (any AccountRemote)? = account
     if remote == nil, firebase { remote = FirestoreAccountRemote() }
     if let remote {
-      accountSync = AccountSync(remote: remote, journal: FileSyncJournal(url: base.appending(path: "sync-journal.json")),
+      let journal = FileSyncJournal(url: base.appending(path: "sync-journal.json"))
+      syncJournal = journal
+      syncRemote = remote
+      accountSync = AccountSync(remote: remote, journal: journal,
                                 schemas: Self.syncSchemas(guards), signal: flags, syncOn: { [syncFlag] in syncFlag.isOn })
     }
     reload()

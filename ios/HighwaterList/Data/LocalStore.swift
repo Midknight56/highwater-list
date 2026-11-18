@@ -107,6 +107,21 @@ final class LocalStore {
     return (g.validate(v) + Self.conditionalIssues(v, schema: g.schema, guardFor: g)).isEmpty
   }
 
+  /// One record as it came (an account copy), checked like any put.
+  func put(json value: JSONValue, kind: String, id: String) throws {
+    if let loadError { throw StoreError.unreadable(loadError) }
+    var json = value
+    if let g = guards["\(kind).schema.json"] {
+      json = Self.withNulls(json, schema: g.schema)
+      let issues = g.validate(json) + Self.conditionalIssues(json, schema: g.schema, guardFor: g)
+      if !issues.isEmpty { throw StoreError.schema(kind, issues.map(\.description)) }
+    }
+    var next = records
+    next["\(kind)/\(id)"] = json
+    try write(next)
+    records = next
+  }
+
   /// Opening an older list: every record of these kinds goes and the new ones come in, each checked, in one file write.
   func replace(kinds: [String], with items: [(kind: String, id: String, value: JSONValue)]) throws {
     if let loadError { throw StoreError.unreadable(loadError) }

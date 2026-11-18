@@ -109,6 +109,7 @@ suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: I
     } catch (e: PersonalDataLeak) {
         return SendOut.NotSent
     }
+    telemetry.log("consent_end", mapOf("feature" to "f4", "kind" to "pdf", "result" to if (decision == Decision.SEND) "send" else "not_now"))
     if (decision != Decision.SEND) return SendOut.NotSent
     if (!cloudOpen()) return SendOut.Closed
 
@@ -124,6 +125,7 @@ suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: I
     env.store.putFile("work/$workId/payload.json", StoreJson.encodeToString(BookletPayload.serializer(), payload).toByteArray())
     savePrivate { it.copy(policySource = BookletSource(sourceId, leftOut, unreadable, allPages)) }
     queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId)
+    telemetry.log("booklet_start", mapOf("pages" to com.midknightltd.hybridkit.telemetry.capCount(allPages), "kept" to 0, "dropped" to 0, "state" to "waiting_quota"))
     return SendOut.Queued
 }
 

@@ -30,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Each of F1 to F8 reaches the model router from its own screen action: the screen is drawn, the person's action is
@@ -57,6 +58,13 @@ class ScreenCallsTest {
             w.core.savePrivate { it.copy(consent = Consent(cloudHelpOn = true, adult = "yes", currentCountry = "US", updatedAt = "x")) }
         }
         return w
+    }
+
+    private fun events(w: DebugWorld) = w.core.telemetry.events.value.map { it.name }
+
+    /** The screen action logged [name] (the same event web logs for it). */
+    private fun logged(w: DebugWorld, name: String) {
+        rule.waitUntil(5_000) { name in events(w) }
     }
 
     private fun calls(w: DebugWorld, feature: String) = w.engine.calls.count { it.spec.feature == feature }
@@ -105,6 +113,7 @@ class ScreenCallsTest {
         tap("photo-take")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F1) > 0 }
         assertEquals(true, w.engine.calls.first { it.spec.feature == FeatureIds.F1 }.hadImage)
+        logged(w, "photo_read_end")
     }
 
     @Test fun f2LineAddReadsTheLine() {
@@ -114,6 +123,7 @@ class ScreenCallsTest {
         type("line-text", "55 inch tv, 3 years old")
         tap("line-add")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F2) > 0 }
+        logged(w, "line_read_end")
     }
 
     @Test fun f3WriteItWritesTheNote() {
@@ -124,6 +134,7 @@ class ScreenCallsTest {
         type("note-words", "wet and swollen")
         tap("note-write")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F3) > 0 }
+        logged(w, "note_write_end")
     }
 
     @Test fun f4BuildTheSendFileQueuesTheBookletAndTheJobCallsTheCloud() {
@@ -143,6 +154,8 @@ class ScreenCallsTest {
         }
         val call = w.engine.calls.first { it.spec.feature == FeatureIds.F4 }
         assert(call.pdfBytes > 0) { "the booklet call carries the text only PDF" }
+        listOf("preview_send", "consent_end", "booklet_start").forEach { logged(w, it) }
+        assertEquals(mapOf<String, Any>("feature" to "f4", "kind" to "pdf"), w.core.telemetry.events.value.first { it.name == "preview_send" }.params)
     }
 
     @Test fun f5ReadFromAPhotoReadsThePage() {
@@ -151,6 +164,7 @@ class ScreenCallsTest {
         assertEquals(0, calls(w, FeatureIds.F5))
         tap("page-read")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F5) > 0 }
+        logged(w, "page_read_end")
     }
 
     @Test fun f6WriteItWritesTheLetter() {
@@ -159,6 +173,7 @@ class ScreenCallsTest {
         assertEquals(0, calls(w, FeatureIds.F6))
         tap("letter-write")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F6) > 0 }
+        logged(w, "letter_end")
     }
 
     @Test fun f7OpeningWhatElseAsksForIdeas() {
@@ -166,6 +181,7 @@ class ScreenCallsTest {
         assertEquals(0, calls(w, FeatureIds.F7))
         show(w, Screen.WhatElse(room(w)))
         rule.waitUntil(5_000) { calls(w, FeatureIds.F7) > 0 }
+        logged(w, "room_prompt_end")
     }
 
     @Test fun f8SuggestPricesAsksForRanges() {
@@ -176,6 +192,7 @@ class ScreenCallsTest {
         assertEquals(0, calls(w, FeatureIds.F8))
         tap("prices-suggest")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F8) > 0 }
+        logged(w, "price_end")
     }
 
     @Test fun theAppStartsTheCoreAndFetchesTheSettings() {
@@ -222,6 +239,8 @@ class ScreenCallsTest {
         assertEquals(150_000L, made.single().amountMinor)
         assertEquals("typed", made.single().origin)
         assertEquals(true, made.single().inUse)
+        logged(w, "rule_use")
+        logged(w, "limit_scope_end")
     }
 
     @Test fun addADateByHandSavesADeadlineCard() {
@@ -236,6 +255,8 @@ class ScreenCallsTest {
         assertEquals("deadline", made.kind)
         assertEquals(60L, made.days)
         assertEquals("loss_date", made.countsFrom)
+        logged(w, "rule_use")
+        assertTrue("limit_scope_end" !in events(w), "a date card has no limit scope")
     }
 
     @Test fun modelScreenTryItRunsOnTheDevice() {

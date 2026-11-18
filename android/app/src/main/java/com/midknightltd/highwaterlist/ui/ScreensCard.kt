@@ -98,6 +98,8 @@ fun ScreensCard(
             scope = if (isLimit) c.scope else "quote_only",
         )
         core.saveRuleCard(card)
+        core.telemetry.log(if (inUse) "rule_use" else "rule_not_mine", mapOf("kind" to card.kind))
+        if (isLimit && inUse) core.telemetry.log("limit_scope_end", mapOf("scope" to if (card.scope == "whole_claim") "whole_claim" else "selected_items", "ok" to "1"))
         onBack()
     }
 
@@ -194,7 +196,7 @@ fun ScreensCard(
                     if ((c.countsFrom ?: "loss_date") != "loss_date") {
                         HintField(
                             label = S("page.start"),
-                            hint = "2026-01-31",
+                            hint = core.today(),
                             text = c.startDate ?: "",
                             onValueChange = { v -> set { it.copy(startDate = v.ifBlank { null }) } },
                             error = if (!c.startDate.isNullOrEmpty() && !isRealDate(c.startDate)) S("setup.date_error") else null,
@@ -204,7 +206,7 @@ fun ScreensCard(
                 if (c.dateMode == "exact_date") {
                     HintField(
                         label = S("card.exact"),
-                        hint = "2026-01-31",
+                        hint = core.today(),
                         text = c.exactDueDate ?: "",
                         onValueChange = { v -> set { it.copy(exactDueDate = v.ifBlank { null }) } },
                         error = if (!c.exactDueDate.isNullOrEmpty()) exactErr else null,

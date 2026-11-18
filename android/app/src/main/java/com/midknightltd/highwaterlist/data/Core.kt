@@ -66,6 +66,8 @@ class Env(
     val deviceId: String,
     val scope: CoroutineScope,
     val today: () -> String = { java.time.LocalDate.now().toString() },
+    /** Debug builds and tests refuse an event or value not in shared/tables/events.json; a release drops it. */
+    val strictEvents: Boolean = true,
 )
 
 class Core(val env: Env) {
@@ -113,6 +115,12 @@ class Core(val env: Env) {
     var lastMerge: MergeUndo? = null
 
     val defaults: Map<String, String> = remoteDefaults
+
+    /** The app's events, as web logs them: kept in memory on this device only, cleared by Delete my data. */
+    val telemetry = com.midknightltd.hybridkit.telemetry.Telemetry(
+        com.midknightltd.hybridkit.telemetry.parseEventsTable(Shared.text("tables/events.json")),
+        strict = env.strictEvents,
+    )
     val config = ModelConfig(env.configValue, defaults, allowList)
 
     /** A number from Remote Config, or its in app default. */
@@ -149,7 +157,13 @@ class Core(val env: Env) {
         presenter = PreviewPresenter { payload ->
             val req = SheetRequest(payload, CompletableDeferred())
             sheetFlow.value = req
-            try { req.answer.await() } finally { sheetFlow.value = null }
+            try {
+                req.answer.await().also { d ->
+                    val kind = when (payload.attachments.firstOrNull()?.kind) { "image" -> "photo"; "pdf" -> "pdf"; else -> "text" }
+                    telemetry.log(if (d == com.midknightltd.hybridkit.preview.Decision.SEND) "preview_send" else "preview_not_now",
+                        mapOf("feature" to featureCode(payload.feature), "kind" to kind))
+                }
+            } finally { sheetFlow.value = null }
         },
     )
 

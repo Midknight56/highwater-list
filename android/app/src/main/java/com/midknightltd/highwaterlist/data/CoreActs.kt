@@ -150,6 +150,7 @@ fun Core.startClaim(lossDate: String, cause: String, currency: String, places: I
     val ok = save({ it.copy(claim = c, rooms = it.rooms + roomMap, tourDone = true) }, *dirtyKeys.toTypedArray())
     if (ok) {
         savePrivate { it.copy(prefs = (it.prefs ?: Prefs(deviceId = env.deviceId)).copy(tourDone = true)) }
+        telemetry.log("claim_create", mapOf("cause" to cause, "home_kind" to home))
     }
     return ok
 }
@@ -181,6 +182,7 @@ fun Core.addRoom(name: String, kind: String = "other"): Room? {
     val nextOrder = (workspace.value.rooms.values.maxOfOrNull { it.order } ?: -1) + 1
     val r = Room(id = newId(), name = clean, kind = kind, order = nextOrder, createdAt = t, updatedAt = t)
     val ok = save({ it.copy(rooms = it.rooms + (r.id to r)) }, "room/${r.id}")
+    if (ok) telemetry.log("room_add", mapOf("kind" to kind))
     return if (ok) r else null
 }
 
@@ -287,6 +289,7 @@ fun Core.saveItem(item: Item): Boolean {
 }
 
 fun Core.deleteItem(item: Item): Boolean {
+    val existed = workspace.value.item(item.id) != null
     val affectedCards = cards.filter { item.id in it.itemIds }.map { c ->
         c.copy(itemIds = c.itemIds - item.id, revision = c.revision + 1, updatedAt = now())
     }.associateBy { it.id }
@@ -297,7 +300,7 @@ fun Core.deleteItem(item: Item): Boolean {
             items = it.items - item.id,
             ruleCards = it.ruleCards + affectedCards,
         )
-    }, *dirtyKeys.toTypedArray())
+    }, *dirtyKeys.toTypedArray()).also { ok -> if (ok && existed) telemetry.log("item_delete", mapOf("made_by" to item.madeBy)) }
 }
 
 fun Core.setTypedPrice(item: Item, minor: Long): Item = item.copy(
@@ -430,13 +433,18 @@ fun Core.keep(ids: List<String>, damageState: String? = null): Boolean {
     }.associateBy { it.id }
 
     val dirty = updated.keys.map { "item/$it" }
-    return save({ it.copy(items = it.items + updated) }, *dirty.toTypedArray())
+    val ok = save({ it.copy(items = it.items + updated) }, *dirty.toTypedArray())
+    if (ok) updated.values.forEach { telemetry.log("item_keep", mapOf("made_by" to it.madeBy)) }
+    return ok
 }
 
 fun Core.drop(ids: List<String>): Boolean {
     val toRemove = ids.toSet()
     val dirty = toRemove.map { "item/$it" }
-    return save({ it.copy(items = it.items.filterKeys { k -> k !in toRemove }) }, *dirty.toTypedArray())
+    val gone = toRemove.mapNotNull { workspace.value.item(it) }
+    val ok = save({ it.copy(items = it.items.filterKeys { k -> k !in toRemove }) }, *dirty.toTypedArray())
+    if (ok) gone.forEach { telemetry.log("item_drop", mapOf("made_by" to it.madeBy)) }
+    return ok
 }
 
 // ---- S8 Doubles ----
@@ -583,6 +591,7 @@ fun Core.setTourDone(done: Boolean) {
 fun Core.merge(a: Item, b: Item) = mergeDoubles(a, b)
 
 fun Core.setSync(on: Boolean) {
+    telemetry.log("sync_switch", mapOf("on" to if (on) "1" else "0"))
     savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(syncOn = on, updatedAt = now())) }
     if (on) {
         env.scope.launch { syncNow() }
@@ -590,6 +599,7 @@ fun Core.setSync(on: Boolean) {
 }
 
 fun Core.setCloudHelp(on: Boolean) {
+    telemetry.log("cloud_switch", mapOf("on" to if (on) "1" else "0"))
     savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(cloudHelpOn = on, updatedAt = now())) }
 }
 
@@ -620,7 +630,7 @@ fun Core.loadWalkthrough(): Boolean {
 
         val dirty = listOf("claim") + rMap.keys.map { "room/$it" } + iMap.keys.map { "item/$it" }
         save({ it.copy(claim = c, rooms = rMap, items = iMap, tourDone = true) }, *dirty.toTypedArray())
-    }.getOrDefault(false)
+    }.getOrDefault(false).also { ok -> if (ok) telemetry.log("walkthrough_load_end", mapOf("ok" to "1")) }
 }
 
 fun Core.card(cardId: String): RuleCard? = workspace.value.card(cardId)
@@ -728,6 +738,9 @@ fun Core.builtinLetterBody(asks: List<String>): String {
 
 fun Core.deleteAllData() {
     env.store.clear()
+    // As web: the event is logged, then the kept events go with everything else (web reloads the page).
+    telemetry.log("delete_data_end", mapOf("ok" to "1"))
+    telemetry.clear()
     lastMerge = null
     save({ Workspace() })
     savePrivate { PrivateData() }

@@ -42,6 +42,12 @@ import kotlinx.serialization.json.jsonPrimitive
 // call, the plain code check, and the plain code path when no model answer passes. Every answer that breaks its shared
 // schema is refused whole (one retry with the rule, then the plain path); only then do the content checks run.
 
+/** Web's short feature code for events: "F1_photo" is "f1". */
+fun featureCode(id: String): String = id.substringBefore('_').lowercase()
+
+private fun Core.msSince(t0: Long) = com.midknightltd.hybridkit.telemetry.msBucket(env.clock.nowMs() - t0)
+private fun cap(n: Int) = com.midknightltd.hybridkit.telemetry.capCount(n)
+
 object FeatureIds {
     const val F1 = "F1_photo"
     const val F2 = "F2_line"
@@ -195,6 +201,16 @@ data class LineOut(
 )
 
 suspend fun Core.readLine(line: String): LineOut {
+    val t0 = env.clock.nowMs()
+    return readLineInner(line).also { out ->
+        telemetry.log("line_read_end", mapOf(
+            "source" to if (out.plain) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
+            "rows" to cap(out.rows.size), "ms" to msSince(t0), "ok" to if (out.plain) "0" else "1",
+        ))
+    }
+}
+
+private suspend fun Core.readLineInner(line: String): LineOut {
     val text = line.trim().take(300)
     val names = rooms.map { it.name }
     val p = fill(prompt("f2_line"), mapOf(
@@ -224,6 +240,16 @@ suspend fun Core.readLine(line: String): LineOut {
 data class NoteOut(val text: String, val side: Side?, val why: Why? = null)
 
 suspend fun Core.writeNote(item: Item, words: String): NoteOut {
+    val t0 = env.clock.nowMs()
+    return writeNoteInner(item, words).also { out ->
+        telemetry.log("note_write_end", mapOf(
+            "source" to (out.side?.let { if (it == Side.CLOUD) "cloud" else "device" } ?: "builtin"),
+            "ms" to msSince(t0), "ok" to if (out.side != null) "1" else "0",
+        ))
+    }
+}
+
+private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
     val w = words.trim().take(200)
     val state = item.damageState?.let { labelOf("damage_state", it) } ?: labelOf("damage_state", "damaged")
     val p = fill(prompt("f3_note"), mapOf("name" to item.name, "damage_state" to state, "words" to w))
@@ -250,7 +276,14 @@ fun Core.roomReminders(kind: String): List<BuiltinReminder> {
     }
 }
 
-suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut {
+suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut =
+    whatElseInner(room, onList, shown).also { out ->
+        val first = out.pills.firstOrNull()
+        val src = if (first != null && first.source == "model") when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "unknown" } else "builtin"
+        telemetry.log("room_prompt_end", mapOf("source" to src, "shown" to cap(out.pills.size), "added" to 0))
+    }
+
+private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>): PillsOut {
     val builtin = roomReminders(room.kind)
     val names = onList.take(40).map { it.take(30) }
     val p = fill(prompt("f7_room"), mapOf(
@@ -283,6 +316,16 @@ fun letterPrompt(i: LetterIn): String {
 }
 
 suspend fun Core.writeLetter(i: LetterIn): LetterOut {
+    val t0 = env.clock.nowMs()
+    return writeLetterInner(i).also { out ->
+        telemetry.log("letter_end", mapOf(
+            "source" to if (out.builtin) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
+            "ms" to msSince(t0), "ok" to if (out.builtin) "0" else "1",
+        ))
+    }
+}
+
+private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
     var kept = ""
     val got = textCall(FeatureIds.F6, letterPrompt(i), "",
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
@@ -308,6 +351,17 @@ fun pricePrompt(batch: List<Pair<String, String>>, country: String?, currency: S
 }
 
 suspend fun Core.suggestPrices(rows: List<Item>): PricesOut {
+    val t0 = env.clock.nowMs()
+    return suggestPricesInner(rows).also { out ->
+        val first = out.ranges.values.firstOrNull()
+        telemetry.log("price_end", mapOf(
+            "source" to (first?.let { if (it.side == Side.CLOUD) "cloud" else "device" } ?: "none"),
+            "rows" to cap(rows.size), "kept" to cap(out.ranges.size), "ms" to msSince(t0),
+        ))
+    }
+}
+
+private suspend fun Core.suggestPricesInner(rows: List<Item>): PricesOut {
     val cl = claim
     val currency = cl?.currency ?: "USD"
     val places = cl?.currencyPlaces ?: 2
@@ -355,6 +409,19 @@ fun Core.photoPrompt(roomKind: String): Pair<Int, String> {
  * up sheet (photos are asked about every time) and said send.
  */
 suspend fun Core.readPhoto(image: Bitmap, bytes: Int, roomKind: String, cloud: Boolean = false): PhotoOut {
+    val t0 = env.clock.nowMs()
+    return readPhotoInner(image, bytes, roomKind, cloud).also { out ->
+        if (cloud && (out.why == null || out.why == Why.DECLINED)) {
+            telemetry.log("crop_review_end", mapOf("result" to if (out.why == Why.DECLINED) "not_now" else "send"))
+        }
+        telemetry.log("photo_read_end", mapOf(
+            "source" to when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "none" },
+            "rows" to cap(out.rows.size), "ms" to msSince(t0), "ok" to if (out.why != null) "0" else "1",
+        ))
+    }
+}
+
+private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: String, cloud: Boolean): PhotoOut {
     val (max, p) = photoPrompt(roomKind)
     val stop = Shared.json("tables/stop_words.json")["photo_stop"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
     var rows = emptyList<PhotoRow>()
@@ -384,6 +451,13 @@ suspend fun Core.readPhoto(image: Bitmap, bytes: Int, roomKind: String, cloud: B
 // ---------- F5 personal page (device only, never anything else) ----------
 
 suspend fun Core.readPage(image: Bitmap, bytes: Int): F5Result? {
+    val t0 = env.clock.nowMs()
+    return readPageInner(image, bytes).also { out ->
+        telemetry.log("page_read_end", mapOf("ms" to msSince(t0), "ok" to if (out != null) "1" else "0"))
+    }
+}
+
+private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
     if (!gate.isReady) return null
     val places = claim?.currencyPlaces ?: 2
     var lastText = ""

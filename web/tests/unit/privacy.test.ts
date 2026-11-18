@@ -32,6 +32,34 @@ const BANNED_KEY = /(^|_)(id|ids|uid|name|text|words|email|phone|address|country
 let core: Awaited<ReturnType<typeof boot>> | null = null;
 afterEach(() => { if (core) stop(core); core = null; });
 
+// Every stored record (spec 9 and 10) and where the cloud parts run (lead's order, 18 Nov): the policy names each.
+const schemaDir = here('../../../shared/schemas');
+const STORED = ['claim', 'room', 'item', 'rule_card', 'job', ...readdirSync(join(schemaDir, 'local')).map((f) => 'local/' + f.replace('.schema.json', ''))];
+const strings = JSON.parse(readFileSync(here('../../../shared/tables/strings.en.json'), 'utf8')) as Record<string, string>;
+const regions = JSON.parse(readFileSync(here('../../../shared/rules/cloud-regions.json'), 'utf8')) as { codes: string[] };
+// Read 18 Nov 2026: `firebase firestore:databases:get "(default)" --project highwater-list` gave "locationId": "nam5".
+const FIRESTORE_LOCATION = 'nam5';
+
+describe('the privacy policy names every stored field and where the cloud runs', () => {
+  it('each stored record has a row, and the row names every field of its schema', () => {
+    const gaps: string[] = [];
+    for (const rec of STORED) {
+      const schema = JSON.parse(readFileSync(join(schemaDir, rec + '.schema.json'), 'utf8')) as { properties?: Record<string, unknown> };
+      const row = privacy.split(String.fromCharCode(10)).find((l) => l.startsWith('|') && l.includes(`(\`${rec}\`)`));
+      if (!row) { gaps.push(`${rec}: no row`); continue; }
+      for (const f of Object.keys(schema.properties ?? {})) if (!row.includes(`\`${f}\``)) gaps.push(`${rec}.${f}`);
+    }
+    expect(STORED.length).toBeGreaterThan(15);
+    expect(gaps).toEqual([]);
+  });
+
+  it('names every Cloud help country, the Firestore location and the free tier warning the app shows', () => {
+    for (const c of regions.codes) expect(privacy, c).toContain(strings[`country.${c}`]!);
+    expect(privacy).toContain(FIRESTORE_LOCATION);
+    expect(privacy).toContain(strings['up.free_line']!.split('. ')[1]!);
+  });
+});
+
 describe('analytics privacy', () => {
   it('every event in the table is listed in PRIVACY.md', () => {
     const missing = Object.keys(table).filter((n) => !privacy.includes(`| \`${n}\` |`));

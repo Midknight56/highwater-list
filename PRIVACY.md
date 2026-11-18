@@ -23,7 +23,9 @@ In your own account space in Google Firebase (Cloud Firestore), while **Sync my 
 signed in as you shows the same list:
 
 - Your claim, rooms, items and rule cards.
-- For each cloud job: its kind, state, size, tries and times. The pages and words it sends stay on the device.
+- For each cloud job: its kind, state, size, tries, which model in the list it is on, the last error code, a random
+  number made for this install (so only the device that holds the request runs it), a pointer to the request saved on
+  that device, and times. The pages and words it sends stay on the device.
 - Never your photos and never your personal policy page.
 
 The app signs you in with a guest account the first time it opens. You can link a Google account in **More**,
@@ -39,6 +41,44 @@ The app signs you in with a guest account the first time it opens. You can link 
 - Every number in your list, your totals and your letter is worked out by code, not by a model.
 - Cloud help is offered only in the United States, Canada, Australia, New Zealand and Jamaica, and only to people
   18 or older.
+
+## Every stored field
+
+Each row is one kind of record and every field it holds. "Account" means your own space in Cloud Firestore while
+**Sync my list** is on; it is always on the device too.
+
+| Record | Where | Fields |
+| --- | --- | --- |
+| Claim (`claim`) | Device and account | `id`, `schema_version`, `loss_date`, `cause`, `currency`, `currency_places`, `home_kind`, `country`, `revision`, `created_at`, `updated_at` |
+| Room (`room`) | Device and account | `id`, `schema_version`, `name`, `kind`, `order`, `revision`, `created_at`, `updated_at` |
+| Item (`item`) | Device and account | `id`, `schema_version`, `room_id`, `name`, `brand_model`, `qty`, `category`, `age_years`, `condition`, `damage_state`, `damage_note`, `unit_price_minor`, `price_state`, `est_low_minor`, `est_high_minor`, `price_origin`, `price_checked`, `source`, `made_by`, `confirmed`, `photo_ids`, `not_double_of`, `insurer_paid_minor`, `original_words`, `revision`, `created_at`, `updated_at` |
+| Rule card (`rule_card`) | Device and account | `id`, `schema_version`, `kind`, `title`, `quote`, `page`, `end_page`, `origin`, `source_id`, `source_sha256`, `quote_sha256`, `amount_text`, `timing_text`, `amount_minor`, `scope`, `item_ids`, `scope_confirmed`, `deadline_task`, `date_mode`, `days`, `counts_from`, `start_date`, `exact_due_date`, `in_use`, `edited`, `model`, `revision`, `created_at`, `updated_at` |
+| Cloud job (`job`) | Device and account | `id`, `schema_version`, `kind`, `state`, `device_id`, `payload_ref`, `payload_bytes`, `attempts`, `model_index`, `next_try_at`, `last_error`, `created_at`, `updated_at` |
+| A change waiting to sync (`local/change`) | Device | `schema_version`, `id`, `owner_key`, `path`, `base_sha256`, `after`, `state` |
+| Your Cloud help and sync choices (`local/consent`) | Device | `schema_version`, `owner_key`, `sync_on`, `cloud_help_on`, `adult`, `current_country`, `text_features`, `file_grants`, `updated_at` |
+| A delete that is under way (`local/deletion`) | Device | `schema_version`, `owner_key`, `scope`, `phase`, `started_at` |
+| Where a field's value came from (`local/field_origin`) | Device | `schema_version`, `record_id`, `field`, `source`, `model`, `request_id`, `value_sha256`, `accepted` |
+| The ledger of model calls (`local/ledger_entry`) | Device | `id`, `schema_version`, `attempt_id`, `work_id`, `feature`, `mode`, `source`, `model`, `outcome`, `reject_reason`, `payload_bytes`, `ms`, `at` |
+| Your letter (`local/letter`) | Device | `schema_version`, `body`, `asks`, `origin`, `model`, `edited`, `updated_at` |
+| A cloud request waiting to go (`local/payload`) | Device | `schema_version`, `prompt`, `attachments`, `row_ids`, `asks` |
+| What goes up (`local/payload_log`) | Device | `schema_version`, `attempt_id`, `feature`, `at`, `prompt_version`, `payload_sha256`, `content_bytes`, `display_text` |
+| Your personal policy page (`local/personal_page`) | Device only, never sent | `schema_version`, `insured_name`, `address`, `policy_number`, `claim_number`, `contents_limit_minor`, `deductible_minor`, `period_start`, `period_end`, `updated_at` |
+| A photo (`local/photo`) | Device | `id`, `schema_version`, `room_id`, `original_file`, `original_mime`, `original_bytes`, `original_sha256`, `file`, `thumb_file`, `width`, `height`, `taken_at`, `shared_crop` |
+| Your policy booklet (`local/policy_source`) | Device | `schema_version`, `id`, `source_sha256`, `file`, `original_pages`, `sent_pages`, `excluded_pages`, `status` |
+| Your settings (`local/prefs`) | Device | `schema_version`, `device_id`, `tour_done`, `last_room_id`, `shown_prompts`, `paper`, `private_device` |
+| A model job's own state (`local/work`) | Device | `schema_version`, `id`, `owner_key`, `claim_id`, `feature`, `phase`, `prompt_version`, `payload_sha256`, `payload_file`, `target_hashes`, `consent_hash`, `attempts`, `next_try_at`, `result_file`, `apply_cursor`, `cancelled` |
+
+`device_id` is a random number made when the app is first opened on a device. It names no person.
+
+## Where the cloud parts run
+
+- Your synced list: Cloud Firestore in Google Firebase, location `nam5`, a group of Google data centres in the
+  United States.
+- Cloud models: the Gemini Developer API, reached through Firebase AI Logic and run by Google. It has no fixed
+  region. It is the free cloud service, so the app says before each kind of send:
+  "Google may use what is sent to improve its products. Do not send personal or confidential content."
+- Firebase App Check checks that each cloud call comes from the real app.
+- Cloud help is offered only in the United States, Canada, Australia, New Zealand and Jamaica.
 
 ## Delete your data
 

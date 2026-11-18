@@ -58,6 +58,23 @@ fun Core.proofDueOn(lossDate: String): String? = cards
     }
     .minOrNull()
 
+/** S3 due line, as web proofDue: the earliest proof of loss due date, its words ("in 41 days") and its tone. */
+data class ProofDue(val words: String, val tone: String, val due: String)
+
+fun Core.proofDue(): ProofDue? {
+    val c = claim ?: return null
+    val due = proofDueOn(c.lossDate) ?: return null
+    val l = com.midknightltd.highwaterlist.logic.dayNumber(due) - com.midknightltd.highwaterlist.logic.dayNumber(today())
+    val words = when {
+        l >= 2 -> "in $l days"
+        l == 1L -> "in 1 day"
+        l == 0L -> "today"
+        l == -1L -> "1 day ago"
+        else -> "${-l} days ago"
+    }
+    return ProofDue(words, com.midknightltd.highwaterlist.logic.dueTone(l), due)
+}
+
 /** What the S19 account card shows after Link Google. */
 sealed interface LinkView {
     data object Linked : LinkView

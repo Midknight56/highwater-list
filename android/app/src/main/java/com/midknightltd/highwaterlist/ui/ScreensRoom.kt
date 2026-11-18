@@ -112,6 +112,7 @@ fun RoomScreen(
                         .semantics { heading() }
                         .heightIn(min = 48.dp)
                         .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
+                        .testTag("room-title")
                 )
             }
             // "Prices" when a kept row here has no checked price: S10 for this room only (spec A S4; web S04Room.tsx:110).
@@ -157,6 +158,15 @@ fun RoomScreen(
                             modifier = Modifier.weight(1f),
                             onClick = { askDeleteRoom = true }
                         )
+                    }
+                    // Room order (spec A 16.A9): Move up and Move down, real buttons, so the keyboard reaches them.
+                    val order = ws.orderedRooms.map { it.id }
+                    val at = order.indexOf(roomId)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                        SandbagButton(text = S("room.move_up"), kind = SandbagKind.Second, enabled = at > 0,
+                            modifier = Modifier.weight(1f).testTag("room-move-up"), onClick = { core.moveRoom(roomId, -1) })
+                        SandbagButton(text = S("room.move_down"), kind = SandbagKind.Second, enabled = at in 0 until order.size - 1,
+                            modifier = Modifier.weight(1f).testTag("room-move-down"), onClick = { core.moveRoom(roomId, 1) })
                     }
                 }
             }

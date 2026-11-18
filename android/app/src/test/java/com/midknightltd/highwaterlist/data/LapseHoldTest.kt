@@ -46,4 +46,19 @@ class LapseHoldTest {
             assertTrue(FileJobStore(f).all().single().uncertain, "the mark survives a restart")
         } finally { scope.cancel() }
     }
+
+    @Test fun r10HeldWhileOfflineToo() = runTest {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val w = DebugWorld(scope, device = FakeDeviceControl(DeviceStatus.UNAVAILABLE), world = FakeWorld(deviceAvailable = false))
+        try {
+            w.core.start()
+            w.env.jobStore.put(CloudJob(id = "j-off", kind = BOOKLET_JOB, status = JobStatus.RUNNING, payloadRef = "work/j-off/payload.json",
+                deviceId = "debug-device", createdAt = 1, updatedAt = 1, leaseUntil = 1, tries = 1, approved = true))
+            w.setOnline(false)
+            w.core.queue.runDue(false)
+            val held = w.env.jobStore.all().single()
+            assertEquals(JobStatus.FAILED to true, held.status to held.uncertain)
+            assertEquals(0, w.engine.calls.size)
+        } finally { scope.cancel() }
+    }
 }

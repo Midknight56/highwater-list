@@ -41,12 +41,14 @@ export async function makeFiles(o: { pdf: boolean; csv: boolean; letter: boolean
     }
     if (signal?.aborted) return out;
     const bytes = await buildListPdf({ appName: appInfo.app_name, claim, rooms: s.snap.rooms, items: s.snap.items, personal: s.personal, paper: o.paper, labels, exportDate: mediumDate(date), money, thumbs });
+    app.telemetry.log('export_start', { format: 'pdf', rows: Math.min(rows.length, 999) });
     const name = exportName(date, 'pdf', taken); taken.push(name);
     out.push(download(bytes, name, 'application/pdf'));
     app.telemetry.log('export_end', { format: 'pdf', rows: Math.min(rows.length, 999), ok: '1' });
   }
   if (o.csv && !signal?.aborted) {
     const text = buildCsv(s.snap.items, s.snap.rooms, claim.currency_places, labels);
+    app.telemetry.log('export_start', { format: 'csv', rows: Math.min(rows.length, 999) });
     const name = exportName(date, 'csv', taken); taken.push(name);
     out.push(download(text, name, 'text/csv;charset=utf-8'));
     app.telemetry.log('export_end', { format: 'csv', rows: Math.min(rows.length, 999), ok: '1' });
@@ -54,6 +56,7 @@ export async function makeFiles(o: { pdf: boolean; csv: boolean; letter: boolean
   if (o.letter && !signal?.aborted) {
     const { letter } = await loadLetter();
     if (letter) {
+      app.telemetry.log('export_start', { format: 'letter', rows: 0 });
       const bytes = await buildLetterPdf(fullLetter(s, letter.body), o.paper, appInfo.app_name, mediumDate(date));
       const name = exportName(date, 'letter', taken); taken.push(name);
       out.push(download(bytes, name, 'application/pdf'));

@@ -11,6 +11,7 @@ import { savePhoto, jpegCopy, cropJpeg, blobBase64, type PhotoMeta } from '../da
 import { readPhoto, photoInput } from '../ai/features';
 import { useBlobUrl } from '../ui/thumb';
 import type { Item } from '../data/repo';
+import { logWhy } from '../app/events';
 
 type Step = 'get' | 'read' | 'review' | 'saved' | 'crop';
 const OK_TYPES = ['image/jpeg', 'image/png'];
@@ -80,10 +81,12 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
   async function read(src: Blob, meta: PhotoMeta, cloud: boolean, preMade?: { base64: string; bytes: number }) {
     setStep('read');
     stop.current = new AbortController();
+    app.telemetry.log('photo_read_start');
     const t0 = Date.now();
     let input = preMade;
     if (!input) { const copy = await jpegCopy(src, 1024, 0.8); input = { base64: await blobBase64(copy.blob), bytes: copy.blob.size }; }
     const out = await readPhoto(input.base64, input.bytes, room!.kind, { cloud, signal: stop.current.signal });
+    logWhy('f1', (out as { why?: string }).why);
     app.telemetry.log('photo_read_end', { source: out.side === 'cloud' ? 'cloud' : out.side === 'device' ? 'device' : 'none', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.why ? '0' : '1' });
     if (out.why === 'quota') { setWait(Date.now() + 3_600_000); setStep('saved'); return; }
     if (out.why) { if (out.why !== 'stopped' && out.why !== 'no_model') setErr(t('photo.error')); setStep('saved'); return; }
@@ -99,6 +102,7 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
     const base64 = await blobBase64(crop.blob);
     const shown = URL.createObjectURL(crop.blob);
     const { prompt, attachments } = photoInput(base64, crop.blob.size, room!.kind);
+    app.telemetry.log('crop_review_start');
     const d = await askUp(app.hybrid.router.describe('F1_photo', { prompt, attachments }), { url: shown, width: crop.width, height: crop.height });
     URL.revokeObjectURL(shown);
     app.telemetry.log('crop_review_end', { result: d === 'send' ? 'send' : 'not_now' });

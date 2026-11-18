@@ -14,6 +14,7 @@ import { traceBackend, traceRouter } from '../ai/trace';
 import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
 import { jobHandlers, onJobFinished } from '../ai/jobs';
+import { logJobChanges, logReject } from './events';
 
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; last_room_id: string | null; shown_prompts: Record<string, string[]>;
@@ -170,6 +171,7 @@ export async function refreshWaiting() {
   // Writes made while start() runs can land before the hybrid layer exists.
   const jobs = app.hybrid ? await app.hybrid.jobs.list() : [];
   const open = jobs.filter((j) => j.status !== 'done' && j.status !== 'removed' && j.status !== 'failed').length;
+  logJobChanges(jobs);
   set({ waiting: n + open, conflicts, jobs });
 }
 
@@ -336,7 +338,7 @@ export async function start(): Promise<void> {
     // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
     backend: signedInFirst(backend!), source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
-    ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished,
+    ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished, onRecord: logReject,
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),
   });
   await app.hybrid.preview.load();

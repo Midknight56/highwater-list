@@ -9,6 +9,7 @@ import walkthrough from '@shared/fixtures/walkthrough/claim.json';
 export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: unknown; theirs: { items: number; saved: string | null } } | { kind: 'cancelled' } | { kind: 'failed' };
 
 export async function linkGoogle(): Promise<LinkResult> {
+  app.telemetry.log('link_start', { provider: 'google' });
   if (app.state.fake) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
   if (!app.fb) return { kind: 'failed' };
   if (app.state.account === 'none') await signIn();
@@ -49,6 +50,7 @@ export async function useAccountList(credential: unknown) {
 export async function pendingCount() { return waitingCount(app.store); }
 
 export async function signOut() {
+  app.telemetry.log('sign_out_start');
   app.hybrid.queue.stop();
   if (app.fb) await app.fb.kit.auth.signOut();
   const install = (await app.boot.get<string>('install'))!;
@@ -109,6 +111,7 @@ export async function archiveCount(): Promise<number> {
 }
 
 export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p: DeleteProgress['phase']) => void, o: { resume?: DeleteProgress; cloud?: CloudDelete | null; dropDb?: (ownerKey: string) => Promise<void> } = {}) {
+  if (!o.resume) app.telemetry.log('delete_data_start');
   const rec: DeleteProgress = o.resume ? { ...o.resume } : { schema_version: 1, owner_key: app.store.ownerKey, scope, phase: 'requested', started_at: new Date().toISOString() };
   const from = ORDER.indexOf(rec.phase === 'failed' ? 'requested' : rec.phase);
   const todo = (p: DeleteProgress['phase']) => ORDER.indexOf(p) >= from;
@@ -174,6 +177,7 @@ export async function loadWalkthrough(): Promise<boolean> {
 }
 
 async function loadWalkthrough0(): Promise<boolean> {
+  app.telemetry.log('walkthrough_load_start');
   if (app.state.snap.items.length > 0) return false;
   const w = walkthrough as unknown as { claim: never; rooms: never[]; items: never[]; cards?: never[] };
   if (app.state.snap.claim) {

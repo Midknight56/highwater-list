@@ -108,6 +108,7 @@ export async function onJobFinished(job: Job) {
     if (latest && latest.source_id !== p.source_id) return;
     for (const c of kept) await app.repo.putCard(c);
     await app.store.put('private', 'booklet_result', { source_id: p.source_id, found: kept.length, dropped, left, failedParts, pages_sent: p.pages.length, at: new Date().toISOString(), ...(kept.length ? {} : { failed: true }) });
+    app.telemetry.log('booklet_end', { pages: Math.min(p.pages.length, 999), kept: Math.min(kept.length, 999), dropped: Math.min(dropped, 999), state: 'done' });
     toast(t('policy.rules_found', { n: kept.length, d: dropped }));
   }
   if (job.status === 'done' && job.kind === 'prices') {

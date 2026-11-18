@@ -11,6 +11,7 @@ import { writeLetter } from '../ai/features';
 import { loadLetter, slotValues, type LetterRec } from '../app/letterData';
 import labels from '@shared/tables/labels.json';
 import { limitListed } from '@shared/logic/limits';
+import { logWhy } from '../app/events';
 
 function Filled({ body }: { body: string }) {
   const s = useApp();
@@ -53,11 +54,13 @@ export function LetterScreen() {
   const write = async () => {
     setBusy(true); setNote(null);
     stop.current = new AbortController();
+    app.telemetry.log('letter_start');
     const t0 = Date.now();
     const overLimit = s.snap.cards.some((c) => c.kind === 'sub_limit' && c.in_use && limitListed(c, s.snap.items)?.status === 'over')
       || (s.personal?.contents_limit_minor != null && tot.documented + tot.estimated > s.personal.contents_limit_minor);
     const out = await writeLetter({ cause: labels.cause[claim.cause].toLowerCase(), asks, has_estimates: tot.estimates > 0, has_over_limit: overLimit }, stop.current.signal);
     setBusy(false);
+    logWhy('f6', (out as { why?: string }).why);
     app.telemetry.log('letter_end', { source: out.builtin ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', ms: msBucket(Date.now() - t0), ok: out.builtin ? '0' : '1' });
     if (out.why === 'stopped') return;
     const rec: LetterRec = { body: out.body, side: out.side, builtin: out.builtin, asks, updated_at: new Date().toISOString() };

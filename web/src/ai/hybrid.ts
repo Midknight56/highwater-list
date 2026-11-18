@@ -3,7 +3,7 @@ import {
   createKitConfig, createSchemaGuard, createRouter, createWebGate, createPreview, createLedger, createKvLedgerStore,
   createCloudQueue, exponentialBackoff, nextHourTop, type AiBackend, type FeatureSpec, type KeyValueStore, type JsonSchema,
   type PayloadDescription, type PreviewDecision, type RemoteSource, type SignalWatcher, type Job, type JobStore, type JobHandler,
-  type QueuePolicy, type Router, type ModelGate, type Preview, type Ledger, type CloudQueue, type KitConfig,
+  type QueuePolicy, type Router, type ModelGate, type Preview, type Ledger, type LedgerRow, type CloudQueue, type KitConfig,
 } from '@kit';
 import allow from '@shared/tables/model-allowlist.json';
 import template from '../../../firebase/remoteconfig.template.json';
@@ -102,6 +102,8 @@ export function createHybrid(o: {
   isCloudOn: () => boolean;
   handlers: Record<string, JobHandler>;
   onFinished?: (job: Job) => void | Promise<void>;
+  /** Each ledger row the router writes (check_reject). */
+  onRecord?: (row: LedgerRow) => void;
   refreshAuth?: () => Promise<void>;
   languageModel?: unknown;
   now?: () => number;
@@ -112,7 +114,8 @@ export function createHybrid(o: {
   const config = createKitConfig({ defaults: defaults(), allowList: allow as string[], modelListKeys: ['cloud_models_light', 'cloud_models_heavy'], source: o.source, log: (l) => log.push(l) });
   const guard = createSchemaGuard(schemas());
   const preview = createPreview({ store: o.kv, ask: o.ask });
-  const ledger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
+  const kitLedger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
+  const ledger: Ledger = { ...kitLedger, record: async (row) => { const e = await kitLedger.record(row); o.onRecord?.(row); return e; } };
   let router: Router;
   const gate = createWebGate({
     expectedInputs: ['text'],

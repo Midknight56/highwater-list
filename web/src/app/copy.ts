@@ -9,6 +9,7 @@ export async function exportCopy(): Promise<void> {
 }
 
 async function exportCopy0(): Promise<void> {
+  app.telemetry.log('save_copy_start');
   const s = app.state;
   const archive = {
     format: 'highwater-list-copy', version: 1, app_version: appInfo.version, made_on: todayIso(),

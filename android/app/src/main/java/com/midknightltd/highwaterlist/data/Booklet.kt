@@ -104,6 +104,7 @@ suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: I
     if (!cloudOpen()) return SendOut.Closed
     val whole = buildSendPdf(selected)
     val label = "${com.midknightltd.highwaterlist.ui.S("up.pages", "n" to selected.size)}: ${selected.joinToString(", ") { it.page.toString() }}"
+    telemetry.log("consent_start", mapOf("feature" to "f4", "kind" to "pdf"))
     val decision = try {
         whatGoesUp.ask(Payload(FeatureIds.F4, bookletPrompt(whole.map), listOf(Attachment("pdf", whole.bytes.size, label))), alwaysAsk = true)
     } catch (e: PersonalDataLeak) {
@@ -219,7 +220,13 @@ fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String
 
 /** Runs due jobs now (when online) and applies what finished. The screen calls it after Send; onSignal also runs it. */
 suspend fun Core.runJobsNow() {
+    val before = env.jobStore.all().associate { it.id to it.status }
     queue.runDue(online)
+    for (j in env.jobStore.all()) {
+        if (j.kind == BOOKLET_JOB && j.status == JobStatus.WAITING_QUOTA && before[j.id] != JobStatus.WAITING_QUOTA) {
+            telemetry.log("job_wait", mapOf("kind" to "booklet", "reason" to reasonValue("job_wait", j.lastError)))
+        }
+    }
     applyFinishedBooklets()
 }
 
@@ -241,6 +248,13 @@ suspend fun Core.applyFinishedBooklets() {
         } else if (p != null && privateData.value.policySource?.sourceId == p.sourceId) {
             savePrivate { it.copy(bookletResult = BookletResult(p.sourceId, 0, 0, emptyList(), p.parts.size, p.pages.size, now(), failed = true)) }
         }
+        if (job.status == JobStatus.DONE) telemetry.log("job_done", mapOf("kind" to "booklet"))
+        else telemetry.log("job_fail", mapOf("kind" to "booklet", "reason" to reasonValue("job_fail", job.lastError)))
+        val r = privateData.value.bookletResult?.takeIf { p != null && it.sourceId == p.sourceId }
+        telemetry.log("booklet_end", mapOf(
+            "pages" to com.midknightltd.hybridkit.telemetry.capCount(p?.pages?.size ?: 0), "kept" to (r?.found ?: 0), "dropped" to (r?.dropped ?: 0),
+            "state" to if (job.status == JobStatus.DONE && r != null && !r.failed) "done" else "failed",
+        ))
         queue.remove(job.id)
     }
 }

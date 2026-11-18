@@ -18,6 +18,7 @@ export function ModelScreen() {
   useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
   const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
   const get = async () => {
+    app.telemetry.log('model_get_start', { platform: 'web' });
     const r = await app.hybrid.gate.get();
     app.telemetry.log('model_get_end', { platform: 'web', ok: r.kind === 'available' ? '1' : '0' });
   };

@@ -41,6 +41,7 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
       await act('rule_change', { action: inUse ? 'activate' : 'deactivate', kind: c.kind }, () => app.repo.putCard({ ...card, revision: saved.revision + 1, updated_at: new Date().toISOString() }));
     } else await act('rule_change', { action: inUse ? 'activate' : 'deactivate', kind: c.kind }, () => app.repo.putCard(card));
     app.telemetry.log(inUse ? 'rule_use' : 'rule_not_mine', { kind: c.kind });
+    if (isLimit && inUse) app.telemetry.log('limit_scope_start', { scope: c.scope === 'whole_claim' ? 'whole_claim' : 'selected_items' });
     if (isLimit && inUse) app.telemetry.log('limit_scope_end', { scope: c.scope === 'whole_claim' ? 'whole_claim' : 'selected_items', ok: '1' });
     go('policy');
   };

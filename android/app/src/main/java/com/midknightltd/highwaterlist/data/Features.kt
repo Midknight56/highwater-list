@@ -223,7 +223,9 @@ data class LineOut(
 
 suspend fun Core.readLine(line: String): LineOut {
     val t0 = env.clock.nowMs()
+    telemetry.log("line_read_start")
     return readLineInner(line).also { out ->
+        logWhy("f2", out.why)
         telemetry.log("line_read_end", mapOf(
             "source" to if (out.plain) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
             "rows" to cap(out.rows.size), "ms" to msSince(t0), "ok" to if (out.plain) "0" else "1",
@@ -262,7 +264,9 @@ data class NoteOut(val text: String, val side: Side?, val why: Why? = null)
 
 suspend fun Core.writeNote(item: Item, words: String): NoteOut {
     val t0 = env.clock.nowMs()
+    telemetry.log("note_write_start")
     return writeNoteInner(item, words).also { out ->
+        logWhy("f3", out.why)
         telemetry.log("note_write_end", mapOf(
             "source" to (out.side?.let { if (it == Side.CLOUD) "cloud" else "device" } ?: "builtin"),
             "ms" to msSince(t0), "ok" to if (out.side != null) "1" else "0",
@@ -297,12 +301,15 @@ fun Core.roomReminders(kind: String): List<BuiltinReminder> {
     }
 }
 
-suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut =
-    whatElseInner(room, onList, shown).also { out ->
+suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut {
+    telemetry.log("room_prompt_start")
+    return whatElseInner(room, onList, shown).also { out ->
         val first = out.pills.firstOrNull()
         val src = if (first != null && first.source == "model") when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "unknown" } else "builtin"
+        logWhy("f7", out.why)
         telemetry.log("room_prompt_end", mapOf("source" to src, "shown" to cap(out.pills.size), "added" to 0))
     }
+}
 
 private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>): PillsOut {
     val builtin = roomReminders(room.kind)
@@ -338,7 +345,9 @@ fun letterPrompt(i: LetterIn): String {
 
 suspend fun Core.writeLetter(i: LetterIn): LetterOut {
     val t0 = env.clock.nowMs()
+    telemetry.log("letter_start")
     return writeLetterInner(i).also { out ->
+        logWhy("f6", out.why)
         telemetry.log("letter_end", mapOf(
             "source" to if (out.builtin) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
             "ms" to msSince(t0), "ok" to if (out.builtin) "0" else "1",
@@ -373,8 +382,10 @@ fun pricePrompt(batch: List<Pair<String, String>>, country: String?, currency: S
 
 suspend fun Core.suggestPrices(rows: List<Item>): PricesOut {
     val t0 = env.clock.nowMs()
+    telemetry.log("price_start")
     return suggestPricesInner(rows).also { out ->
         val first = out.ranges.values.firstOrNull()
+        logWhy("f8", out.why)
         telemetry.log("price_end", mapOf(
             "source" to (first?.let { if (it.side == Side.CLOUD) "cloud" else "device" } ?: "none"),
             "rows" to cap(rows.size), "kept" to cap(out.ranges.size), "ms" to msSince(t0),
@@ -431,10 +442,13 @@ fun Core.photoPrompt(roomKind: String): Pair<Int, String> {
  */
 suspend fun Core.readPhoto(image: Bitmap, bytes: Int, roomKind: String, cloud: Boolean = false): PhotoOut {
     val t0 = env.clock.nowMs()
+    telemetry.log("photo_read_start")
+    if (cloud) telemetry.log("crop_review_start")
     return readPhotoInner(image, bytes, roomKind, cloud).also { out ->
         if (cloud && (out.why == null || out.why == Why.DECLINED)) {
             telemetry.log("crop_review_end", mapOf("result" to if (out.why == Why.DECLINED) "not_now" else "send"))
         }
+        logWhy("f1", out.why)
         telemetry.log("photo_read_end", mapOf(
             "source" to when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "none" },
             "rows" to cap(out.rows.size), "ms" to msSince(t0), "ok" to if (out.why != null) "0" else "1",
@@ -473,6 +487,7 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
 
 suspend fun Core.readPage(image: Bitmap, bytes: Int): F5Result? {
     val t0 = env.clock.nowMs()
+    telemetry.log("page_read_start")
     return readPageInner(image, bytes).also { out ->
         telemetry.log("page_read_end", mapOf("ms" to msSince(t0), "ok" to if (out != null) "1" else "0"))
     }

@@ -47,6 +47,17 @@ async function storeRows(store: { all: (t: never) => Promise<unknown[]> }) {
 }
 
 describe('T34 delete my data', () => {
+  it('drops the own lists of this device too: the active owner DB and every archived list (16.A4), and forgets the archives', async () => {
+    await fill();
+    const active = core.app.store.ownerKey;
+    await core.app.boot.set('archives', ['local/old-install-1', 'local/old-install-2']);
+    const dropped: string[] = [];
+    const { deleteData } = await import('../../../src/app/account');
+    await deleteData('local_and_cloud', () => {}, { cloud: null, dropDb: async (k) => { dropped.push(k); } });
+    expect(dropped.sort()).toEqual([active, 'local/old-install-1', 'local/old-install-2'].sort());
+    expect(await core.app.boot.get('archives')).toBeUndefined();
+  });
+
   it('children in batches checked empty on the server, then the claim, then the user, then the cache; owner store empty; back at S1', async () => {
     await fill();
     const store = core.app.store;

@@ -1,0 +1,1272 @@
+{
+  "app" : "highwater-list",
+  "format" : "hybrid-sync-payloads/1",
+  "platform" : "ios",
+  "writes" : [
+    {
+      "data" : {
+        "cause" : "hurricane",
+        "country" : null,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "currency" : "USD",
+        "currency_places" : 2,
+        "home_kind" : "house",
+        "id" : "00000000-0000-4000-8000-000000000001",
+        "loss_date" : "2026-10-28",
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "claim",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "data" : {
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "id" : "00000000-0000-4000-8000-000000000002",
+        "kind" : "living_room",
+        "name" : "Living room",
+        "order" : 0,
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "room",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "data" : {
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "id" : "00000000-0000-4000-8000-000000000003",
+        "kind" : "kitchen",
+        "name" : "Kitchen",
+        "order" : 1,
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "room",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "data" : {
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "id" : "00000000-0000-4000-8000-000000000004",
+        "kind" : "bedroom",
+        "name" : "Bedroom",
+        "order" : 2,
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "room",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "data" : {
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "id" : "00000000-0000-4000-8000-000000000005",
+        "kind" : "bathroom",
+        "name" : "Bathroom",
+        "order" : 3,
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "room",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000005"
+    },
+    {
+      "data" : {
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "id" : "00000000-0000-4000-8000-000000000006",
+        "kind" : "office",
+        "name" : "Office",
+        "order" : 4,
+        "revision" : 1,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "room",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000006"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000007",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Sofa",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 45000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000007"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000008",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Floor lamp",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 5000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000008"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "electronics",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000009",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Television",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 60000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000009"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000010",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Rug",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 8000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000010"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "bedding_linens",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000011",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Curtains",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 6000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000011"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "appliances",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000012",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Microwave",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000003",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 12000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000012"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000013",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Bar stool",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 2,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000003",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 3000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000013"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "appliances",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000014",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Kettle",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000003",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 3500,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000014"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "appliances",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000015",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Toaster",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000003",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 3000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000015"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "kitchenware",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000016",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Plate",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 12,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000003",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 500,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000016"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000017",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Bed frame",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000004",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 40000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000017"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000018",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Mattress",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000004",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 35000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000018"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000019",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Wardrobe",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000004",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 30000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000019"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "clothing_shoes",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000020",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Shirt",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 6,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000004",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 2000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000020"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "clothing_shoes",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000021",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Shoes",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 2,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000004",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 5000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000021"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "bedding_linens",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000022",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Towel",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 6,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000005",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 1500,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000022"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "bedding_linens",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000023",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Bath mat",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000005",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 1800,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000023"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "appliances",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000024",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Hair dryer",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000005",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 4000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000024"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "appliances",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000025",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Electric toothbrush",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000005",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 3500,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000025"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "electronics",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000026",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Laptop",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000006",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 90000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000026"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "electronics",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000027",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Monitor",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000006",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 20000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000027"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000028",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Desk",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000006",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 25000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000028"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000029",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Desk chair",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000006",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 18000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000029"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "electronics",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000030",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Printer",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 1,
+        "room_id" : "00000000-0000-4000-8000-000000000006",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 15000,
+        "updated_at" : "2026-11-17T20:00:00.001Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000030"
+    },
+    {
+      "data" : {
+        "cause" : "flood",
+        "country" : null,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "currency" : "USD",
+        "currency_places" : 2,
+        "home_kind" : "house",
+        "id" : "00000000-0000-4000-8000-000000000001",
+        "loss_date" : "2026-10-27",
+        "revision" : 2,
+        "schema_version" : 1,
+        "updated_at" : "2026-11-17T20:00:00.002Z"
+      },
+      "kind" : "claim",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001"
+    },
+    {
+      "data" : {
+        "age_years" : 2,
+        "brand_model" : "",
+        "category" : "furniture",
+        "condition" : "good",
+        "confirmed" : true,
+        "created_at" : "2026-11-17T20:00:00.001Z",
+        "damage_note" : "",
+        "damage_state" : "damaged",
+        "est_high_minor" : null,
+        "est_low_minor" : null,
+        "id" : "00000000-0000-4000-8000-000000000007",
+        "insurer_paid_minor" : null,
+        "made_by" : "walkthrough",
+        "name" : "Sofa",
+        "not_double_of" : [
+
+        ],
+        "original_words" : "",
+        "photo_ids" : [
+
+        ],
+        "price_checked" : true,
+        "price_origin" : "typed",
+        "price_state" : "confirmed",
+        "qty" : 1,
+        "revision" : 2,
+        "room_id" : "00000000-0000-4000-8000-000000000002",
+        "schema_version" : 1,
+        "source" : "builtin",
+        "unit_price_minor" : 45000,
+        "updated_at" : "2026-11-17T20:00:00.003Z"
+      },
+      "kind" : "item",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000007"
+    },
+    {
+      "data" : {
+        "amount_minor" : 150000,
+        "amount_text" : null,
+        "counts_from" : null,
+        "created_at" : "2026-11-17T20:00:00.004Z",
+        "date_mode" : null,
+        "days" : null,
+        "deadline_task" : null,
+        "edited" : false,
+        "end_page" : null,
+        "exact_due_date" : null,
+        "id" : "00000000-0000-4000-8000-000000000031",
+        "in_use" : false,
+        "item_ids" : [
+
+        ],
+        "kind" : "sub_limit",
+        "model" : null,
+        "origin" : "typed",
+        "page" : null,
+        "quote" : null,
+        "quote_sha256" : null,
+        "revision" : 1,
+        "schema_version" : 1,
+        "scope" : "quote_only",
+        "scope_confirmed" : false,
+        "source_id" : null,
+        "source_sha256" : null,
+        "start_date" : null,
+        "timing_text" : null,
+        "title" : "Jewelry",
+        "updated_at" : "2026-11-17T20:00:00.004Z"
+      },
+      "kind" : "card",
+      "op" : "set",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/cards/00000000-0000-4000-8000-000000000031"
+    },
+    {
+      "data" : {
+        "schema_version" : 1,
+        "started_at" : {
+          "$serverTimestamp" : true
+        }
+      },
+      "kind" : "deletion",
+      "op" : "set",
+      "path" : "users/{uid}/deletion/marker"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000007"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000008"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000009"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000010"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000011"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000012"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000013"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000014"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000015"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000016"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000017"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000018"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000019"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000020"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000021"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000022"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000023"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000024"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000025"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000026"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000027"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000028"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000029"
+    },
+    {
+      "kind" : "item",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000030"
+    },
+    {
+      "kind" : "room",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000002"
+    },
+    {
+      "kind" : "room",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000003"
+    },
+    {
+      "kind" : "room",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000004"
+    },
+    {
+      "kind" : "room",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000005"
+    },
+    {
+      "kind" : "room",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/rooms/00000000-0000-4000-8000-000000000006"
+    },
+    {
+      "kind" : "card",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001/cards/00000000-0000-4000-8000-000000000031"
+    },
+    {
+      "kind" : "claim",
+      "op" : "delete",
+      "path" : "users/{uid}/claims/00000000-0000-4000-8000-000000000001"
+    }
+  ]
+}

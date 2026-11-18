@@ -41,6 +41,7 @@ struct MoreScreen: View {
   @State private var askSync = false
   @State private var confirmDelete = false
   @State private var confirmDeleteAgain = false
+  @State private var deleteStopped = false
 
   var body: some View {
     ScrollView {
@@ -88,10 +89,26 @@ struct MoreScreen: View {
       Button(S.t("common.next"), role: .destructive) { confirmDeleteAgain = true }
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: { Text(app.deleteScopeWords()) }
+    // With a synced list and no signal, only the local copy can go (3.4).
     .alert(S.t("delete.step1"), isPresented: $confirmDeleteAgain) {
-      Button(S.t("delete.go"), role: .destructive) { Task { await app.deleteAllData() }; nav.tab = .list }
+      if app.deleteNeedsSignal {
+        Button(S.t("delete.local_only"), role: .destructive) { deleteNow(withCloud: false) }
+      } else {
+        Button(S.t("delete.go"), role: .destructive) { deleteNow() }
+      }
       Button(S.t("common.keep"), role: .cancel) {}
-    } message: { Text(S.t("delete.last_step")) }
+    } message: { Text(app.deleteNeedsSignal ? S.t("delete.needs_signal") : S.t("delete.last_step")) }
+    // The account part stopped (no signal or a failed step): the list and the sign in stay; Try again runs it again.
+    .alert(S.t("delete.step1"), isPresented: $deleteStopped) {
+      Button(S.t("common.retry"), role: .destructive) { deleteNow() }
+      Button(S.t("common.cancel"), role: .cancel) {}
+    } message: { Text(app.lastError ?? S.t("delete.failed")) }
+  }
+
+  private func deleteNow(withCloud: Bool = true) {
+    Task {
+      if await app.deleteMyData(withCloud: withCloud) { nav.tab = .list } else { deleteStopped = true }
+    }
   }
 
   private func cloud(_ on: Bool) {

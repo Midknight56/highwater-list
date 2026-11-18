@@ -142,6 +142,7 @@ extension AppModel {
       }
       put.append(("photo", id, m))
     }
+    let before = Set(store.records.keys)
     do {
       try store.replace(kinds: Self.listKinds, with: put)
       let page = chosen["personal"].flatMap { $0 == .null ? nil : $0 }
@@ -153,6 +154,15 @@ extension AppModel {
     for rel in oldFiles where !newFiles.contains(rel) { try? FileManager.default.removeItem(at: photoURL(rel)) }
     try? FileManager.default.removeItem(at: archiveFolder.appending(path: key))
     reload()
+    // The opened list goes in the journal like any save, so it syncs: its records are put, and the synced records of
+    // the list it replaced that it does not hold are removed.
+    let synced = Set(Self.syncKinds.keys)
+    let gone = before.subtracting(store.records.keys).compactMap { key -> (kind: String, id: String)? in
+      guard let slash = key.firstIndex(of: "/") else { return nil }
+      let kind = String(key[..<slash])
+      return synced.contains(kind) ? (kind, String(key[key.index(after: slash)...])) : nil
+    }
+    journalSync(put: put.filter { synced.contains($0.kind) }.map { ($0.kind, $0.id) }, remove: gone)
     return true
   }
 }

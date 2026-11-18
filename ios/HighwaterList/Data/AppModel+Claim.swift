@@ -390,6 +390,10 @@ extension AppModel {
     try? FileManager.default.removeItem(at: folder.appending(path: "work"))
     try? FileManager.default.removeItem(at: archiveFolder)
     try? FileManager.default.removeItem(at: exportFolder)
+    // The sync journal: what still waited to go up goes with the list.
+    try? FileManager.default.removeItem(at: folder.appending(path: "sync-journal.json"))
+    syncWaiting = 0
+    syncProblems = [:]
     // The kit's stores: its keys, the ledger, the queue file, and with Firebase the Firestore cache and the install id.
     // With no signal the install id stays (that call needs the network); every other step still runs.
     do {

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import HighwaterLogic
 import HybridKit
 import SwiftUI
@@ -240,12 +241,25 @@ struct AccountScreen: View {
   @State private var link: LinkView?
   @State private var busy = false
   @State private var outAsk = false
+  @State private var appleNonce = ""
+
+  /// The Apple sheet's result: a token with the nonce it was asked with, or why there is none.
+  static func appleAnswer(_ result: Result<ASAuthorization, any Error>, nonce: String) -> AppleAnswer {
+    switch result {
+    case let .success(auth):
+      guard let c = auth.credential as? ASAuthorizationAppleIDCredential, let data = c.identityToken,
+            let token = String(data: data, encoding: .utf8), !nonce.isEmpty else { return .failed }
+      return .token(AppleToken(idToken: token, rawNonce: nonce, fullName: c.fullName))
+    case let .failure(error):
+      return (error as? ASAuthorizationError)?.code == .canceled ? .cancelled : .failed
+    }
+  }
 
   var body: some View {
     ScreenFrame(title: S.t("more.account"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
-          row(S.t("more.sign_in"), app.accountKind == "google" ? S.t("more.google") : app.accountKind == "anonymous" ? S.t("more.anonymous") : S.t("more.not_signed"))
+          row(S.t("more.sign_in"), app.accountKind == "google" ? S.t("more.google") : app.accountKind == "apple" ? S.t("more.apple") : app.accountKind == "anonymous" ? S.t("more.anonymous") : S.t("more.not_signed"))
           row(S.t("up.tab_sync"), app.consent.syncOn ? "On" : "Off")
           row(S.t("chip.status"), app.syncWords)
           row(S.t("ledger.on_phone"), String(app.pendingSync + app.jobs.filter(\.isLive).count))
@@ -279,8 +293,23 @@ struct AccountScreen: View {
       default:
         EmptyView()
       }
-      Text("Sign in with Apple is added when the cloud account is set up.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
-      Button("Sign in with Apple") {}.buttonStyle(.sandboxDisabled)  // words-ok: no key
+      if app.accountKind != "apple" && app.accountKind != "google" {
+        // Spec A line 2902: iPhone offers Sign in with Apple beside Link Google. Apple's own button, with its own words.
+        SignInWithAppleButton(.signIn) { request in
+          let nonce = AppleNonce.make()
+          appleNonce = nonce
+          request.requestedScopes = []
+          request.nonce = AppleNonce.sha256(nonce)
+        } onCompletion: { result in
+          let answer = Self.appleAnswer(result, nonce: appleNonce)
+          busy = true
+          Task { link = await app.linkApple(answer); busy = false }
+        }
+        .signInWithAppleButtonStyle(T.p.dark ? .white : .black)
+        .frame(height: 48)
+        .disabled(busy || !app.online || app.linker == nil)
+        .accessibilityIdentifier("more.link_apple")
+      }
       if !outAsk {
         Button(S.t("more.sign_out")) { outAsk = true }.buttonStyle(.sandbagSecond).disabled(!app.signedIn).accessibilityIdentifier("more.sign_out")
       } else {
@@ -303,10 +332,6 @@ struct AccountScreen: View {
   private func row(_ a: String, _ b: String) -> some View {
     HStack { Text(a).font(T.body).foregroundStyle(T.p.text); Spacer(); Text(b).font(T.bodyBold).foregroundStyle(T.p.text) }
   }
-}
-
-extension ButtonStyle where Self == SandbagButtonStyle {
-  static var sandboxDisabled: SandbagButtonStyle { SandbagButtonStyle(kind: .second) }
 }
 
 /// "Save a copy": a file with the validated records, private fields and photos. The private data is listed first.

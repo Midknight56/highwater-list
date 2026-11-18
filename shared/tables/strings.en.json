@@ -298,6 +298,7 @@
   "more.sign_out_warn": "{n} {n|change is|changes are} not sent yet. They stay on this device.",
   "more.anonymous": "Signed in with no account",
   "more.google": "Linked to Google",
+  "more.apple": "Linked to Apple",
   "more.not_signed": "Not signed in yet",
   "more.collision": "This sign in already has a list. Use another sign in, or keep this list on this device.",
   "more.use_account": "Use account list",

@@ -25,6 +25,14 @@ final class FakeLinker: GoogleLinker {
     return switchWorks
   }
   func readTree(claimPath: String) async -> CloudTree? { tree }
+  var appleAnswer: LinkOut = .linked
+  private(set) var appleTokens: [AppleToken] = []
+  private(set) var isApple = false
+  func linkApple(_ token: AppleToken) async -> LinkOut {
+    appleTokens.append(token)
+    if case .linked = appleAnswer { isApple = true }
+    return appleAnswer
+  }
   private(set) var signedOut = false
   func signOut() async {
     signedOut = true

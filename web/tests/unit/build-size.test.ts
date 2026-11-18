@@ -36,6 +36,15 @@ describe('T31 first load size', () => {
   });
 });
 
+describe('release build has no model trace', () => {
+  // The device proof receipt (src/ai/trace.ts) is for dev and test builds only; a release build must not keep answers.
+  it('no file of the production build names __modelTrace', () => {
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+    const hits = walk(OUT).filter((f) => /\.(js|html)$/.test(f) && readFileSync(f, 'utf8').includes('__modelTrace'));
+    expect(hits).toEqual([]);
+  });
+});
+
 describe('T10 one copy of each prompt', () => {
   const PROMPTS = fileURLToPath(new URL('../../../shared/prompts/', import.meta.url));
   const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));

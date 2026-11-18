@@ -105,6 +105,8 @@ export function createHybrid(o: {
   refreshAuth?: () => Promise<void>;
   languageModel?: unknown;
   now?: () => number;
+  /** Dev and test builds: keep the last raw answers and router calls for the device proof receipt (trace.ts). */
+  trace?: { backend: (b: AiBackend) => AiBackend; router: (r: Router) => Router };
 }): Hybrid {
   const log: string[] = [];
   const config = createKitConfig({ defaults: defaults(), allowList: allow as string[], modelListKeys: ['cloud_models_light', 'cloud_models_heavy'], source: o.source, log: (l) => log.push(l) });
@@ -117,7 +119,9 @@ export function createHybrid(o: {
     init: (cb) => router.initializeDeviceModel(cb),
     ...('languageModel' in o ? { languageModel: o.languageModel as never } : {}),
   });
-  router = createRouter({ backend: o.backend, config, gate, features: FEATURES, guard, preview, ledger, signal: o.signal, now: o.now });
+  const backend = o.trace ? o.trace.backend(o.backend) : o.backend;
+  const base = createRouter({ backend, config, gate, features: FEATURES, guard, preview, ledger, signal: o.signal, now: o.now });
+  router = o.trace ? o.trace.router(base) : base;
   const jobs = createKvJobStore(o.kv);
   const queue = createCloudQueue({
     store: jobs, payloads: o.kv, deviceId: o.deviceId, policy: queuePolicy(Number(config.number('queue_min_gap_ms')) || 4000),

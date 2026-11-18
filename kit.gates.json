@@ -5,7 +5,6 @@
   "cloudRegions": "shared/rules/cloud-regions.json",
   "rcTemplate": "firebase/remoteconfig.template.json",
   "publicText": ["README.md", "NOTICE", "PRIVACY.md", "docs"],
-  "publicTextAllow": ["Gemma 4 for Built-in AI"],
   "receipts": "docs/receipts",
   "releaseScan": ["web/dist"],
   "secretsIgnore": [],

@@ -46,14 +46,12 @@ needed.
 | Cloud busy | The free cloud limit is used up for now | "Waiting for the cloud. Next try" with the time. The job is kept and runs later. |
 | Ledger | Any time | **More**, **Ledger** counts, for each feature, the answers made on this device, in the cloud, still waiting, and rejected by checks. |
 
-Turn on Chrome's model (the app's own help text, **More**, **On device model**):
-1. Update Chrome: `chrome://settings/help`.
-2. Open `chrome://flags`. Turn on "Prompt API", "Prompt API Multimodal Input" and "Gemma 4 for Built-in AI"
-   (the names in Chrome 157).
-3. Restart Chrome.
-4. Come back and press **Get the model**.
+Get Chrome's model (the app's own help text, **More**, **On device model**):
+1. Update Chrome: `chrome://settings/help`. No flags are needed in Chrome 157.
+2. Come back and press **Get the model**. The model downloads once; it took a few minutes here.
 
-Needs: a computer, 22 GB free, and more than 4 GB of video memory or 16 GB of memory.
+Needs: a computer, 22 GB free, and more than 4 GB of video memory, or 16 GB of memory and 4 processor cores.
+Source: https://developer.chrome.com/docs/ai/prompt-api (last updated October 21, 2026; read 17 Nov 2026).
 
 **Cloud help** asks two questions first: "Are you 18 or older?" and "Where do you live?". It is offered in the United
 States, Canada, Australia, New Zealand and Jamaica. Everything else works without it. Free cloud limits are shared by

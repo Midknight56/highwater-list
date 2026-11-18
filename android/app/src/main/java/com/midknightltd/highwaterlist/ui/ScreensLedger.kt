@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.BOOKLET_JOB
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.logged
 import com.midknightltd.highwaterlist.data.FeatureIds
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.hybridkit.queue.CloudJob
@@ -88,7 +89,7 @@ fun ScreensLedger(
             if (sorted.isEmpty()) {
                 Text(text = S("ledger.none"), style = AppType.body, color = AppTheme.pal.secondText)
             }
-            sorted.forEach { j -> JobCard(core, j, online, onTryNow = { scope.launch { core.queue.runNow(j.id); core.queue.runDue(online) } }, onCancel = { scope.launch { core.queue.remove(j.id) } }) }
+            sorted.forEach { j -> JobCard(core, j, online, onTryNow = { scope.launch { core.logged("job_action", mapOf("action" to "retry", "kind" to j.kind), { _: Unit -> "success" }) { core.queue.runNow(j.id); core.queue.runDue(online) } } }, onCancel = { scope.launch { core.logged("job_action", mapOf("action" to "cancel", "kind" to j.kind), { _: Unit -> "success" }) { core.queue.remove(j.id) } } }) }
         }
     }
 }

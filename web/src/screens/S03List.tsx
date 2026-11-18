@@ -5,6 +5,7 @@ import { EmptyRoom } from '../ui/art';
 import labels from '@shared/tables/labels.json';
 import { bytesText, bytesLine } from '@shared/logic/bytes';
 import { app, useApp, guarded } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { money, claimTotals } from '../app/format';
 import { proofDue, pairsOf, keptPhotoBytes, roomStats } from '../app/derive';
@@ -51,7 +52,7 @@ function AddRoom({ onClose }: { onClose: () => void }) {
   const ok = name.trim().length > 0 && name.trim().length <= 40;
   const add = async () => {
     if (!ok) return;
-    const r = await guarded(() => app.repo.addRoom(name.trim(), kind));
+    const r = await act('room_change', { action: 'add' }, () => app.repo.addRoom(name.trim(), kind));
     if (!r) return;
     app.telemetry.log('room_add', { kind });
     onClose();

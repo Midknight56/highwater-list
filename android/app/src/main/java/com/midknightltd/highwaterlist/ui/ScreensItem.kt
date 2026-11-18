@@ -33,6 +33,7 @@ import com.midknightltd.highwaterlist.data.deleteItem
 import com.midknightltd.highwaterlist.data.itemErrors
 import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.saveItem
+import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.data.writeNote
 import com.midknightltd.hybridkit.core.Side
 import androidx.compose.runtime.rememberCoroutineScope
@@ -155,7 +156,7 @@ fun ItemScreen(
             insurerPaidMinor = if (parsedPaid != null && parsedPaid.ok) parsedPaid.minor else item.insurerPaidMinor
         )
 
-        if (core.saveItem(withPrices)) core.telemetry.log("item_edit", mapOf("made_by" to if (isNew) "manual" else withPrices.madeBy))
+        if (core.saveItemLogged(withPrices, isNew)) core.telemetry.log("item_edit", mapOf("made_by" to if (isNew) "manual" else withPrices.madeBy))
         nav.back()
     }
 

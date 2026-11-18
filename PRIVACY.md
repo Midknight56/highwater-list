@@ -157,3 +157,23 @@ cut to 999.
 | `walkthrough_load_end` | ok: 0, 1 |
 | `check_reject` | feature: f1, f2, f3, f4, f5, f6, f7, f8; reason: schema, not_json, empty, ids, digits, quote, amount, timing, personal, length, paragraphs, words, unknown_slot, missing_slot, estimate_slot, forbidden, stale, offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown |
 | `error_shown` | code: offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown, device_busy, device_quota, save_failed |
+| `claim_create_start` | none |
+| `claim_create_end` | result: success, failed, cancelled, blocked |
+| `claim_edit_start` | none |
+| `claim_edit_end` | result: success, failed, cancelled, blocked |
+| `room_change_start` | action: add, rename, move, delete |
+| `room_change_end` | action: add, rename, move, delete; result: success, failed, cancelled, blocked |
+| `item_change_start` | action: manual, keep, drop, edit, delete; made_by: photo, line, prompt, manual, walkthrough |
+| `item_change_end` | action: manual, keep, drop, edit, delete; made_by: photo, line, prompt, manual, walkthrough; result: success, failed, cancelled, blocked |
+| `photo_action_start` | action: attach, view, export, remove |
+| `photo_action_end` | action: attach, view, export, remove; result: success, failed, cancelled, blocked |
+| `rule_change_start` | action: review, activate, deactivate; kind: sub_limit, deadline, deductible, valuation, duty |
+| `rule_change_end` | action: review, activate, deactivate; kind: sub_limit, deadline, deductible, valuation, duty; result: success, failed, cancelled, blocked |
+| `sync_change_start` | on: 0, 1 |
+| `sync_change_end` | on: 0, 1; result: success, failed, cancelled, blocked |
+| `archive_start` | action: save, restore |
+| `archive_end` | action: save, restore; result: success, failed, cancelled, blocked |
+| `walkthrough_start` | none |
+| `walkthrough_end` | result: success, failed, cancelled, blocked |
+| `job_action_start` | action: retry, cancel; kind: booklet, prices, photo_read |
+| `job_action_end` | action: retry, cancel; kind: booklet, prices, photo_read; result: success, failed, cancelled, blocked |

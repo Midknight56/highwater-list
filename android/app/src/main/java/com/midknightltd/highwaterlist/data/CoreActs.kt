@@ -128,7 +128,7 @@ fun Core.claimErrors(lossDate: String, currency: String, places: Int): Map<Strin
     return errs
 }
 
-fun Core.startClaim(lossDate: String, cause: String, currency: String, places: Int, home: String): Boolean {
+private fun Core.startClaim0(lossDate: String, cause: String, currency: String, places: Int, home: String): Boolean {
     if (claim != null) return false
     if (claimErrors(lossDate, currency, places).isNotEmpty()) return false
     val t = now()
@@ -156,7 +156,7 @@ fun Core.startClaim(lossDate: String, cause: String, currency: String, places: I
     return ok
 }
 
-fun Core.updateClaim(lossDate: String, cause: String, homeKind: String): Boolean {
+private fun Core.updateClaim0(lossDate: String, cause: String, homeKind: String): Boolean {
     val c = claim ?: return false
     val updated = c.copy(lossDate = lossDate, cause = cause, homeKind = homeKind, revision = c.revision + 1, updatedAt = now())
     return save({ it.copy(claim = updated) }, "claim")
@@ -176,7 +176,7 @@ fun Core.dueChange(newLossDate: String): List<DueDifference> {
 
 // ---- S3 / S4 Rooms ----
 
-fun Core.addRoom(name: String, kind: String = "other"): Room? {
+private fun Core.addRoom0(name: String, kind: String = "other"): Room? {
     val clean = name.trim()
     if (clean.isEmpty() || clean.length > 40 || claim == null) return null
     val t = now()
@@ -187,7 +187,7 @@ fun Core.addRoom(name: String, kind: String = "other"): Room? {
     return if (ok) r else null
 }
 
-fun Core.renameRoom(roomId: String, newName: String): Boolean {
+private fun Core.renameRoom0(roomId: String, newName: String): Boolean {
     val clean = newName.trim()
     if (clean.isEmpty() || clean.length > 40) return false
     val r = workspace.value.room(roomId) ?: return false
@@ -195,7 +195,7 @@ fun Core.renameRoom(roomId: String, newName: String): Boolean {
     return save({ it.copy(rooms = it.rooms + (r.id to updated)) }, "room/${r.id}")
 }
 
-fun Core.deleteRoom(roomId: String): String? {
+private fun Core.deleteRoom0(roomId: String): String? {
     val r = workspace.value.room(roomId) ?: return null
     val itemsInRoom = workspace.value.itemsIn(roomId)
     if (itemsInRoom.isNotEmpty()) {
@@ -206,7 +206,7 @@ fun Core.deleteRoom(roomId: String): String? {
     return null
 }
 
-fun Core.moveRoom(roomId: String, step: Int) {
+private fun Core.moveRoom0(roomId: String, step: Int) {
     val ordered = workspace.value.orderedRooms.toMutableList()
     val idx = ordered.indexOfFirst { it.id == roomId }
     if (idx < 0 || idx + step !in ordered.indices) return
@@ -289,7 +289,7 @@ fun Core.saveItem(item: Item): Boolean {
     return save({ it.copy(items = it.items + (updated.id to updated)) }, "item/${updated.id}")
 }
 
-fun Core.deleteItem(item: Item): Boolean {
+private fun Core.deleteItem0(item: Item): Boolean {
     val existed = workspace.value.item(item.id) != null
     val affectedCards = cards.filter { item.id in it.itemIds }.map { c ->
         c.copy(itemIds = c.itemIds - item.id, revision = c.revision + 1, updatedAt = now())
@@ -329,7 +329,7 @@ fun Core.markChecked(item: Item): Item {
 
 // ---- S5 Photos ----
 
-fun Core.addPhoto(
+private fun Core.addPhoto0(
     bytes: ByteArray,
     roomId: String,
     mime: String = "image/jpeg",
@@ -361,7 +361,7 @@ fun Core.addPhoto(
 }
 
 /** S24 Delete photo, as web: every link to it goes, then its files and its record. */
-fun Core.deletePhoto(photoId: String): Boolean {
+private fun Core.deletePhoto0(photoId: String): Boolean {
     val p = workspace.value.photos[photoId] ?: return false
     val t = now()
     val unlinked = workspace.value.items.values.filter { photoId in it.photoIds }
@@ -421,7 +421,7 @@ fun Core.addProposals(
     return newItems
 }
 
-fun Core.keep(ids: List<String>, damageState: String? = null): Boolean {
+private fun Core.keep0(ids: List<String>, damageState: String? = null): Boolean {
     val t = now()
     val updated = ids.mapNotNull { id ->
         val item = workspace.value.item(id) ?: return@mapNotNull null
@@ -439,7 +439,7 @@ fun Core.keep(ids: List<String>, damageState: String? = null): Boolean {
     return ok
 }
 
-fun Core.drop(ids: List<String>): Boolean {
+private fun Core.drop0(ids: List<String>): Boolean {
     val toRemove = ids.toSet()
     val dirty = toRemove.map { "item/$it" }
     val gone = toRemove.mapNotNull { workspace.value.item(it) }
@@ -528,11 +528,11 @@ fun Core.saveRuleCard(card: RuleCard): Boolean {
     return save({ it.copy(ruleCards = it.ruleCards + (updated.id to updated)) }, "rule_card/${updated.id}")
 }
 
-fun Core.useRule(card: RuleCard): Boolean {
+private fun Core.useRule0(card: RuleCard): Boolean {
     return saveRuleCard(card.copy(inUse = true, scopeConfirmed = true))
 }
 
-fun Core.notMine(card: RuleCard): Boolean {
+private fun Core.notMine0(card: RuleCard): Boolean {
     return saveRuleCard(card.copy(inUse = false))
 }
 
@@ -595,7 +595,7 @@ fun Core.savePaper(paper: String) {
 
 fun Core.merge(a: Item, b: Item) = mergeDoubles(a, b)
 
-fun Core.setSync(on: Boolean) {
+private fun Core.setSync0(on: Boolean) {
     telemetry.log("sync_switch", mapOf("on" to if (on) "1" else "0"))
     savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(syncOn = on, updatedAt = now())) }
     if (on) {
@@ -621,7 +621,7 @@ fun Core.answerEligibility(adult: Boolean, country: String?) {
 }
 
 /** As web: the walkthrough loads only while the list is empty; it replaces the claim and the rooms that are there. */
-fun Core.loadWalkthrough(): Boolean {
+private fun Core.loadWalkthrough0(): Boolean {
     if (workspace.value.items.isNotEmpty()) return false
     val oldRooms = workspace.value.rooms.keys
     return runCatching {
@@ -796,3 +796,74 @@ fun Core.deleteAllData() {
     save({ Workspace() })
     savePrivate { PrivateData() }
 }
+
+
+// ---- Spec A 16.A9: every action logs <name>_start, then exactly one <name>_end with its result ----
+
+/** Logs base_start with [params], runs [block], then base_end with the same params and result (success, failed,
+ *  cancelled, blocked). A throw logs failed and goes on. */
+internal inline fun <T> Core.logged(base: String, params: Map<String, Any> = emptyMap(), result: (T) -> String, block: () -> T): T {
+    telemetry.log("${base}_start", params)
+    val out = try { block() } catch (e: Throwable) { telemetry.log("${base}_end", params + ("result" to "failed")); throw e }
+    telemetry.log("${base}_end", params + ("result" to result(out)))
+    return out
+}
+
+private fun ok(b: Boolean) = if (b) "success" else "failed"
+
+fun Core.startClaim(lossDate: String, cause: String, currency: String, places: Int, home: String): Boolean =
+    logged("claim_create", result = ::ok) { startClaim0(lossDate, cause, currency, places, home) }
+
+fun Core.updateClaim(lossDate: String, cause: String, homeKind: String): Boolean =
+    logged("claim_edit", result = ::ok) { updateClaim0(lossDate, cause, homeKind) }
+
+fun Core.addRoom(name: String, kind: String = "other"): Room? =
+    logged("room_change", mapOf("action" to "add"), { r: Room? -> ok(r != null) }) { addRoom0(name, kind) }
+
+fun Core.renameRoom(roomId: String, newName: String): Boolean =
+    logged("room_change", mapOf("action" to "rename"), ::ok) { renameRoom0(roomId, newName) }
+
+/** Null when the room is gone; a refusal line when it still holds items (blocked). */
+fun Core.deleteRoom(roomId: String): String? =
+    logged("room_change", mapOf("action" to "delete"), { why: String? -> if (why == null) "success" else "blocked" }) { deleteRoom0(roomId) }
+
+fun Core.moveRoom(roomId: String, step: Int) =
+    logged("room_change", mapOf("action" to "move"), { _: Unit -> "success" }) { moveRoom0(roomId, step) }
+
+private inline fun Core.itemAct(action: String, made: List<String>, ok: () -> Boolean): Boolean {
+    made.forEach { telemetry.log("item_change_start", mapOf("action" to action, "made_by" to it)) }
+    val done = try { ok() } catch (e: Throwable) {
+        made.forEach { telemetry.log("item_change_end", mapOf("action" to action, "made_by" to it, "result" to "failed")) }; throw e
+    }
+    made.forEach { telemetry.log("item_change_end", mapOf("action" to action, "made_by" to it, "result" to ok(done))) }
+    return done
+}
+
+private fun Core.madeBy(ids: Collection<String>) = ids.mapNotNull { workspace.value.item(it)?.madeBy }
+
+fun Core.keep(ids: List<String>, damageState: String? = null): Boolean = itemAct("keep", madeBy(ids)) { keep0(ids, damageState) }
+
+fun Core.drop(ids: List<String>): Boolean = itemAct("drop", madeBy(ids.toSet())) { drop0(ids) }
+
+fun Core.deleteItem(item: Item): Boolean = itemAct("delete", listOf(item.madeBy)) { deleteItem0(item) }
+
+/** S7 Save: a new row is "manual", an old row is "edit" (as item_edit). */
+fun Core.saveItemLogged(item: Item, isNew: Boolean): Boolean =
+    itemAct(if (isNew) "manual" else "edit", listOf(if (isNew) "manual" else item.madeBy)) { saveItem(item) }
+
+fun Core.addPhoto(bytes: ByteArray, roomId: String, mime: String = "image/jpeg", width: Int = 640, height: Int = 480): PhotoRec =
+    logged("photo_action", mapOf("action" to "attach"), { p: PhotoRec -> ok(workspace.value.photos.containsKey(p.id)) }) { addPhoto0(bytes, roomId, mime, width, height) }
+
+fun Core.deletePhoto(photoId: String): Boolean =
+    logged("photo_action", mapOf("action" to "remove"), ::ok) { deletePhoto0(photoId) }
+
+fun Core.useRule(card: RuleCard): Boolean =
+    logged("rule_change", mapOf("action" to "activate", "kind" to card.kind), ::ok) { useRule0(card) }
+
+fun Core.notMine(card: RuleCard): Boolean =
+    logged("rule_change", mapOf("action" to "deactivate", "kind" to card.kind), ::ok) { notMine0(card) }
+
+fun Core.setSync(on: Boolean) =
+    logged("sync_change", mapOf("on" to if (on) "1" else "0"), { _: Unit -> "success" }) { setSync0(on) }
+
+fun Core.loadWalkthrough(): Boolean = logged("walkthrough", result = ::ok) { loadWalkthrough0() }

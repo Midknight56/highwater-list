@@ -54,7 +54,8 @@ class EventsTest {
         w.core.setCloudHelp(true)
         w.core.setSync(false)
         assertTrue(w.core.loadWalkthrough())
-        assertEquals(listOf("cloud_switch", "sync_switch", "walkthrough_load_end"), w.names())
+        // The 16.A9 pairs (sync_change, walkthrough) are checked in ActionEventsTest.
+        assertEquals(listOf("cloud_switch", "sync_switch", "walkthrough_load_end"), w.names().filter { !it.endsWith("_start") && !it.startsWith("sync_change") && !it.startsWith("walkthrough_end") && it != "walkthrough_end" })
         assertEquals("1", w.last("cloud_switch").params["on"])
         assertEquals("0", w.last("sync_switch").params["on"])
     }
@@ -73,13 +74,18 @@ class EventsTest {
         val ternary = Regex("""telemetry\.log\(\s*if \([^)]*\)\s*"([a-z_]+)"\s*else\s*"([a-z_]+)"""")
         fun names(dir: File, exts: Set<String>, re: List<Regex>) = dir.walkTopDown().filter { it.extension in exts }
             .flatMap { f -> re.flatMap { r -> r.findAll(f.readText()).flatMap { m -> m.groupValues.drop(1) } } }.toSet()
-        val android = names(File("src/main/java"), setOf("kt"), listOf(logged, ternary))
+        // 16.A9 helpers name the base once and log base_start and base_end.
+        fun pairs(dir: File, exts: Set<String>, r: Regex) = dir.walkTopDown().filter { it.extension in exts }
+            .flatMap { f -> r.findAll(f.readText()).flatMap { m -> listOf(m.groupValues[1] + "_start", m.groupValues[1] + "_end") } }.toSet()
+        val android = names(File("src/main/java"), setOf("kt"), listOf(logged, ternary)) + pairs(File("src/main/java"), setOf("kt"), Regex("""logged\(\s*"([a-z_]+)""""))
         val web = names(File("../../web/src"), setOf("ts", "tsx"), listOf(
             Regex("""telemetry\.log\('([a-z_]+)'"""),
             Regex("""telemetry\.log\([^?]*\?\s*'([a-z_]+)'\s*:\s*'([a-z_]+)'"""),
         ))
+        val webAll = web + pairs(File("../../web/src"), setOf("ts", "tsx"), Regex("""\bact\('([a-z_]+)'"""))
         assertTrue(android.isNotEmpty() && web.isNotEmpty())
         assertEquals(emptySet(), android - events, "every Android event is in the shared table")
-        assertEquals(emptySet(), android - web, "Android logs no event web does not log")
+        assertEquals(emptySet(), android - webAll, "Android logs no event web does not log")
+        assertEquals(emptySet(), (webAll - android).filter { it.contains("_change_") || it.startsWith("claim_") || it.startsWith("archive_") || it.startsWith("walkthrough_") || it.startsWith("job_action_") || it.startsWith("photo_action_") }.toSet(), "web logs no 16.A9 event Android does not log")
     }
 }

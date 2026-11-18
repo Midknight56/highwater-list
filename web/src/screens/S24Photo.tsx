@@ -2,6 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { t, Button, Sheet } from '../ui/parts';
 import { app, useApp, guarded, refreshPhotos, toast } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { useBlobUrl } from '../ui/thumb';
 import { deletePhoto, addMissingOriginal } from '../data/photos';
@@ -24,7 +25,7 @@ export function PhotoViewer({ id }: { id: string }) {
   };
   const del = async () => {
     for (const l of links) await unlink(l.id);
-    if (meta) await guarded(() => deletePhoto(app.store, meta));
+    if (meta) await act('photo_action', { action: 'remove' }, () => deletePhoto(app.store, meta));
     await refreshPhotos();
     setAsk(false);
     backTo();

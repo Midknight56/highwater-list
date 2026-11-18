@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
 import { t, Button, Sheet, Field } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
+import { act } from '../app/act';
 import { go } from '../app/route';
 import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
@@ -25,7 +26,7 @@ function ClaimSheet({ onClose }: { onClose: () => void }) {
   const before = proofDue(s);
   const after = date !== c.loss_date ? proofDue({ ...s, snap: { ...s.snap, claim: { ...c, loss_date: date } } }) : null;
   const err = !date || date > todayIso() ? t('setup.date_error') : null;
-  const save = async () => { await guarded(() => app.repo.updateClaim({ loss_date: date, cause, home_kind: home })); onClose(); };
+  const save = async () => { await act('claim_edit', {}, () => app.repo.updateClaim({ loss_date: date, cause, home_kind: home })); onClose(); };
   return (
     <Sheet title={t('more.claim')} onClose={onClose}>
       <Field id="m-loss" label={t('setup.date')} error={err}><input id="m-loss" class="input" type="date" max={todayIso()} value={date} onInput={(e) => { setDate(e.currentTarget.value); setConfirm(false); }} /></Field>
@@ -156,7 +157,7 @@ export function More({ sheet }: { sheet: string | null }) {
           <button class="linkline small" onClick={() => go('up?tab=model')}>{t('up.title')}</button>
         </div>
         <div class="card">
-          <Switch id="sw-sync" on={s.consent.sync_on} label={t('more.sync')} onChange={(v) => { if (v) setSyncAsk(true); else { saveConsent({ sync_on: false }); app.telemetry.log('sync_switch', { on: '0' }); } }} />
+          <Switch id="sw-sync" on={s.consent.sync_on} label={t('more.sync')} onChange={(v) => { if (v) setSyncAsk(true); else { void act('sync_change', { on: '0' }, () => saveConsent({ sync_on: false })); app.telemetry.log('sync_switch', { on: '0' }); } }} />
         </div>
         <button class="rowlink" onClick={() => go('ledger')}><span class="grow">{t('more.ledger')}</span></button>
         <button class="rowlink" onClick={() => open('claim')}><span class="grow">{t('more.claim')}</span></button>
@@ -171,7 +172,7 @@ export function More({ sheet }: { sheet: string | null }) {
         <Sheet title={t('more.sync_on_title')} onClose={() => setSyncAsk(false)}>
           <p>{t('more.sync_on_line')}</p>
           <div class="row-btns">
-            <Button kind="main" onClick={async () => { setSyncAsk(false); await saveConsent({ sync_on: true }); app.telemetry.log('sync_switch', { on: '1' }); kickSync(); }}>{t('more.enable_sync')}</Button>
+            <Button kind="main" onClick={async () => { setSyncAsk(false); await act('sync_change', { on: '1' }, () => saveConsent({ sync_on: true })); app.telemetry.log('sync_switch', { on: '1' }); kickSync(); }}>{t('more.enable_sync')}</Button>
             <Button onClick={() => setSyncAsk(false)}>{t('more.keep_local')}</Button>
           </div>
         </Sheet>

@@ -134,6 +134,16 @@ fun UpSheetHost(core: Core) {
         r.answer.complete(d)
     }
 
+    // The keyboard from the screen behind (Type, a note) would cover Send and Not now: take the focus and close it.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.compose.runtime.LaunchedEffect(r) {
+        focus.clearFocus(force = true)
+        keyboard?.hide()
+    }
+    // Back on the sheet is Not now, as a tap outside a sheet is on most apps; it never moves the screen behind.
+    androidx.activity.compose.BackHandler { answer(Decision.NOT_NOW) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()

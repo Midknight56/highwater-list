@@ -15,7 +15,7 @@ struct EventsTests {
     "link_start": "account linking comes with 7.3", "link_end": "account linking comes with 7.3",
     "sign_out_start": "account linking comes with 7.3", "sign_out_end": "account linking comes with 7.3",
     "restore_start": "account linking comes with 7.3", "restore_end": "account linking comes with 7.3",
-    "page_read_start": "no F5 page read on iPhone yet (section 6, checkF5)", "page_read_end": "no F5 page read on iPhone yet (section 6, checkF5)",
+    "page_read_start": "spec A line 438: the personal page is typed on iPhone", "page_read_end": "spec A line 438: the personal page is typed on iPhone",
   ]
 
   /// `log("x"` sends x; `act("x"` sends x_start and x_end. Not `\b`: Swift's word boundary reads `app.log` as one word.

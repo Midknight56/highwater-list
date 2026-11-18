@@ -124,19 +124,6 @@ struct AIChecksTests {
     #expect(AIChecks.checkF3("The sofa got wet and is worth $400 less.", notes: "wet", itemName: "sofa") == .failed("currency"))
   }
 
-  @Test func f5MoneyParsedAndEveryFilledFieldMarked() {
-    let a: AIChecks.PageAnswer = decode(answer("f5_good"))
-    let r = AIChecks.checkF5(a, places: 2)
-    let e = ai("f5_good")["expect"] as! [String: Any]
-    #expect(r.form.contentsLimitMinor == int(e["contents_limit_minor"]) && r.form.deductibleMinor == int(e["deductible_minor"]))
-    #expect(r.marks.count == int(e["marks"]))
-    var late = a
-    late.periodStart = "2027-06-01"
-    late.periodEnd = "2026-06-01"
-    let r2 = AIChecks.checkF5(late, places: 2)
-    #expect(r2.form.periodStart == nil && r2.form.periodEnd == nil)
-  }
-
   @Test func f6LetterDigitsRejected() {
     let bad = (ai("t23_letter_digits")["answers"] as! [[String: Any]])[0]["text"] as! String
     #expect(Letter.checkDraft(bad, estimates: false) != nil)

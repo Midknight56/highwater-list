@@ -47,6 +47,7 @@ fun ScreensExport(
     core: Core,
     onBack: () -> Unit,
     onOpenPage: () -> Unit = {},
+    onOpenLetter: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -62,6 +63,8 @@ fun ScreensExport(
     val paper = priv.prefs?.paper ?: paperFor()
     var state by remember { mutableStateOf("idle") } // idle, running, failed, done: web's four states
     var made by remember { mutableStateOf<List<MadeFile>>(emptyList()) }
+    // The letter was ticked but none is written, so it was not made (judge walk H7, as web a99a0d4).
+    var letterMissing by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
 
     val empty = ws.items.values.none { it.confirmed }
@@ -79,12 +82,15 @@ fun ScreensExport(
 
     fun run() {
         state = "running"
+        letterMissing = false
         val o = ExportOptions(pdf = pdf, csv = csv, letter = letter, photos = photos && pdf, paper = paper)
         job = scope.launch {
             try {
                 val res = withContext(Dispatchers.IO) { makeFiles(context, core, o, isCancelled = { !isActive }) }
                 made = res
-                state = if (isActive) "done" else "idle"
+                letterMissing = o.letter && core.letter == null
+                // Never a silent end: no file made is not "File ready".
+                state = if (!isActive) "idle" else if (res.isNotEmpty()) "done" else if (letterMissing) "idle" else "failed"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 state = "idle"
                 throw e
@@ -147,6 +153,15 @@ fun ScreensExport(
                         modifier = Modifier.testTag("export-make"),
                         enabled = pdf || csv || letter,
                         onClick = { run() },
+                    )
+                }
+
+                if (letterMissing && state != "running") {
+                    Text(
+                        text = S("export.letter_first"),
+                        style = AppType.body,
+                        color = AppTheme.pal.error,
+                        modifier = Modifier.heightIn(min = Tokens.touch).clickable { onOpenLetter() }.padding(vertical = 12.dp).testTag("export-letter-first"),
                     )
                 }
 

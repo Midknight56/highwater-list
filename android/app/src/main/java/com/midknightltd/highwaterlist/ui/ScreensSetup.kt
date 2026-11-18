@@ -53,12 +53,12 @@ fun SetupScreen(
     }
 
     ScreenFrame(
-        title = S("setup_title"),
+        title = S("setup.title"),
         modifier = modifier
     ) {
         // Date of loss
         HintField(
-            label = S("setup_loss_date"),
+            label = S("setup.date"),
             hint = Format.date(core.today()),
             text = Format.date(lossDateText),
             onValueChange = {
@@ -70,7 +70,7 @@ fun SetupScreen(
 
         // Cause
         ChoiceRow(
-            label = S("setup_cause"),
+            label = S("setup.cause"),
             options = listOf(
                 "hurricane" to S("cause.hurricane"),
                 "flood" to S("cause.flood"),
@@ -84,7 +84,7 @@ fun SetupScreen(
 
         // Currency
         ChoiceRow(
-            label = S("setup_currency"),
+            label = S("setup.money"),
             options = listOf(
                 "USD" to "USD ($)",
                 "EUR" to "EUR (€)",
@@ -102,7 +102,7 @@ fun SetupScreen(
 
         // Home
         ChoiceRow(
-            label = S("setup_home"),
+            label = S("setup.home"),
             options = listOf(
                 "house" to S("home_kind.house"),
                 "apartment" to S("home_kind.apartment"),
@@ -120,18 +120,8 @@ fun SetupScreen(
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             SandbagButton(
-                text = S("setup_start"),
+                text = S("setup.start"),
                 onClick = { onStart() }
-            )
-
-            SandbagButton(
-                text = S("setup_walkthrough"),
-                kind = SandbagKind.Second,
-                onClick = {
-                    if (core.loadWalkthrough()) {
-                        nav.replace(Screen.Main(MainTab.List))
-                    }
-                }
             )
         }
     }

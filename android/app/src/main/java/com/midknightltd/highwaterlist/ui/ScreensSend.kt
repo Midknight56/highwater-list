@@ -44,7 +44,7 @@ fun ScreensSend(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Send",
+            text = S("tab.send"),
             style = AppType.title,
             color = AppTheme.pal.text,
         )
@@ -66,12 +66,12 @@ fun ScreensSend(
                             color = AppTheme.pal.secondText,
                         )
                         Text(
-                            text = "Add an item first.",
+                            text = S("send.add_first"),
                             style = AppType.title,
                             color = AppTheme.pal.text,
                         )
                     }
-                } else if (r.ready) {
+                } else if (r.ready && core.confirmedItems.none { it.damageState == null }) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -82,69 +82,57 @@ fun ScreensSend(
                             color = AppTheme.pal.success,
                         )
                         Text(
-                            text = "Ready to send.",
+                            text = S("send.ready"),
                             style = AppType.title,
                             color = AppTheme.pal.success,
                         )
                     }
                 } else {
                     Text(
-                        text = "Not ready yet",
+                        text = S("send.not_ready"),
                         style = AppType.title,
                         color = AppTheme.pal.text,
                     )
                 }
 
                 if (r.unchecked_price > 0) {
-                    val word = if (r.unchecked_price == 1) "item has" else "items have"
-                    FixRow(
-                        text = "${r.unchecked_price} $word no checked price",
-                        onClick = onOpenPrices,
-                    )
+                    FixRow(text = S("send.no_price", "n" to r.unchecked_price), onClick = onOpenPrices)
                 }
 
                 if (r.no_age > 0) {
-                    val word = if (r.no_age == 1) "item has" else "items have"
                     val firstItem = core.confirmedItems.firstOrNull { it.ageYears == null }
-                    FixRow(
-                        text = "${r.no_age} $word no age",
-                        onClick = { firstItem?.let { onOpenItem(it.id) } },
-                    )
+                    FixRow(text = S("send.no_age", "n" to r.no_age), onClick = { firstItem?.let { onOpenItem(it.id) } })
                 }
 
                 if (r.unconfirmed > 0) {
-                    val word = if (r.unconfirmed == 1) "item is" else "items are"
                     val firstItem = ws.items.values.firstOrNull { !it.confirmed }
-                    FixRow(
-                        text = "${r.unconfirmed} $word not confirmed",
-                        onClick = { firstItem?.let { onOpenRoom(it.roomId) } },
-                    )
+                    FixRow(text = S("send.unconfirmed", "n" to r.unconfirmed), onClick = { firstItem?.let { onOpenRoom(it.roomId) } })
                 }
 
                 if (r.pairs > 0) {
-                    val word = if (r.pairs == 1) "pair" else "pairs"
-                    FixRow(
-                        text = "${r.pairs} $word of doubles to check",
-                        onClick = onOpenDoubles,
-                    )
+                    FixRow(text = S("send.doubles", "n" to r.pairs), onClick = onOpenDoubles)
                 }
 
-                if (r.no_condition > 0) {
-                    val word = if (r.no_condition == 1) "item has" else "items have"
-                    Text(
-                        text = "${r.no_condition} $word no condition",
-                        style = AppType.small,
-                        color = AppTheme.pal.secondText,
-                    )
+                val noState = core.confirmedItems.filter { it.damageState == null }
+                if (noState.isNotEmpty()) {
+                    FixRow(text = S("send.no_state", "n" to noState.size), onClick = { onOpenItem(noState.first().id) })
                 }
+            }
+        }
 
-                if (r.no_photo > 0) {
-                    val word = if (r.no_photo == 1) "item has" else "items have"
-                    Text(
-                        text = "${r.no_photo} $word no photo",
-                        style = AppType.small,
-                        color = AppTheme.pal.secondText,
-                    )
+        // Shown, but they do not block Ready to send (web S15 data-optional).
+        val noCondition = core.confirmedItems.filter { it.condition == null }
+        val noPhoto = core.confirmedItems.filter { it.photoIds.isEmpty() }
+        if (!r.empty && (noCondition.isNotEmpty() || noPhoto.isNotEmpty())) {
+            CardBox {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(text = S("send.optional"), style = AppType.small, color = AppTheme.pal.secondText)
+                    if (noCondition.isNotEmpty()) {
+                        FixRow(text = S("send.no_condition", "n" to noCondition.size), onClick = { onOpenItem(noCondition.first().id) })
+                    }
+                    if (noPhoto.isNotEmpty()) {
+                        FixRow(text = S("send.no_photo", "n" to noPhoto.size), onClick = { onOpenItem(noPhoto.first().id) })
+                    }
                 }
             }
         }
@@ -156,17 +144,17 @@ fun ScreensSend(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Letter",
+                    text = S("send.letter"),
                     style = AppType.title,
                     color = AppTheme.pal.text,
                 )
                 Text(
-                    text = if (priv.letter == null) "Not written yet" else "A draft is saved",
+                    text = priv.letter?.let { if (it.origin == "builtin") S("letter.standard") else S("letter.title") } ?: S("letter.write"),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
                 SandbagButton(
-                    text = "Letter",
+                    text = S("send.letter"),
                     primary = false,
                     onClick = onOpenLetter,
                 )
@@ -180,17 +168,17 @@ fun ScreensSend(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Export",
+                    text = S("send.export"),
                     style = AppType.title,
                     color = AppTheme.pal.text,
                 )
                 Text(
-                    text = "PDF, CSV or both",
+                    text = S("send.export_kinds"),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
                 SandbagButton(
-                    text = "Export",
+                    text = S("send.export"),
                     primary = true,
                     onClick = onOpenExport,
                 )
@@ -204,17 +192,17 @@ fun ScreensSend(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Offer check",
+                    text = S("send.offer"),
                     style = AppType.title,
                     color = AppTheme.pal.text,
                 )
                 Text(
-                    text = "After the insurer answers",
+                    text = S("offer.empty"),
                     style = AppType.small,
                     color = AppTheme.pal.secondText,
                 )
                 SandbagButton(
-                    text = "Offer check",
+                    text = S("send.offer"),
                     primary = false,
                     onClick = onOpenOfferCheck,
                 )

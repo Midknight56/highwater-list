@@ -66,7 +66,7 @@ fun TourScreen(
                 .padding(horizontal = Tokens.edge, vertical = Tokens.inner),
             horizontalArrangement = Arrangement.End
         ) {
-            QuietButton(text = S("tour_skip"), onClick = { finishTour() })
+            QuietButton(text = S("common.skip"), onClick = { finishTour() })
         }
 
         // Card Content
@@ -82,14 +82,14 @@ fun TourScreen(
                 0 -> {
                     PhoneOverRoom(modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
-                        text = S("tour_card_1_head"),
+                        text = S("tour.1.title"),
                         style = Type.title,
                         color = Tokens.p.text,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(Tokens.gap))
                     Text(
-                        text = S("tour_card_1_line"),
+                        text = S("tour.1.line"),
                         style = Type.body,
                         color = Tokens.p.secondText,
                         textAlign = TextAlign.Center
@@ -98,14 +98,14 @@ fun TourScreen(
                 1 -> {
                     PhotoWithRows(chip = deviceModel, modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
-                        text = S("tour_card_2_head"),
+                        text = S("tour.2.title"),
                         style = Type.title,
                         color = Tokens.p.text,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(Tokens.gap))
                     Text(
-                        text = if (deviceModel) S("tour_card_2_line_device") else S("tour_card_2_line_plain"),
+                        text = if (deviceModel) S("tour.2.line_model") else S("tour.2.line_none"),
                         style = Type.body,
                         color = Tokens.p.secondText,
                         textAlign = TextAlign.Center
@@ -114,14 +114,14 @@ fun TourScreen(
                 else -> {
                     RowsAndPhotos(modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
-                        text = S("tour_card_3_head"),
+                        text = S("tour.3.title"),
                         style = Type.title,
                         color = Tokens.p.text,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(Tokens.gap))
                     Text(
-                        text = S("tour_card_3_line"),
+                        text = S("tour.3.line"),
                         style = Type.body,
                         color = Tokens.p.secondText,
                         textAlign = TextAlign.Center
@@ -135,7 +135,7 @@ fun TourScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = Tokens.gap)
-                .semantics { contentDescription = "Card ${card + 1} of 3" },
+                .semantics { contentDescription = "${card + 1} / 3" },
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -159,7 +159,7 @@ fun TourScreen(
                 .padding(bottom = Tokens.edge)
         ) {
             SandbagButton(
-                text = if (card == 2) S("tour_start") else S("tour_next"),
+                text = if (card == 2) S("common.start") else S("common.next"),
                 onClick = {
                     if (card == 2) {
                         finishTour()

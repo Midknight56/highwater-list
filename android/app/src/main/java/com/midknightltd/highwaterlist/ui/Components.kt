@@ -67,7 +67,7 @@ fun Waterline(
     moving: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "waterline")
+    val transition = rememberInfiniteTransition(label = "waterline") // typed-ok: animation name for tools, never on screen
     val phase by if (moving) {
         transition.animateFloat(
             initialValue = 0f,
@@ -76,7 +76,7 @@ fun Waterline(
                 animation = tween(durationMillis = 1200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "phase"
+            label = "phase" // typed-ok: animation name for tools, never on screen
         )
     } else {
         androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
@@ -738,13 +738,13 @@ fun HeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
+                // As web S03 Hero: the item count, the documented amount, and how many prices are checked.
                 Column {
-                    Text(text = counted(items, "item"), style = Type.hero, color = Tokens.p.text)
-                    Text(text = "$checked checked", style = Type.smallBold, color = Tokens.p.secondText)
+                    Text(text = if (items == 1) S("list.item_one") else S("list.items", "n" to items), style = Type.hero, color = Tokens.p.text)
+                    Text(text = S("list.checked", "a" to checked, "b" to items), style = Type.smallBold, color = Tokens.p.secondText)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(text = documented, style = Type.moneyLarge, color = Tokens.p.main)
-                    Text(text = "Documented", style = Type.smallBold, color = Tokens.p.secondText)
+                    Text(text = S("list.documented", "amount" to documented), style = Type.smallBold, color = Tokens.p.main)
                 }
             }
 
@@ -754,7 +754,7 @@ fun HeroCard(
                     horizontalArrangement = Arrangement.End
                 ) {
                     Text(
-                        text = "Estimated: $estimated",
+                        text = S("list.estimated", "amount" to estimated),
                         style = Type.small,
                         color = Tokens.p.secondText
                     )

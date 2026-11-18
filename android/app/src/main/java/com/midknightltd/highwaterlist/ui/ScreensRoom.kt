@@ -3,6 +3,9 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.midknightltd.highwaterlist.logic.rowValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,15 +69,11 @@ fun RoomScreen(
     var refusal by remember { mutableStateOf<String?>(null) }
     var keepingItem by remember { mutableStateOf<String?>(null) }
 
-    fun priceWords(item: Item): String = when (item.priceState) {
-        "confirmed" -> item.unitPriceMinor?.let { Format.money(it, cur, places) } ?: "No price"
-        "estimate" -> {
-            val lo = item.estLowMinor
-            val hi = item.estHighMinor
-            if (lo != null && hi != null) "About ${Format.money((lo + hi) / 2L, cur, places)}" else "No price"
-        }
-        else -> "No price"
-    }
+    // As web S04: "No price", or the row's value (shared rowValue, the same number the totals use).
+    fun priceWords(item: Item): String =
+        if (item.priceState == "none") S("room.no_price") else Format.money(rowValue(item.toPricedRow()), cur, places)
+    var askDeleteRoom by remember { mutableStateOf(false) }
+    var askingItem by remember { mutableStateOf<Item?>(null) }
 
     Column(
         modifier = modifier
@@ -98,14 +97,16 @@ fun RoomScreen(
                 QuietButton(text = "<", onClick = { nav.back() })
 
                 Text(
-                    text = room?.name ?: "Room",
+                    text = room?.name ?: "",
                     style = Type.title,
                     color = Tokens.p.text,
-                    modifier = Modifier.semantics { heading() }
+                    modifier = Modifier
+                        .semantics { heading() }
+                        .heightIn(min = 48.dp)
+                        .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
                 )
             }
 
-            QuietButton(text = "Edit", onClick = { renaming = !renaming })
         }
 
         if (refusal != null) {
@@ -122,7 +123,7 @@ fun RoomScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                     HintField(
-                        label = "Rename room",
+                        label = S("room.rename"),
                         hint = room?.name ?: "",
                         text = renameText,
                         onValueChange = { renameText = it }
@@ -132,7 +133,7 @@ fun RoomScreen(
                         horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
                     ) {
                         SandbagButton(
-                            text = "Save",
+                            text = S("common.save"),
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 if (renameText.isNotBlank()) core.renameRoom(roomId, renameText.trim())
@@ -140,22 +141,38 @@ fun RoomScreen(
                             }
                         )
                         SandbagButton(
-                            text = "Delete room",
+                            text = S("common.delete"),
                             kind = SandbagKind.Danger,
                             modifier = Modifier.weight(1f),
-                            onClick = {
-                                val err = core.deleteRoom(roomId)
-                                if (err == null) {
-                                    nav.back()
-                                } else {
-                                    refusal = err
-                                    renaming = false
-                                }
-                            }
+                            onClick = { askDeleteRoom = true }
                         )
                     }
                 }
             }
+        }
+
+        if (askDeleteRoom && room != null) {
+            AlertDialog(
+                onDismissRequest = { askDeleteRoom = false },
+                title = { Text(S("room.delete_ask", "name" to room.name), style = Type.title) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        askDeleteRoom = false
+                        val n = items.size
+                        if (core.deleteRoom(roomId) == null) { renaming = false; nav.back() } else refusal = S("room.delete_refused", "n" to n)
+                    }) { Text(S("common.delete"), color = Tokens.p.error) }
+                },
+                dismissButton = { TextButton(onClick = { askDeleteRoom = false }) { Text(S("common.cancel"), color = Tokens.p.text) } },
+            )
+        }
+
+        askingItem?.let { gone ->
+            AlertDialog(
+                onDismissRequest = { askingItem = null },
+                title = { Text(S("room.delete_item", "name" to gone.name), style = Type.title) },
+                confirmButton = { TextButton(onClick = { core.deleteItem(gone); askingItem = null }) { Text(S("common.delete"), color = Tokens.p.error) } },
+                dismissButton = { TextButton(onClick = { askingItem = null }) { Text(S("common.cancel"), color = Tokens.p.text) } },
+            )
         }
 
         // Keep damage selector dialog
@@ -168,24 +185,13 @@ fun RoomScreen(
                 raised = true
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                    SectionTitle(text = "Damage state for kept items")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Tokens.inner)
-                    ) {
+                    SectionTitle(text = S("photo.what_happened"))
+                    for (state in listOf("damaged", "destroyed", "missing")) {
                         SandbagButton(
-                            text = "Damaged",
-                            modifier = Modifier.weight(1f),
+                            text = S("damage_state.$state"),
+                            modifier = Modifier.fillMaxWidth(),
                             onClick = {
-                                core.keep(keepIds, damageState = "damaged")
-                                keepingItem = null
-                            }
-                        )
-                        SandbagButton(
-                            text = "Destroyed",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                core.keep(keepIds, damageState = "destroyed")
+                                core.keep(keepIds, damageState = state)
                                 keepingItem = null
                             }
                         )
@@ -210,12 +216,12 @@ fun RoomScreen(
                     horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
                 ) {
                     SandbagButton(
-                        text = "Keep all",
+                        text = S("photo.keep_all"),
                         modifier = Modifier.weight(1f),
                         onClick = { keepingItem = "ALL" }
                     )
                     SandbagButton(
-                        text = "Drop all",
+                        text = S("photo.drop_all"),
                         kind = SandbagKind.Danger,
                         modifier = Modifier.weight(1f),
                         onClick = { core.drop(unconfirmed.map { it.id }) }
@@ -224,7 +230,7 @@ fun RoomScreen(
             }
 
             if (items.isEmpty()) {
-                EmptyStateView(line = "What was in this room?")
+                EmptyStateView(line = S("room.empty"))
             } else {
                 items.forEach { item ->
                     Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
@@ -263,8 +269,8 @@ fun RoomScreen(
                                 }
 
                                 QuietButton(
-                                    text = "Delete",
-                                    onClick = { core.deleteItem(item) }
+                                    text = S("common.delete"),
+                                    onClick = { askingItem = item }
                                 )
                             }
                         }
@@ -275,12 +281,13 @@ fun RoomScreen(
                                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
                             ) {
                                 SandbagButton(
-                                    text = "Keep",
+                                    text = S("common.keep"),
                                     modifier = Modifier.weight(1f),
-                                    onClick = { keepingItem = item.id }
+                                    // As web: a row that already has a damage state is kept without asking.
+                                    onClick = { item.damageState?.let { core.keep(listOf(item.id), damageState = it) } ?: run { keepingItem = item.id } }
                                 )
                                 SandbagButton(
-                                    text = "Drop",
+                                    text = S("common.drop"),
                                     kind = SandbagKind.Second,
                                     modifier = Modifier.weight(1f),
                                     onClick = { core.drop(listOf(item.id)) }
@@ -304,12 +311,12 @@ fun RoomScreen(
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
                 SandbagButton(
-                    text = "Photo",
+                    text = S("room.photo"),
                     modifier = Modifier.weight(1f),
                     onClick = { nav.to(Screen.PhotoReview(roomId)) }
                 )
                 SandbagButton(
-                    text = "Type",
+                    text = S("room.type"),
                     modifier = Modifier.weight(1f),
                     onClick = { nav.to(Screen.LineScreen(roomId)) }
                 )
@@ -319,13 +326,13 @@ fun RoomScreen(
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
                 SandbagButton(
-                    text = "What else?",
+                    text = S("room.what_else"),
                     kind = SandbagKind.Second,
                     modifier = Modifier.weight(1f),
                     onClick = { nav.to(Screen.WhatElse(roomId)) }
                 )
                 SandbagButton(
-                    text = "By hand",
+                    text = S("room.by_hand"),
                     kind = SandbagKind.Second,
                     modifier = Modifier.weight(1f),
                     onClick = { nav.to(Screen.ItemDetail("new:$roomId")) }

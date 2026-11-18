@@ -102,18 +102,18 @@ fun ListScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Merged ${undo.deleted.name}.",
+                    text = S("list.merged"),
                     style = Type.small,
                     color = Tokens.p.text
                 )
-                QuietButton(text = S("doubles_undo"), onClick = { core.undoMerge() })
+                QuietButton(text = S("common.undo"), onClick = { core.undoMerge() })
             }
         }
 
         // Rooms or Empty State
         if (t.items == 0 && ws.proposalItems.isEmpty()) {
             EmptyStateView(
-                line = "Pick a room and take a photo.",
+                line = S("list.empty"),
                 picture = { RoomScene() }
             )
         } else {
@@ -127,7 +127,7 @@ fun ListScreen(
                             .heightIn(min = 56.dp)
                             .semantics {
                                 role = Role.Button
-                                contentDescription = "${room.name}, ${itemsInRoom.size} items"
+                                contentDescription = "${room.name}, ${itemWords(itemsInRoom.size)}"
                             }
                             .clickable { nav.to(Screen.RoomDetail(room.id)) }
                     ) {
@@ -139,7 +139,7 @@ fun ListScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = room.name, style = Type.bodyBold, color = Tokens.p.text)
                                 Text(
-                                    text = if (itemsInRoom.isEmpty()) "Nothing yet" else counted(itemsInRoom.size, "item"),
+                                    text = itemWords(itemsInRoom.size),
                                     style = Type.small,
                                     color = Tokens.p.secondText
                                 )
@@ -148,11 +148,13 @@ fun ListScreen(
                                 horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = Format.money(roomAmt, cur, places),
-                                    style = Type.money,
-                                    color = Tokens.p.text
-                                )
+                                if (itemsInRoom.isNotEmpty()) {
+                                    Text(
+                                        text = Format.money(roomAmt, cur, places),
+                                        style = Type.money,
+                                        color = Tokens.p.text
+                                    )
+                                }
                                 Text(">", style = Type.bodyBold, color = Tokens.p.main)
                             }
                         }
@@ -173,13 +175,13 @@ fun ListScreen(
                     .padding(horizontal = 12.dp, vertical = Tokens.inner),
                 contentAlignment = Alignment.CenterStart
             ) {
-                ChipView(text = "Check doubles ($pairsCount)", kind = ChipKind.Waiting)
+                ChipView(text = "${S("list.check_doubles")} ($pairsCount)", kind = ChipKind.Waiting)
             }
         }
 
         // Add Items & Add Room buttons
         SandbagButton(
-            text = "Add items",
+            text = S("list.add_items"),
             onClick = {
                 val lastRoom = ws.orderedRooms.firstOrNull()
                 if (lastRoom != null) {
@@ -191,7 +193,7 @@ fun ListScreen(
         )
 
         SandbagButton(
-            text = S("list_add_room"),
+            text = S("list.add_room"),
             kind = SandbagKind.Second,
             onClick = { showAddRoom = true }
         )
@@ -199,8 +201,8 @@ fun ListScreen(
         // Inline Add Room Dialog / Form
         if (showAddRoom) {
             AddRoomBox(
-                onAdd = { name ->
-                    core.addRoom(name)
+                onAdd = { name, kind ->
+                    core.addRoom(name, kind)
                     showAddRoom = false
                 },
                 onCancel = { showAddRoom = false }
@@ -209,35 +211,52 @@ fun ListScreen(
     }
 }
 
+/** As web S03: no rooms or items says "Nothing yet", one item "1 item", more "N items". */
+private fun itemWords(n: Int): String = when (n) {
+    0 -> S("list.nothing_yet")
+    1 -> S("list.item_one")
+    else -> S("list.items", "n" to n)
+}
+
 @Composable
 fun AddRoomBox(
-    onAdd: (String) -> Unit,
+    onAdd: (String, String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // As web S03 AddRoom: a name of 1 to 40 letters and a kind from shared/tables/labels.json.
     var name by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("other") }
+    val ok = name.trim().length in 1..40
+    val kinds = listOf("living_room", "kitchen", "bedroom", "bathroom", "dining_room", "office", "garage", "basement", "laundry", "outdoor", "storage", "other")
 
     CardBox(modifier = modifier.fillMaxWidth(), raised = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            SectionTitle(text = "Add Room")
+            SectionTitle(text = S("list.add_room"))
             HintField(
-                label = "Room name",
-                hint = "Living room",
+                label = S("list.room_name"),
+                hint = "",
                 text = name,
-                onValueChange = { name = it }
+                onValueChange = { name = it.take(40) }
+            )
+            ChoiceRow(
+                label = S("list.room_kind"),
+                options = kinds.map { it to S("room_kind.$it") },
+                selection = kind,
+                onSelect = { kind = it }
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {
                 SandbagButton(
-                    text = "Add",
+                    text = S("list.add_room"),
                     modifier = Modifier.weight(1f),
-                    enabled = name.isNotBlank(),
-                    onClick = { onAdd(name.trim()) }
+                    enabled = ok,
+                    onClick = { onAdd(name.trim(), kind) }
                 )
                 SandbagButton(
-                    text = "Cancel",
+                    text = S("common.cancel"),
                     modifier = Modifier.weight(1f),
                     kind = SandbagKind.Second,
                     onClick = onCancel

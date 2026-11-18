@@ -47,7 +47,7 @@ fun ScreensCard(
     val saved = if (isNew) null else core.card(cardId)
     val places = ws.claim?.currencyPlaces ?: 2
     if (!isNew && saved == null) {
-        ScreenFrame(title = S("policy.title"), onBack = onBack, backLabel = S("common.back")) {}
+        ScreenFrame(title = S("tab.policy"), onBack = onBack, backLabel = S("common.back")) {}
         onBack()
         return
     }
@@ -103,7 +103,7 @@ fun ScreensCard(
         onBack()
     }
 
-    ScreenFrame(title = S("policy.title"), onBack = onBack, backLabel = S("common.back")) {
+    ScreenFrame(title = S("tab.policy"), onBack = onBack, backLabel = S("common.back")) {
         Column(modifier = Modifier.fillMaxWidth().testTag("card-screen"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             HintField(
                 label = S("card.title_field"),

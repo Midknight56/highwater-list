@@ -615,8 +615,10 @@ fun Core.answerEligibility(adult: Boolean, country: String?) {
     }
 }
 
+/** As web: the walkthrough loads only while the list is empty; it replaces the claim and the rooms that are there. */
 fun Core.loadWalkthrough(): Boolean {
-    if (claim != null) return false
+    if (workspace.value.items.isNotEmpty()) return false
+    val oldRooms = workspace.value.rooms.keys
     return runCatching {
         val text = Shared.text("fixtures/walkthrough/claim.json")
         val root = Json.parseToJsonElement(text).jsonObject
@@ -628,7 +630,7 @@ fun Core.loadWalkthrough(): Boolean {
         val rMap = roomsArray.map { StoreJson.decodeFromJsonElement(Room.serializer(), it) }.associateBy { it.id }
         val iMap = itemsArray.map { StoreJson.decodeFromJsonElement(Item.serializer(), it) }.associateBy { it.id }
 
-        val dirty = listOf("claim") + rMap.keys.map { "room/$it" } + iMap.keys.map { "item/$it" }
+        val dirty = listOf("claim") + (oldRooms + rMap.keys).map { "room/$it" } + iMap.keys.map { "item/$it" }
         save({ it.copy(claim = c, rooms = rMap, items = iMap, tourDone = true) }, *dirty.toTypedArray())
     }.getOrDefault(false).also { ok -> if (ok) telemetry.log("walkthrough_load_end", mapOf("ok" to "1")) }
 }

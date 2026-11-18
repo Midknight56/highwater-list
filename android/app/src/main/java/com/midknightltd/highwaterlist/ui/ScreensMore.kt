@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,26 +11,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.midknightltd.highwaterlist.data.Core
-import com.midknightltd.highwaterlist.data.Format
+import com.midknightltd.highwaterlist.data.accountKind
+import com.midknightltd.highwaterlist.data.askAgain
+import com.midknightltd.highwaterlist.data.copyArchive
+import com.midknightltd.highwaterlist.data.copyName
 import com.midknightltd.highwaterlist.data.deleteAllData
+import com.midknightltd.highwaterlist.data.proofDueOn
+import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.loadWalkthrough
+import com.midknightltd.highwaterlist.data.pendingChanges
 import com.midknightltd.highwaterlist.data.setCloudHelp
 import com.midknightltd.highwaterlist.data.setSync
+import com.midknightltd.highwaterlist.data.signOutAccount
+import com.midknightltd.highwaterlist.data.updateClaim
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.isRealDate
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 
+/** S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about. As web S19. */
 @Composable
 fun ScreensMore(
     core: Core,
@@ -37,26 +54,31 @@ fun ScreensMore(
     onOpenLedger: () -> Unit,
     onOpenWhatGoesUp: (Boolean) -> Unit,
     onOpenAbout: () -> Unit,
-    onOpenClaimDetails: () -> Unit,
+    onOpenExport: () -> Unit = {},
+    onOpenList: () -> Unit = {},
 ) {
     val ws by core.workspace.collectAsState()
     val privateData by core.privateData.collectAsState()
+    val account by core.env.account.state.collectAsState()
     val consent = privateData.consent
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val shareHook = LocalShareHook.current
+    val shareUri = LocalShareUri.current
 
-    var confirmDelete by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<String?>(null) }
+    var syncAsk by remember { mutableStateOf(false) }
+    fun toggle(name: String) { open = if (open == name) null else name }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("more-screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "More",
-            style = AppType.title,
-            color = AppTheme.pal.text,
-        )
+        Text(text = S("tab.more"), style = AppType.title, color = AppTheme.pal.text)
 
         MoreLink(
             title = S("more.model"),
@@ -65,10 +87,7 @@ fun ScreensMore(
         )
 
         CardBox {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PalSwitch(
                     title = S("more.cloud"),
                     line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } else S("more.cloud_line_off"),
@@ -79,149 +98,194 @@ fun ScreensMore(
                         if (next && (c.adult == "unknown" || c.currentCountry == null)) onOpenWhatGoesUp(true) else core.setCloudHelp(next)
                     },
                 )
-                Text(
-                    text = S("more.models", "list" to core.config.models("cloud_models_light").joinToString(", ")),
-                    style = AppType.small,
-                    color = AppTheme.pal.secondText,
-                )
-                Text(
-                    text = S("more.cloud_off"),
-                    style = AppType.small,
-                    color = AppTheme.pal.secondText,
-                )
-                SandbagButton(
-                    text = S("up.title"),
-                    primary = false,
-                    onClick = { onOpenWhatGoesUp(false) },
-                )
+                Text(text = S("more.models", "list" to core.config.models("cloud_models_light").joinToString(", ")), style = AppType.small, color = AppTheme.pal.secondText)
+                Text(text = S("more.cloud_off"), style = AppType.small, color = AppTheme.pal.secondText)
+                if (consent?.textFeatures?.isNotEmpty() == true) {
+                    SandbagButton(text = S("more.ask_again"), primary = false, modifier = Modifier.testTag("more-ask-again"), onClick = { core.askAgain() })
+                }
+                SandbagButton(text = S("up.title"), primary = false, onClick = { onOpenWhatGoesUp(false) })
             }
         }
 
         CardBox {
-            PalSwitch(
-                title = "Sync my list",
-                line = "Off keeps rows on this device. Nothing is written to your account.",
-                on = consent?.syncOn ?: false,
-                onToggle = {
-                    val next = !(consent?.syncOn ?: false)
-                    core.setSync(next)
-                },
-            )
-        }
-
-        MoreLink(
-            title = "Ledger",
-            subtitle = "Which side answered",
-            onClick = onOpenLedger,
-        )
-
-        MoreLink(
-            title = "Claim details",
-            subtitle = ws.claim?.lossDate?.let { Format.date(it) } ?: "Loss date and home",
-            onClick = onOpenClaimDetails,
-        )
-
-        MoreLink(
-            title = "Account",
-            subtitle = if (consent?.syncOn == true) "All synced" else "Saved here",
-            onClick = {},
-        )
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            SandbagButton(
-                text = "Walkthrough claim",
-                primary = false,
-                onClick = { core.loadWalkthrough() },
-                enabled = ws.claim == null,
-            )
-            if (ws.claim != null) {
-                Text(
-                    text = "The walkthrough loads only into an empty list.",
-                    style = AppType.small,
-                    color = AppTheme.pal.secondText,
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PalSwitch(
+                    title = S("more.sync"),
+                    line = S("more.sync_line"),
+                    on = consent?.syncOn ?: false,
+                    modifier = Modifier.testTag("more-sync"),
+                    onToggle = { if (consent?.syncOn == true) core.setSync(false) else syncAsk = true },
                 )
+                if (syncAsk) {
+                    Text(text = S("more.sync_on_title"), style = AppType.bodyBold, color = AppTheme.pal.text)
+                    Text(text = S("more.sync_on_line"), style = AppType.small, color = AppTheme.pal.secondText)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                        SandbagButton(text = S("more.enable_sync"), primary = true, modifier = Modifier.weight(1f).testTag("more-sync-yes"), onClick = { syncAsk = false; core.setSync(true) })
+                        SandbagButton(text = S("more.keep_local"), primary = false, modifier = Modifier.weight(1f), onClick = { syncAsk = false })
+                    }
+                }
             }
         }
 
-        SandbagButton(
-            text = "Delete my data",
-            primary = false,
-            onClick = { confirmDelete = true },
-        )
+        MoreLink(title = S("more.ledger"), subtitle = S("more.ledger_line"), onClick = onOpenLedger)
+
+        if (ws.claim != null) {
+            MoreLink(title = S("more.claim"), subtitle = "", tag = "more-claim", onClick = { toggle("claim") })
+            if (open == "claim") ClaimCard(core) { open = null }
+        }
 
         MoreLink(
-            title = "About",
-            subtitle = "Version 0.1.0",
+            title = S("more.account"),
+            subtitle = if (consent?.syncOn == true) S("chip.synced") else S("chip.saved_here"),
+            tag = "more-account",
+            onClick = { toggle("account") },
+        )
+        if (open == "account") {
+            var outAsk by remember { mutableStateOf(false) }
+            val kind = remember(account) { core.accountKind() }
+            CardBox(modifier = Modifier.testTag("more-account-card")) {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    Text(
+                        text = when (kind) { "google" -> S("more.google"); "anonymous" -> S("more.anonymous"); else -> S("more.not_signed") },
+                        style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-account-kind"),
+                    )
+                    if (kind != "none") {
+                        if (!outAsk) {
+                            SandbagButton(text = S("more.sign_out"), kind = SandbagKind.Danger, modifier = Modifier.testTag("more-sign-out"), onClick = { outAsk = true })
+                        } else {
+                            val pending = core.pendingChanges()
+                            if (pending > 0) Text(text = S("more.sign_out_warn", "n" to pending), style = AppType.small, color = AppTheme.pal.secondText)
+                            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                                SandbagButton(text = S("more.sign_out"), kind = SandbagKind.Danger, modifier = Modifier.weight(1f).testTag("more-sign-out-yes"), onClick = { scope.launch { core.signOutAccount(); outAsk = false } })
+                                SandbagButton(text = S("common.cancel"), primary = false, modifier = Modifier.weight(1f), onClick = { outAsk = false })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        MoreLink(title = S("more.copy"), subtitle = S("more.copy_line"), tag = "more-copy", onClick = { toggle("copy") })
+        if (open == "copy") {
+            CardBox {
+                SandbagButton(text = S("export.make"), primary = true, modifier = Modifier.fillMaxWidth().testTag("more-copy-make"), onClick = {
+                    val out = File(File(context.cacheDir, "export"), core.copyName())
+                    out.parentFile?.mkdirs()
+                    out.writeBytes(core.copyArchive())
+                    val uri = shareUri?.invoke(context, out) ?: FileProvider.getUriForFile(context, "${context.packageName}.camera", out)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    if (shareHook != null) shareHook(send) else context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    open = null
+                })
+            }
+        }
+
+        MoreLink(title = S("more.walkthrough"), subtitle = "", tag = "more-walkthrough", onClick = { toggle("walkthrough") })
+        if (open == "walkthrough") {
+            CardBox {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    Text(text = if (ws.items.isNotEmpty()) S("more.walkthrough_full") else S("more.walkthrough_line"), style = AppType.body, color = AppTheme.pal.text)
+                    SandbagButton(
+                        text = S("common.start"), primary = true, enabled = ws.items.isEmpty(),
+                        modifier = Modifier.fillMaxWidth().testTag("more-walkthrough-start"),
+                        onClick = { if (core.loadWalkthrough()) { open = null; onOpenList() } },
+                    )
+                }
+            }
+        }
+
+        MoreLink(title = S("more.delete"), subtitle = "", tag = "more-delete", onClick = { toggle("delete") })
+        if (open == "delete") DeleteCard(core, onOpenExport) { open = null }
+
+        MoreLink(
+            title = S("more.about"),
+            subtitle = S("about.version", "v" to Shared.json("tables/app.json")["version"]?.jsonPrimitive?.content.orEmpty()),
             onClick = onOpenAbout,
         )
 
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
 
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete my data?", style = AppType.title) },
-            text = {
-                Text(
-                    "This removes your list, photos, personal page and settings from this device. It cannot be undone.",
-                    style = AppType.body,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        core.deleteAllData()
-                        confirmDelete = false
-                    },
-                ) {
-                    Text("Delete everything", color = AppTheme.pal.error)
+/** Web S19 ClaimSheet: the loss date, what happened and the home; a date that moves a due date asks first. */
+@Composable
+private fun ClaimCard(core: Core, onDone: () -> Unit) {
+    val c = core.claim ?: return
+    var date by remember { mutableStateOf(c.lossDate) }
+    var cause by remember { mutableStateOf(c.cause) }
+    var home by remember { mutableStateOf(c.homeKind) }
+    var confirmed by remember { mutableStateOf(false) }
+    val err = if (!isRealDate(date) || date > core.today()) S("setup.date_error") else null
+    // As web: only a change of the proof of loss due date asks first.
+    val before = core.proofDueOn(c.lossDate)
+    val after = if (err == null && date != c.lossDate) core.proofDueOn(date) else null
+    val moved = if (before != null && after != null && before != after) Format.date(before) to Format.date(after) else null
+    fun keys(group: String) = Shared.json("tables/labels.json")[group]?.jsonObject?.keys?.toList().orEmpty()
+    CardBox(modifier = Modifier.testTag("more-claim-card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            HintField(label = S("setup.date"), value = date, onValueChange = { date = it.trim(); confirmed = false }, placeholder = core.today(), error = err, modifier = Modifier.testTag("more-claim-date"))
+            ChoiceRow(label = S("setup.cause"), options = keys("cause").map { it to S.label("cause", it) }, selected = cause, onSelect = { cause = it })
+            ChoiceRow(label = S("setup.home"), options = keys("home_kind").map { it to S.label("home_kind", it) }, selected = home, onSelect = { home = it })
+            if (moved != null && !confirmed) {
+                Text(text = S("more.loss_change", "a" to moved.first, "b" to moved.second), style = AppType.body, color = AppTheme.pal.text)
+                SandbagButton(text = S("more.confirm"), primary = true, modifier = Modifier.fillMaxWidth().testTag("more-claim-confirm"), onClick = { confirmed = true })
+            } else {
+                SandbagButton(text = S("common.save"), primary = true, enabled = err == null, modifier = Modifier.fillMaxWidth().testTag("more-claim-save"), onClick = {
+                    if (core.updateClaim(date, cause, home)) onDone()
+                })
+            }
+        }
+    }
+}
+
+/** Web S19 DeleteSheet: what goes, then the typed phrase. Export first opens S17. */
+@Composable
+private fun DeleteCard(core: Core, onOpenExport: () -> Unit, onDone: () -> Unit) {
+    val ws by core.workspace.collectAsState()
+    var step by remember { mutableStateOf(1) }
+    var typed by remember { mutableStateOf("") }
+    CardBox(modifier = Modifier.testTag("more-delete-card")) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(text = S("delete.step1"), style = AppType.bodyBold, color = AppTheme.pal.text)
+            if (step == 1) {
+                Text(text = S("delete.scope_local", "items" to ws.items.size, "photos" to ws.photos.size), style = AppType.body, color = AppTheme.pal.text)
+                if (core.consent.syncOn) Text(text = S("delete.scope_cloud"), style = AppType.body, color = AppTheme.pal.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    SandbagButton(text = S("delete.export_first"), primary = false, modifier = Modifier.weight(1f), onClick = onOpenExport)
+                    SandbagButton(text = S("common.next"), kind = SandbagKind.Danger, modifier = Modifier.weight(1f).testTag("more-delete-next"), onClick = { step = 2 })
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text("Cancel", color = AppTheme.pal.text)
+            } else {
+                HintField(label = S("delete.type"), value = typed, onValueChange = { typed = it }, placeholder = "", modifier = Modifier.testTag("more-delete-type"))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                    SandbagButton(
+                        text = S("delete.go"), kind = SandbagKind.Danger, enabled = typed.trim() == S("delete.phrase"),
+                        modifier = Modifier.weight(1f).testTag("more-delete-go"),
+                        onClick = { core.deleteAllData(); onDone() },
+                    )
+                    SandbagButton(text = S("common.cancel"), primary = false, modifier = Modifier.weight(1f), onClick = onDone)
                 }
-            },
-        )
+            }
+        }
     }
 }
 
 @Composable
-private fun MoreLink(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    CardBox(
-        modifier = Modifier.clickable { onClick() },
-    ) {
+private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: String? = null) {
+    CardBox(modifier = Modifier.clickable { onClick() }.then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = AppType.title,
-                    color = AppTheme.pal.text,
-                )
-                Text(
-                    text = subtitle,
-                    style = AppType.small,
-                    color = AppTheme.pal.secondText,
-                )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, style = AppType.title, color = AppTheme.pal.text)
+                if (subtitle.isNotEmpty()) Text(text = subtitle, style = AppType.small, color = AppTheme.pal.secondText)
             }
-            Text(
-                text = ">",
-                style = AppType.title,
-                color = AppTheme.pal.secondText,
-            )
+            Text(text = ">", style = AppType.title, color = AppTheme.pal.secondText)
         }
     }
 }

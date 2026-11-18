@@ -92,7 +92,8 @@ fun HighwaterListApp(
                             onOpenLedger = { nav.to(Screen.LedgerScreen) },
                             onOpenWhatGoesUp = { ask -> nav.to(Screen.WhatGoesUpScreen(ask)) },
                             onOpenAbout = { nav.to(Screen.AboutScreen) },
-                            onOpenClaimDetails = { nav.to(Screen.Setup) },
+                            onOpenExport = { nav.to(Screen.ExportScreen) },
+                            onOpenList = { nav.to(Screen.Main(MainTab.List)) },
                         )
                     }
                 }

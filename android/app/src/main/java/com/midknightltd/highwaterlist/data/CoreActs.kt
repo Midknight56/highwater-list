@@ -787,13 +787,16 @@ suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
         if (acc.listIds(claims)?.isEmpty() != true) return false
         if (!acc.deleteUser()) return false
     }
-    // The queue's jobs hold the exact text that would go up (payloads): they go with the list. As iPhone's fix.
-    for (j in env.jobStore.all()) env.jobStore.remove(j.id)
+    // The kit's stores on this device: the queue's jobs (they hold the exact text that would go up), the ledger file,
+    // every key value pref (the device id among them) and Firestore's offline cache. Every step runs even when one
+    // fails; the app's own files go either way, and a failed step makes the delete report false.
+    val kitDone = runCatching {
+        com.midknightltd.hybridkit.core.deleteDeviceData(stores = listOf(env.prefs), ledger = env.ledgerStore, queue = queue, cache = env.localCache)
+    }.isSuccess
     deleteAllData()
-    // Shared copies the app made (PDFs, saved copies, exported photos, the last camera shot) and the device id.
+    // Shared copies the app made (PDFs, saved copies, exported photos, the last camera shot).
     env.shareDir?.let { dir -> listOf("export", "camera").forEach { File(dir, it).deleteRecursively() } }
-    env.prefs.putString("device.id", null)
-    return true
+    return kitDone
 }
 
 fun Core.deleteAllData() {

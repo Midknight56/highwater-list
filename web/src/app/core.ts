@@ -368,7 +368,7 @@ export async function start(): Promise<void> {
 }
 
 /** A KeyValueStore over the owner store's `work` table, for the kit's preview, ledger and jobs. Follows owner changes. */
-function kvOf(a: typeof app): KeyValueStore {
+export function kvOf(a: typeof app): KeyValueStore {
   return {
     get: (k) => a.store.get('work', k) as never,
     set: (k, v) => a.store.put('work', k, v),

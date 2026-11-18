@@ -70,6 +70,8 @@ class Env(
     val strictEvents: Boolean = true,
     /** The app's cache folder: export/ (shared PDFs, saved copies, photos) and camera/ (the last shot) live here. */
     val shareDir: java.io.File? = null,
+    /** The kit's cloud cache on this device (Firestore's offline cache); Delete my data clears it. */
+    val localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
 )
 
 class Core(val env: Env) {

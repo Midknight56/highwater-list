@@ -57,4 +57,11 @@ class FileJobStore(private val file: File) : JobStore {
         taken
     }
     override fun observe(): Flow<List<CloudJob>> = jobs.map { it.values.toList() }
+
+    /** "Delete my data": local/jobs.json (and a half written copy) goes, and nothing is held in memory. */
+    override suspend fun clearLocal() = lock.withLock {
+        File(file.path + ".tmp").delete()
+        if (file.exists()) check(file.delete()) { "could not delete ${file.name}" }
+        jobs.value = emptyMap()
+    }
 }

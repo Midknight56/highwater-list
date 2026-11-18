@@ -77,6 +77,8 @@ export function createKvJobStore(kv: KeyValueStore): JobStore {
     },
     async update(id, patch) { const j = await kv.get<Job>(`job:${id}`); if (j) { await kv.set(`job:${id}`, { ...j, ...patch }); await emit(); } },
     subscribe(cb) { subs.add(cb); list().then(cb); return () => subs.delete(cb); },
+    // "Delete my data": the jobs this device holds (they carry the exact text that would go up).
+    async clearLocal() { for (const k of await kv.keys()) if (k.startsWith('job:')) await kv.delete(k); await emit(); },
   };
 }
 

@@ -33,7 +33,10 @@ struct ParityTests {
     let guards = Schemas.load(shared: shared)
     let schema = nullableOptional(try #require(guards[file]).schema)
     let found = try SchemaParity.differences(type, shared: schema, resolve: { guards[URL(fileURLWithPath: $0).lastPathComponent]?.schema })
-    return found.filter { !$0.hasSuffix("/type: Swift has \"string\", shared has none") }
+    // Limits live in the shared file only: the cloud refuses a guide schema with limits, so `AnswerBounds` checks them
+    // after the answer (BoundsTests). A limit Swift has and the shared file lacks still fails.
+    let limit = /\/(minimum|maximum|minItems|maxItems|minLength|maxLength): shared has .*, Swift has none$/
+    return found.filter { !$0.hasSuffix("/type: Swift has \"string\", shared has none") && $0.firstMatch(of: limit) == nil }
   }
 
   @Test func f1() throws { let d = try Self.differences(PhotoItemsAnswer.self, "f1_photo_items.schema.json"); #expect(d.isEmpty, "\(d)") }

@@ -63,6 +63,7 @@ final class AIService {
   let router: HybridRouter
   let ledger: Ledger
   let prompts: Prompts
+  let bounds: AnswerBounds
   let counter = ToolCallCounter()
   let stop: [String]
   let builtinReminders: [String: [AIChecks.BuiltinReminder]]
@@ -77,6 +78,7 @@ final class AIService {
     self.flags = flags
     self.ledger = ledger
     prompts = Prompts(shared: shared)
+    bounds = AnswerBounds(guards: Schemas.load(shared: shared))
     router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter)
     let stopFile = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "tables/stop_words.json")))) as? [String: Any]
     stop = (stopFile?["photo_stop"] as? [String]) ?? []
@@ -124,7 +126,7 @@ final class AIService {
     }
     if !gate.isReady && !cloudText { return plain(.missing) }
     let spec = textSpec("F2_line", cloudText: cloudText)
-    let sink = ProposalSink()
+    let sink = ProposalSink(bounds: bounds)
     let tool = AddItemTool(line: line, rooms: rooms, sink: sink, counter: counter)
     script(DemoScript.f2(line: line))
     // The proven iPhone route: the device model calls add_item once for each item.
@@ -134,13 +136,21 @@ final class AIService {
     var rows = await sink.rows
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
+    // Too many rows in all breaks a limit too: the whole tool answer is refused and the guided ask below runs.
+    if case .fail = bounds.check(json: ProposalSink.json(await sink.taken), "f2_line_items.schema.json") {
+      rows = []
+      failure = .badOutput
+    }
     if rows.isEmpty, failure == nil || failure == .badOutput {
       // No row accepted: ask once more with guided generation (5c F2).
+      let bounds = bounds
       let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
-        switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms) {
-        case .ok: .pass
-        case .empty: .fail(rule: "use only words, counts and ages the line states")
-        }
+        bounds.check(answer, "f2_line_items.schema.json").then({
+          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms) {
+          case .ok: CheckResult.pass
+          case .empty: CheckResult.fail(rule: "use only words, counts and ages the line states")
+          }
+        }())
       }
       switch second {
       case let .answer(a):
@@ -243,7 +253,9 @@ final class AIService {
       let sent = chunk.map(\.n)
       let lines = chunk.map { "\($0.n)|\($0.name)|\($0.category)" }
       script(DemoScript.f8(rows: chunk, source: cloud ? .inCloud : .onDevice))
+      let bounds = bounds
       let out = await router.run(spec, prompt: prompts.f8(country: country, currency: currency, rows: lines), generating: PricesAnswer.self) { answer in
+        if case let .fail(rule) = bounds.check(answer, "f8_prices.schema.json") { return .fail(rule: rule) }
         let entries = answer.estimates.map { AIChecks.PriceEntry(n: $0.n, low: $0.low, high: $0.high) }
         if case .ids = AIChecks.checkF8(sent: sent, estimates: entries, places: places) { return .fail(rule: "give one entry for each item, with the same n") }
         return .pass
@@ -268,7 +280,10 @@ final class AIService {
     if !cloudAllowed { return .failure(.cloudOff) }
     let spec = FeatureSpec(id: "F1_photo", mode: .onlyInCloud, cloudModels: light)
     script(DemoScript.f1(roomKind: roomKind))
-    let out = await router.run(spec, prompt: prompts.f1(max: photoRowsMax, roomKind: roomKind), generating: PhotoItemsAnswer.self)
+    let bounds = bounds
+    let out = await router.run(spec, prompt: prompts.f1(max: photoRowsMax, roomKind: roomKind), generating: PhotoItemsAnswer.self) {
+      bounds.check($0, "f1_photo_items.schema.json")
+    }
     switch out {
     case let .answer(a):
       let rows = a.value.items.map { AIChecks.PhotoRow(name: $0.name, qty: $0.qty, cat: $0.cat) }
@@ -288,7 +303,10 @@ final class AIService {
   func readBookletPart(pageMap: String) async -> Result<BookletRead, AIFailure> {
     let spec = FeatureSpec(id: "F4_booklet", mode: .onlyInCloud, cloudModels: heavy)
     script(DemoScript.f4())
-    let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), generating: RuleCardsAnswer.self)
+    let bounds = bounds
+    let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), generating: RuleCardsAnswer.self) {
+      bounds.check($0, "f4_rule_cards.schema.json")
+    }
     switch out {
     case let .answer(a): return .success(BookletRead(cards: a.value.cards, moreMayRemain: a.value.more_possible, model: a.modelName))
     case let .failed(kind, _): return .failure(AIFailure(kind))

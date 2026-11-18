@@ -2,7 +2,8 @@ import FoundationModels
 
 /// The answer shapes the device model is guided by. The shared JSON Schemas in `shared/schemas/ai/` are the
 /// truth the web and Android check; `SchemaParity` compares these types with them (test T09). Property names are the
-/// JSON keys, so `age_years` is written the way the schema writes it.
+/// JSON keys, so `age_years` is written the way the schema writes it. Types that can reach the cloud carry no limits
+/// (no ranges, no most counts): `AnswerBounds` checks those after the answer. The device only F7 keeps its guide.
 
 nonisolated enum Categories {
   nonisolated static let all = [
@@ -15,27 +16,27 @@ nonisolated enum Categories {
 @Generable
 struct PhotoRowAnswer {
   var name: String
-  @Guide(.range(1...99)) var qty: Int
+  var qty: Int
   @Guide(.anyOf(Categories.all)) var cat: String
 }
 
 @Generable
 struct PhotoItemsAnswer {
-  @Guide(.maximumCount(8)) var items: [PhotoRowAnswer]
+  var items: [PhotoRowAnswer]
 }
 
 @Generable
 struct LineRowAnswer {
   var name: String
-  @Guide(.range(1...999)) var qty: Int
+  var qty: Int
   @Guide(.anyOf(Categories.all)) var cat: String
-  @Guide(.range(0...99)) var age_years: Int?
+  var age_years: Int?
   var room: String?
 }
 
 @Generable
 struct LineItemsAnswer {
-  @Guide(.maximumCount(10)) var items: [LineRowAnswer]
+  var items: [LineRowAnswer]
 }
 
 @Generable
@@ -45,14 +46,14 @@ struct RoomPromptsAnswer {
 
 @Generable
 struct PriceEntryAnswer {
-  @Guide(.range(1...20)) var n: Int
-  @Guide(.range(1...200_000)) var low: Int?
-  @Guide(.range(1...200_000)) var high: Int?
+  var n: Int
+  var low: Int?
+  var high: Int?
 }
 
 @Generable
 struct PricesAnswer {
-  @Guide(.maximumCount(20)) var estimates: [PriceEntryAnswer]
+  var estimates: [PriceEntryAnswer]
 }
 
 @Generable
@@ -60,7 +61,7 @@ struct RuleCardAnswer {
   @Guide(.anyOf(["sub_limit", "deadline", "deductible", "valuation", "duty"])) var kind: String
   var title: String
   var quote: String
-  @Guide(.range(1...1000)) var page: Int
+  var page: Int
   var amount_text: String?
   var timing_text: String?
 }
@@ -68,5 +69,5 @@ struct RuleCardAnswer {
 @Generable
 struct RuleCardsAnswer {
   var more_possible: Bool
-  @Guide(.maximumCount(30)) var cards: [RuleCardAnswer]
+  var cards: [RuleCardAnswer]
 }

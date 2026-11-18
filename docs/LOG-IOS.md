@@ -121,3 +121,18 @@ For the lead:
   text is kept.
 
 DONE
+
+## Answer limits (17 Nov, evening)
+
+- The cloud model refuses a guide schema with limits (HTTP 400 "too many states"). The four answer types that can reach
+  the cloud (F1 photo rows, F2 line rows and the add_item tool, F4 rule cards, F8 prices) now carry no ranges and no
+  most counts. F7 runs on the device only and keeps its guide.
+- `AnswerBounds` checks each answer against its shared schema in `shared/schemas/ai/`, limits kept. One value out of
+  its limits refuses the whole answer; the router asks once more with the limit named, then the feature shows its plain
+  failed state. A tool row out of its limits is rejected to the model, and too many rows in all refuse the tool answer,
+  so the guided ask runs.
+- `BoundsTests`: the guide schemas hold no limit words; 9 photo rows are refused and the retry names "more than 8 items";
+  two bad answers end in the failed state; a price above its limit is refused; a tool row with qty 5000 is rejected;
+  nested nulls are filled before the check. With the F1 check taken out and a most count put back, 3 of them failed.
+- The parity test now ignores a limit the shared file has and Swift lacks, since those live in the answer check.
+- Tests: logic 68, app 75, all green.

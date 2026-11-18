@@ -85,7 +85,12 @@ fun ScreensCard(
     val exactErr = if (isDate && c.dateMode == "exact_date" && !isRealDate(c.exactDueDate)) S("setup.date_error") else null
     val scopeErr = if (isLimit && c.scope == "selected_items" && c.itemIds.isEmpty()) S("card.select") else null
     val titleErr = if (c.title.isBlank()) S("item.name_error") else null
-    val ready = readQuote && tick && amountErr == null && daysErr == null && exactErr == null && scopeErr == null && titleErr == null
+    // Spec A S14: a limit is used only with Whole claim or items picked. Spec A 6d: a deadline only with Calendar days
+    // or Exact date; "Words only" cannot be in use and shows the quote. The cloud schema and the Firestore rules refuse
+    // both in use, so such a card would never sync. As web logic/ruleCard.ts useBlock.
+    val limitBlock = isLimit && c.scope == "quote_only"
+    val dateBlock = isDate && c.dateMode != "calendar_days" && c.dateMode != "exact_date"
+    val ready = readQuote && tick && !limitBlock && !dateBlock && amountErr == null && daysErr == null && exactErr == null && scopeErr == null && titleErr == null
     val items = ws.items.values.filter { it.confirmed }
 
     fun store(inUse: Boolean) {
@@ -96,6 +101,8 @@ fun ScreensCard(
             amountMinor = if (isLimit && amount != null && amount.ok) amount.minor else c.amountMinor,
             days = if (isDate && c.dateMode == "calendar_days") days else null,
             scope = if (isLimit) c.scope else "quote_only",
+            // The "What is due" choice shows Other while nothing is picked: save what it shows.
+            deadlineTask = if (isDate) c.deadlineTask ?: "other" else c.deadlineTask,
         )
         core.saveRuleCard(card)
         core.telemetry.log(if (inUse) "rule_use" else "rule_not_mine", mapOf("kind" to card.kind))
@@ -216,6 +223,9 @@ fun ScreensCard(
             }
 
             TickLine(text = S("card.tick"), on = tick, tag = "card-tick") { tick = it }
+            if (isDate && c.dateMode == "quote_only") Text(S("card.no_math"), style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("card-no-math"))
+            if (readQuote && limitBlock) Text(S("card.why_limit"), style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("card-why-limit"))
+            if (readQuote && dateBlock && c.dateMode != "quote_only") Text(S("card.why_date"), style = AppType.small, color = AppTheme.pal.secondText, modifier = Modifier.testTag("card-why-date"))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                 SandbagButton(text = S("card.use"), primary = true, enabled = ready, modifier = Modifier.weight(1f).testTag("card-use"), onClick = { store(true) })
                 if (!isNew) SandbagButton(text = S("card.not_mine"), primary = false, modifier = Modifier.weight(1f), onClick = { store(false) })

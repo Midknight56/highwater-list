@@ -1,7 +1,7 @@
 // The app core: start up, the owner store, the repository, sign in, sync, consent, the kit, and one state object
 // the screens read through useApp().
 import { useEffect, useState } from 'preact/hooks';
-import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource } from '@kit';
+import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type AiBackend, type Kit } from '@kit';
 import events from '@shared/tables/events.json';
 import { guardCounts, eventLog } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
@@ -219,14 +219,29 @@ export async function pullTree() {
   } catch { /* offline: the list arrives on the next start */ }
 }
 
-export async function signIn(): Promise<boolean> {
+// One Firebase sign in at a time: two anonymous sign ups at once make two users, and sync could adopt the first
+// while the SDK keeps the second.
+let quiet: ReturnType<Kit['signInQuietly']> | null = null;
+function quietSignIn() {
+  if (!quiet) quiet = app.fb!.kit.signInQuietly().finally(() => { quiet = null; });
+  return quiet;
+}
+
+// One app sign in at a time: sync and Link Google can both ask, and two at once would open the account's store twice.
+let signingIn: Promise<boolean> | null = null;
+export function signIn(): Promise<boolean> {
+  if (!signingIn) signingIn = signInOnce().finally(() => { signingIn = null; });
+  return signingIn;
+}
+
+async function signInOnce(): Promise<boolean> {
   if (app.state.fake) {
     set({ account: 'anonymous' });
     await adoptAccount('fake-user');
     return true;
   }
   if (!app.fb) return false;
-  const r = await app.fb.kit.signInQuietly();
+  const r = await quietSignIn();
   const u = app.fb.kit.currentUser();
   if (r !== 'signed_in' || !u) return false;
   set({ account: u.isAnonymous ? 'anonymous' : 'google' });
@@ -237,6 +252,24 @@ export async function signIn(): Promise<boolean> {
 async function cancelUnsent() {
   for (const j of await app.hybrid.jobs.list()) if (j.status === 'waiting' || j.status === 'waiting_quota') await app.hybrid.queue.remove(j.id);
   await refreshWaiting();
+}
+
+/** A model call waits for a Firebase user when there is signal: AI Logic refuses a call with no signed in user
+ *  (HTTP 401 "missing required authentication credential"). Only the Firebase sign in, not signIn(): the call needs
+ *  no account store, and a delete in progress must not get one back. Offline the call goes straight to the device. */
+function signedInFirst(b: AiBackend): AiBackend {
+  const ready = async () => { if (app.fb && !app.fb.kit.currentUser() && app.signal.online()) await quietSignIn(); };
+  return {
+    ...b,
+    initializeDeviceModel: (p) => b.initializeDeviceModel(p),
+    model(params) {
+      const m = b.model(params);
+      return {
+        generate: async (input, signal) => { await ready(); return m.generate(input, signal); },
+        stream: async (input, onChunk, signal) => { await ready(); return m.stream(input, onChunk, signal); },
+      };
+    },
+  };
 }
 
 // ---------- start ----------
@@ -302,7 +335,7 @@ export async function start(): Promise<void> {
   app.hybrid = createHybrid({
     // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
-    backend: backend!, source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
+    backend: signedInFirst(backend!), source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
     ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished,
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),
   });

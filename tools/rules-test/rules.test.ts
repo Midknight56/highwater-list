@@ -193,6 +193,12 @@ describe('T13 and R46 record invariants', () => {
     await seed('card');
     await assertFails(write('card', { ...card(), scope: 'quote_only' }));
   });
+  it('a deadline in use on Words only is refused; with Calendar days it is allowed (spec A 6d)', async () => {
+    await seed('card');
+    const dl = { ...card(), kind: 'deadline', amount_minor: null, scope: 'quote_only', deadline_task: 'proof_of_loss', days: 60, counts_from: 'loss_date' };
+    await assertFails(write('card', { ...dl, date_mode: 'quote_only', days: null, counts_from: null }));
+    await assertSucceeds(write('card', { ...dl, date_mode: 'calendar_days' }));
+  });
   it('a cloud card with no quote is refused', async () => {
     await seed('card');
     await assertFails(write('card', { ...card(), origin: 'cloud' }));

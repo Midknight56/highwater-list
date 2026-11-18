@@ -22,6 +22,12 @@ public enum AnswerSource: String, Codable, Sendable, CaseIterable {
   public static func from(modelVersion: String?) -> AnswerSource {
     modelVersion == appleModelVersion ? .onDevice : .inCloud
   }
+
+  /// False when the SDK gave no `modelVersion`: the answer then counts as cloud (bytes sent, never a device success)
+  /// and the app shows an unknown source (spec C R40).
+  public static func isReported(modelVersion: String?) -> Bool {
+    modelVersion?.isEmpty == false
+  }
 }
 
 /// Why a call did not give a usable answer. The raw values are the web kit's `FailureKind` words, plus two that only
@@ -49,7 +55,8 @@ public enum FailureKind: String, Codable, Sendable, CaseIterable {
   case background
   /// The prompt is longer than Apple's model can read. iPhone only.
   case contextTooLong = "context_too_long"
-  /// Apple's model refused the content. iPhone only.
+  /// The model or its safety filter refused the content: Apple's model, or a cloud SAFETY stop or blocked prompt.
+  /// Never asked again.
   case guardrail
   case badOutput = "bad_output"
   case timeout
@@ -136,6 +143,8 @@ public struct Answer<Value> {
   public var source: AnswerSource
   /// The cloud model's name when the cloud answered, nil on device.
   public var modelName: String?
+  /// False when the SDK gave no source; `source` is then `.inCloud` (spec C R40).
+  public var sourceReported: Bool = true
   public var milliseconds: Int
   public var toolCalls: Int
   /// True when the first answer failed its check and a second call was made.

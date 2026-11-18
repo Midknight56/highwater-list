@@ -10,8 +10,9 @@ import { time } from '../app/format';
 import { keptPhotoBytes } from '../app/derive';
 import { REGION_CODES } from '../ai/consent';
 
-const COUNTRY: Record<string, string> = { US: 'United States', CA: 'Canada', AU: 'Australia', NZ: 'New Zealand', JM: 'Jamaica' };
-const OTHER = [['GB', 'United Kingdom'], ['IE', 'Ireland'], ['FR', 'France'], ['DE', 'Germany'], ['MX', 'Mexico'], ['BS', 'Bahamas'], ['BB', 'Barbados'], ['TT', 'Trinidad and Tobago'], ['ZZ', 'Other']] as const;
+// Country names come from strings.en.json (country.XX). The open list is cloud-regions.json; the rest close the cloud.
+const OTHER = ['GB', 'IE', 'FR', 'DE', 'MX', 'BS', 'BB', 'TT', 'ZZ'] as const;
+const countryName = (c: string) => t(`country.${c}`);
 
 function Questions({ onDone }: { onDone: () => void }) {
   const s = useApp();
@@ -25,8 +26,8 @@ function Questions({ onDone }: { onDone: () => void }) {
       <div class="field"><label for="up-country">{t('up.country')}</label>
         <select id="up-country" class="input" value={country} onChange={(e) => setCountry(e.currentTarget.value)}>
           <option value="">{t('up.pick_country')}</option>
-          {REGION_CODES.map((c) => <option key={c} value={c}>{COUNTRY[c] ?? c}</option>)}
-          {OTHER.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+          {REGION_CODES.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
+          {OTHER.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
         </select>
       </div>
       <Button kind="main" disabled={!adult || !country} onClick={async () => { await saveConsent({ adult: adult!, current_country: country, cloud_help_on: true }); onDone(); }}>{t('up.continue')}</Button>
@@ -35,8 +36,8 @@ function Questions({ onDone }: { onDone: () => void }) {
 }
 
 const FEATURE: Record<string, { f: 'f1' | 'f2' | 'f3' | 'f4' | 'f5' | 'f6' | 'f7' | 'f8'; label: string }> = {
-  F1_photo: { f: 'f1', label: 'Photo' }, F2_line: { f: 'f2', label: 'Typed line' }, F3_note: { f: 'f3', label: 'Damage note' }, F4_booklet: { f: 'f4', label: 'Booklet' },
-  F5_page: { f: 'f5', label: 'Your page' }, F6_letter: { f: 'f6', label: 'Letter' }, F7_room: { f: 'f7', label: 'What else' }, F8_price: { f: 'f8', label: 'Prices' },
+  F1_photo: { f: 'f1', label: 'up.feature_F1_photo' }, F2_line: { f: 'f2', label: 'up.feature_F2_line' }, F3_note: { f: 'f3', label: 'up.feature_F3_note' }, F4_booklet: { f: 'f4', label: 'up.feature_F4_booklet' },
+  F5_page: { f: 'f5', label: 'up.feature_F5_page' }, F6_letter: { f: 'f6', label: 'up.feature_F6_letter' }, F7_room: { f: 'f7', label: 'up.feature_F7_room' }, F8_price: { f: 'f8', label: 'up.feature_F8_price' },
 };
 
 export function WhatGoesUp({ req }: { req: AskRequest }) {
@@ -65,7 +66,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
       ) : (
         <div class="stack" data-preview>
           <table class="table"><tbody>
-            <tr><th>{t('up.feature')}</th><td>{feat.label}</td></tr>
+            <tr><th>{t('up.feature')}</th><td>{t(feat.label)}</td></tr>
             <tr><th>{t('up.model')}</th><td class="mono">{d.modelName ?? ''}</td></tr>
             <tr><th>{t('up.size')}</th><td class="mono" data-bytes={d.bytes}>{bytesText(d.bytes)}</td></tr>
           </tbody></table>
@@ -109,7 +110,7 @@ export function UpLog() {
           <div class="card"><strong class="mono">{t('up.sent_total', { n: bytesText(sent) })}</strong><span class="mono">{t('up.kept_total', { n: bytesText(keptPhotoBytes(s)) })}</span><span class="small">{t('up.content_size')}</span></div>
           <table class="table" data-up-log>
             <thead><tr><th>{t('ledger.title')}</th><th>{t('up.feature')}</th><th>{t('up.model')}</th><th class="num">{t('up.size')}</th></tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.id}><td>{time(r.at)}</td><td>{FEATURE[r.feature]?.label ?? r.feature}</td><td class="mono">{r.modelName ?? ''}</td><td class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
+            <tbody>{rows.map((r) => <tr key={r.id}><td>{time(r.at)}</td><td>{FEATURE[r.feature] ? t(FEATURE[r.feature]!.label) : r.feature}</td><td class="mono">{r.modelName ?? ''}</td><td class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
           </table>
         </div>
       ) : (

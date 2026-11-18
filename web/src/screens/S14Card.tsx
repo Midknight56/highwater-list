@@ -88,7 +88,7 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
           {c.timing_text && <span class="small">{c.timing_text}</span>}
           <Field id="ctask" label={t('card.due_what')}>
             <select id="ctask" class="input" value={c.deadline_task ?? 'other'} onChange={(e) => set({ deadline_task: e.currentTarget.value as Card['deadline_task'] })}>
-              <option value="proof_of_loss">Proof of loss</option><option value="inventory">Inventory</option><option value="repair">Repair</option><option value="other">Other</option>
+              <option value="proof_of_loss">{t('card.task_proof_of_loss')}</option><option value="inventory">{t('card.task_inventory')}</option><option value="repair">{t('card.task_repair')}</option><option value="other">{t('card.task_other')}</option>
             </select>
           </Field>
           <div class="field"><span class="label">{t('card.how')}</span>
@@ -101,7 +101,7 @@ export function CardScreen({ id, kind }: { id: string; kind: string | null }) {
               </Field>
               <Field id="cfrom" label={t('card.from')}>
                 <select id="cfrom" class="input" value={c.counts_from ?? 'loss_date'} onChange={(e) => set({ counts_from: e.currentTarget.value as Card['counts_from'] })}>
-                  <option value="loss_date">{t('setup.date')}</option><option value="insurer_request">Insurer request</option><option value="payment">Payment</option><option value="other">Other</option>
+                  <option value="loss_date">{t('setup.date')}</option><option value="insurer_request">{t('card.from_insurer_request')}</option><option value="payment">{t('card.from_payment')}</option><option value="other">{t('card.from_other')}</option>
                 </select>
               </Field>
               {c.counts_from !== 'loss_date' && <Field id="cstart" label={t('page.start')}><input id="cstart" class="input" type="date" value={c.start_date ?? ''} onInput={(e) => set({ start_date: e.currentTarget.value || null })} /></Field>}

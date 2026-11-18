@@ -12,6 +12,7 @@ import reminders from '@shared/tables/room_reminders.json';
 import labels from '@shared/tables/labels.json';
 import letterBuiltin from '@shared/tables/letter_builtin.txt?raw';
 import { app, cloudOpen, closedReason, askUp, saveConsent, personalValues } from '../app/core';
+import { t } from '../ui/parts';
 import { personalHit } from '@shared/logic/personalScan';
 import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF5, checkF7, checkF8, type LineRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
 import { checkLetterDraft, builtinBody, type Ask } from '@shared/logic/letter';
@@ -189,7 +190,7 @@ export function pricePrompt(batch: Array<{ name: string; category: string }>, co
 export function photoInput(jpegBase64: string, bytes: number, roomKind: string) {
   const max = Number(app.hybrid.config.number('photo_rows_max')) || 8;
   const prompt = fill(f1, { MAX: String(max), room_kind: (labels.room_kind as Record<string, string>)[roomKind] ?? roomKind });
-  const attachments: Attachment[] = [{ mimeType: 'image/jpeg', base64: jpegBase64, bytes, label: 'Photo' }];
+  const attachments: Attachment[] = [{ mimeType: 'image/jpeg', base64: jpegBase64, bytes, label: t('up.feature_F1_photo') }];
   return { max, prompt, attachments };
 }
 

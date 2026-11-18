@@ -17,9 +17,18 @@ export function Send() {
   if (r.unchecked_price) fixes.push([t('send.no_price', { n: r.unchecked_price }), () => go('prices')]);
   if (r.no_age) fixes.push([t('send.no_age', { n: r.no_age }), () => { const i = s.snap.items.find((x) => x.confirmed && x.age_years == null); if (i) go(`item/${i.id}`); }]);
   if (r.unconfirmed) fixes.push([t('send.unconfirmed', { n: r.unconfirmed }), () => { const i = s.snap.items.find((x) => !x.confirmed); if (i) go(`room/${i.room_id}`); }]);
-  if (r.pairs) fixes.push([`${t('list.check_doubles')} (${r.pairs})`, () => go('doubles')]);
+  if (r.pairs) fixes.push([t('send.doubles', { n: r.pairs }), () => go('doubles')]);
   if (noState) fixes.push([t('send.no_state', { n: noState }), () => { const i = s.snap.items.find((x) => x.confirmed && !x.damage_state); if (i) go(`item/${i.id}`); }]);
   if (!s.personal?.policy_number && letter) fixes.push([t('send.policy_number'), () => go('page')]);
+  // 6i: two more lines are shown but do not block "Ready to send".
+  const optional: Array<[string, () => void]> = [];
+  const firstOf = (f: (i: (typeof s.snap.items)[number]) => boolean) => () => { const i = s.snap.items.find(f); if (i) go(`item/${i.id}`); };
+  const noCondition = (i: (typeof s.snap.items)[number]) => i.confirmed && !i.condition;
+  const noPhoto = (i: (typeof s.snap.items)[number]) => i.confirmed && i.photo_ids.length === 0;
+  const nc = s.snap.items.filter(noCondition).length;
+  const np = s.snap.items.filter(noPhoto).length;
+  if (nc) optional.push([t('send.no_condition', { n: nc }), firstOf(noCondition)]);
+  if (np) optional.push([t('send.no_photo', { n: np }), firstOf(noPhoto)]);
   return (
     <section data-screen="S15" class="stack">
       <h1 class="title">{t('tab.send')}</h1>
@@ -31,8 +40,16 @@ export function Send() {
         )}
         {r.empty && <Button kind="main" onClick={() => go('list')}>{t('list.add_items')}</Button>}
       </div>
+      {!r.empty && optional.length > 0 && (
+        <div class="card" data-optional>
+          <span class="small">{t('send.optional')}</span>
+          <div class="list">
+            {optional.map(([line, fix]) => <button key={line} class="rowlink" onClick={fix}><span class="grow">{line}</span></button>)}
+          </div>
+        </div>
+      )}
       <button class="card rowcard" data-card="letter" onClick={() => go('letter')}><strong>{t('send.letter')}</strong><span class="small">{letter ? (letter.builtin ? t('letter.standard') : t('letter.title')) : t('letter.write')}</span></button>
-      <button class="card rowcard" data-card="export" onClick={() => go('export')}><strong>{t('send.export')}</strong><span class="small">PDF, CSV</span></button>
+      <button class="card rowcard" data-card="export" onClick={() => go('export')}><strong>{t('send.export')}</strong><span class="small">{t('send.export_kinds')}</span></button>
       <button class="card rowcard" data-card="offer" onClick={() => go('offer')}><strong>{t('send.offer')}</strong><span class="small">{t('offer.empty')}</span></button>
     </section>
   );

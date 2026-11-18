@@ -157,6 +157,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .due.flare { background: var(--error); color: var(--bg); font-weight: 700; }
 .tone-over { border-color: var(--error); border-width: 2px; }
 .tone-under { border-color: var(--device); border-width: 2px; }
+.tone-at { border-color: var(--wait); border-width: 2px; }
 .rowlink[aria-current='true'] { border-color: var(--main); border-width: 2px; }
 .pill, .pill-btn { min-height: 52px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: inherit; }
 .pill[aria-pressed='true'] { border-color: var(--main); background: var(--raised); }

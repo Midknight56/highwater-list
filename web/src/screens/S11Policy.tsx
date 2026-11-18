@@ -34,26 +34,37 @@ export function BookletState() {
   }
   if (job?.status === 'failed' || res?.failed) return <span class="err" data-booklet="failed">{t('booklet.failed')}</span>;
   if (res && (!src || src.source_id === res.source_id)) {
-    const extra = src ? ` ${res.pages_sent} pages read, ${src.left_out} left out, ${src.unreadable} unreadable.` : '';
+    const extra = src ? ` ${t('booklet.pages_line', { read: res.pages_sent, left: src.left_out, bad: src.unreadable })}` : '';
     return <span data-booklet="done">{res.failedParts ? t('booklet.partly', { n: res.found, p: res.failedParts }) : t('policy.rules_found', { n: res.found, d: res.dropped })}{extra}</span>;
   }
   return null;
 }
 
+type Tone = 'over' | 'at' | 'under' | 'nothing' | 'plain';
+
+/** The limit words of 6g: over by, at the limit, under by, nothing listed. */
+function limitWords(label: string, st: { status: string; diff: number }, listed: number, limit: number | null): { text: string; tone: Tone } {
+  if (st.status === 'nothing') return { text: t('policy.nothing', { label }), tone: 'nothing' };
+  if (st.status === 'over') return { text: t('policy.over', { label, listed: money(listed), limit: money(limit), over: money(st.diff) }), tone: 'over' };
+  if (st.status === 'at') return { text: t('policy.at', { label, listed: money(listed) }), tone: 'at' };
+  return { text: t('policy.under', { label, listed: money(listed), limit: money(limit), under: money(st.diff) }), tone: 'under' };
+}
+
 function limitRows(s: ReturnType<typeof useApp>) {
-  const rows: Array<{ id: string | null; text: string; tone: 'over' | 'under' | 'plain' }> = [];
+  const rows: Array<{ id: string | null; text: string; tone: Tone }> = [];
   const items = s.snap.items;
   const cl = s.personal?.contents_limit_minor;
   if (cl != null) {
     const listed = items.filter((i) => i.confirmed).reduce((n, i) => n + rowValue(i), 0);
     const st = limitStatus(listed, cl, items.filter((i) => i.confirmed).length);
-    rows.push({ id: null, text: st.status === 'over' ? t('policy.over', { label: t('policy.contents_limit'), listed: money(listed), limit: money(cl), over: money(st.diff) }) : t('policy.under', { label: t('policy.contents_limit'), listed: money(listed), limit: money(cl) }), tone: st.status === 'over' ? 'over' : 'under' });
+    rows.push({ id: null, ...limitWords(t('policy.contents_limit'), st, listed, cl) });
   }
   for (const c of s.snap.cards.filter((c) => c.kind === 'sub_limit' && c.in_use)) {
     const r = limitListed(c, items);
     if (!r) { rows.push({ id: c.id, text: c.title, tone: 'plain' }); continue; }
-    const label = `${c.title}, ${r.covered} ${r.covered === 1 ? 'item' : 'items'}`;
-    rows.push({ id: c.id, text: r.status === 'over' ? t('policy.over', { label, listed: money(r.listed), limit: money(c.amount_minor), over: money(r.diff) }) : t('policy.under', { label, listed: money(r.listed), limit: money(c.amount_minor) }), tone: r.status === 'over' ? 'over' : 'under' });
+    const w = limitWords(t('policy.limit_label', { label: c.title, n: r.covered }), r, r.listed, c.amount_minor);
+    const gone = r.missing ? ` ${t('policy.missing', { n: r.missing })}` : '';
+    rows.push({ id: c.id, text: w.text + gone, tone: w.tone });
   }
   return rows;
 }

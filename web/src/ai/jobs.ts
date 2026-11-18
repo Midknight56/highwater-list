@@ -29,7 +29,7 @@ export function jobHandlers(): Record<string, JobHandler> {
         const pageMap = part.map.map((orig, n) => ({ file_page: n + 1, original_page: orig }));
         const prompt = f4.replace('{page_map_json}', JSON.stringify(pageMap)).trimEnd();
         try {
-          const r = await app.hybrid.router.run<{ cards: RawCard[]; more_possible: boolean }>('F4_booklet', { prompt, attachments: [{ mimeType: 'application/pdf', base64: part.base64, bytes: part.bytes, label: `Part ${i + 1}` }] },
+          const r = await app.hybrid.router.run<{ cards: RawCard[]; more_possible: boolean }>('F4_booklet', { prompt, attachments: [{ mimeType: 'application/pdf', base64: part.base64, bytes: part.bytes, label: t('up.part', { n: i + 1 }) }] },
             { mode: 'ONLY_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
           const cards = (r.value?.cards ?? []).map((c) => ({ ...c, page: part.map[c.page - 1] ?? c.page }));
           done.push({ i, cards, model: r.modelName });

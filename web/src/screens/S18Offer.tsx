@@ -41,8 +41,7 @@ export function Offer() {
       {sum.rows.length === 0 && <p>{t('offer.empty')}</p>}
       {sum.rows.length > 0 && (
         <div class="card raised" data-offer-summary>
-          <strong class="mono">{t('offer.total', { amount: money(sum.heldBack) })}</strong>
-          <span>{t('offer.ask')}</span>
+          <strong class="mono">{t('offer.held_back', { amount: money(sum.heldBack) })}</strong>
           {sum.flat && <div><strong>{t('offer.flat')}</strong><br /><span class="small">{sum.flatRows.map(name).join(', ')}</span></div>}
           {sum.notCut.length > 0 && <div><strong>{t('offer.not_cut', { n: sum.notCut.length })}</strong><br /><span class="small">{sum.notCut.map(name).join(', ')}</span></div>}
           <button class="linkline small" onClick={() => go('about')}>{t('about.sources')}</button>

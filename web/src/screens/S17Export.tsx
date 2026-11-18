@@ -100,8 +100,8 @@ export function ExportScreen() {
           <label class="check"><input type="checkbox" checked={photos} disabled={!pdf} onChange={(e) => setPhotos(e.currentTarget.checked)} /> {t('export.photos')}</label>
           <div class="field"><span class="label">{t('export.paper')}</span>
             <div class="seg" role="group" aria-label={t('export.paper')}>
-              <Button aria-pressed={paper === 'a4' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'a4' })}>A4</Button>
-              <Button aria-pressed={paper === 'letter' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'letter' })}>Letter</Button>
+              <Button aria-pressed={paper === 'a4' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'a4' })}>{t('export.paper_a4')}</Button>
+              <Button aria-pressed={paper === 'letter' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'letter' })}>{t('export.paper_letter')}</Button>
             </div>
           </div>
           {policyMissing && <button class="linkline err" onClick={() => go('page')}>{t('send.policy_number')}</button>}

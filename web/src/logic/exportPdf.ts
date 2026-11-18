@@ -1,5 +1,10 @@
 // The contents list PDF and the letter PDF (6m), made on the device with pdf-lib.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import strings from '@shared/tables/strings.en.json';
+import { fill } from '@shared/logic/fill';
+
+/** PDF words come from strings.en.json like every other line. */
+const say = (key: string, vars: Record<string, string | number> = {}) => fill((strings as Record<string, string>)[key] ?? key, vars);
 import { exportRows, priceIs, type CsvItem, type CsvRoom, type Labels } from '@shared/logic/csv';
 import { plainAmount } from '@shared/logic/money';
 import { rowValue, totals, mid } from '@shared/logic/totals';
@@ -49,7 +54,7 @@ class Writer {
   async finish(foot: string) {
     const pages = this.doc.getPages();
     pages.forEach((p, i) => {
-      p.drawText(winAnsi(`Page ${i + 1} of ${pages.length}`), { x: this.m, y: 20, size: 8, font: this.font });
+      p.drawText(winAnsi(say('pdf.page', { n: i + 1, total: pages.length })), { x: this.m, y: 20, size: 8, font: this.font });
       const w = this.font.widthOfTextAtSize(winAnsi(foot), 8);
       p.drawText(winAnsi(foot), { x: this.size[0] - this.m - w, y: 20, size: 8, font: this.font });
     });
@@ -63,29 +68,29 @@ export async function buildListPdf(o: ListPdfIn): Promise<Uint8Array> {
   const places = o.claim.currency_places;
   w.line(o.appName, 16, true);
   if (o.personal) {
-    for (const l of [o.personal.insured_name, ...o.personal.address.split(/\r?\n/), o.personal.policy_number && `Policy number: ${o.personal.policy_number}`, o.personal.claim_number && `Claim number: ${o.personal.claim_number}`]) if (l) w.line(l);
+    for (const l of [o.personal.insured_name, ...o.personal.address.split(/\r?\n/), o.personal.policy_number && say('pdf.policy_number', { v: o.personal.policy_number }), o.personal.claim_number && say('pdf.claim_number', { v: o.personal.claim_number })]) if (l) w.line(l);
   }
-  w.line(`Date of loss: ${o.claim.loss_date}`);
+  w.line(say('pdf.loss_date', { date: o.claim.loss_date }));
   const rows = exportRows(o.items, o.rooms);
   const tot = totals(rows);
-  w.line(`Total documented: ${o.money(tot.documented)}`, 11, true);
-  if (tot.estimated) w.line(`Total estimated: ${o.money(tot.estimated)}`, 11, true);
+  w.line(say('pdf.total_documented', { amount: o.money(tot.documented) }), 11, true);
+  if (tot.estimated) w.line(say('pdf.total_estimated', { amount: o.money(tot.estimated) }), 11, true);
   w.y -= 6;
-  w.line('By room', 12, true);
+  w.line(say('pdf.by_room'), 12, true);
   for (const r of [...o.rooms].sort((a, b) => a.order - b.order)) {
     const its = rows.filter((i) => i.room_id === r.id);
-    if (its.length) w.line(`${r.name}: ${its.length} items, ${o.money(its.reduce((n, i) => n + rowValue(i), 0))}`);
+    if (its.length) w.line(say('pdf.group_row', { name: r.name, n: its.length, amount: o.money(its.reduce((n, i) => n + rowValue(i), 0)) }));
   }
   w.y -= 6;
-  w.line('By category', 12, true);
+  w.line(say('pdf.by_category'), 12, true);
   const cats = new Map<string, { n: number; v: number }>();
   for (const i of rows) { const c = cats.get(i.category) ?? { n: 0, v: 0 }; c.n++; c.v += rowValue(i); cats.set(i.category, c); }
-  for (const [k, c] of cats) w.line(`${o.labels.category[k] ?? k}: ${c.n} items, ${o.money(c.v)}`);
+  for (const [k, c] of cats) w.line(say('pdf.group_row', { name: o.labels.category[k] ?? k, n: c.n, amount: o.money(c.v) }));
 
   // The table, on new pages.
   w.newPage();
   const W = w.size[0] - w.m * 2;
-  const cols: Array<[string, number]> = [['No', 0.04], ['Room', 0.1], ['Item', 0.17], ['Brand or model', 0.1], ['Qty', 0.04], ['Age', 0.04], ['Condition', 0.07], ['State', 0.07], ['Each', 0.08], ['Total', 0.08], ['Price is', 0.09], ['What happened', 0.12]];
+  const cols: Array<[string, number]> = [[say('pdf.col_no'), 0.04], [say('pdf.col_room'), 0.1], [say('pdf.col_item'), 0.17], [say('pdf.col_brand'), 0.1], [say('pdf.col_qty'), 0.04], [say('pdf.col_age'), 0.04], [say('pdf.col_condition'), 0.07], [say('pdf.col_state'), 0.07], [say('pdf.col_each'), 0.08], [say('pdf.col_total'), 0.08], [say('pdf.col_price_is'), 0.09], [say('pdf.col_what'), 0.12]];
   const head = () => { let x = w.m; w.need(14); for (const [h, f] of cols) { w.text(h, x, 7, true, f * W - 2); x += f * W; } w.y -= 12; };
   head();
   const roomName = new Map(o.rooms.map((r) => [r.id, r.name]));
@@ -94,7 +99,7 @@ export async function buildListPdf(o: ListPdfIn): Promise<Uint8Array> {
     const h = thumb ? 40 : 12;
     if (w.y - h < w.m + 24) { w.newPage(); head(); }
     const est = i.price_state === 'estimate';
-    const each = i.price_state === 'confirmed' ? plainAmount(i.unit_price_minor!, places) : est ? `${plainAmount(mid(i.est_low_minor!, i.est_high_minor!), places)} Estimate` : '';
+    const each = i.price_state === 'confirmed' ? plainAmount(i.unit_price_minor!, places) : est ? say('pdf.each_estimate', { amount: plainAmount(mid(i.est_low_minor!, i.est_high_minor!), places) }) : '';
     const total = i.price_state === 'none' ? '' : plainAmount(rowValue(i), places);
     const cells = [String(n + 1), roomName.get(i.room_id) ?? '', i.name, i.brand_model, String(i.qty), i.age_years == null ? '' : String(i.age_years), i.condition ? o.labels.condition[i.condition]! : '', i.damage_state ? o.labels.damage_state[i.damage_state]! : '', each, total, priceIs(i, o.labels), i.damage_note];
     let x = w.m;
@@ -104,12 +109,12 @@ export async function buildListPdf(o: ListPdfIn): Promise<Uint8Array> {
     }
     w.y -= h;
   }
-  return w.finish(`Made with ${o.appName} on ${o.exportDate}`);
+  return w.finish(say('pdf.made_with', { app: o.appName, date: o.exportDate }));
 }
 
 export async function buildLetterPdf(text: string, paper: 'a4' | 'letter', appName: string, exportDate: string): Promise<Uint8Array> {
   const w = new Writer(PAPER[paper]);
   await w.init();
   for (const block of text.split('\n\n')) { w.wrap(block); w.y -= 8; }
-  return w.finish(`Made with ${appName} on ${exportDate}`);
+  return w.finish(say('pdf.made_with', { app: appName, date: exportDate }));
 }

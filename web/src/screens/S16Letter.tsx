@@ -17,7 +17,7 @@ function Filled({ body }: { body: string }) {
   const parts = fillParts(body, slotValues(s));
   return (
     <div class="letter" data-letter>
-      {parts.map((p, i) => (p.slot ? (p.missing ? <span key={i} class="slot missing" data-slot={p.slot}>{p.text || `[${p.slot.toLowerCase()}]`}{p.slot === 'POLICY_NUMBER' && <> <button class="linkline" onClick={() => go('page')}>Add it</button></>}</span> : <u key={i} class="slot" data-slot={p.slot}>{p.text}</u>) : <span key={i}>{p.text}</span>))}
+      {parts.map((p, i) => (p.slot ? (p.missing ? <span key={i} class="slot missing" data-slot={p.slot}>{p.text || `[${p.slot.toLowerCase()}]`}{p.slot === 'POLICY_NUMBER' && <> <button class="linkline" onClick={() => go('page')}>{t('letter.add_it')}</button></>}</span> : <u key={i} class="slot" data-slot={p.slot}>{p.text}</u>) : <span key={i}>{p.text}</span>))}
     </div>
   );
 }

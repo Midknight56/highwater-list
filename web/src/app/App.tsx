@@ -70,7 +70,7 @@ const TABS: Array<['list' | 'policy' | 'send' | 'more', string]> = [['list', 'ta
 
 function TabBar({ current }: { current: string }) {
   return (
-    <nav class="tabbar" aria-label="Tabs">
+    <nav class="tabbar" aria-label={t('nav.tabs')}>
       {TABS.map(([k, label]) => (
         <button key={k} class="tab" aria-current={current === k ? 'page' : undefined} onClick={() => go(k)}>{t(label)}</button>
       ))}

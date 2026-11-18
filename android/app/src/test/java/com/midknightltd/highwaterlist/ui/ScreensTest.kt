@@ -6,6 +6,8 @@ import com.midknightltd.highwaterlist.logic.TestShared
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import com.midknightltd.highwaterlist.data.tryCloud
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -119,6 +121,26 @@ class ScreensTest(private val phone: Phone) {
     @Test fun s13Booklet() = world().let { w ->
         Seed.claim(w.core)
         shoot("S13-booklet", w, Screen.Booklet)
+    }
+
+    @Test fun s21UpSheetText() = world().let { w ->
+        Seed.claim(w.core)
+        w.core.savePrivate { it.copy(consent = com.midknightltd.highwaterlist.data.Consent(cloudHelpOn = true, adult = "yes", currentCountry = "US", updatedAt = "x")) }
+        shoot("S21-up-sheet-text", w, Screen.GateScreen) {
+            rule.waitUntil(5_000) { w.core.config.freshThisSession }
+            w.scope.launch { w.core.tryCloud("Name three things people keep in a kitchen.") }
+            rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("up-send"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
+    @Test fun s14NewLimit() = world().let { w ->
+        Seed.populated(w.core)
+        shoot("S14-new-limit", w, Screen.RuleCardDetail(NEW_CARD, "sub_limit"))
+    }
+
+    @Test fun s14NewDate() = world().let { w ->
+        Seed.populated(w.core)
+        shoot("S14-new-date", w, Screen.RuleCardDetail(NEW_CARD, "deadline"))
     }
 
     @Test fun s14RuleCard() = world().let { w ->

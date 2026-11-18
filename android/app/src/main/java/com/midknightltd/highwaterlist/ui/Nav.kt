@@ -23,7 +23,7 @@ sealed interface Screen {
     data class WhatElse(val roomId: String) : Screen
     data object PersonalPageScreen : Screen
     data object Booklet : Screen
-    data class RuleCardDetail(val cardId: String) : Screen
+    data class RuleCardDetail(val cardId: String, val kind: String? = null) : Screen
     data object LetterScreen : Screen
     data object ExportScreen : Screen
     data object OfferCheckScreen : Screen

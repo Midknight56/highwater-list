@@ -2,6 +2,9 @@ package com.midknightltd.highwaterlist.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,9 +138,9 @@ fun UpSheetHost(core: Core) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.4f))
-            .clickable(enabled = true, onClick = {})
-            .safeDrawingPadding()
-            .testTag("up-sheet"),
+            // Swallows taps so nothing behind the sheet can be pressed; it is not a control itself.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .safeDrawingPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
@@ -145,7 +148,8 @@ fun UpSheetHost(core: Core) {
                 .fillMaxWidth()
                 .background(AppTheme.pal.background)
                 .verticalScroll(rememberScrollState())
-                .padding(Tokens.edge),
+                .padding(Tokens.edge)
+                .testTag("up-sheet"),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
             SectionTitle(S("up.title"))
@@ -188,11 +192,17 @@ private fun UpRow(label: String, value: String) {
 @Composable
 fun TickLine(text: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch).clickable { onChange(!on) }.testTag(tag),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Tokens.touch)
+            .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange)
+            .padding(horizontal = Tokens.inner)
+            .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
     ) {
-        Checkbox(checked = on, onCheckedChange = onChange)
+        // The whole row is the one touch target; the box only shows the state.
+        Checkbox(checked = on, onCheckedChange = null)
         Text(text = text, style = AppType.small, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
     }
 }

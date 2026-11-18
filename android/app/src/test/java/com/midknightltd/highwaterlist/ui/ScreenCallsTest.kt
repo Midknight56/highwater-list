@@ -208,6 +208,36 @@ class ScreenCallsTest {
         rule.onNodeWithTag("ledger-F2_line-rejected", useUnmergedTree = true).assertTextEquals("1")
     }
 
+    @Test fun addALimitByHandSavesATypedCardInUse() {
+        val w = world()
+        show(w, Screen.Main(MainTab.Policy))
+        val before = w.core.workspace.value.ruleCards.size
+        tap("policy-add-limit")
+        type("card-title", "Jewelry")
+        type("card-amount", "1500")
+        tap("card-tick")
+        tap("card-use")
+        val made = w.core.workspace.value.ruleCards.values.filter { it.title == "Jewelry" }
+        assertEquals(before + 1, w.core.workspace.value.ruleCards.size)
+        assertEquals(150_000L, made.single().amountMinor)
+        assertEquals("typed", made.single().origin)
+        assertEquals(true, made.single().inUse)
+    }
+
+    @Test fun addADateByHandSavesADeadlineCard() {
+        val w = world()
+        show(w, Screen.Main(MainTab.Policy))
+        tap("policy-add-date")
+        type("card-title", "Proof of loss")
+        type("card-days", "60")
+        tap("card-tick")
+        tap("card-use")
+        val made = w.core.workspace.value.ruleCards.values.single { it.title == "Proof of loss" }
+        assertEquals("deadline", made.kind)
+        assertEquals(60L, made.days)
+        assertEquals("loss_date", made.countsFrom)
+    }
+
     @Test fun modelScreenTryItRunsOnTheDevice() {
         val w = world()
         show(w, Screen.GateScreen)

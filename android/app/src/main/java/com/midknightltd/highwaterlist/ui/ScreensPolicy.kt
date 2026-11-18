@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
@@ -276,127 +277,19 @@ fun ScreensPolicy(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SandbagButton(
-                text = "Add a limit by hand",
+                text = S("policy.add_limit"),
                 primary = false,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("policy-add-limit"),
                 onClick = onAddLimit,
             )
             SandbagButton(
-                text = "Add a date by hand",
+                text = S("policy.add_date"),
                 primary = false,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).testTag("policy-add-date"),
                 onClick = onAddDate,
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-@Composable
-fun ScreensRuleCardDetail(
-    core: Core,
-    cardId: String,
-    onBack: () -> Unit,
-) {
-    val card = core.card(cardId)
-
-    ScreenFrame(
-        title = "Rule",
-        onBack = onBack,
-        backLabel = "Back",
-    ) {
-        if (card == null) {
-            Text(
-                text = "This rule is gone.",
-                style = AppType.body,
-                color = AppTheme.pal.text,
-            )
-        } else {
-            var inUse by remember { mutableStateOf(card.inUse) }
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    text = card.title,
-                    style = AppType.title,
-                    color = AppTheme.pal.text,
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ChipView(
-                        text = card.kind.replace("_", " "),
-                        kind = ChipKind.Plain,
-                    )
-                    if (card.origin == "cloud") {
-                        ChipView(text = "In the cloud", kind = ChipKind.Cloud)
-                    } else {
-                        ChipView(text = "Typed by you", kind = ChipKind.Plain)
-                    }
-                }
-
-                if (card.quote != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(AppTheme.pal.raised)
-                            .padding(12.dp),
-                    ) {
-                        Text(
-                            text = "\u201C${card.quote}\u201D",
-                            style = AppType.body,
-                            color = AppTheme.pal.text,
-                        )
-                    }
-                }
-
-                if (card.amountMinor != null) {
-                    CardBox {
-                        Text(
-                            text = "Amount: ${core.money(card.amountMinor)}",
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
-                    }
-                }
-
-                if (card.exactDueDate != null) {
-                    CardBox {
-                        Text(
-                            text = "Due date: ${Format.date(card.exactDueDate)}",
-                            style = AppType.title,
-                            color = AppTheme.pal.text,
-                        )
-                    }
-                }
-
-                PalSwitch(
-                    title = "In use on this claim",
-                    line = if (inUse) "Included in checks and calculations" else "Not applied to this claim",
-                    on = inUse,
-                    onToggle = {
-                        inUse = !inUse
-                        core.saveRuleCard(card.copy(inUse = inUse, updatedAt = core.now()))
-                    },
-                )
-
-                SandbagButton(
-                    text = "Delete rule",
-                    primary = false,
-                    onClick = {
-                        core.deleteCard(card)
-                        onBack()
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-        }
     }
 }

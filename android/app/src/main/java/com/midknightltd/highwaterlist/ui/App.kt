@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.midknightltd.highwaterlist.data.Core
 
 @Composable
@@ -31,6 +32,7 @@ fun HighwaterListApp(
 
     val nav = rememberNavState(initialScreen ?: defaultScreen)
     val online by core.env.signal.online.collectAsState()
+    val sheetOpen = core.sheetFlow.collectAsState().value != null
     LaunchedEffect(Unit) { core.start() }
     LaunchedEffect(online) { if (online) core.onSignal() }
     val currentScreen = nav.current.value
@@ -39,7 +41,9 @@ fun HighwaterListApp(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .safeDrawingPadding(),
+            .safeDrawingPadding()
+            // While the What goes up sheet is open, the screen behind it is hidden from the screen reader.
+            .then(if (sheetOpen) Modifier.clearAndSetSemantics { } else Modifier),
     ) {
         val isMainTab = currentScreen is Screen.Main
         val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
@@ -69,8 +73,8 @@ fun HighwaterListApp(
                             onOpenPage = { nav.to(Screen.PersonalPageScreen) },
                             onOpenBooklet = { nav.to(Screen.Booklet) },
                             onOpenCard = { cardId -> nav.to(Screen.RuleCardDetail(cardId)) },
-                            onAddLimit = { /* Add typed limit */ },
-                            onAddDate = { /* Add typed date */ },
+                            onAddLimit = { nav.to(Screen.RuleCardDetail(NEW_CARD, "sub_limit")) },
+                            onAddDate = { nav.to(Screen.RuleCardDetail(NEW_CARD, "deadline")) },
                         )
                         MainTab.Send -> ScreensSend(
                             core = core,
@@ -101,7 +105,7 @@ fun HighwaterListApp(
                 is Screen.Prices -> ScreensPrices(core = core, onDone = { nav.back() })
                 is Screen.PersonalPageScreen -> ScreensPage(core = core, onBack = { nav.back() })
                 is Screen.Booklet -> ScreensBooklet(core = core, onBack = { nav.back() })
-                is Screen.RuleCardDetail -> ScreensRuleCardDetail(core = core, cardId = currentScreen.cardId, onBack = { nav.back() })
+                is Screen.RuleCardDetail -> ScreensCard(core = core, cardId = currentScreen.cardId, kind = currentScreen.kind, onBack = { nav.back() })
                 is Screen.LetterScreen -> ScreensLetter(core = core, onBack = { nav.back() })
                 is Screen.ExportScreen -> ScreensExport(core = core, onBack = { nav.back() })
                 is Screen.OfferCheckScreen -> ScreensOffer(core = core, onBack = { nav.back() })

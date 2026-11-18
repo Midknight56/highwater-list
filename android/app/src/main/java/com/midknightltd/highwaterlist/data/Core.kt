@@ -189,7 +189,8 @@ class Core(val env: Env) {
 
     val queue = CloudQueue(
         store = env.jobStore,
-        policy = ExponentialBackoff(),
+        // R39: attempt 20 is the last automatic one; attempt 21 needs Try now (runNow). Web sets maxAttempts 20 too.
+        policy = ExponentialBackoff(failAfterTries = 20),
         models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -107,8 +108,11 @@ fun Waterline(
 @Composable
 fun ReadingMark(
     word: String = "Reading",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Spec A 3a Loading: "A Stop button is always there." Ends the read; null shows no button. */
+    onStop: (() -> Unit)? = null,
 ) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
     Row(
         modifier = modifier
             .semantics(mergeDescendants = true) {
@@ -119,6 +123,8 @@ fun ReadingMark(
     ) {
         Waterline(color = Tokens.p.deviceChip, width = 48.dp, moving = true)
         Text(text = word, style = Type.bodyBold, color = Tokens.p.text)
+    }
+    if (onStop != null) QuietButton(text = S("common.stop"), onClick = onStop, modifier = Modifier.testTag("read-stop"))
     }
 }
 

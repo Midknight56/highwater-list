@@ -38,6 +38,7 @@ fun LineScreen(
 ) {
     val ws by core.workspace.collectAsState()
     val scope = rememberCoroutineScope()
+    var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var proposalIds by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -53,7 +54,7 @@ fun LineScreen(
         if (line.isEmpty() || busy) return
         busy = true
         note = null
-        scope.launch {
+        readJob = scope.launch {
             val out = core.readLine(line)
             note = when {
                 out.why == Why.PERSONAL -> S("line.personal")
@@ -98,7 +99,7 @@ fun LineScreen(
         )
 
         if (busy) {
-            ReadingMark(word = S("common.reading"))
+            ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); busy = false })
         } else {
             SandbagButton(
                 text = S("line.add"),

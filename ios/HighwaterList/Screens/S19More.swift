@@ -233,25 +233,69 @@ struct ClaimDetailsScreen: View {
   private func apply() { if app.updateClaim(lossDate: date, cause: cause ?? "other", homeKind: home ?? "other") { nav.close() } }
 }
 
-/// Account: provider, sync state, pending local work. Sign in with Google and Apple come with the Firebase setup.
+/// Account: provider, sync state, pending local work, and Link Google (HW-IOS-GAPS 2.4, Android ScreensMore account card).
 struct AccountScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
+  @State private var link: LinkView?
+  @State private var busy = false
+  @State private var outAsk = false
 
   var body: some View {
     ScreenFrame(title: S.t("more.account"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
-          row(S.t("more.sign_in"), app.signedIn ? S.t("more.anonymous") : S.t("more.not_signed"))
+          row(S.t("more.sign_in"), app.accountKind == "google" ? S.t("more.google") : app.accountKind == "anonymous" ? S.t("more.anonymous") : S.t("more.not_signed"))
           row(S.t("up.tab_sync"), app.consent.syncOn ? "On" : "Off")
           row(S.t("chip.status"), app.syncWords)
           row(S.t("ledger.on_phone"), String(app.pendingSync + app.jobs.filter(\.isLive).count))
         }
       }
-      Text("Link Google and Sign in with Apple are added when the cloud account is set up. Until then your list is saved on this iPhone.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
-      Button(S.t("more.link_google")) {}.buttonStyle(.sandboxDisabled)
+      if app.accountKind != "google" {
+        Button(S.t("more.link_google")) {
+          busy = true
+          Task { link = await app.linkGoogle(); busy = false }
+        }
+        .buttonStyle(.sandbag).disabled(busy || !app.online || app.linker == nil).accessibilityIdentifier("more.link_google")
+      }
+      switch link {
+      case let .clash(theirs)?:
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            Text(S.t("more.collision")).font(T.body).foregroundStyle(T.p.text)
+            row(S.t("more.this_device"), String(app.items.count))
+            row(S.t("more.your_account"), String(theirs))
+            HStack(spacing: T.space.snug) {
+              Button(S.t("more.use_account")) { Task { link = await app.useAccountList() ? nil : .failed } }
+                .buttonStyle(.sandbagSecond).accessibilityIdentifier("more.use_account")
+              Button(S.t("more.keep_this")) { app.keepThisList(); link = nil }
+                .buttonStyle(.sandbag).accessibilityIdentifier("more.keep_this")
+            }
+          }
+        }
+        .accessibilityIdentifier("more.collision")
+      case .failed?:
+        Text(S.t("err.cloud_refused")).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("more.link_failed")
+      default:
+        EmptyView()
+      }
+      Text("Sign in with Apple is added when the cloud account is set up.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       Button("Sign in with Apple") {}.buttonStyle(.sandboxDisabled)  // words-ok: no key
-      Button(S.t("more.sign_out")) { app.signedIn = false; app.log("sign_out_end", ["ok": .word("1")]) }.buttonStyle(.sandbagSecond).disabled(!app.signedIn)
+      if !outAsk {
+        Button(S.t("more.sign_out")) { outAsk = true }.buttonStyle(.sandbagSecond).disabled(!app.signedIn).accessibilityIdentifier("more.sign_out")
+      } else {
+        // Web S19More: the number of changes not sent yet, then Sign out or Cancel.
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            if let warn = app.signOutWarning { Text(warn).font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("more.sign_out_warn") }
+            HStack(spacing: T.space.snug) {
+              Button(S.t("more.sign_out")) { Task { await app.signOutAccount(); outAsk = false } }
+                .buttonStyle(.sandbagSecond).accessibilityIdentifier("more.sign_out_yes")
+              Button(S.t("common.cancel")) { outAsk = false }.buttonStyle(.sandbag)
+            }
+          }
+        }
+      }
       Text(S.t("delete.none")).font(T.small).foregroundStyle(T.p.secondText)
     }
   }

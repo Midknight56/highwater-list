@@ -5,7 +5,8 @@ import f4 from '@shared/prompts/f4_booklet.txt?raw';
 import { findQuote, amountInQuote, norm, timingDays } from '@shared/logic/quoteCheck';
 import { parseMoney } from '@shared/logic/money';
 import { checkF8, type PriceEntry } from '@shared/logic/aiChecks';
-import { app, refreshWaiting, toast, cloudOpen, saveConsent } from '../app/core';
+import { app, refreshWaiting, toast, cloudOpen, saveConsent, personalValues } from '../app/core';
+import { personalHit } from '@shared/logic/personalScan';
 import { sha256Hex } from '../data/journal';
 import { blankCard, type Card } from '../data/repo';
 import { jobDoc } from '../data/jobDoc';
@@ -126,6 +127,9 @@ export async function onJobFinished(job: Job) {
   const workId = await app.store.get<string>('work', `workid:${job.id}`);
   const payload = workId ? await app.store.get<Json>('work', `work/${workId}/payload.json`) : null;
   if (!payload) return;
+  // R09: each result is applied once, whether the finish step or the restart sweep gets there first.
+  if (await app.store.get<boolean>('work', `applied:${job.id}`)) return;
+  if (job.status === 'done') await app.store.put('work', `applied:${job.id}`, true);
   if (job.status === 'done' && job.kind === 'booklet') {
     const p = payload as unknown as BookletPayload;
     const places = app.state.snap.claim?.currency_places ?? 2;
@@ -189,9 +193,16 @@ export async function mirror(job: Job, workId: string) {
   await app.repo.putJob(doc);
 }
 
+/** R05 (S13): a page flagged "Looks personal" never goes, even if it was ticked back in; the scan runs again here. */
+export function hasFlaggedPage(pages: Array<{ text: string }>): boolean {
+  const values = personalValues();
+  return pages.some((p) => personalHit(p.text, values, 'page'));
+}
+
 /** Makes a consented job. Its payload never leaves the device. */
 /** Queues a job. The caller has the Send for this content: a new Send (grant) or a grant that still stands (retry). */
 export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' | 'F8_price', payload: BookletPayload | PricesPayload, bytes: number) {
+  if (kind === 'booklet' && hasFlaggedPage((payload as BookletPayload).pages)) return null;
   await grantJob(payload);
   await app.store.put('work', `work/${payload.work_id}/payload.json`, payload);
   const job = await app.hybrid.queue.enqueue(kind, feature, payload as unknown as Json, { private: true, bytes, approved: true });
@@ -201,4 +212,12 @@ export async function enqueue(kind: 'booklet' | 'prices', feature: 'F4_booklet' 
   app.hybrid.queue.tick();
   await refreshWaiting();
   return job;
+}
+
+/**
+ * R09: a job saved as done before the app died was never applied. At start every done job is applied, each once:
+ * onJobFinished marks a job applied, so a second pass or a late finish step adds nothing.
+ */
+export async function applyUnfinished() {
+  for (const job of await app.hybrid.jobs.list()) if (job.status === 'done') await onJobFinished(job);
 }

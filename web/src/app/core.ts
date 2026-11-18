@@ -13,7 +13,7 @@ import { createHybrid, type Hybrid } from '../ai/hybrid';
 import { traceBackend, traceRouter } from '../ai/trace';
 import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
-import { jobHandlers, onJobFinished } from '../ai/jobs';
+import { jobHandlers, onJobFinished, applyUnfinished } from '../ai/jobs';
 import { logJobChanges, logReject } from './events';
 
 export interface Prefs {
@@ -355,6 +355,8 @@ export async function start(): Promise<void> {
   app.hybrid.gate.subscribe((g) => set({ gate: g }));
   set({ gate: await app.hybrid.gate.refresh() });
   app.hybrid.jobs.subscribe(() => { refreshWaiting(); });
+  // R09: a result saved before the app died is applied now, once, signal or not.
+  await applyUnfinished();
 
   app.signal.subscribe((on) => { set({ online: on }); if (on) { fetchConfig(); kickSync(); app.hybrid.queue.tick(); } });
   set({ online: app.signal.online(), ready: true });

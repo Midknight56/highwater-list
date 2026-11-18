@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -641,7 +642,8 @@ fun PalSwitch(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clickable(onClick = onToggle)
+            // toggleable, not clickable: TalkBack says "switch, on" (the drawn switch has no state of its own).
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = 12.dp, vertical = Tokens.inner),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically

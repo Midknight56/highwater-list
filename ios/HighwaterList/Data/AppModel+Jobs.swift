@@ -92,8 +92,10 @@ extension AppModel {
     bytesUp = await ai.ledger.bytesUp()
   }
 
-  func enqueue(kind: String, feature: String, target: String?, payload: String, payloadRef: String? = nil) async {
-    _ = try? await queue.enqueue(kind: kind, feature: feature, target: target, payload: payload, payloadRef: payloadRef)
+  /// `approved`: the person pressed Send for this content, so its grant is recorded with the job.
+  func enqueue(kind: String, feature: String, target: String?, payload: String, payloadRef: String? = nil, approved: Bool = false) async {
+    if approved { grantJob(payload) }
+    _ = try? await queue.enqueue(kind: kind, feature: feature, target: target, payload: payload, payloadRef: payloadRef, approved: approved)
     await refreshJobs()
   }
 
@@ -117,12 +119,13 @@ extension AppModel {
     }
   }
 
-  /// A failed job is retried as a new job with the same payload (S22).
+  /// A failed job is retried as a new job with the same payload (S22), only while the Send for that content stands.
   func retryJob(_ job: CloudJob) async {
+    guard grantFor(job.payload) != nil else { return }
     let p: [String: TelemetryValue] = ["action": .word("retry"), "kind": .word(job.kind)]
     log("job_action_start", p)
     try? await queue.remove(id: job.id)
-    let ok = (try? await queue.enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef)) != nil
+    let ok = (try? await queue.enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef, approved: true)) != nil
     await refreshJobs()
     log("job_action_end", p.merging(["result": .word(ok ? "success" : "failed")]) { $1 })
   }

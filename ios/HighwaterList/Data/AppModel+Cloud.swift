@@ -68,6 +68,8 @@ extension AppModel {
 
   func setCloudHelp(_ on: Bool) {
     consent.cloudHelpOn = on
+    // Off takes back every Send; a later yes revives none.
+    if !on { consent.fileGrants = [] }
     saveConsent()
     log("cloud_switch", ["on": .word(on ? "1" : "0")])
     if !on {

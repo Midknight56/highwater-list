@@ -154,7 +154,7 @@ extension AppModel {
     try? JSONSerialization.data(withJSONObject: sent).write(to: work.appending(path: "pages.json"), options: .atomic)
     let payload = try! String(data: JSONSerialization.data(withJSONObject: ["source_id": sourceId, "pages": draft.selected.map(\.number), "work": jobId, "left_out": draft.leftOut, "unreadable": draft.noText]), encoding: .utf8)!
     await registerHandlers()
-    await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)")
+    await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)", approved: true)
     log("booklet_start", ["pages": .number(draft.selected.count), "kept": .number(0), "dropped": .number(0), "state": .word("waiting_quota")]) // theme-ok: a log count, not a design value
     await runQueue()
     await applyFinishedJobs()
@@ -182,6 +182,7 @@ extension AppModel {
     var unreadable = 0
     for part in Self.parts(of: pages) {
       let map = (try? String(data: JSONSerialization.data(withJSONObject: ["pages": part]), encoding: .utf8)) ?? "{}"
+      try mayDispatch(job.payload)
       switch await ai.readBookletPart(pageMap: map) {
       case let .success(r):
         for c in r.cards {
@@ -199,6 +200,7 @@ extension AppModel {
   private func runPricesJob(_ job: CloudJob) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let rows = ((info["rows"] as? [[String: Any]]) ?? []).enumerated().map { (n: $0.offset + 1, name: $0.element["name"] as? String ?? "", category: $0.element["category"] as? String ?? "other") }
+    try mayDispatch(job.payload)
     let result = await ai.prices(rows: rows, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: true)
     switch result {
     case let .success(p):
@@ -304,9 +306,9 @@ extension AppModel {
   func queuePrices(itemIds: [String], request: SendRequest) async {
     recordSend(request)
     let rows = itemIds.compactMap(item).map { ["id": $0.id, "name": $0.name, "category": $0.category] }
-    let payload = try! String(data: JSONSerialization.data(withJSONObject: ["rows": rows]), encoding: .utf8)!
+    let payload = try! String(data: JSONSerialization.data(withJSONObject: ["rows": rows, "work": Dates.newId()]), encoding: .utf8)!
     await registerHandlers()
-    await enqueue(kind: "prices", feature: "F8_price", target: "prices-" + itemIds.sorted().joined(separator: ",").prefix(60), payload: payload)
+    await enqueue(kind: "prices", feature: "F8_price", target: "prices-" + itemIds.sorted().joined(separator: ",").prefix(60), payload: payload, approved: true)
     await runQueue()
     await applyFinishedJobs()
   }

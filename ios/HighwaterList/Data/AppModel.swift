@@ -47,6 +47,7 @@ final class AppModel {
   /// The pages and words the offer check cites (`shared/rules/offer-sources.json`).
   let offerSources: OfferSources
   let _jobStore: FileJobStore
+  let standing = StandingYes()
   let queue: CloudQueue
 
   var claim: Claim?
@@ -149,8 +150,10 @@ final class AppModel {
     consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
     _jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
     queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
-                       models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) })
+                       models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) },
+                       hasStandingYes: { [standing] in standing.has($0) })
     reload()
+    refreshStandingYes()
     Task { await refreshJobs() }
     if privateStore.get("prefs", "self", as: Prefs.self) == nil { savePrefs() }
     if privateStore.get("consent", "self", as: Consent.self) == nil { saveConsent() }
@@ -241,6 +244,7 @@ final class AppModel {
   func saveConsent() {
     consent.updatedAt = Dates.stamp()
     commitPrivate([("consent", "self", consent)])
+    refreshStandingYes()
     refreshCloudFlag()
   }
 

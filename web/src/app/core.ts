@@ -119,6 +119,8 @@ export async function savePrefs(patch: Partial<Prefs>) {
 
 export async function saveConsent(patch: Partial<Consent>) {
   const consent: Consent = { ...app.state.consent, ...patch, owner_key: app.store.ownerKey, updated_at: nowIso() };
+  // Turning Cloud help off takes back every Send for queued work (16.A2): a later yes does not revive them.
+  if (!consent.cloud_help_on) consent.file_grants = [];
   await app.store.put('private', 'consent', consent);
   set({ consent });
   if (!consent.cloud_help_on) await cancelUnsent();
@@ -343,7 +345,10 @@ export async function start(): Promise<void> {
     // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
     backend: signedInFirst(backend!), source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
-    ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished, onRecord: logReject,
+    ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online,
+    // 16.A2: only a text feature grant covers later sends with no ask; F4 asks every time, so it never has one.
+    hasStandingYes: (feature) => feature === 'F8_price' && app.state.consent.text_features.includes('F8_price'),
+    handlers: jobHandlers(), onFinished: onJobFinished, onRecord: logReject,
     refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),
   });
   await app.hybrid.preview.load();
@@ -368,7 +373,7 @@ export async function start(): Promise<void> {
 }
 
 /** A KeyValueStore over the owner store's `work` table, for the kit's preview, ledger and jobs. Follows owner changes. */
-function kvOf(a: typeof app): KeyValueStore {
+export function kvOf(a: typeof app): KeyValueStore {
   return {
     get: (k) => a.store.get('work', k) as never,
     set: (k, v) => a.store.put('work', k, v),

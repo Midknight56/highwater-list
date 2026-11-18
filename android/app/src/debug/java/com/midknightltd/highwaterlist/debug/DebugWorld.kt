@@ -49,6 +49,8 @@ class DebugWorld(
     today: String = "2026-11-17",
     /** Tests only: a real file store in place of the memory one (the damaged file tests). */
     deviceStore: com.midknightltd.highwaterlist.data.DeviceStore? = null,
+    /** Tests only: stands in for the kit's Firestore offline cache, so a test can see Delete my data clear it. */
+    localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
     /** Tests only: a real job file in place of the memory queue store (the Delete my data test). */
     jobStore: com.midknightltd.hybridkit.queue.JobStore? = null,
     /** Tests only: the folder that stands in for the app's cache folder (shared PDFs, copies, camera shots). */
@@ -61,6 +63,7 @@ class DebugWorld(
     val clock = StepClock()
     val env = Env(
         store = deviceStore ?: store,
+        localCache = localCache,
         account = account,
         engine = engine,
         deviceControl = device,

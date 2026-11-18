@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import com.midknightltd.hybridkit.queue.JobStatus
 import java.io.File
 import com.midknightltd.highwaterlist.logic.CsvItem
 import com.midknightltd.hybridkit.base.SignInState
@@ -607,7 +608,9 @@ private fun Core.setSync0(on: Boolean) {
 
 fun Core.setCloudHelp(on: Boolean) {
     telemetry.log("cloud_switch", mapOf("on" to if (on) "1" else "0"))
-    savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(cloudHelpOn = on, updatedAt = now())) }
+    // Off takes back every Send for queued work, and work not yet sent is cancelled (16.A2): a later yes revives none.
+    if (!on) env.scope.launch { for (j in env.jobStore.all()) if (j.status == JobStatus.WAITING || j.status == JobStatus.WAITING_QUOTA) env.jobStore.remove(j.id) }
+    savePrivate { it.copy(consent = (it.consent ?: Consent(updatedAt = now())).copy(cloudHelpOn = on, fileGrants = if (on) it.consent?.fileGrants.orEmpty() else emptyList(), updatedAt = now())) }
 }
 
 fun Core.answerEligibility(adult: Boolean, country: String?) {
@@ -787,13 +790,16 @@ suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
         if (acc.listIds(claims)?.isEmpty() != true) return false
         if (!acc.deleteUser()) return false
     }
-    // The queue's jobs hold the exact text that would go up (payloads): they go with the list. As iPhone's fix.
-    for (j in env.jobStore.all()) env.jobStore.remove(j.id)
+    // The kit's stores on this device: the queue's jobs (they hold the exact text that would go up), the ledger file,
+    // every key value pref (the device id among them) and Firestore's offline cache. Every step runs even when one
+    // fails; the app's own files go either way, and a failed step makes the delete report false.
+    val kitDone = runCatching {
+        com.midknightltd.hybridkit.core.deleteDeviceData(stores = listOf(env.prefs), ledger = env.ledgerStore, queue = queue, cache = env.localCache)
+    }.isSuccess
     deleteAllData()
-    // Shared copies the app made (PDFs, saved copies, exported photos, the last camera shot) and the device id.
+    // Shared copies the app made (PDFs, saved copies, exported photos, the last camera shot).
     env.shareDir?.let { dir -> listOf("export", "camera").forEach { File(dir, it).deleteRecursively() } }
-    env.prefs.putString("device.id", null)
-    return true
+    return kitDone
 }
 
 fun Core.deleteAllData() {

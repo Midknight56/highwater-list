@@ -70,6 +70,8 @@ class Env(
     val strictEvents: Boolean = true,
     /** The app's cache folder: export/ (shared PDFs, saved copies, photos) and camera/ (the last shot) live here. */
     val shareDir: java.io.File? = null,
+    /** The kit's cloud cache on this device (Firestore's offline cache); Delete my data clears it. */
+    val localCache: com.midknightltd.hybridkit.core.LocalCache? = null,
 )
 
 class Core(val env: Env) {
@@ -189,6 +191,8 @@ class Core(val env: Env) {
         models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,
+        // 16.A2: the booklet asks every time (alwaysAsk), so no saved yes covers a booklet job; only its Send does.
+        hasStandingYes = { false },
     )
 
     init {
@@ -253,7 +257,8 @@ class Core(val env: Env) {
         if (!online) return
         if (!config.freshThisSession && env.refreshConfig()) config.markFresh()
         if (env.account.ensure(true) is SignInState.SignedIn) syncNow()
-        queue.runDue(true)
+        // A signal coming back runs queued work only while the cloud is open (16.A2); each send checks its grant too.
+        if (cloudOpen()) queue.runDue(true)
         applyFinishedBooklets()
     }
 

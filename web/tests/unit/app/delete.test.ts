@@ -157,6 +157,22 @@ describe('T34 delete my data', () => {
     expect(await core.app.boot.get<DeleteProgress>('deletion')).toBeDefined();
   });
 
+  it('the kit clears its stores on this device: the queue jobs, the key value store and the Firestore cache', async () => {
+    await fill();
+    const { app } = core;
+    let cleared = 0;
+    let jobsCleared = 0;
+    const realClear = app.hybrid.jobs.clearLocal!.bind(app.hybrid.jobs);
+    app.hybrid.jobs.clearLocal = async () => { jobsCleared++; await realClear(); };
+    (app as unknown as { fb: unknown }).fb = { kit: { clearLocalCache: async () => { cleared++; } } };
+    expect((await app.hybrid.jobs.list()).length).toBeGreaterThan(0);
+    const { deleteData } = await import('../../../src/app/account');
+    await deleteData('local', () => {}, { dropDb: async () => {} });
+    expect(jobsCleared).toBe(1);
+    expect(cleared).toBe(1);
+    (app as unknown as { fb: unknown }).fb = null;
+  });
+
   it('fake mode (dev builds) has no cloud: the delete clears this device', async () => {
     await fill();
     expect(core.app.state.fake).toBe(true);

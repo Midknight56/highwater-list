@@ -125,7 +125,8 @@ suspend fun Core.sendBooklet(selected: List<SentPage>, allPages: Int, leftOut: I
     val payload = BookletPayload(workId, sourceId, sourceSha256, selected.map { BookletPage(it.page, it.text) }, refs)
     env.store.putFile("work/$workId/payload.json", StoreJson.encodeToString(BookletPayload.serializer(), payload).toByteArray())
     savePrivate { it.copy(policySource = BookletSource(sourceId, leftOut, unreadable, allPages)) }
-    queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId)
+    grantJob(payload)
+    queue.enqueue(BOOKLET_JOB, payloadRef = "work/$workId/payload.json", id = workId, approved = true)
     telemetry.log("booklet_start", mapOf("pages" to com.midknightltd.hybridkit.telemetry.capCount(allPages), "kept" to 0, "dropped" to 0, "state" to "waiting_quota"))
     return SendOut.Queued
 }
@@ -134,6 +135,26 @@ private fun Core.loadPayload(ref: String?): BookletPayload? =
     ref?.let { env.store.getFile(it) }?.let { runCatching { StoreJson.decodeFromString(BookletPayload.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
 
 private val partsSerializer = ListSerializer(PartDone.serializer())
+
+/** The prompt each grant is tied to: a new prompt version needs a new Send (16.A2). */
+const val PROMPT_VERSION = 1
+
+/** The hash a Send covers: the reviewed content, not the work id. */
+internal fun payloadSha(p: BookletPayload): String =
+    java.security.MessageDigest.getInstance("SHA-256").digest(StoreJson.encodeToString(BookletPayload.serializer(), p.copy(workId = "")).toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+/** Records the Send for this job's exact content (16.A2 file_grants). Cloud help off clears every grant. */
+internal fun Core.grantJob(p: BookletPayload) {
+    val g = FileGrant(p.workId, payloadSha(p), PROMPT_VERSION, now())
+    savePrivate { pd -> val c = pd.consent ?: Consent(updatedAt = now()); pd.copy(consent = c.copy(fileGrants = c.fileGrants.filter { it.workId != p.workId } + g)) }
+}
+
+/** Every send checks consent again, right before it goes (16.A2): an open cloud and this job's own Send. */
+internal fun Core.mayDispatch(p: BookletPayload): Boolean {
+    val sha = payloadSha(p)
+    return cloudOpen() && consent.fileGrants.any { it.workId == p.workId && it.payloadSha256 == sha && it.promptVersion == PROMPT_VERSION }
+}
 
 /** The job handler: one request per part not yet done; progress is kept so a retry never repeats a finished part. */
 fun Core.registerBookletJob() {
@@ -148,6 +169,7 @@ internal suspend fun Core.runBooklet(job: CloudJob): HandlerResult {
     for ((i, part) in p.parts.withIndex()) {
         if (done.any { it.i == i }) continue
         val pdf = env.store.getFile(part.file) ?: return HandlerResult.Fail("payload_missing")
+        if (!mayDispatch(p)) return HandlerResult.Fail("no_consent")
         when (val r = router.obj(FeatureIds.F4, KitPrompt(bookletPrompt(part.map), pdf = pdf), bookletSchema, Side.CLOUD)) {
             is RunResult.Ok -> {
                 val cards = r.reply.value.cards.map { c ->
@@ -221,7 +243,8 @@ fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String
 /** Runs due jobs now (when online) and applies what finished. The screen calls it after Send; onSignal also runs it. */
 suspend fun Core.runJobsNow() {
     val before = env.jobStore.all().associate { it.id to it.status }
-    queue.runDue(online)
+    // The queue runs only while the cloud is open; each send also checks its own grant (runBooklet).
+    if (cloudOpen()) queue.runDue(online)
     for (j in env.jobStore.all()) {
         if (j.kind == BOOKLET_JOB && j.status == JobStatus.WAITING_QUOTA && before[j.id] != JobStatus.WAITING_QUOTA) {
             telemetry.log("job_wait", mapOf("kind" to "booklet", "reason" to reasonValue("job_wait", j.lastError)))

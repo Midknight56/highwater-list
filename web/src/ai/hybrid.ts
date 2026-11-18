@@ -77,6 +77,8 @@ export function createKvJobStore(kv: KeyValueStore): JobStore {
     },
     async update(id, patch) { const j = await kv.get<Job>(`job:${id}`); if (j) { await kv.set(`job:${id}`, { ...j, ...patch }); await emit(); } },
     subscribe(cb) { subs.add(cb); list().then(cb); return () => subs.delete(cb); },
+    // "Delete my data": the jobs this device holds (they carry the exact text that would go up).
+    async clearLocal() { for (const k of await kv.keys()) if (k.startsWith('job:')) await kv.delete(k); await emit(); },
   };
 }
 
@@ -100,6 +102,8 @@ export function createHybrid(o: {
   deviceId: string;
   ask: (d: PayloadDescription) => Promise<PreviewDecision>;
   isCloudOn: () => boolean;
+  /** A yes saved for this feature that lets a queued job send with no Send of its own (spec 16.A2). */
+  hasStandingYes: (feature: string) => boolean;
   handlers: Record<string, JobHandler>;
   onFinished?: (job: Job) => void | Promise<void>;
   /** Each ledger row the router writes (check_reject). */
@@ -128,7 +132,7 @@ export function createHybrid(o: {
   const jobs = createKvJobStore(o.kv);
   const queue = createCloudQueue({
     store: jobs, payloads: o.kv, deviceId: o.deviceId, policy: queuePolicy(Number(config.number('queue_min_gap_ms')) || 4000),
-    handlers: o.handlers, signal: o.signal, isCloudOn: o.isCloudOn,
+    handlers: o.handlers, signal: o.signal, isCloudOn: o.isCloudOn, hasStandingYes: o.hasStandingYes,
     modelCount: (feature) => config.modelList(FEATURES.find((f) => f.id === feature)?.modelListKey ?? 'cloud_models_light').length,
     refreshAuth: o.refreshAuth, onFinished: o.onFinished, now: o.now,
   });

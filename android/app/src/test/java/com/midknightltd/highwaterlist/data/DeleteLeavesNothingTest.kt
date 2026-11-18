@@ -31,7 +31,9 @@ class DeleteLeavesNothingTest {
         val local = tmp.newFolder("nobackup")
         val cache = tmp.newFolder("cache")
         val jobs = FileJobStore(File(local, "local/jobs.json"))
-        val w = DebugWorld(backgroundScope, deviceStore = FileStore(local), jobStore = jobs, shareDir = cache)
+        var cacheCleared = false
+        val w = DebugWorld(backgroundScope, deviceStore = FileStore(local), jobStore = jobs, shareDir = cache,
+            localCache = com.midknightltd.hybridkit.core.LocalCache { cacheCleared = true })
         w.core.start()
         // A list with a photo and a booklet job: workspace, private, photos/, work/, the queue, a damaged copy.
         assertTrue(w.core.startClaim("2026-11-17", "flood", "USD", 2, "house"))
@@ -47,12 +49,11 @@ class DeleteLeavesNothingTest {
         File(cache, "export").mkdirs(); File(cache, "export/claim.pdf").writeText("pdf"); File(cache, "export/highwater-list-copy.json").writeText("{}")
         File(cache, "camera").mkdirs(); File(cache, "camera/shot.jpg").writeText("jpg")
         w.env.prefs.putString("device.id", "d-1")
+        w.env.prefs.putString("byte.total", "512")
 
         assertTrue(w.core.deleteMyData(cloud = false))
 
-        val kitOwned = setOf("local/ledger.json")
-        val left = local.walkTopDown().filter { it.isFile }.map { it.relativeTo(local).invariantSeparatorsPath }
-            .filter { it !in kitOwned }.toList()
+        val left = local.walkTopDown().filter { it.isFile }.map { it.relativeTo(local).invariantSeparatorsPath }.toList()
         // The empty workspace and private files the app writes back after the delete are allowed; nothing else.
         val leftBesidesEmpty = left.filter { it != "local/workspace.json" && it != "local/private.json" && it != "local/jobs.json" }
         assertEquals(emptyList(), leftBesidesEmpty, "no app file is left")
@@ -60,6 +61,29 @@ class DeleteLeavesNothingTest {
         assertTrue(!File(local, "local/jobs.json").exists() || !File(local, "local/jobs.json").readText().contains("policy words"), "no job payload is left")
         assertEquals(emptyList(), cache.walkTopDown().filter { it.isFile }.map { it.name }.toList(), "no shared copy is left")
         assertNull(w.env.prefs.getString("device.id"), "the device id goes")
+        assertNull(w.env.prefs.getString("byte.total"), "every kit pref goes")
+        assertTrue(cacheCleared, "the Firestore offline cache is cleared")
         assertTrue(w.core.workspace.value.claim == null)
+    }
+
+    @Test fun aFileJobStoreClearsItsFileAndItsMemory() = runTest {
+        val f = File(tmp.newFolder("jobs"), "local/jobs.json")
+        val jobs = FileJobStore(f)
+        jobs.put(CloudJob(id = "job-1", kind = "booklet", status = JobStatus.WAITING, payload = "{}", deviceId = "dev", createdAt = 1, updatedAt = 1))
+        assertTrue(f.exists())
+        jobs.clearLocal()
+        assertTrue(!f.exists(), "local/jobs.json goes")
+        assertEquals(emptyList(), jobs.all())
+        assertEquals(emptyList(), FileJobStore(f).all(), "a new start finds nothing")
+    }
+
+    @Test fun aStepThatFailsStillDeletesTheListAndReportsFalse() = runTest {
+        val local = tmp.newFolder("nobackup2")
+        val w = DebugWorld(backgroundScope, deviceStore = FileStore(local),
+            localCache = com.midknightltd.hybridkit.core.LocalCache { error("cache busy") })
+        w.core.start()
+        assertTrue(w.core.startClaim("2026-11-17", "flood", "USD", 2, "house"))
+        kotlin.test.assertFalse(w.core.deleteMyData(cloud = false))
+        assertTrue(w.core.workspace.value.claim == null, "the list still goes")
     }
 }

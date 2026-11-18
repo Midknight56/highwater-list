@@ -1,5 +1,6 @@
 // Account lifecycle (16.A4): Link Google, a sign in that already has a list, sign out, and deleting the data.
-import { app, set, adoptAccount, refreshWaiting, claimPath, savePrefs, signIn } from './core';
+import { deleteDeviceData } from '../../kit/deviceData';
+import { app, set, adoptAccount, refreshWaiting, claimPath, savePrefs, signIn, kvOf } from './core';
 import { act } from './act';
 import { deleteOwnerDb, TABLES } from '../data/ownerStore';
 import { waitingCount } from '../data/journal';
@@ -81,7 +82,7 @@ const ORDER: DeleteProgress['phase'][] = ['requested', 'children', 'claim', 'aut
 
 async function firestoreDelete(): Promise<CloudDelete | null> {
   if (!app.fb || !app.fb.kit.currentUser()) return null;
-  const { collection, getDocsFromServer, getDocFromServer, setDoc, serverTimestamp, writeBatch, doc, deleteDoc, terminate, clearIndexedDbPersistence } = await import('firebase/firestore');
+  const { collection, getDocsFromServer, getDocFromServer, setDoc, serverTimestamp, writeBatch, doc, deleteDoc } = await import('firebase/firestore');
   const db = app.fb.kit.db;
   const uid = app.fb.kit.currentUser()!.uid;
   const path = (k: string) => `users/${uid}/${claimPath}/${k}`;
@@ -96,7 +97,7 @@ async function firestoreDelete(): Promise<CloudDelete | null> {
     async deleteClaim() { await deleteDoc(doc(db, `users/${uid}/${claimPath}`)); },
     // A failure here (for example "requires recent login") stops the delete with its record kept (16.A4).
     async deleteUser() { await app.fb!.kit.currentUser()?.delete(); },
-    async clearCache() { await terminate(db).catch(() => undefined); await clearIndexedDbPersistence(db).catch(() => undefined); },
+    async clearCache() { await app.fb!.kit.clearLocalCache(); },
   };
 }
 
@@ -139,6 +140,9 @@ export async function deleteData(scope: 'local' | 'local_and_cloud', onPhase: (p
     }
   }
   await step('local');
+  // The kit's stores on this device: the queue's jobs, the key value store (ledger, payload log, byte totals, ticks)
+  // and Firestore's offline cache. Every step runs even when one fails; the owner store below goes either way.
+  await deleteDeviceData({ stores: [kvOf(app)], jobs: app.hybrid.jobs, cache: app.fb?.kit }).catch(() => undefined);
   const key = app.store.ownerKey;
   // Every table is emptied first, so the owner store is empty even where its files cannot be removed at once.
   for (const tb of TABLES) for (const { key: k } of await app.store.all(tb)) await app.store.del(tb, k);

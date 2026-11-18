@@ -22,7 +22,12 @@ export function ModelScreen() {
     const r = await app.hybrid.gate.get();
     app.telemetry.log('model_get_end', { platform: 'web', ok: r.kind === 'available' ? '1' : '0' });
   };
-  const tryIt = async () => { setBusy(true); setOut(await tryDevice(t('gate.test_prompt'))); setBusy(false); };
+  const tryIt = async () => {
+    setBusy(true);
+    const r = await tryDevice(t('gate.test_prompt'));
+    setOut('error' in r ? { error: 'no_answer' } : r);
+    setBusy(false);
+  };
   const tryCloud = async () => {
     const prompt = t('gate.test_prompt');
     const d = await askUp(app.hybrid.router.describe('F3_note', { prompt }));
@@ -44,12 +49,12 @@ export function ModelScreen() {
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <span class="small">{t('gate.help').split('Needs:')[1] ? `Needs:${t('gate.help').split('Needs:')[1]}` : ''}</span>}
         {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}
-        {g.kind === 'error' && <Button onClick={() => app.hybrid.gate.refresh()}>{t('common.retry')}</Button>}
+        {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={() => app.hybrid.gate.refresh()}>{t('gate.check')}</Button>}
         {g.kind === 'available' && <Button kind="main" disabled={busy} onClick={tryIt}>{t('gate.try')}</Button>}
         {s.online && cloudOpen() && <Button disabled={busy} onClick={tryCloud}>{t('gate.try_cloud')}</Button>}
       </div>
       {busy && <Reading />}
-      {out && ('error' in out ? <p class="err" role="alert">{t('err.cloud_refused')}</p> : (
+      {out && ('error' in out ? <p class="err" role="alert">{t(out.error === 'no_answer' ? 'gate.no_answer' : 'err.cloud_refused')}</p> : (
         <div class="card" data-try>
           <p class="pre-line">{plainAnswer(out.text)}</p>
           <div class="row-line"><SourceChip source={out.side} /><span class="small">{t('gate.took', { ms: `${(out.ms / 1000).toFixed(1)} s` })}</span></div>

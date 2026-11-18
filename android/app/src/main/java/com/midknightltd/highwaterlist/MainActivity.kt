@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
                     scope = app.scope,
                     strictEvents = BuildConfig.DEBUG,
                     shareDir = cacheDir,
+                    localCache = kit,
                 ),
             ).also { app.core = it }
         }

@@ -31,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.addRoom
-import com.midknightltd.highwaterlist.data.bytesKeptText
-import com.midknightltd.highwaterlist.data.bytesSentText
+import com.midknightltd.highwaterlist.logic.bytesText
+import androidx.compose.runtime.produceState
 import com.midknightltd.highwaterlist.data.pairs
 import com.midknightltd.highwaterlist.data.roomTotal
 import com.midknightltd.highwaterlist.data.totals
@@ -79,8 +79,12 @@ fun ListScreen(
                 .padding(horizontal = 12.dp, vertical = Tokens.inner),
             contentAlignment = Alignment.CenterStart
         ) {
+            val ws by core.workspace.collectAsState()
+            val qc by core.queue.counts.collectAsState()
+            val sent by produceState(0L, ws, qc) { value = core.ledger.sentBytes() }
+            val kept = ws.photos.values.sumOf { it.originalBytes }
             Text(
-                text = "${core.bytesSentText} sent. ${core.bytesKeptText} of photos never sent.",
+                text = if (kept > 0) S("list.bytes", "kept" to bytesText(kept), "sent" to bytesText(sent)) else S("list.bytes_no_photos", "sent" to bytesText(sent)),
                 style = Type.small,
                 color = Tokens.p.secondText
             )

@@ -71,7 +71,7 @@ fun ScreensMore(
             ) {
                 PalSwitch(
                     title = S("more.cloud"),
-                    line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } ?: S("common.yes") else S("more.cloud_line_off"),
+                    line = if (consent?.cloudHelpOn == true) core.closedReason()?.let { S("up.blocked", "why" to reasonWords(it)) } else S("more.cloud_line_off"),
                     on = consent?.cloudHelpOn ?: false,
                     onToggle = {
                         val next = !(consent?.cloudHelpOn ?: false)

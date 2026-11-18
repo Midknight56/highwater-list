@@ -19,7 +19,6 @@ import com.midknightltd.highwaterlist.logic.RoomRef
 import com.midknightltd.highwaterlist.logic.Shared
 import com.midknightltd.highwaterlist.logic.TotalsResult
 import com.midknightltd.highwaterlist.logic.addDays
-import com.midknightltd.highwaterlist.logic.bytesText
 import com.midknightltd.highwaterlist.logic.dueFor
 import com.midknightltd.highwaterlist.logic.dueTone
 import com.midknightltd.highwaterlist.logic.findPairs
@@ -111,15 +110,6 @@ fun Core.readyCheck(): ReadyCheckResult = ready
 
 val Core.deviceReady: Boolean
     get() = gate.isReady
-
-val Core.bytesKeptText: String
-    get() {
-        val total = workspace.value.photos.values.sumOf { it.originalBytes }
-        return bytesText(total)
-    }
-
-val Core.bytesSentText: String
-    get() = bytesText(38_000L)
 
 // ---- S2 Setup & Claim ----
 

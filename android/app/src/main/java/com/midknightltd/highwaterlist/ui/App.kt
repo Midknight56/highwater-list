@@ -3,11 +3,13 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -28,21 +30,24 @@ fun HighwaterListApp(
     }
 
     val nav = rememberNavState(initialScreen ?: defaultScreen)
+    val online by core.env.signal.online.collectAsState()
+    LaunchedEffect(Unit) { core.start() }
+    LaunchedEffect(online) { if (online) core.onSignal() }
     val currentScreen = nav.current.value
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().background(Tokens.p.background)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Tokens.p.background),
+            .safeDrawingPadding(),
     ) {
         val isMainTab = currentScreen is Screen.Main
         val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
 
         if (!isFirstRun) {
             TopBar(
-                online = true,
-                syncWords = if (privateData.consent?.syncOn == true) "All synced" else "Saved here",
+                online = online,
+                syncWords = if (privateData.consent?.syncOn == true) S("chip.synced") else S("chip.saved_here"),
                 onOpenLedger = { nav.to(Screen.LedgerScreen) },
             )
         }

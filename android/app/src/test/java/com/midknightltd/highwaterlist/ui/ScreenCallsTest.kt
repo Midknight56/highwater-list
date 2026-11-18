@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -174,6 +175,24 @@ class ScreenCallsTest {
         assertEquals(0, calls(w, FeatureIds.F8))
         tap("prices-suggest")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F8) > 0 }
+    }
+
+    @Test fun theAppStartsTheCoreAndFetchesTheSettings() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main))
+        assertEquals(false, w.core.config.freshThisSession)
+        rule.setContent { HighwaterListApp(core = w.core, initialScreen = Screen.Tour) }
+        rule.waitUntil(5_000) { w.core.config.freshThisSession }
+    }
+
+    @Test fun theTopBarSaysZeroBarsOfflineAndOnlineWhenSignalReturns() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), online = false)
+        runBlocking { w.core.start() }
+        Seed.claim(w.core)
+        show(w, Screen.Main(MainTab.List))
+        rule.onNodeWithText("0 bars", useUnmergedTree = true).assertExists()
+        w.setOnline(true)
+        rule.waitForIdle()
+        rule.onNodeWithText("Online", useUnmergedTree = true).assertExists()
     }
 
     @Test fun modelScreenTryItRunsOnTheDevice() {

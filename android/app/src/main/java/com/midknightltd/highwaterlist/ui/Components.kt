@@ -273,7 +273,7 @@ fun SignalChip(
     modifier: Modifier = Modifier
 ) {
     ChipView(
-        text = if (online) "Online" else "0 bars",
+        text = if (online) S("chip.online") else S("chip.offline"),
         kind = if (online) ChipKind.Plain else ChipKind.Waiting,
         modifier = modifier
     )

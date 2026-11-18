@@ -187,7 +187,6 @@ class Core(val env: Env) {
 
     val online: Boolean get() = env.signal.online.value
     val waitingCount: Int get() = ws.value.unsynced.size
-    val signalWords: String get() = if (online) "Online" else "0 bars"
     val syncWords: String get() = when {
         !consent.syncOn -> "Saved here"
         waitingCount > 0 -> "$waitingCount waiting"

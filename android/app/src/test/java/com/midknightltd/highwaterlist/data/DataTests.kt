@@ -266,11 +266,4 @@ class DataTests {
         assertEquals("Saved here", core.syncWords)
     }
 
-    @Test fun theSignalChipSaysZeroBarsOffline() = runTest {
-        val w = DebugWorld(backgroundScope, online = false)
-        val core = w.core
-        assertEquals("0 bars", core.signalWords)
-        w.setOnline(true)
-        assertEquals("Online", core.signalWords)
-    }
 }

@@ -752,7 +752,7 @@ fun Core.builtinLetterBody(asks: List<String>): String {
 
 /**
  * Delete my data (16.A4). With [cloud] (signed in with sync on), the same steps in the same order as web
- * (app/account.ts deleteData): each claim's items, rooms, cards and jobs, read again from the server until none are
+ * (app/account.ts deleteData): the deletion marker once, each claim's items, rooms, cards and jobs, read again from the server until none are
  * left, then the claim, a read that no claim is left, the sign in, and only then the phone copy. False when a step
  * fails or there is no signal: the sign in and the phone copy stay, and Try again runs it again from the top (every
  * step can run twice). Without [cloud] only the phone copy goes.
@@ -763,6 +763,8 @@ suspend fun Core.deleteMyData(cloud: Boolean): Boolean {
         if (!online) return false
         val uid = (acc.ensure(true) as? SignInState.SignedIn)?.uid ?: return false
         val claims = "users/$uid/claims"
+        // The marker first, once: after it the rules refuse every record write from any device (16.A4).
+        if (!acc.markDeletion("users/$uid/deletion/marker")) return false
         for (claim in acc.listIds(claims) ?: return false) {
             for (sub in listOf("items", "rooms", "cards", "jobs")) {
                 while (true) {

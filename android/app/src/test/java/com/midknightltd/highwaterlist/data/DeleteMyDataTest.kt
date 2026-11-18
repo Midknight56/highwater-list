@@ -39,11 +39,27 @@ class DeleteMyDataTest {
         val w = synced()
         val before = w.account.log.size
         assertTrue(w.core.deleteMyData(cloud = true))
-        assertEquals(emptySet(), w.account.written.keys.filter { it.startsWith("users/uid-test/") }.toSet(), "nothing is left in the account")
+        assertEquals(setOf("users/uid-test/deletion/marker"), w.account.written.keys.filter { it.startsWith("users/uid-test/") }.toSet(), "only the marker is left in the account")
         assertTrue(w.account.userDeleted, "the sign in is deleted")
         assertNull(w.core.workspace.value.claim, "the phone copy is cleared")
-        val kinds = w.account.log.drop(before).map { it.path.split('/').let { p -> if (p.size == 4) "claim" else p[4] } }
+        val kinds = w.account.log.drop(before).filter { it.op == "delete" }.map { it.path.split('/').let { p -> if (p.size == 4) "claim" else p[4] } }
         assertEquals(listOf("items", "rooms", "claim"), kinds.distinct(), "items, then rooms, then the claim")
+    }
+
+    @Test fun theMarkerIsTheFirstWriteOnceAndAfterItNoRecordCanBeWrittenBack() = runTest {
+        val w = synced()
+        val before = w.account.log.size
+        w.account.refuseUserDelete = true
+        assertFalse(w.core.deleteMyData(cloud = true), "the sign in delete is refused")
+        val steps = w.account.log.drop(before)
+        assertEquals("set users/uid-test/deletion/marker", steps.first().let { "${it.op} ${it.path}" }, "the marker goes first")
+        // Another phone of the same account writes its claim back: the rules refuse it after the marker.
+        assertFalse(w.account.write("users/uid-test/claims/${w.core.workspace.value.claim!!.id}", kotlinx.serialization.json.JsonObject(emptyMap())))
+        w.account.refuseUserDelete = false
+        val again = w.account.log.size
+        assertTrue(w.core.deleteMyData(cloud = true))
+        assertTrue(w.account.log.drop(again).none { it.path.endsWith("/deletion/marker") }, "the marker is made once")
+        assertTrue(w.account.userDeleted)
     }
 
     @Test fun aFailedStepKeepsTheSignInAndThePhoneCopy() = runTest {

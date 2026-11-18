@@ -1121,6 +1121,17 @@
       }
     },
     {
+      "kind": "deletion",
+      "path": "users/{uid}/deletion/marker",
+      "op": "set",
+      "data": {
+        "schema_version": 1,
+        "started_at": {
+          "$serverTimestamp": true
+        }
+      }
+    },
+    {
       "kind": "item",
       "path": "users/{uid}/claims/00000000-0000-4000-8000-000000000001/items/00000000-0000-4000-8000-000000000013",
       "op": "delete"

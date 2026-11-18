@@ -72,6 +72,7 @@ class SyncPayloadsTest {
         val before = w.account.log.size
         assertEquals(true, core.deleteMyData(cloud = true), "the cloud delete finished")
         val deletes = w.account.log.drop(before).map { d ->
+            if (d.op == "set") return@map SyncPayloads.Write("deletion", d.path, "set", d.data)
             val p = d.path.removePrefix("users/$uid/claims/").split('/')
             val kind = if (p.size == 1) "claim" else mapOf("rooms" to "room", "items" to "item", "cards" to "card", "jobs" to "job").getValue(p[1])
             SyncPayloads.Write(kind, d.path, "delete", null)

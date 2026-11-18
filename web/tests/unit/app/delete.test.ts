@@ -9,20 +9,24 @@ import type { CloudDelete, DeleteProgress } from '../../../src/app/account';
 let core: Awaited<ReturnType<typeof boot>>;
 afterEach(() => stop(core));
 
-function fakeCloud(o: { killAt?: string } = {}) {
+function fakeCloud(o: { killAt?: string; claimLingers?: boolean } = {}) {
   const docs: Record<string, string[]> = { items: Array.from({ length: 24 }, (_, i) => `i${i}`), rooms: ['r1', 'r2'], cards: ['c1'], jobs: ['j1'] };
   const log: string[] = [];
   let claim = true;
   let user = true;
   const kill = (at: string) => { if (o.killAt === at) { o.killAt = undefined; throw new Error('killed'); } };
+  let marker = false;
+  let claimLingers = o.claimLingers ?? false;
   const cloud: CloudDelete = {
+    async markDeletion() { kill('marker'); if (!marker) log.push('set marker'); marker = true; },
+    async claimLeft() { log.push('read claim'); const l = claim || claimLingers; claimLingers = false; return l; },
     async serverIds(k) { log.push(`read ${k}`); return [...docs[k]!]; },
     async deleteChildren(k, ids) { kill(`children ${k}`); log.push(`delete ${k} ${ids.length}`); docs[k] = docs[k]!.filter((x) => !ids.includes(x)); },
     async deleteClaim() { if (Object.values(docs).some((d) => d.length)) throw new Error('claim before children'); kill('claim'); log.push('delete claim'); claim = false; },
     async deleteUser() { if (claim) throw new Error('user before data'); kill('user'); log.push('delete user'); user = false; },
     async clearCache() { log.push('clear cache'); },
   };
-  return { cloud, log, docs, state: () => ({ claim, user }) };
+  return { cloud, log, docs, state: () => ({ claim, user, marker }) };
 }
 
 async function fill() {
@@ -54,9 +58,9 @@ describe('T34 delete my data', () => {
     await deleteData('local_and_cloud', (p) => phases.push(p), { cloud: f.cloud });
     expect(phases).toEqual(['requested', 'children', 'claim', 'auth', 'local', 'done']);
     expect(f.log.indexOf('delete claim')).toBeGreaterThan(f.log.lastIndexOf('read jobs'));
-    expect(f.log.slice(-3)).toEqual(['delete claim', 'delete user', 'clear cache']);
+    expect(f.log.slice(-4)).toEqual(['delete claim', 'read claim', 'delete user', 'clear cache']);
     for (const k of ['items', 'rooms', 'cards', 'jobs']) expect(f.log.filter((l) => l === `read ${k}`).length).toBeGreaterThanOrEqual(2);
-    expect(f.state()).toEqual({ claim: false, user: false });
+    expect(f.state()).toEqual({ claim: false, user: false, marker: true });
     expect(await storeRows(store)).toBe(0);
     expect(await core.app.boot.get('deletion')).toBeUndefined();
     expect(await core.app.boot.get('owner')).not.toBe(oldOwner);
@@ -70,7 +74,7 @@ describe('T34 delete my data', () => {
     await expect(deleteData('local_and_cloud', () => {}, { cloud: f.cloud })).rejects.toThrow('killed');
     const rec = await core.app.boot.get<DeleteProgress>('deletion');
     expect(rec).toMatchObject({ scope: 'local_and_cloud', phase: 'auth', owner_key: core.app.store.ownerKey });
-    expect(f.state()).toEqual({ claim: false, user: true });
+    expect(f.state()).toEqual({ claim: false, user: true, marker: true });
     expect(await storeRows(core.app.store)).toBeGreaterThan(0);
     expect(await resumeDeletion({ cloud: f.cloud })).toBe(true);
     expect(f.state().user).toBe(false);
@@ -89,6 +93,44 @@ describe('T34 delete my data', () => {
     expect(f.docs.rooms).toHaveLength(2);
     await resumeDeletion({ cloud: f.cloud });
     expect(Object.values(f.docs).every((d) => d.length === 0)).toBe(true);
-    expect(f.state()).toEqual({ claim: false, user: false });
+    expect(f.state()).toEqual({ claim: false, user: false, marker: true });
+  });
+
+  it('the marker is the first cloud write, once, before any delete; a resumed delete does not write it again', async () => {
+    await fill();
+    const f = fakeCloud({ killAt: 'children rooms' });
+    const { deleteData, resumeDeletion } = await import('../../../src/app/account');
+    await expect(deleteData('local_and_cloud', () => {}, { cloud: f.cloud })).rejects.toThrow('killed');
+    expect(f.log.find((l) => l.startsWith('set') || l.startsWith('delete'))).toBe('set marker');
+    await resumeDeletion({ cloud: f.cloud });
+    expect(f.log.filter((l) => l === 'set marker')).toHaveLength(1);
+    expect(f.state()).toEqual({ claim: false, user: false, marker: true });
+  });
+
+  it('a refused marker stops it: nothing is deleted and the record says where to go on', async () => {
+    await fill();
+    const f = fakeCloud({ killAt: 'marker' });
+    const { deleteData } = await import('../../../src/app/account');
+    await expect(deleteData('local_and_cloud', () => {}, { cloud: f.cloud })).rejects.toThrow('killed');
+    expect(f.log.filter((l) => l.startsWith('delete'))).toEqual([]);
+    expect(await core.app.boot.get<DeleteProgress>('deletion')).toMatchObject({ phase: 'children' });
+    expect(await storeRows(core.app.store)).toBeGreaterThan(0);
+  });
+
+  it('a claim the server still holds after its delete stops it before the user goes', async () => {
+    await fill();
+    const f = fakeCloud({ claimLingers: true });
+    const { deleteData } = await import('../../../src/app/account');
+    await expect(deleteData('local_and_cloud', () => {}, { cloud: f.cloud })).rejects.toThrow();
+    expect(f.state().user).toBe(true);
+    expect(await storeRows(core.app.store)).toBeGreaterThan(0);
+  });
+
+  it('the cloud delete with no Firebase user stops instead of clearing only this device', async () => {
+    await fill();
+    const { deleteData } = await import('../../../src/app/account');
+    await expect(deleteData('local_and_cloud', () => {}, { cloud: null })).rejects.toThrow();
+    expect(await storeRows(core.app.store)).toBeGreaterThan(0);
+    expect(await core.app.boot.get<DeleteProgress>('deletion')).toBeDefined();
   });
 });

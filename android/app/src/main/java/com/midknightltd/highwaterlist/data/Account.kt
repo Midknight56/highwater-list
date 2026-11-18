@@ -32,6 +32,8 @@ interface Account {
     suspend fun delete(path: String): Boolean
     suspend fun listIds(collection: String): List<String>?
     suspend fun deleteUser(): Boolean
+    /** Writes the deletion marker at [path] with the server time when the server does not have it yet (16.A4). */
+    suspend fun markDeletion(path: String): Boolean
     suspend fun signOut()
     suspend fun linkGoogle(idToken: String): LinkOut
     /** How many items the other sign in's claim at [claimPath] holds (web: shown beside this device's count). */
@@ -62,6 +64,7 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
      */
     private fun rulesAllow(path: String, d: JsonObject): Boolean {
         val m = Regex("""^(users/[^/]+/claims/[^/]+)(?:/(rooms|items|cards)/[^/]+)?$""").matchEntire(path) ?: return true
+        if ("${path.substringBefore("/claims/")}/deletion/marker" in written) return false // noMarker(uid)
         val claim = m.groupValues[1]
         val kind = m.groupValues[2]
         if (kind.isNotEmpty() && claim !in written) return false
@@ -91,9 +94,20 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
             it.startsWith("$collection/") && it.removePrefix("$collection/").none { c -> c == '/' }
         }.map { it.substringAfterLast('/') }
 
-    var userDeleted = false
-    override suspend fun deleteUser(): Boolean {
+    override suspend fun markDeletion(path: String): Boolean {
         if (!acceptWrites) return false
+        if (path !in written) {
+            written[path] = JsonObject(mapOf("schema_version" to kotlinx.serialization.json.JsonPrimitive(1)))
+            log += Logged("set", path, deletionFields())
+        }
+        return true
+    }
+
+    var userDeleted = false
+    /** Test hook: the sign in cannot be deleted (Firebase "requires recent login"). */
+    var refuseUserDelete = false
+    override suspend fun deleteUser(): Boolean {
+        if (!acceptWrites || refuseUserDelete) return false
         userDeleted = true
         s.value = SignInState.Unknown
         return true
@@ -137,6 +151,12 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
     override suspend fun listIds(collection: String): List<String>? = runCatching {
         kit.firestore.collection(collection).get(com.google.firebase.firestore.Source.SERVER).await().documents.map { it.id }
     }.getOrNull()
+
+    override suspend fun markDeletion(path: String): Boolean = runCatching {
+        val ref = kit.firestore.document(path)
+        if (!ref.get(com.google.firebase.firestore.Source.SERVER).await().exists()) ref.set(deletionFields()).await()
+        true
+    }.getOrDefault(false)
 
     override suspend fun deleteUser(): Boolean = runCatching {
         kit.auth.currentUser?.delete()?.await()
@@ -203,3 +223,7 @@ private fun plainField(e: JsonElement): Any? = when (e) {
         else -> e.content
     }
 }
+
+/** The deletion marker as the rules want it: schema_version 1 and started_at equal to the server's request time. */
+internal fun deletionFields(): Map<String, Any?> =
+    mapOf("schema_version" to 1, "started_at" to com.google.firebase.firestore.FieldValue.serverTimestamp())

@@ -10,15 +10,15 @@ struct CategoryMenu: View {
     Menu {
       ForEach(Categories.all, id: \.self) { c in Button(app.labels.category[c] ?? c) { category = c } }
     } label: {
-      HStack(spacing: 6) {
-        Image(systemName: AppModel.glyphs[category] ?? "shippingbox").foregroundStyle(T.p.main)
+      HStack(spacing: T.space.snug) {
+        Image(systemName: T.icon.category[category] ?? T.icon.fallbackItem).foregroundStyle(T.p.main)
         Text(app.labels.category[category] ?? category).font(T.smallBold).foregroundStyle(T.p.text)
-        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(T.p.main)
+        Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
       }
-      .padding(.horizontal, 10).frame(minHeight: 44)
-      .background(RoundedRectangle(cornerRadius: 8).fill(T.p.raised))
+      .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch)
+      .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
     }
-    .accessibilityLabel("Category: \(app.labels.category[category] ?? category)")
+    .accessibilityLabel("\(S.t("item.category")): \(app.labels.category[category] ?? category)")
   }
 }
 
@@ -28,15 +28,15 @@ struct QtyStepper: View {
   var range = 1...999
 
   var body: some View {
-    HStack(spacing: 4) {
-      Button { qty = max(range.lowerBound, qty - 1) } label: { Image(systemName: "minus").frame(width: 44, height: 44) }
+    HStack(spacing: T.space.tight) {
+      Button { qty = max(range.lowerBound, qty - 1) } label: { Image(systemName: T.icon.minus).frame(width: T.size.touch, height: T.size.touch) }
         .accessibilityLabel("Fewer")
-      Text("\(qty)").font(T.money(17, .semibold)).foregroundStyle(T.p.text).frame(minWidth: 36)
-      Button { qty = min(range.upperBound, qty + 1) } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
-        .accessibilityLabel("More")
+      Text("\(qty)").font(T.moneyBody).foregroundStyle(T.p.text).frame(minWidth: T.size.qtyLabel)
+      Button { qty = min(range.upperBound, qty + 1) } label: { Image(systemName: T.icon.plus).frame(width: T.size.touch, height: T.size.touch) }
+        .accessibilityLabel(S.t("tab.more"))
     }
     .foregroundStyle(T.p.main)
-    .background(RoundedRectangle(cornerRadius: 8).fill(T.p.raised))
+    .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
   }
 }
 
@@ -54,16 +54,16 @@ struct ProposalReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: T.gap) {
       if rows.isEmpty {
-        Text("All rows are settled.").font(T.small).foregroundStyle(T.p.secondText)
+        Text("All rows are settled.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       }
       ForEach(rows) { r in rowView(r) }
       if rows.count > 1 {
         HStack(spacing: T.gap) {
-          Button("Keep all") { asking = rows.map(\.id) }.buttonStyle(.sandbag)
-          Button("Drop all") { app.drop(rows.map(\.id)) }.buttonStyle(.sandbagDanger)
+          Button(S.t("photo.keep_all")) { asking = rows.map(\.id) }.buttonStyle(.sandbag)
+          Button(S.t("photo.drop_all")) { app.drop(rows.map(\.id)) }.buttonStyle(.sandbagDanger)
         }
       }
-      Button("Done", action: done).buttonStyle(.sandbagSecond)
+      Button(S.t("common.done"), action: done).buttonStyle(.sandbagSecond)
     }
     .sheet(item: Binding(get: { asking.map { Asking(ids: $0) } }, set: { if $0 == nil { asking = nil } })) { a in
       DamageChoiceSheet { state in
@@ -83,7 +83,7 @@ struct ProposalReview: View {
       VStack(alignment: .leading, spacing: T.pad) {
         HStack {
           TextField("", text: Binding(get: { app.item(r.id)?.name ?? "" }, set: { var x = app.item(r.id) ?? r; x.name = $0; save(x) }),
-                    prompt: Text("Name").foregroundStyle(T.p.secondText))
+                    prompt: Text(S.t("item.name")).foregroundStyle(T.p.secondText))
             .font(T.bodyBold).foregroundStyle(T.p.text)
           if let side = AppModel.chip(for: r.source) { SourceChip(side: side) }
         }
@@ -92,18 +92,18 @@ struct ProposalReview: View {
           CategoryMenu(category: Binding(get: { app.item(r.id)?.category ?? "other" }, set: { var x = app.item(r.id) ?? r; x.category = $0; save(x) }))
         }
         if showAge {
-          FieldBox(label: "Age (years)") {
+          FieldBox(label: S.t("line.age")) {
             TextField("", text: Binding(get: { app.item(r.id)?.ageYears.map(String.init) ?? "" },
                                         set: { var x = app.item(r.id) ?? r; x.ageYears = Int($0.filter(\.isNumber).prefix(2)); save(x) }),
                       prompt: Text("0 to 99").foregroundStyle(T.p.secondText)).keyboardType(.numberPad)
           }
         }
         if !r.originalWords.isEmpty {
-          Text("Original words: \(r.originalWords)").font(T.small).foregroundStyle(T.p.secondText)
+          Text("\(S.t("line.original")): \(r.originalWords)").font(T.small).foregroundStyle(T.p.secondText)
         }
         HStack(spacing: T.gap) {
-          Button("Keep") { asking = [r.id] }.buttonStyle(.sandbag)
-          Button("Drop") { app.drop([r.id]) }.buttonStyle(.sandbagSecond)
+          Button(S.t("common.keep")) { asking = [r.id] }.buttonStyle(.sandbag)
+          Button(S.t("common.drop")) { app.drop([r.id]) }.buttonStyle(.sandbagSecond)
         }
       }
     }

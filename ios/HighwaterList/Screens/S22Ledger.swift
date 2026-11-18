@@ -13,39 +13,38 @@ struct LedgerScreen: View {
   ]
 
   var body: some View {
-    ScreenFrame(title: "Ledger", close: { nav.close() }, closeLabel: "Back") {
-      CardBox {
-        VStack(spacing: 6) {
-          header
-          ForEach(Self.features, id: \.0) { id, name in
-            let c = app.ledgerCounts[id] ?? LedgerCounts()
-            HStack {
-              Text(name).font(T.smallBold).foregroundStyle(T.p.text).frame(maxWidth: .infinity, alignment: .leading)
-              cell(c.device); cell(c.cloud); cell(c.waiting); cell(c.rejected)
+    ScreenFrame(title: S.t("ledger.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
+      ForEach(Self.features, id: \.0) { id, name in
+        let c = app.ledgerCounts[id] ?? LedgerCounts()
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.snug) {
+            Text(name).font(T.bodyBold).foregroundStyle(T.p.text)
+            HStack(alignment: .top, spacing: T.space.tight) {
+              cell(c.device, S.t("ledger.device"))
+              cell(c.cloud, S.t("ledger.cloud"))
+              cell(c.waiting, S.t("ledger.waiting"))
+              cell(c.rejected, S.t("ledger.rejected"))
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")
           }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(name): \(c.device) on this device, \(c.cloud) in the cloud, \(c.waiting) waiting, \(c.rejected) rejected by checks")  // words-ok: no key
       }
-      Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)
-      SectionTitle("Jobs")
-      if app.jobs.isEmpty { Text("No jobs.").font(T.body).foregroundStyle(T.p.secondText) }
+      Text("An answer with no reported source counts in none of the columns.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+      SectionTitle(S.t("ledger.jobs"))
+      if app.jobs.isEmpty { Text(S.t("ledger.none")).font(T.body).foregroundStyle(T.p.secondText) }
       ForEach(app.jobs) { j in job(j) }
     }
     .task { await app.refreshJobs() }
   }
 
-  private var header: some View {
-    HStack {
-      Text("Feature").font(T.small).foregroundStyle(T.p.secondText).frame(maxWidth: .infinity, alignment: .leading)
-      ForEach(["Device", "Cloud", "Wait", "Rejected"], id: \.self) { Text($0).font(T.small).foregroundStyle(T.p.secondText).frame(width: 52) }
+  private func cell(_ n: Int, _ label: String) -> some View {
+    VStack(spacing: T.space.hair) {
+      Text(String(n)).font(T.moneyTotal).foregroundStyle(T.p.text)
+      Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).minimumScaleFactor(0.8)
     }
-    .overlay(alignment: .bottom) { Rectangle().fill(T.p.line).frame(height: 1).offset(y: 4) }
-    .padding(.bottom, 6)
+    .frame(maxWidth: .infinity)
   }
-
-  private func cell(_ n: Int) -> some View { Text(String(n)).font(T.money(14)).foregroundStyle(T.p.text).frame(width: 52) }
 
   private func job(_ j: CloudJob) -> some View {
     CardBox {
@@ -53,15 +52,15 @@ struct LedgerScreen: View {
         HStack {
           Text(app.jobTitle(j.kind)).font(T.bodyBold).foregroundStyle(T.p.text)
           Spacer()
-          Text(Bytes.text(j.bytes)).font(T.money(13)).foregroundStyle(T.p.secondText)
+          Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed ? T.p.error : T.p.text)
-        if let e = j.lastError { Text("Last error: \(e.rawValue)").font(T.small).foregroundStyle(T.p.secondText) }
+        if let e = j.lastError { Text("Last error: \(e.rawValue)").font(T.small).foregroundStyle(T.p.secondText) }  // words-ok: no key
         if j.deviceId == app.prefs.deviceId {
           HStack(spacing: T.gap) {
-            if j.isLive { Button("Try now") { Task { await app.tryNow(j.id) } }.buttonStyle(.sandbag).disabled(!app.online || j.nextTryAt > Date() && j.status == .waitingQuota) }
-            if j.status == .waiting || j.status == .waitingQuota { Button("Cancel") { app.cancelJob(j.id) }.buttonStyle(.sandbagSecond) }
-            if j.status == .failed { Button("Retry") { Task { await app.retryJob(j) } }.buttonStyle(.sandbag) }
+            if j.isLive { Button(S.t("ledger.try_now")) { Task { await app.tryNow(j.id) } }.buttonStyle(.sandbag).disabled(!app.online || j.nextTryAt > Date() && j.status == .waitingQuota) }
+            if j.status == .waiting || j.status == .waitingQuota { Button(S.t("common.cancel")) { app.cancelJob(j.id) }.buttonStyle(.sandbagSecond) }
+            if j.status == .failed { Button(S.t("ledger.retry")) { Task { await app.retryJob(j) } }.buttonStyle(.sandbag) }
           }
         }
       }
@@ -70,23 +69,35 @@ struct LedgerScreen: View {
 }
 
 /// S23 About: plain notes. What the app does not do, where data lives, the licence, the sources, the version.
+/// The words and the pages the offer check cites come from the shared files, as on the web.
 struct AboutScreen: View {
+  @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
 
+  private var version: String {
+    let info = Bundle.main.infoDictionary
+    return "\(info?["CFBundleShortVersionString"] as? String ?? "0.1"), build \(info?["CFBundleVersion"] as? String ?? "1")"
+  }
+
   var body: some View {
-    ScreenFrame(title: "About", close: { nav.close() }, closeLabel: "Back") {
-      note("What it does not do", "It does not file the claim. It does not set what the insurer owes. Estimates are rough guides for you to check.")
-      note("Where your data lives", "Your list and photos are saved on this iPhone. Your personal policy page never leaves it. Photos leave only when you send one reviewed crop.")
-      note("The cloud", "Cloud calls need App Check. Cloud help is off until you turn it on.")
-      note("Rules and sources", "Every limit and date comes from your own policy. The offer check cites United Policyholders, Depreciation Basics (uphelp.org). It is general guidance, not law.")
-      note("Licence", "Apache 2.0. Fonts: Atkinson Hyperlegible Next and JetBrains Mono, SIL Open Font License 1.1.")
-      note("Version", "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1"), build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1")")
+    ScreenFrame(title: S.t("about.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
+      note("What it does not do", S.t("about.not"))  // words-ok: no key
+      note("Where your data lives", S.t("about.data"))  // words-ok: no key
+      note("The cloud", S.t("about.appcheck"))  // words-ok: no key
+      VStack(alignment: .leading, spacing: T.space.tight) {
+        Text(S.t("about.sources")).font(T.bodyBold).foregroundStyle(T.p.text)
+        ForEach(app.offerSources.sources, id: \.id) { source in
+          if let url = URL(string: source.url) { Link(source.title, destination: url).font(T.body).foregroundStyle(T.p.main) }
+        }
+      }
+      note(nil, "\(S.t("about.licence")) Fonts: Atkinson Hyperlegible Next and JetBrains Mono, SIL Open Font License 1.1.")
+      note(nil, S.t("about.version", ["v": version]))
     }
   }
 
-  private func note(_ title: String, _ body: String) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
+  private func note(_ title: String?, _ body: String) -> some View {
+    VStack(alignment: .leading, spacing: T.space.tight) {
+      if let title { Text(title).font(T.bodyBold).foregroundStyle(T.p.text) }
       Text(body).font(T.body).foregroundStyle(T.p.secondText)
     }
   }

@@ -20,7 +20,7 @@ enum Schemas {
   }
 }
 
-/// A JSON file in the owner's folder (`Application Support/local/`), kept out of phone backups (16.A8). Each record
+/// A JSON file in the owner's folder (`Application Support/local/`), kept out of phone backups. Each record
 /// is checked against its schema before it is written, and a save writes the whole file atomically. Only after the
 /// write does the screen say "Saved here".
 final class LocalStore {

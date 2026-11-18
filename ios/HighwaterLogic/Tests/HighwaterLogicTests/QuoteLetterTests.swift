@@ -62,6 +62,13 @@ struct QuoteLetterTests {
     }
   }
 
+  @Test func aKeptPartAfterAFullStopGetsItsSpace() throws {
+    let tpl = try String(contentsOf: sharedURL.appending(path: "tables/letter_builtin.txt"), encoding: .utf8)
+    let body = Letter.builtinBody(tpl, estimates: true, asks: [.advance, .moreTime])
+    #expect(body.contains("{{TOTAL_CONFIRMED}}. A further {{TOTAL_ESTIMATED}}"))
+    #expect(!body.contains(".A further"))
+  }
+
   @Test func letterDraftCheckGolden() {
     for c in cases("letter_check") {
       let i = c.input as! [String: Any]

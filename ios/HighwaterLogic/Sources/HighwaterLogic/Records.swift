@@ -7,7 +7,7 @@ public enum PriceState: String, Codable, Sendable, Equatable {
   case none, estimate, confirmed
 }
 
-/// The few fields the money logic reads from a row (spec 6b, 6c).
+/// The few fields the money logic reads from a row.
 public struct PricedRow: Codable, Sendable, Equatable {
   public var id: String
   public var qty: Int

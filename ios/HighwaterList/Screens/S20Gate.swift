@@ -15,25 +15,25 @@ struct GateScreen: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    ScreenFrame(title: "On device model", close: { nav.close() }, closeLabel: "Back") {
+    ScreenFrame(title: S.t("more.model"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       CardBox {
         VStack(alignment: .leading, spacing: T.pad) {
           HStack {
-            Image(systemName: app.gateState == .ready ? "checkmark.circle.fill" : "exclamationmark.circle").font(.system(size: 24)).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
+            Image(systemName: app.gateState == .ready ? T.icon.ready : T.icon.notReady).font(T.glyph.status).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
             Text(ModelGate.defaultSentence(app.gateState)).font(T.bodyBold).foregroundStyle(T.p.text)
           }
-          Text("Model: Apple Foundation Models").font(T.small).foregroundStyle(T.p.secondText)
-          if let p = app.modelDownloadPercent { Text("Getting the on device model \(p)%").font(T.money(14)).foregroundStyle(T.p.waiting) }
+          Text("Model: Apple Foundation Models").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
+          if let p = app.modelDownloadPercent { Text(S.t("gate.bar", ["pct": p])).font(T.moneySmall).foregroundStyle(T.p.waiting) }
         }
       }
       if ModelGate.canOpenSettings(app.gateState) {
-        Button("Open Settings") { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)
+        Button("Open Settings") { if let u = URL(string: "App-prefs:") ?? URL(string: UIApplication.openSettingsURLString) { openURL(u) } }.buttonStyle(.sandbag)  // words-ok: no key
       }
-      Button("Check again") { app.refreshGate() }.buttonStyle(.sandbagSecond)
-      SectionTitle("Try it")
+      Button("Check again") { app.refreshGate() }.buttonStyle(.sandbagSecond)  // words-ok: no key
+      SectionTitle(S.t("gate.try"))
       if busy { ReadingMark() }
-      Button("Try it") { tryIt(cloud: false) }.buttonStyle(.sandbag).disabled(busy || app.gateState != .ready)
-      Button("Try cloud") { request = app.sendRequest(feature: "F8_price", title: "Try the cloud", text: "Name three things people keep in a kitchen.") }
+      Button(S.t("gate.try")) { tryIt(cloud: false) }.buttonStyle(.sandbag).disabled(busy || app.gateState != .ready)
+      Button(S.t("gate.try_cloud")) { request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt")) }
         .buttonStyle(.sandbagSecond).disabled(busy || app.cloudBlock(text: "") != nil || !app.online)
       if let e = app.cloudBlock(text: "") , e != .offline { Text(e.words).font(T.small).foregroundStyle(T.p.secondText) }
       if let error { ErrorLine(text: error) }
@@ -42,7 +42,7 @@ struct GateScreen: View {
           VStack(alignment: .leading, spacing: T.pad) {
             HStack {
               if let side { SourceChip(side: side) }
-              if let ms { Text("\(ms) ms").font(T.money(13)).foregroundStyle(T.p.secondOnRaised) }
+              if let ms { Text("\(ms) ms").font(T.moneyNote).foregroundStyle(T.p.secondText) }
             }
             Text(result).font(T.body).foregroundStyle(T.p.text)
           }
@@ -63,7 +63,7 @@ struct GateScreen: View {
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = cloud ? .cloud : .device
-      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."
+      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : "The model did not answer."  // words-ok: no key
       }
       await app.refreshLedger()
     }

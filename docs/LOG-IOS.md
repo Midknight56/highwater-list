@@ -1,12 +1,12 @@
 # iPhone app log (Highwater List)
 
-Lane ios-highwater, branch `ios-app`. Simulator HybridHighwater26. Spec: SPEC-LOSS-LIST.md. Kit: `ios/Kit` (KIT_COMMIT e40a817).
+iPhone lane, branch `ios-app`. Simulator HybridHighwater26. Kit: `ios/Kit` (KIT_COMMIT 67e26f7).
 
 ## Milestone 1: the logic package
 
-`ios/HighwaterLogic` ports `shared/logic/*.ts` (6a to 6m and the F1 to F8 plain code checks) to Swift. Tests read the
+`ios/HighwaterLogic` ports `shared/logic/*.ts` and the plain code checks to Swift. Tests read the
 same `shared/fixtures` as the web tests: 15 golden files in `fixtures/logic`, the walkthrough CSV (byte for byte), the
-24 row walkthrough claim, the F1 to F8 fake answers in `fixtures/ai`, and the 14 logic journeys of the 48 in `fixtures/journeys`.
+24 row walkthrough claim, the F1 to F8 test answers in `fixtures/ai`, and the 14 logic journeys of the 48 in `fixtures/journeys`.
 
 Test first: the tests and a stub file (every function returned a plain default) went in first. Result against the
 stub: 80 failed expectations and one crash (`Index out of range` in the F7 test), so the run was red. Then the real
@@ -15,12 +15,11 @@ code replaced the stub: `swift test` gives "Test run with 58 tests in 8 suites p
 Notes:
 - `OfferCheck.flatFlag` works the exact ratio test in `Decimal` (38 digits; the largest value is 24 digits) instead of
   128 bit integers. Same inequality, no rounding.
-- `PersonalScan` and `QuoteCheck` match the web code character for character where the spec is exact.
+- `PersonalScan` and `QuoteCheck` match the web code character for character where the rule is exact.
 
-## Milestone 2: the app, every screen of section 3, and the app tests
+## Milestone 2: the app, every screen, and the app tests
 
-`ios/HighwaterList` (xcodegen, `project.yml`, product "Highwater List", iPhone only, signed `-`). All 24 screens of spec
-section 3 are built by hand, in palette A (High Water), with Atkinson Hyperlegible Next and JetBrains Mono bundled (SIL OFL,
+`ios/HighwaterList` (xcodegen, `project.yml`, product "Highwater List", iPhone only, signed `-`). All 24 screens are built by hand, in palette A (High Water), with Atkinson Hyperlegible Next and JetBrains Mono bundled (SIL OFL,
 licence files in `ios/HighwaterList/Resources/Fonts`). Palettes B and C are one flag away (`-palette B`).
 
 - Data: `LocalStore` (a JSON file per owner, schema checked before every write, kept out of backups), photos saved
@@ -46,3 +45,278 @@ Kit and shared gaps, for the lead (not edited here):
    the cloud stays off; `-fakeCloud` turns on the scripted cloud for pictures.
 5. Link Google and Sign in with Apple are shown as disabled buttons with one line saying they come with the cloud account.
 6. The app links `HybridKitTesting` (for `FakeBackend`). The lead swaps the backend for `FirebaseBackend` and can drop it.
+
+## Milestone 3: pictures, the icon, planted faults, done
+
+- Pictures: 33 captures from the simulator in `docs/ios-screens/` (S01 to S24, each screen at least once, plus model missing,
+  model downloading, offline, 320 wide at text scale 1.3, and palettes B and C). Made with `-seed -fakeCloud -screen <id>`
+  (`-demo` drives S5, S6 and S13 by itself).
+- Icon: drawn in code (`UI/Pictures.swift` AppMark, rendered by `-renderIcon`), in `Assets.xcassets/AppIcon.appiconset`.
+  The PNG still carries an alpha channel; strip it before a store upload.
+- Tests: 59 logic tests (`swift test`) and 64 app tests (simulator), both green on the final tree.
+- Found by looking at the pictures and fixed: the seed was failing the schema rules (so rows and cards were missing from
+  pictures), the ledger header wrapped, a button and the status chip clipped at 320 wide with large text, the built in
+  letter ran two sentences together ("so far is X.A further"; `Letter.builtinBody` now puts the space in, with a logic
+  test; the shared template text is unchanged, so the web letter still has the missing space, lead please look).
+
+Three planted faults, each turned a test red (the file was put back after, and the suite is green again):
+
+| Fault planted | Test that went red |
+| --- | --- |
+| `AppModel+AI.swift`: the personal details scan of a typed line removed | `AITests.aPersonalLineNeverReachesTheCloud` (the note and the device only route) |
+| `LocalStore.swift`: the `if`/`then` rules of the schemas switched off | `DataTests.theRulesInsideIfAndThenAreEnforced` (6 issues) |
+| `AppModel+Policy.swift`: the quote check on rule cards skipped | `PolicyExportTests.aQuoteThatIsNotInTheBookletIsDroppedAndCounted` (2 issues) |
+| (logic) `Totals.swift`: rows that are not confirmed counted | `TotalsTests.totalsGolden` |
+
+Not done, for the lead (the brief says so): Firebase config, App Check tokens, Remote Config fetch, sign in, Firestore sync,
+the real `FirebaseBackend`, kit changes (see the gaps above), and the film. The fonts' licence files sit in
+`ios/HighwaterList/Resources/Fonts`; `NOTICE` at the repo root is not mine to edit.
+
+## Milestone 4: theme lane (17 Nov)
+
+Ruling: every colour, size, radius, spacing value and icon lives in the theme files, and the redesign is a theme swap.
+
+- Theme check (`tools/ios-theme-check.sh`, run as in the brief): 171 hits before, `PASS` now. The owner tightened the check
+  twice while I worked (it now also reads `systemImage:`, `.number(0)`, and any `size:`, `width:`, `height:` with a digit);
+  the tree passes the last version.
+- Palette B and C, the `-palette` flag and the palette fields only they used are gone. Palette A is the only theme and matches
+  `web/src/ui/tokens.css` (a test reads that file and compares all 16 colours).
+- Theme files: `UI/Theme.swift` now holds `T.space`, `T.size`, `T.radius`, `T.stroke`, `T.fade`, `T.glyph` (icon fonts), the
+  money fonts by role, and `T.paper` (PDF ink and page sizes). `UI/Icon.swift` holds `T.icon` (every symbol name and the
+  category icons). `UI/Pictures.swift` holds `SamplePhoto` (the seeded room photo and its colours).
+- Three `// theme-ok` lines, each a log count (`.number(0)`), not a design value.
+- Words: `Data/Words.swift` (`S.t(key, vars)`) reads `shared/tables/strings.en.json`. The brief says `shared/rules/`; the file
+  is in `shared/tables/`. 396 words in views and the model now go through it, including the count forms for items, pairs
+  and the Send checklist. `counted()` moved there from the theme file.
+- Count forms: `Sentences.fill` in the logic package (forms first, then plain names, same as `shared/logic/fill.ts`).
+  Tests for 0, 1 and 2 ("0 items", "1 item", "2 items"), for the real file, and for a bare count before a plural noun.
+- Offer sources: `OfferSources` reads `shared/rules/offer-sources.json`. The offer check flags show the file's quotes with
+  the page title. The About screen takes its words from the strings file and lists the sources from the file.
+- `work.schema.json` without `propertyNames`: a new app test shows the store accepts a good work record and refuses a bad
+  hash, a wrong feature, a wrong phase, a high attempt count, a wrong file path, an extra field and a missing field. The old
+  parity exemption for `propertyNames` is removed, so a shared file that brings it back fails the test.
+- Tests: 67 logic tests (`swift test`) and 69 app tests (simulator `EF1FE33D`), all green. Internal names gate: PASS.
+
+Planted faults:
+
+| Fault planted | Result |
+| --- | --- |
+| `Color(hex: 0xFF0000)` put into `S12Page.swift` | theme check `FAIL (1 hard coded values ...)`, then `PASS` after it was taken out |
+| count form rule changed to "1 or less" in `Sentences.swift` | `countFormTakesOneOnlyForExactlyOne`, `wordsAfterTheCountFollowTheSameRule`, `theSharedFileGivesTheSameWordsAsTheWeb` red, green after |
+
+Pictures: all 31 retaken in `docs/ios-screens/` (the tool script, plus the tour cards, setup, model missing, model
+downloading, offline and 320 wide at text scale 1.3). 20 are byte for byte the same as before the change. I looked at the
+other 11 next to their old versions: same look, nothing clipped, nothing behind the tab bar. Differences that are not from the
+theme: the About screen (new words and the sources link), the rule card (a different seeded card each run, same layout), the
+photo date line, the model states (retaken at width 360 on the room screen, the old ones were at another width). The two
+palette pictures were removed.
+
+For the lead:
+
+- Some words in Swift differ from the strings file and were left as they are, so no behaviour changed: the limit rows
+  (`limitWords`, "Jewelry, 3 items: ..." against the file's `policy.over` and `policy.under`), the booklet outcome line
+  (the file's `booklet.partly` drops the "dropped" count), and the PDF text. Web and iPhone wording differ there.
+- The Send checklist lines "has no condition" and "has no photo" and the held back line have no key in the file.
+- The tour card 2 line for a device model says "This iPhone ..." in Swift and "This device ..." in the file; the Swift
+  text is kept.
+
+DONE
+
+## Answer limits (17 Nov, evening)
+
+- The cloud model refuses a guide schema with limits (HTTP 400 "too many states"). The four answer types that can reach
+  the cloud (F1 photo rows, F2 line rows and the add_item tool, F4 rule cards, F8 prices) now carry no ranges and no
+  most counts. F7 runs on the device only and keeps its guide.
+- `AnswerBounds` checks each answer against its shared schema in `shared/schemas/ai/`, limits kept. One value out of
+  its limits refuses the whole answer; the router asks once more with the limit named, then the feature shows its plain
+  failed state. A tool row out of its limits is rejected to the model, and too many rows in all refuse the tool answer,
+  so the guided ask runs.
+- `BoundsTests`: the guide schemas hold no limit words; 9 photo rows are refused and the retry names "more than 8 items";
+  two bad answers end in the failed state; a price above its limit is refused; a tool row with qty 5000 is rejected;
+  nested nulls are filled before the check. With the F1 check taken out and a most count put back, 3 of them failed.
+- The parity test now ignores a limit the shared file has and Swift lacks, since those live in the answer check.
+- Tests: logic 68, app 75, all green.
+
+## Words from the shared file (17 Nov, words lane)
+
+What changed:
+
+- Every user facing line the shared file has a key for now goes through `S.t`, with the same keys as the web. The 68 new keys
+  are read from the file already (it ships as a folder). Now used: `policy.at`, `policy.nothing`,
+  `policy.limit_label`, `policy.missing`, `policy.under` (with "under by"), `booklet.pages_line`, `card.task_*`,
+  `card.from_*`, `send.doubles`, `send.no_condition`, `send.no_photo`, `send.optional`, `send.export_kinds`,
+  `export.paper_*`, `offer.held_back`, `up.feature_F1_photo` to `up.feature_F8_price`
+  (the title of the S21 send sheet and the job names), `country.*` (`AppModel.countryName`), `pdf.*`, `delete.*`.
+  Not used on the iPhone yet: `nav.tabs` (the tab bar has no label), `up.part` (no part counter), `letter.add_it`
+  (no such button) and `delete.failed` (the iPhone delete is a local two step alert).
+- Limit rows: one function, `limitWords(label:status:listed:limit:)`, gives over by, at the limit, under by and nothing
+  listed with the file's words for the contents limit and for each sub limit. A sub limit with no amount shows its title.
+- Offer screen: `offer.held_back` in place of "Held back X" plus `offer.ask`.
+- Jobs: states use `ledger.waiting`, `common.reading`, `wait.cloud`, `wait.signal`, `common.done`. The booklet outcome
+  line adds `booklet.pages_line` (pages read, left out, unreadable are kept in the job record).
+- PDF: the contents list now has the web's 12 columns (Brand or model and What happened are their own columns), the app
+  name as the title, `pdf.total_documented` and `pdf.total_estimated`, `pdf.group_row`, `pdf.each_estimate` in place of the
+  star and its footnote, and `pdf.page` and `pdf.made_with` in the foot. Column widths and a wrapping header were
+  checked on a rendered Letter page (one page for the walkthrough claim, nothing clipped). The letter PDF is unchanged.
+- Default room names come from `labels.json`. A send request takes its title from its feature name.
+
+Tests:
+
+- `StringsOnlyTests` (app): scans `Screens`, `UI` and `Data` (not the seed or demo files) for a sentence in a string
+  literal. A line ending `// words-ok` is skipped. It also fails on a key the code asks for that is not in the file, and
+  on a missing `country.*` or `up.feature_*` key. **Red before the port: 247 lines. Green after: 0.**
+- `WordsTests` (app, 4 tests): limit rows, held back line, country names, send titles, room names, job and booklet lines.
+- `HighwaterListUITests` (new target, `UnfilledWordsTests`): launches `-seed -fakeCloud -screen <id>` for each of the 23
+  screen flags of the picture script and fails on any element label with "{". **Red once**: `setup.example` put on the List
+  screen with its `{amount}` unfilled, the test named `Example: {amount}` on 17 screens. Taken out, then green (252 seconds).
+- Logic 68, app 82, UI 1. All green. Theme check PASS. The four gates PASS (internal names, model, public text, secrets).
+
+Pictures: all 31 retaken (23 by the tool script, the other 8 with `-fresh -tourCard`, `-fresh -screen S2`, `-width 360`
+for the two model states, `-width 320 -textScale 1.3`, `-offline`). Each changed one looked at next to its old version:
+nothing clipped, nothing behind the tab bar, no "{". Words that read differently now:
+
+| Screen | Before | Now |
+| --- | --- | --- |
+| S1 card 2 | This iPhone can read your notes itself. | This device can read your photos and notes itself. |
+| S2 | title Your list, button Look at a walkthrough claim | Your claim, Walkthrough claim |
+| S3 | Photos stay on this device line is the same; the due line | Proof of loss due 40 days left (Dec 27, 2026) |
+| S7 | Brand or model (optional), Damage note, Price checked | Brand or model, What happened to it, I checked this price |
+| S10 | X to Y. Suggested range. Check a store price. | Suggested range X to Y. Check a store price. |
+| S11 | Contents limit X: Y listed, under by Z; Not in use yet. Tap to review. | Contents limit: Y listed, limit X, under by Z; Use this rule |
+| S12 | Policy start (year, month, day), Policy end (year, month, day) | Policy start, Policy end |
+| S13 | Policy booklet, Review what goes up, Pick a different file, 3 selected | Booklet, Make the send file, Pick the PDF, Selected: 3 |
+| S15 | A draft is saved, PDF, CSV or both, 1 item has no condition | Used the standard letter., PDF, CSV, a "Good to add, not needed to send" line over the two optional lines |
+| S16 | Your letter, Edit the words | Letter, Edit |
+| S17 | Make the files | Make files |
+| S19 | Ask again before text sends; cloud reason lines | Ask before each text send; Needs a fresh settings check online |
+| S20 | Cloud help is not ready yet. Try again with signal. | Needs a fresh settings check online |
+| S21 | Read your line; N KB of photos never sent | Typed line; N KB never sent |
+| Offer | Held back X plus Ask the insurer what explains the difference | Held back X. You can ask for it when you replace the item and send the receipt. |
+
+For the lead:
+
+- Lines with no key. Each ends `// words-ok: no key` in the code. 110 lines, file, line, the words (a few are
+  words the model reads, a log style text or a picture fill in, and say so in the marker):
+
+| File | Line | Words |
+| --- | --- | --- |
+| `Data/AppModel+AI.swift` | 67 | Type a line first |
+| `Data/AppModel+AI.swift` | 243 | Whole photo / Left half / Right half / Top half / Bottom half |
+| `Data/AppModel+AI.swift` | 284 | Crop {} x {} pixels |
+| `Data/AppModel+AI.swift` | 290 | Pick a room first |
+| `Data/AppModel+AI.swift` | 303 | Nothing listed. Type the items. |
+| `Data/AppModel+Claim.swift` | 26 | Pick 0 to 3 decimal places |
+| `Data/AppModel+Claim.swift` | 139 | The name is up to 80 letters |
+| `Data/AppModel+Claim.swift` | 143 | The note is up to 200 letters |
+| `Data/AppModel+Claim.swift` | 148 | Use up to {} decimal places |
+| `Data/AppModel+Cloud.swift` | 31 | Nothing to send |
+| `Data/AppModel+Jobs.swift` | 95 | (see line) |
+| `Data/AppModel+Jobs.swift` | 96 | (see line) |
+| `Data/AppModel+Letter.swift` | 65 | Cause: \(claim?.cause ??  |
+| `Data/AppModel+Policy.swift` | 102 | Page {} / Page {} (continued) |
+| `Screens/ItemEditing.swift` | 57 | All rows are settled. |
+| `Screens/S01Tour.swift` | 38 | Card {} of 3 |
+| `Screens/S03List.swift` | 23 | Opens what was sent |
+| `Screens/S03List.swift` | 102 | Spare room / The name is up to 40 letters |
+| `Screens/S04Room.swift` | 16 | About {})) |
+| `Screens/S04Room.swift` | 105 | Move up |
+| `Screens/S04Room.swift` | 106 | Move down |
+| `Screens/S04Room.swift` | 114 | ). Rename or delete. |
+| `Screens/S04Room.swift` | 195 | Pick one |
+| `Screens/S04Room.swift` | 197 | Pick one to go on. |
+| `Screens/S05Photo.swift` | 54 | The photo you added |
+| `Screens/S05Photo.swift` | 65 | Check each row |
+| `Screens/S05Photo.swift` | 97 | This device has no camera. Pick a photo instead. |
+| `Screens/S05Photo.swift` | 100 | The button that loads a built in photo (its words hold a word the public text gate bars) |
+| `Screens/S05Photo.swift` | 123 | Part of the photo |
+| `Screens/S05Photo.swift` | 124 | Review crop |
+| `Screens/S05Photo.swift` | 125 | Could not make the crop. |
+| `Screens/S06Line.swift` | 21 | What was here? / A line is up to 300 letters |
+| `Screens/S06Line.swift` | 27 | (see line) |
+| `Screens/S06Line.swift` | 45 | Check each row |
+| `Screens/S06Line.swift` | 51 | microwave 2 years, 2 bar stools |
+| `Screens/S07Item.swift` | 44 | New item |
+| `Screens/S07Item.swift` | 46 | Brand and model |
+| `Screens/S07Item.swift` | 75 | Fix the marked fields to save. |
+| `Screens/S07Item.swift` | 223 | Use up to {} decimal places |
+| `Screens/S09WhatElse.swift` | 39 | No more ideas for this room. |
+| `Screens/S10Prices.swift` | 95 | {} prices suggested. No price found for {}. Type those. / {} prices suggested. Check each one. |
+| `Screens/S11Policy.swift` | 109 | No dates yet. |
+| `Screens/S11Policy.swift` | 168 | This rule is gone. |
+| `Screens/S11Policy.swift` | 244 | Read the quote first. |
+| `Screens/S11Policy.swift` | 245 | Tick the box to say it applies. |
+| `Screens/S11Policy.swift` | 246 | Confirm the amount and pick the items or Whole claim. |
+| `Screens/S11Policy.swift` | 247 | Pick what is due and how it counts. |
+| `Screens/S11Policy.swift` | 255 | The booklet wrote: {} |
+| `Screens/S11Policy.swift` | 265 | Pick the items this rule covers. A category is only a shortcut. |
+| `Screens/S11Policy.swift` | 307 | The booklet wrote: {} |
+| `Screens/S11Policy.swift` | 321 | Type a real date |
+| `Screens/S11Policy.swift` | 323 | Read the rule. The app does no date math for this one. |
+| `Screens/S12Page.swift` | 26 | Name on the policy |
+| `Screens/S12Page.swift` | 28 | (see line) |
+| `Screens/S12Page.swift` | 29 | If you have one |
+| `Screens/S12Page.swift` | 59 | Use a number with up to {} decimal places |
+| `Screens/S12Page.swift` | 66 | Type a real date |
+| `Screens/S12Page.swift` | 67 | Type a real date |
+| `Screens/S12Page.swift` | 69 | Too long |
+| `Screens/S13Booklet.swift` | 21 | Saved. It will be read when the cloud has room, or when signal returns. |
+| `Screens/S13Booklet.swift` | 26 | Pick the wording booklet only. Up to 14 MB and 1,000 pages. |
+| `Screens/S13Booklet.swift` | 29 | The button that opens the built in booklet (its words hold a word the public text gate bars) |
+| `Screens/S15Send.swift` | 51 | Not ready yet |
+| `Screens/S15Send.swift` | 160 | Words (the {{SLOTS}} refill from your list) |
+| `Screens/S15Send.swift` | 182 | Hide it |
+| `Screens/S17Export.swift` | 29 | Write the letter first. |
+| `Screens/S17Export.swift` | 130 | Paid in full |
+| `Screens/S19More.swift` | 48 | Not ready |
+| `Screens/S19More.swift` | 51 | Off. No model call leaves this device. |
+| `Screens/S19More.swift` | 54 | Models: {}.joined(separator:  |
+| `Screens/S19More.swift` | 62 | Off keeps rows on this device. Nothing is written to your account. |
+| `Screens/S19More.swift` | 65 | Which side answered |
+| `Screens/S19More.swift` | 71 | The walkthrough loads only into an empty list. |
+| `Screens/S19More.swift` | 89 | This is the last step. |
+| `Screens/S19More.swift` | 124 | Two questions first. Your answers stay on this device. |
+| `Screens/S19More.swift` | 151 | The claim, \(counted(app.rooms.count,  / )), job status |
+| `Screens/S19More.swift` | 172 | You have signal. / No signal. Everything on this device keeps working. |
+| `Screens/S19More.swift` | 193 | Money: {}, {} decimal places |
+| `Screens/S19More.swift` | 223 | Sign in |
+| `Screens/S19More.swift` | 229 | Link Google and Sign in with Apple are added when the cloud account is set up. Until then your list is saved o |
+| `Screens/S19More.swift` | 231 | Sign in with Apple |
+| `Screens/S19More.swift` | 233 | Deletion: none in progress |
+| `Screens/S19More.swift` | 255 | The copy holds your list and also private data: |
+| `Screens/S19More.swift` | 258 | Your personal policy page: \(app.page == nil ?  |
+| `Screens/S19More.swift` | 259 | Your letter: \(app.letter == nil ?  |
+| `Screens/S19More.swift` | 260 | Original photos: {}, {} |
+| `Screens/S19More.swift` | 294 | Proof of loss / Jewelry limit |
+| `Screens/S19More.swift` | 308 | Type a real date |
+| `Screens/S20Gate.swift` | 25 | Model: Apple Foundation Models |
+| `Screens/S20Gate.swift` | 30 | Open Settings |
+| `Screens/S20Gate.swift` | 32 | Check again |
+| `Screens/S20Gate.swift` | 66 | The model did not answer. |
+| `Screens/S21WhatGoesUp.swift` | 33 | The text, exactly as sent |
+| `Screens/S21WhatGoesUp.swift` | 72 | The exact picture / The exact file |
+| `Screens/S21WhatGoesUp.swift` | 89 | Before the first send |
+| `Screens/S21WhatGoesUp.swift` | 158 | Last {} sends |
+| `Screens/S21WhatGoesUp.swift` | 160 | Nothing has gone up. |
+| `Screens/S21WhatGoesUp.swift` | 180 | Sync my list is on. / Sync my list is off. Nothing is written to your account. |
+| `Screens/S21WhatGoesUp.swift` | 186 | Rule cards |
+| `Screens/S22Ledger.swift` | 31 | {}: {} on this device, {} in the cloud, {} waiting, {} rejected by checks |
+| `Screens/S22Ledger.swift` | 33 | An answer with no reported source counts in none of the columns. |
+| `Screens/S22Ledger.swift` | 58 | Last error: {} |
+| `Screens/S22Ledger.swift` | 84 | What it does not do |
+| `Screens/S22Ledger.swift` | 85 | Where your data lives |
+| `Screens/S22Ledger.swift` | 86 | The cloud |
+| `Screens/S24Photo.swift` | 22 | The original photo. Pinch to zoom. |
+| `Screens/S24Photo.swift` | 44 | No items yet. |
+| `UI/Chrome.swift` | 30 | Highwater List |
+| `UI/Chrome.swift` | 36 | Sync: {}. Opens the ledger. |
+| `UI/Chrome.swift` | 146 | Getting the on device model |
+
+- Where the web's key and the iPhone's meaning differ, the web's wording was used: `list.due` reads "Proof of loss due 40 days
+  left" because the shared `words` already hold "40 days left" (the web shows the same); `up.kept_total` drops "of photos";
+  the job state "Failed" and "Cancelled" kept their own words because the web maps them to `export.failed` and
+  `common.cancel`, which read wrong as a job state.
+- Words in `ios/HighwaterLogic` are outside the scan: `DueDates.words` ("Needs a date", "Read the rule", "N days left"),
+  the offer cut text and the ready check. They are user facing and not in the file, or in the file under another name.
+- `AppModel.lastError` ("Not saved. ...") is for logs and tests, no screen shows it.
+
+DONE

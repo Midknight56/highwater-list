@@ -21,7 +21,7 @@ struct Rig {
     if claim { #expect(app.startClaim(lossDate: "2026-10-28", cause: "hurricane", currency: "USD", places: 2, home: "house")) }
   }
 
-  /// Cloud help on with every check of 16.A2 passing (age, country, a fresh Remote Config fetch).
+  /// Cloud help on with every cloud check passing (age, country, a fresh Remote Config fetch).
   func cloudOn(text: [String] = []) {
     app.consent.cloudHelpOn = true
     app.consent.adult = "yes"

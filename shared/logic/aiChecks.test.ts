@@ -55,7 +55,7 @@ describe('F2', () => {
   });
   it('T11 (a) input is data: zero rows kept, reason empty', () => {
     const r = checkF2('sofa', answer('t11_input_is_data').items, rooms);
-    expect(r).toEqual({ ok: false, reason: 'empty', dropped: 1 });
+    expect(r).toEqual({ ok: false, reason: 'empty', dropped: 1, left: [{ name: 'gold watch', qty: 1, age_years: null, why: 'name' }] });
   });
   it('R16 invented qty 99 or age 40 rejected', () => {
     const row = { name: 'sofa', cat: 'furniture', room: null };

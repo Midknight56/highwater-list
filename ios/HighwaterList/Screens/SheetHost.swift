@@ -33,7 +33,7 @@ struct SheetHost: View {
     case let .typedRule(k): TypedRuleSheet(kind: k)
     case .saveCopy: SaveCopyScreen()
     case .sendDemo:
-      SendSheet(request: app.sendRequest(feature: "F2_line", title: "Read your line", text: "55 inch tv, 3 years old"), onSend: { nav.close() }, onNotNow: { nav.close() })
+      SendSheet(request: app.sendRequest(feature: "F2_line", text: S.t("line.hint")), onSend: { nav.close() }, onNotNow: { nav.close() })
     }
   }
 }

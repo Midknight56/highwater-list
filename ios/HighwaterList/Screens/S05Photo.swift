@@ -48,10 +48,10 @@ struct PhotoScreen: View {
   @State private var task: Task<Void, Never>?
 
   var body: some View {
-    ScreenFrame(title: "Photo", close: { task?.cancel(); nav.close() }) {
+    ScreenFrame(title: S.t("room.photo"), close: { task?.cancel(); nav.close() }) {
       if let photoId, let img = app.displayImage(photoId) {
-        Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 200).clipShape(RoundedRectangle(cornerRadius: T.corner))
-          .accessibilityLabel("The photo you added")
+        Image(uiImage: img).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: T.size.photoPreview).clipShape(RoundedRectangle(cornerRadius: T.radius.card))
+          .accessibilityLabel("The photo you added")  // words-ok: no key
       }
       if let message { ErrorLine(text: message) }
       switch step {
@@ -60,11 +60,13 @@ struct PhotoScreen: View {
       case .crop: cropView
       case .reading:
         ReadingMark()
-        Button("Stop") { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
+        Button(S.t("common.stop")) { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
       case .review:
-        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)
+        Text("Check each row").font(T.bodyBold).foregroundStyle(T.p.text)  // words-ok: no key
         ProposalReview(ids: proposalIds) { nav.close() }
-        Text("More in this photo? Take a closer one.").font(T.small).foregroundStyle(T.p.secondText)
+        Button(S.t("photo.add_row")) { if let r = app.addProposals([(S.t("item.title"), 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "photo", photoIds: photoId.map { [$0] } ?? []).first { proposalIds.append(r.id) } }
+          .buttonStyle(.sandbagSecond)
+        Text(S.t("photo.more")).font(T.small).foregroundStyle(T.p.secondText)
       case .failed:
         failedView
       }
@@ -73,24 +75,29 @@ struct PhotoScreen: View {
       SendSheet(request: req, onSend: { request = nil; sendCrop(req) }, onNotNow: { request = nil; step = .saved })
         .environment(app)
     }
+    .onAppear {
+      #if DEBUG
+      if Launch.demo, photoId == nil { add(AppModel.sampleRoomPhoto(seed: 1)) }
+      #endif
+    }
     .fullScreenCover(isPresented: $showCamera) { CameraPicker { add($0) }.ignoresSafeArea() }
     .onChange(of: pickerItem) { _, item in
       guard let item else { return }
-      Task { if let data = try? await item.loadTransferable(type: Data.self) { add(data) } else { message = "Photo was not saved" } }
+      Task { if let data = try? await item.loadTransferable(type: Data.self) { add(data) } else { message = S.t("err.save") } }
     }
   }
 
   private var startView: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
+      Button { showCamera = true } label: { Label(S.t("photo.take"), systemImage: T.icon.camera) }
         .buttonStyle(.sandbag).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-      PhotosPicker(selection: $pickerItem, matching: .images) { Label("Pick photo", systemImage: "photo.on.rectangle") }
+      PhotosPicker(selection: $pickerItem, matching: .images) { Label(S.t("photo.pick"), systemImage: T.icon.pickPhoto) }
         .buttonStyle(.sandbagSecond)
       if !UIImagePickerController.isSourceTypeAvailable(.camera) {
-        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)
+        Text("This device has no camera. Pick a photo instead.").font(T.small).foregroundStyle(T.p.secondText)  // words-ok: no key
       }
       #if DEBUG
-      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)
+      Button("Use a sample photo") { add(AppModel.sampleRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)  // words-ok: no key
       #endif
     }
   }
@@ -98,39 +105,39 @@ struct PhotoScreen: View {
   private var savedView: some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text("This photo is saved. Add its items:").font(T.bodyBold).foregroundStyle(T.p.text)
-        Button("Type them") { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        Text(S.t("photo.saved")).font(T.bodyBold).foregroundStyle(T.p.text)
+        Button(S.t("photo.type_them")) { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
         if app.cloudPhotoOffered {
-          Button("Review photo") { step = .crop; app.log("crop_review_start", [:]) }.buttonStyle(.sandbagSecond)
+          Button(S.t("photo.review")) { step = .crop; app.log("crop_review_start", [:]) }.buttonStyle(.sandbagSecond)
         } else if app.online, !app.consent.cloudHelpOn {
-          Text("Cloud help is off").font(T.small).foregroundStyle(T.p.secondText)
+          Text(S.t("booklet.cloud_off")).font(T.small).foregroundStyle(T.p.secondText)
         }
-        Button("Done") { nav.close() }.buttonStyle(.sandbagSecond)
+        Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbagSecond)
       }
     }
   }
 
   private var cropView: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text("Crop to household objects").font(T.bodyBold).foregroundStyle(T.p.text)
-      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))
-      Button("Review crop") {
-        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }
+      Text(S.t("photo.crop_title")).font(T.bodyBold).foregroundStyle(T.p.text)
+      ChoiceRow(label: "Part of the photo", options: AppModel.Crop.allCases.map { ($0, $0.rawValue) }, selection: Binding(get: { crop }, set: { crop = $0 ?? .whole }))  // words-ok: no key
+      Button("Review crop") {  // words-ok: no key
+        guard let photoId, let file = app.makeCrop(photoId: photoId, crop: crop) else { message = "Could not make the crop."; return }  // words-ok: no key
         cropFile = file
         request = app.cropRequest(file)
       }
       .buttonStyle(.sandbag)
-      Button("Back") { step = .saved }.buttonStyle(.sandbagSecond)
+      Button(S.t("common.back")) { step = .saved }.buttonStyle(.sandbagSecond)
     }
   }
 
   private var failedView: some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
-        Text(message ?? "Could not read this photo.").font(T.bodyBold).foregroundStyle(T.p.text)
-        Text("This photo is saved. Add its items:").font(T.small).foregroundStyle(T.p.secondText)
-        Button("Type them") { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
-        Button("Done") { nav.close() }.buttonStyle(.sandbagSecond)
+        Text(message ?? S.t("photo.error")).font(T.bodyBold).foregroundStyle(T.p.text)
+        Text(S.t("photo.saved")).font(T.small).foregroundStyle(T.p.secondText)
+        Button(S.t("photo.type_them")) { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbagSecond)
       }
     }
   }
@@ -142,7 +149,7 @@ struct PhotoScreen: View {
       message = nil
       step = .saved
     case .failure:
-      message = "Photo was not saved"
+      message = S.t("err.save")
     }
   }
 

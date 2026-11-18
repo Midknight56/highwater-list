@@ -22,7 +22,8 @@ extension AppModel {
       case 5, 6:
         x.priceState = .estimate; x.estLowMinor = 38000; x.estHighMinor = 52000; x.unitPriceMinor = nil; x.priceOrigin = "cloud_estimate"; x.priceChecked = false
       case 7:
-        x.priceOrigin = "cloud_estimate"; x.priceChecked = false
+        // An accepted estimate: confirmed at the midpoint, not checked, and it keeps its range (the schema asks for it).
+        x.priceOrigin = "cloud_estimate"; x.priceChecked = false; x.estLowMinor = 3000; x.estHighMinor = 5000; x.unitPriceMinor = 4000
       case 8: x.ageYears = nil
       case 1: x.insurerPaidMinor = (x.unitPriceMinor ?? 0) * x.qty * 65 / 100
       case 2: x.insurerPaidMinor = (x.unitPriceMinor ?? 0) * x.qty
@@ -52,20 +53,21 @@ extension AppModel {
       twin.damageNote = "Soaked to the seat"
       put.append(("item", twin.id, twin))
     }
-    commit(put)
+    if !commit(put) { print("SEED FAILED: \(lastError ?? "?")") }
     // Policy page, rule cards, letter.
     _ = savePage(PersonalPage(insuredName: "Pat Doe", address: "1 Shore Road\nKingston", policyNumber: "HL 2201 77", claimNumber: "CL-889",
                               contentsLimitMinor: 5_000_000, deductibleMinor: 100_000, periodStart: "2026-01-01", periodEnd: "2027-01-01", updatedAt: now))
+    let sourceId = Dates.newId()
     let furniture = confirmedItems.filter { $0.category == "furniture" }.map(\.id)
     let proof = RuleCard(id: Dates.newId(), kind: "deadline", title: "Proof of loss", quote: "A proof of loss is due within sixty (60) calendar days after the date of loss.",
-                         page: 2, endPage: 2, origin: "cloud", amountText: nil, timingText: "within sixty (60) calendar days", scope: "quote_only", scopeConfirmed: true,
+                         page: 2, endPage: 2, origin: "cloud", sourceId: sourceId, quoteSha256: Self.sha("proof"), amountText: nil, timingText: "within sixty (60) calendar days", scope: "quote_only", scopeConfirmed: true,
                          deadlineTask: "proof_of_loss", dateMode: "calendar_days", days: 60, countsFrom: "loss_date", inUse: true, model: "gemini-4-hydrogen", createdAt: now, updatedAt: now)
     let limit = RuleCard(id: Dates.newId(), kind: "sub_limit", title: "Furniture limit", quote: "For this wording, the total limit for the selected furniture items is USD 500.50.",
-                         page: 1, endPage: 1, origin: "cloud", amountText: "USD 500.50", amountMinor: 50050, scope: "selected_items", itemIds: furniture, scopeConfirmed: true,
+                         page: 1, endPage: 1, origin: "cloud", sourceId: sourceId, quoteSha256: Self.sha("limit"), amountText: "USD 500.50", amountMinor: 50050, scope: "selected_items", itemIds: furniture, scopeConfirmed: true,
                          inUse: true, model: "gemini-4-hydrogen", createdAt: now, updatedAt: now)
     let repair = RuleCard(id: Dates.newId(), kind: "deadline", title: "Repair report", quote: "A repair report is due within ten (10) business days after a written request.",
-                          page: 3, endPage: 3, origin: "cloud", timingText: "within ten (10) business days", scope: "quote_only", dateMode: "quote_only", model: "gemini-4-hydrogen", createdAt: now, updatedAt: now)
-    commit([("rule_card", proof.id, proof), ("rule_card", limit.id, limit), ("rule_card", repair.id, repair)])
+                          page: 3, endPage: 3, origin: "cloud", sourceId: sourceId, quoteSha256: Self.sha("repair"), timingText: "within ten (10) business days", scope: "quote_only", dateMode: "quote_only", model: "gemini-4-hydrogen", createdAt: now, updatedAt: now)
+    if !commit([("rule_card", proof.id, proof), ("rule_card", limit.id, limit), ("rule_card", repair.id, repair)]) { print("SEED CARDS FAILED: \(lastError ?? "?")") }
     saveLetter(body: builtinLetterBody(asks: [.advance]), asks: [.advance], origin: "builtin", model: nil, edited: false)
     if Launch.fakeCloud {
       consent.cloudHelpOn = true; consent.adult = "yes"; consent.currentCountry = "CA"; saveConsent()

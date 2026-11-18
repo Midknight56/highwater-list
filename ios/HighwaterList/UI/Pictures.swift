@@ -10,12 +10,14 @@ struct AppMark: View {
   var background: Color? = nil
   var line: Color = T.p.main
   var ink: Color = T.p.text
+  /// A full square, for the icon: the system makes the corners.
+  var square = false
 
   var body: some View {
     Canvas { ctx, s in
       let w = s.width
       let h = s.height
-      if let background { ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: w * 0.22), with: .color(background)) }
+      if let background { ctx.fill(Path(roundedRect: CGRect(origin: .zero, size: s), cornerRadius: square ? 0 : w * 0.22), with: .color(background)) }
       let pad = w * 0.18
       let roofY = h * 0.18
       let baseY = h * 0.86
@@ -39,11 +41,12 @@ struct AppMark: View {
       }
       // the high water line at two thirds of the height
       var wave = Path()
-      let y0 = h * 0.7
+      let y0 = h * 0.74
       var x = pad * 0.6
-      wave.move(to: CGPoint(x: x, y: y0))
+      var first = true
       while x <= w - pad * 0.6 {
-        wave.addLine(to: CGPoint(x: x, y: y0 + sin((x / (w * 0.22)) * .pi * 2) * h * 0.035))
+        let pt = CGPoint(x: x, y: y0 + sin(((x - pad * 0.6) / (w * 0.22)) * .pi * 2) * h * 0.035)
+        if first { wave.move(to: pt); first = false } else { wave.addLine(to: pt) }
         x += 1
       }
       ctx.stroke(wave, with: .color(line), style: StrokeStyle(lineWidth: max(2, w * 0.07), lineCap: .round))
@@ -106,11 +109,11 @@ struct PhotoWithRows: View {
   var body: some View {
     VStack(spacing: 8) {
       RoomScene().frame(width: 150, height: 74).clipShape(RoundedRectangle(cornerRadius: 10)).scaleEffect(0.9)
-      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in
+      ForEach(["Sofa", "Floor lamp"], id: \.self) { n in  // words-ok: picture sample
         HStack {
           Text(n).font(T.smallBold).foregroundStyle(T.p.text)
           Spacer()
-          if chip { ChipView(text: "On this device", kind: .device) }
+          if chip { ChipView(text: S.t("chip.device"), kind: .device) }
         }
         .padding(.horizontal, 10).frame(width: 220, height: 32)
         .background(RoundedRectangle(cornerRadius: 8).fill(T.p.surface))
@@ -131,12 +134,46 @@ struct RowsAndPhotos: View {
           .overlay(VStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(T.p.background).frame(width: 34, height: 4) } })
       }
       VStack(spacing: 4) {
-        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)
+        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)  // words-ok: picture sample
         RoundedRectangle(cornerRadius: 8).fill(T.p.deviceChip).frame(width: 130, height: 96)
           .overlay(RoomScene().scaleEffect(0.55).clipped())
       }
     }
     .frame(height: 140)
     .accessibilityHidden(true)
+  }
+}
+
+/// The sample room photo drawn in code, for screens and tests with no camera. Its colours are part of the theme.
+enum SamplePhoto {
+  static let size = CGSize(width: 1200, height: 900)
+  static let walls: [UIColor] = [UIColor(red: 0.93, green: 0.82, blue: 0.62, alpha: 1), UIColor(red: 0.74, green: 0.86, blue: 0.9, alpha: 1)]
+  static let floor = UIColor(red: 0.45, green: 0.3, blue: 0.2, alpha: 1)
+  static let sofaSeat = UIColor(red: 0.2, green: 0.35, blue: 0.5, alpha: 1)
+  static let sofaBack = UIColor(red: 0.15, green: 0.28, blue: 0.4, alpha: 1)
+  static let window = UIColor(red: 0.1, green: 0.1, blue: 0.12, alpha: 1)
+  static let sky = UIColor(red: 0.55, green: 0.8, blue: 0.9, alpha: 1)
+  static let lamp = UIColor(red: 0.95, green: 0.7, blue: 0.2, alpha: 1)
+
+  static func room(seed: Int = 0) -> Data {
+    let img = UIGraphicsImageRenderer(size: size).image { ctx in
+      let c = ctx.cgContext
+      walls[seed % 2].setFill()
+      c.fill(CGRect(origin: .zero, size: size))
+      floor.setFill()
+      c.fill(CGRect(x: 0, y: 640, width: 1200, height: 260))
+      sofaSeat.setFill()
+      UIBezierPath(roundedRect: CGRect(x: 160, y: 430, width: 560, height: 240), cornerRadius: 40).fill()
+      sofaBack.setFill()
+      UIBezierPath(roundedRect: CGRect(x: 160, y: 360, width: 560, height: 120), cornerRadius: 40).fill()
+      window.setFill()
+      c.fill(CGRect(x: 800, y: 380, width: 300, height: 190))
+      sky.setFill()
+      c.fill(CGRect(x: 812, y: 392, width: 276, height: 166))
+      lamp.setFill()
+      c.fillEllipse(in: CGRect(x: 880, y: 150, width: 150, height: 110))
+      c.fill(CGRect(x: 950, y: 250, width: 10, height: 160))
+    }
+    return img.jpegData(compressionQuality: 0.9)!
   }
 }

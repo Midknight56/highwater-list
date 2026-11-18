@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 import HighwaterLogic
 import HybridKit
@@ -7,6 +8,20 @@ import HybridKit
 /// first proposal id. The tool can only add unconfirmed proposals: it cannot write a store, export, delete or send.
 actor ProposalSink {
   private(set) var rows: [AIChecks.CheckedLine] = []
+  /// Every row taken, as the model sent it, so the whole answer can be checked against its limits at the end.
+  private(set) var taken: [AIChecks.LineRow] = []
+  let bounds: AnswerBounds?
+
+  init(bounds: AnswerBounds? = nil) { self.bounds = bounds }
+
+  /// The rows the model sent, as the shared answer shape, for the limit check.
+  static func json(_ rows: [AIChecks.LineRow]) -> String {
+    let items: [[String: Any]] = rows.map {
+      ["name": $0.name, "qty": $0.qty, "cat": $0.cat, "age_years": $0.ageYears.map { $0 as Any } ?? NSNull(), "room": $0.room.map { $0 as Any } ?? NSNull()]
+    }
+    let data = (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data()
+    return String(decoding: data, as: UTF8.self)
+  }
   private var ids: [String: Int] = [:]
   private(set) var cancelled = false
 
@@ -17,10 +32,12 @@ actor ProposalSink {
     if cancelled { return "rejected: the request was stopped" }
     let key = [Names.normal(row.name), String(row.qty), row.ageYears.map(String.init) ?? "-", (row.room ?? "-").lowercased()].joined(separator: "|")
     if ids[key] != nil { return "ok" }
+    if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") { return "rejected: \(rule)" }
     switch AIChecks.checkF2(line: line, items: [row], rooms: rooms) {
     case let .ok(checked, _):
       ids[key] = rows.count
       rows.append(contentsOf: checked)
+      taken.append(row)
       return "ok"
     case .empty:
       return "rejected: use only words, counts and ages the line states"
@@ -42,11 +59,11 @@ struct AddItemTool: Tool {
   struct Arguments {
     @Guide(description: "A short plain item name, with the size or type if the line gives it")
     var name: String
-    @Guide(description: "The count in the line, or 1", .range(1...999))
+    @Guide(description: "The count in the line, or 1")
     var qty: Int
     @Guide(description: "The best category from the allowed list", .anyOf(Categories.all))
     var cat: String
-    @Guide(description: "The age in whole years if the line gives it, else null", .range(0...99))
+    @Guide(description: "The age in whole years if the line gives it, else null")
     var age_years: Int?
     @Guide(description: "The room if the line names an existing one, else null")
     var room: String?

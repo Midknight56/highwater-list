@@ -66,7 +66,12 @@ public enum Letter {
     var last = 0
     for m in partRe.matches(in: template, range: NSRange(location: 0, length: ns.length)) {
       kept += ns.substring(with: NSRange(location: last, length: m.range.location - last))
-      if on.contains(ns.substring(with: m.range(at: 1))) { kept += ns.substring(with: m.range(at: 2)) }
+      if on.contains(ns.substring(with: m.range(at: 1))) {
+        // A kept part that starts a new sentence right after a full stop gets its space ("priced so far is X.A further").
+        let body = ns.substring(with: m.range(at: 2))
+        if let prev = kept.last, ".!?".contains(prev), let first = body.first, first.isLetter { kept += " " }
+        kept += body
+      }
       last = m.range.location + m.range.length
     }
     kept += ns.substring(from: last)

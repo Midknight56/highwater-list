@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "test:shared": "vitest run shared",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-highwater-list \"vitest run --config tools/rules-test/vitest.config.ts\"",
+    "test:rules": "node tools/rules-test/run.mjs",
     "gates": "node tools/run-gates.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

@@ -76,13 +76,11 @@
     },
     "target_hashes": {
       "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-f0-9-]{36}$"
-      },
       "additionalProperties": {
         "type": "string",
         "pattern": "^[a-f0-9]{64}$"
-      }
+      },
+      "description": "Keys are item ids (36 character UUIDs)."
     },
     "consent_hash": {
       "type": [

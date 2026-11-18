@@ -37,6 +37,32 @@ struct DataTests {
     #expect(r.app.lastError?.contains("qty") == true)
   }
 
+  @Test func theWorkSchemaAcceptsAGoodRecordAndRefusesBadOnes() throws {
+    let g = try #require(Schemas.load(shared: Rig.sharedURL)["work.schema.json"])
+    let hex64 = String(repeating: "a", count: 64)
+    let id = "11111111-2222-4333-8444-555555555555"
+    func record(_ edit: (inout [String: JSONValue]) -> Void = { _ in }) -> JSONValue {
+      var o: [String: JSONValue] = [
+        "schema_version": .number(1), "id": .string(id), "owner_key": .string("device"), "claim_id": .string(id),
+        "feature": .string("F8_price"), "phase": .string("queued"), "prompt_version": .number(1), "payload_sha256": .string(hex64),
+        "payload_file": .string("work/\(id)/payload.json"), "target_hashes": .object([id: .string(hex64)]), "consent_hash": .null,
+        "attempts": .number(0), "next_try_at": .null, "result_file": .null, "apply_cursor": .number(0), "cancelled": .bool(false),
+      ]
+      edit(&o)
+      return .object(o)
+    }
+    #expect(g.validate(record()).isEmpty)
+    #expect(g.validate(record { $0["target_hashes"] = .object([:]) }).isEmpty)
+    #expect(!g.validate(record { $0["target_hashes"] = .object([id: .string("not a hash")]) }).isEmpty)
+    #expect(!g.validate(record { $0["target_hashes"] = .object([id: .number(5)]) }).isEmpty)
+    #expect(!g.validate(record { $0["feature"] = .string("F9_other") }).isEmpty)
+    #expect(!g.validate(record { $0["phase"] = .string("sleeping") }).isEmpty)
+    #expect(!g.validate(record { $0["attempts"] = .number(21) }).isEmpty)
+    #expect(!g.validate(record { $0["payload_file"] = .string("elsewhere/payload.json") }).isEmpty)
+    #expect(!g.validate(record { $0["extra"] = .bool(true) }).isEmpty)
+    #expect(!g.validate(record { $0.removeValue(forKey: "claim_id") }).isEmpty)
+  }
+
   @Test func theRulesInsideIfAndThenAreEnforced() {
     let r = Rig()
     func tryPut(_ edit: (inout Item) -> Void) -> Bool {

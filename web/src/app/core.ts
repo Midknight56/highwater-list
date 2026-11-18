@@ -1,0 +1,361 @@
+// The app core: start up, the owner store, the repository, sign in, sync, consent, the kit, and one state object
+// the screens read through useApp().
+import { useEffect, useState } from 'preact/hooks';
+import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource } from '@kit';
+import events from '@shared/tables/events.json';
+import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
+import { createRepo, CLAIM_ID, type Repo, type Snapshot } from '../data/repo';
+import { replay, waitingCount, changes, type Change } from '../data/journal';
+import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
+import { listPhotos, type PhotoMeta } from '../data/photos';
+import { createHybrid, type Hybrid } from '../ai/hybrid';
+import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
+import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
+import { jobHandlers, onJobFinished } from '../ai/jobs';
+
+export interface Prefs {
+  schema_version: 1; device_id: string; tour_done: boolean; last_room_id: string | null; shown_prompts: Record<string, string[]>;
+  paper: 'a4' | 'letter' | null; private_device: 'yes' | 'no' | 'unknown';
+}
+export interface PersonalPage {
+  schema_version: 1; insured_name: string; address: string; policy_number: string; claim_number: string;
+  contents_limit_minor: number | null; deductible_minor: number | null; period_start: string | null; period_end: string | null; updated_at: string;
+}
+export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number } }
+export interface ToastMsg { text: string; action?: string; onAction?: () => void }
+
+export interface AppState {
+  ready: boolean;
+  snap: Snapshot;
+  prefs: Prefs;
+  consent: Consent;
+  online: boolean;
+  waiting: number;
+  account: 'none' | 'anonymous' | 'google';
+  gate: GateState;
+  personal: PersonalPage | null;
+  photos: PhotoMeta[];
+  freshFetch: boolean;
+  conflicts: Array<{ key: string; change: Change }>;
+  jobs: Job[];
+  ask: AskRequest | null;
+  toast: ToastMsg | null;
+  storageError: boolean;
+  fake: boolean;
+}
+
+type Firebase = typeof import('./firebase');
+
+export const app = {
+  state: null as unknown as AppState,
+  store: null as unknown as OwnerStore,
+  repo: null as unknown as Repo,
+  hybrid: null as unknown as Hybrid,
+  boot: null as unknown as KeyValueStore,
+  signal: null as unknown as SignalWatcher,
+  remote: null as unknown as TreeRemote,
+  demo: null as DemoBackend | null,
+  fb: null as null | Awaited<ReturnType<Firebase['startFirebase']>>,
+  // Debug builds assert on a refused event (T32); release builds drop it quietly.
+  telemetry: createTelemetry({ events: events as never, sink: () => {}, strict: import.meta.env.DEV }),
+  subs: new Set<(s: AppState) => void>(),
+};
+
+export function set(patch: Partial<AppState>) {
+  app.state = { ...app.state, ...patch };
+  app.subs.forEach((cb) => cb(app.state));
+}
+
+export function useApp(): AppState {
+  const [s, setS] = useState(app.state);
+  useEffect(() => { const cb = (x: AppState) => setS(x); app.subs.add(cb); setS(app.state); return () => { app.subs.delete(cb); }; }, []);
+  return s;
+}
+
+/** Fake mode: dev builds only. A production URL with ?fake=1 gets the real app (R37). */
+/** Dev builds and the end to end test build only (`vite build --mode e2e`). A release build drops this code. */
+export function isFake(): boolean {
+  if (!import.meta.env.DEV && import.meta.env.MODE !== 'e2e') return false;
+  return new URLSearchParams(location.search).get('fake') === '1';
+}
+
+const nowIso = () => new Date().toISOString();
+export const claimPath = `claims/${CLAIM_ID}`;
+
+async function bootStore(): Promise<KeyValueStore> {
+  try { return createIdbStore('hl-boot', 'kv'); } catch { return createMemoryStore(); }
+}
+
+async function openOwner(key: string, memory: boolean): Promise<OwnerStore> {
+  return memory ? createMemoryOwnerStore(key) : createIdbOwnerStore(key);
+}
+
+/** Copies every table of one owner store into another (account adoption, 16.A4). */
+async function copyStore(from: OwnerStore, to: OwnerStore) {
+  for (const t of TABLES) for (const { key, value } of await from.all(t)) await to.put(t, key, value);
+}
+
+async function loadPrivate() {
+  const s = app.store;
+  const prefs = (await s.get<Prefs>('private', 'prefs')) ?? app.state.prefs;
+  const consent = (await s.get<Consent>('private', 'consent')) ?? defaultConsent(s.ownerKey, nowIso());
+  const personal = (await s.get<PersonalPage>('private', 'personal')) ?? null;
+  set({ prefs, consent: { ...consent, owner_key: s.ownerKey }, personal, photos: await listPhotos(s) });
+}
+
+export async function savePrefs(patch: Partial<Prefs>) {
+  const prefs = { ...app.state.prefs, ...patch };
+  await app.store.put('private', 'prefs', prefs);
+  set({ prefs });
+}
+
+export async function saveConsent(patch: Partial<Consent>) {
+  const consent: Consent = { ...app.state.consent, ...patch, owner_key: app.store.ownerKey, updated_at: nowIso() };
+  await app.store.put('private', 'consent', consent);
+  set({ consent });
+  if (!consent.cloud_help_on) await cancelUnsent();
+  kickSync();
+}
+
+export async function savePersonal(p: PersonalPage | null) {
+  if (p) await app.store.put('private', 'personal', p); else await app.store.del('private', 'personal');
+  set({ personal: p });
+}
+
+export async function refreshPhotos() { set({ photos: await listPhotos(app.store) }); }
+
+/** Personal values for the scan (6k): never leave the device. */
+export function personalValues() {
+  const p = app.state.personal;
+  return { insured_name: p?.insured_name ?? '', address: p?.address ?? '', policy_number: p?.policy_number ?? '', claim_number: p?.claim_number ?? '' };
+}
+
+// ---------- cloud gate ----------
+
+export function closedReason(): Closed | null {
+  const src = app.hybrid?.config;
+  return cloudClosed({
+    ownerKey: app.store.ownerKey, activeOwner: app.store.ownerKey, consent: app.state.consent, freshFetch: app.state.freshFetch,
+    cloudEnabled: !!src && app.state.freshFetch && src.string('cloud_enabled') === 'true',
+    allowedRaw: app.state.freshFetch ? src?.string('cloud_allowed_countries') : undefined,
+  });
+}
+export const cloudOpen = () => closedReason() === null;
+
+/** Opens S21 and waits for the answer. */
+export function askUp(desc: PayloadDescription, image?: AskRequest['image']): Promise<PreviewDecision> {
+  return new Promise((resolve) => {
+    const needAnswers = app.state.consent.adult !== 'yes' || !app.state.consent.current_country;
+    set({ ask: { desc, needAnswers, image, resolve: (d) => { set({ ask: null }); resolve(d); } } });
+  });
+}
+
+// ---------- sync ----------
+
+let syncing = false;
+let syncAgain = false;
+export function canSync() {
+  return app.state.consent.sync_on && app.state.online && app.state.account !== 'none';
+}
+
+export async function refreshWaiting() {
+  const n = await waitingCount(app.store);
+  const conflicts = (await changes(app.store)).filter((c) => c.value.state === 'conflict' || c.value.state === 'rejected').map((c) => ({ key: c.key, change: c.value }));
+  // Writes made while start() runs can land before the hybrid layer exists.
+  const jobs = app.hybrid ? await app.hybrid.jobs.list() : [];
+  const open = jobs.filter((j) => j.status !== 'done' && j.status !== 'removed' && j.status !== 'failed').length;
+  set({ waiting: n + open, conflicts, jobs });
+}
+
+export async function kickSync() {
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  try {
+    do {
+      syncAgain = false;
+      if (app.state.consent.sync_on && app.state.online && app.state.account === 'none') await signIn();
+      if (canSync()) await replay(app.store, app.remote, { canSync });
+    } while (syncAgain);
+  } catch { /* stays waiting; the next write or signal change tries again */ }
+  finally {
+    syncing = false;
+    await refreshWaiting();
+  }
+}
+
+export async function adoptAccount(uid: string, opts: { copyLocal?: boolean } = {}) {
+  const target = `accounts/${uid}`;
+  if (app.store.ownerKey === target) return;
+  const next = await openOwner(target, app.state.fake);
+  const hasRecords = (await next.all('records')).length > 0;
+  const localHasClaim = !!app.state.snap.claim;
+  if (!hasRecords && localHasClaim && opts.copyLocal !== false) await copyStore(app.store, next);
+  const keepOld = opts.copyLocal === false && localHasClaim;
+  const oldKey = app.store.ownerKey;
+  app.store.close();
+  if (!app.state.fake && !keepOld) await deleteOwnerDb(oldKey).catch(() => undefined);
+  if (keepOld) await app.boot.set('archives', [...((await app.boot.get<string[]>('archives')) ?? []), oldKey]);
+  app.store = next;
+  await app.boot.set('owner', target);
+  app.repo = createRepo({ store: next, onWrite: () => { kickSync(); } });
+  await app.repo.load();
+  if (!app.repo.snap().claim) await pullTree();
+  await loadPrivate();
+  set({ snap: app.repo.snap() });
+  app.repo.subscribe((snap) => set({ snap }));
+}
+
+/** An empty local store on a signed in account: read the account's list from the cloud once. */
+export async function pullTree() {
+  try {
+    const tree = await app.remote.tree(claimPath);
+    if (tree) await app.repo.putRecords(tree as never);
+  } catch { /* offline: the list arrives on the next start */ }
+}
+
+export async function signIn(): Promise<boolean> {
+  if (app.state.fake) {
+    set({ account: 'anonymous' });
+    await adoptAccount('fake-user');
+    return true;
+  }
+  if (!app.fb) return false;
+  const r = await app.fb.kit.signInQuietly();
+  const u = app.fb.kit.currentUser();
+  if (r !== 'signed_in' || !u) return false;
+  set({ account: u.isAnonymous ? 'anonymous' : 'google' });
+  await adoptAccount(u.uid);
+  return true;
+}
+
+async function cancelUnsent() {
+  for (const j of await app.hybrid.jobs.list()) if (j.status === 'waiting' || j.status === 'waiting_quota') await app.hybrid.queue.remove(j.id);
+  await refreshWaiting();
+}
+
+// ---------- start ----------
+
+const emptyState = (fake: boolean): AppState => ({
+  ready: false, snap: { claim: null, rooms: [], items: [], cards: [], jobs: [] },
+  prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, last_room_id: null, shown_prompts: {}, paper: null, private_device: 'unknown' },
+  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, waiting: 0, account: 'none', gate: { kind: 'no_api' },
+  personal: null, photos: [], freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,
+});
+
+export async function start(): Promise<void> {
+  const fake = isFake();
+  app.state = emptyState(fake);
+  const params = new URLSearchParams(location.search);
+  app.boot = fake ? createMemoryStore() : await bootStore();
+  let install = await app.boot.get<string>('install');
+  if (!install) { install = crypto.randomUUID(); await app.boot.set('install', install); }
+  const owner = (await app.boot.get<string>('owner')) ?? `local/${install}`;
+  app.store = await openOwner(owner, fake);
+  app.repo = createRepo({ store: app.store, onWrite: () => { kickSync(); } });
+  await app.repo.load();
+  app.repo.subscribe((snap) => set({ snap }));
+  await loadPrivate();
+  if (!(await app.store.get('private', 'prefs'))) await savePrefs({});
+
+  let source: RemoteSource | undefined;
+  let backend;
+  let languageModel: unknown;
+  if (fake) {
+    const manual = createManualSignal(params.get('offline') === '1' ? false : navigator.onLine);
+    window.addEventListener('online', () => manual.set(true));
+    window.addEventListener('offline', () => manual.set(false));
+    app.signal = manual;
+    const demo = createDemoBackend({ state: (params.get('device') as DeviceState) ?? 'unavailable', online: () => app.signal.online() });
+    app.demo = demo;
+    backend = demo;
+    languageModel = demoLanguageModel(demo);
+    const cloud = params.get('cloud') !== '0';
+    let fetched = false;
+    source = {
+      async fetchAndActivate() { if (!app.signal.online()) throw new Error('offline'); fetched = true; return true; },
+      getString: (k) => (!fetched ? undefined : k === 'cloud_enabled' ? String(cloud) : k === 'cloud_allowed_countries' ? '["US","CA","AU","NZ","JM"]' : undefined),
+      hasFetched: () => fetched,
+    };
+    app.remote = createMemoryRemote();
+    (window as unknown as { __hl: unknown }).__hl = app;
+  } else {
+    app.signal = createSignalWatcher(window);
+    const { startFirebase } = await import('./firebase');
+    app.fb = await startFirebase();
+    if (app.fb) {
+      backend = app.fb.backend;
+      source = app.fb.source;
+      app.remote = app.fb.remote;
+    } else {
+      backend = createDemoBackend({ state: 'no_api', online: () => false });
+      app.remote = createMemoryRemote();
+      (app.remote as ReturnType<typeof createMemoryRemote>).setOnline(false);
+    }
+  }
+
+  app.hybrid = createHybrid({
+    backend: backend!, source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
+    ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online, handlers: jobHandlers(), onFinished: onJobFinished,
+    refreshAuth: app.fb ? () => app.fb!.kit.refreshAuth() : undefined, ...(languageModel !== undefined || fake ? { languageModel } : {}),
+  });
+  await app.hybrid.preview.load();
+  app.hybrid.gate.subscribe((g) => set({ gate: g }));
+  set({ gate: await app.hybrid.gate.refresh() });
+  app.hybrid.jobs.subscribe(() => { refreshWaiting(); });
+
+  app.signal.subscribe((on) => { set({ online: on }); if (on) { fetchConfig(); kickSync(); app.hybrid.queue.tick(); } });
+  set({ online: app.signal.online(), ready: true });
+  fetchConfig();
+  if (app.state.consent.sync_on && app.state.snap.claim) kickSync();
+  if (fake && params.get('seed') === 'walkthrough' && !app.state.snap.claim) {
+    const { loadWalkthrough } = await import('./account');
+    await loadWalkthrough();
+  }
+  if (fake && params.get('consent') === 'yes') await saveConsent({ cloud_help_on: true, adult: 'yes', current_country: 'CA' });
+  // A delete that was killed half way finishes first (16.A4).
+  if (await app.boot.get('deletion')) { const { resumeDeletion } = await import('./account'); if (await resumeDeletion()) return; }
+  app.hybrid.queue.start();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') app.hybrid.queue.stop(); else app.hybrid.queue.start(); });
+  await refreshWaiting();
+}
+
+/** A KeyValueStore over the owner store's `work` table, for the kit's preview, ledger and jobs. Follows owner changes. */
+function kvOf(a: typeof app): KeyValueStore {
+  return {
+    get: (k) => a.store.get('work', k) as never,
+    set: (k, v) => a.store.put('work', k, v),
+    delete: (k) => a.store.del('work', k),
+    keys: async () => (await a.store.all('work')).map((r) => r.key),
+  };
+}
+
+let fetching = false;
+async function fetchConfig() {
+  if (fetching || !app.signal.online()) return;
+  fetching = true;
+  try {
+    await app.hybrid.config.fetch();
+    set({ freshFetch: true });
+  } catch { /* failure leaves device and manual paths usable (16.A2) */ }
+  finally { fetching = false; }
+}
+
+// ---------- claim helpers ----------
+
+export function toast(text: string, action?: string, onAction?: () => void) { set({ toast: { text, action, onAction } }); }
+
+/** Runs a write and turns a disk failure into the storage error line (R30). */
+export async function guarded<T>(fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const r = await fn();
+    if (app.state.storageError) set({ storageError: false });
+    return r;
+  } catch (e) {
+    const name = (e as { name?: string; message?: string }).name ?? '';
+    if (/Quota/i.test(name) || /Quota/i.test(String((e as Error).message))) set({ storageError: true });
+    else toast((await import('../ui/parts')).t('err.save'));
+    return undefined;
+  }
+}
+
+export { createMemoryRemote };

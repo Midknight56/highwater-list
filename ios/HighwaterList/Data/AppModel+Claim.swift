@@ -17,15 +17,13 @@ extension AppModel {
 
   // MARK: Claim (S2)
 
-  static let defaultRooms: [(String, String)] = [
-    ("Living room", "living_room"), ("Kitchen", "kitchen"), ("Bedroom", "bedroom"), ("Bathroom", "bathroom"), ("Garage", "garage"), ("Other", "other"),
-  ]
+  static let defaultRoomKinds = ["living_room", "kitchen", "bedroom", "bathroom", "garage", "other"]
 
   func claimErrors(lossDate: String, currency: String, places: Int) -> FieldErrors {
     var e: FieldErrors = [:]
-    if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = "Pick a date that is today or earlier" }
-    if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = "Use a 3 letter currency code" }
-    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }
+    if !DueDates.isRealDate(lossDate) || lossDate > today() { e["date"] = S.t("setup.date_error") }
+    if currency.count != 3 || !currency.allSatisfy({ $0.isASCII && $0.isUppercase }) { e["currency"] = S.t("setup.other_code_error") }
+    if !(0...3).contains(places) { e["places"] = "Pick 0 to 3 decimal places" }  // words-ok: no key
     return e
   }
 
@@ -36,8 +34,8 @@ extension AppModel {
     let now = Dates.stamp()
     let new = Claim(id: Self.claimId, lossDate: lossDate, cause: cause, currency: currency, currencyPlaces: places, homeKind: home, createdAt: now, updatedAt: now)
     var put: [(kind: String, id: String, value: any Encodable)] = [("claim", new.id, new)]
-    for (i, r) in Self.defaultRooms.enumerated() {
-      let room = Room(id: Dates.newId(), name: r.0, kind: r.1, order: i, createdAt: now, updatedAt: now)
+    for (i, kind) in Self.defaultRoomKinds.enumerated() {
+      let room = Room(id: Dates.newId(), name: labels.roomKind[kind] ?? kind, kind: kind, order: i, createdAt: now, updatedAt: now)
       put.append(("room", room.id, room))
     }
     let ok = commit(put)
@@ -61,7 +59,7 @@ extension AppModel {
     return commit([("claim", c.id, c)])
   }
 
-  /// Due dates before and after a loss date change, for the confirm sheet (16.A9).
+  /// Due dates before and after a loss date change, for the confirm sheet.
   func dueChange(newLossDate: String) -> [(title: String, before: String, after: String)] {
     guard let claim else { return [] }
     return cards.filter { $0.kind == "deadline" && $0.inUse && $0.dateMode == "calendar_days" && $0.countsFrom == "loss_date" }.map { c in
@@ -98,12 +96,12 @@ extension AppModel {
   /// nil when the room was deleted; else the reason it was refused ("Move or delete its 6 items first").
   func deleteRoom(_ room: Room) -> String? {
     let n = items(in: room.id).count
-    if n > 0 { return "Move or delete its \(counted(n, "item")) first" }
+    if n > 0 { return S.t("room.delete_refused", ["n": n]) }
     commit(remove: [("room", room.id)])
     return nil
   }
 
-  /// Move up or down, for people who cannot drag (16.A9).
+  /// Move up or down, for people who cannot drag.
   func moveRoom(_ room: Room, by step: Int) {
     guard let i = rooms.firstIndex(where: { $0.id == room.id }), (0..<rooms.count).contains(i + step) else { return }
     var list = rooms
@@ -138,16 +136,16 @@ extension AppModel {
   func itemErrors(_ i: Item, priceText: String? = nil) -> FieldErrors {
     var e: FieldErrors = [:]
     let n = i.name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if n.isEmpty { e["name"] = "Add a name" } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }
-    if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = "Quantity is 1 to 999" }
-    if i.confirmed, i.damageState == nil { e["state"] = "Pick what happened" }
-    if let a = i.ageYears, !(0...99).contains(a) { e["age"] = "Age is 0 to 99 years" }
-    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }
+    if n.isEmpty { e["name"] = S.t("item.name_error") } else if n.count > 80 { e["name"] = "The name is up to 80 letters" }  // words-ok: no key
+    if !(1...Money.qtyMax).contains(i.qty) { e["qty"] = S.t("item.qty_error") }
+    if i.confirmed, i.damageState == nil { e["state"] = S.t("item.state_error") }
+    if let a = i.ageYears, !(0...99).contains(a) { e["age"] = S.t("item.age_error") }
+    if i.damageNote.count > 200 { e["note"] = "The note is up to 200 letters" }  // words-ok: no key
     if let t = priceText, !t.trimmingCharacters(in: .whitespaces).isEmpty {
       switch Money.parse(t, places: places) {
       case .success: break
       case let .failure(f):
-        e["price"] = f == .cap ? "Price is up to \(money(Money.unitMax))" : (f == .decimals ? "Use up to \(places) decimal places" : "Price is more than 0")
+        e["price"] = f == .cap ? S.t("item.price_cap") : (f == .decimals ? "Use up to \(places) decimal places" : S.t("item.price_error"))  // words-ok: no key
       }
     }
     return e
@@ -194,7 +192,7 @@ extension AppModel {
     return i
   }
 
-  /// "Use $450" on an estimate: accepted, but not checked until the person says so (6b).
+  /// "Use $450" on an estimate: accepted, but not checked until the person says so.
   func acceptEstimate(_ item: Item) -> Item {
     guard let lo = item.estLowMinor, let hi = item.estHighMinor else { return item }
     var i = item
@@ -317,7 +315,7 @@ extension AppModel {
     return ok
   }
 
-  /// "Delete my data": the whole owner store, then back to the tour (16.A4).
+  /// "Delete my data": the whole owner store, then back to the tour.
   func deleteAllData() {
     log("delete_data_start", [:])
     try? FileManager.default.removeItem(at: folder.appending(path: "originals"))

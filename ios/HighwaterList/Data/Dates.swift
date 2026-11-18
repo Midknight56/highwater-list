@@ -54,4 +54,16 @@ enum Dates {
     f.dateFormat = "h:mm a"
     return f.string(from: date)
   }
+
+  /// A stored UTC time as the person's own: "Nov 17, 2026 at 5:48 PM".
+  static func localStamp(_ stamp: String, locale: Locale = Locale(identifier: "en_US")) -> String {
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    guard let d = f.date(from: stamp) else { return stamp }
+    let out = DateFormatter()
+    out.locale = locale
+    out.dateStyle = .medium
+    out.timeStyle = .short
+    return out.string(from: d)
+  }
 }

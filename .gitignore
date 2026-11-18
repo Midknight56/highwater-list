@@ -2,6 +2,8 @@
 node_modules/
 dist/
 web/dist/
+web/dist-e2e/
+web/test-results/
 coverage/
 test-results/
 playwright-report/
@@ -36,3 +38,4 @@ firebase-config.local.*
 
 # Internal notes
 docs/internal/
+web/dist-size/

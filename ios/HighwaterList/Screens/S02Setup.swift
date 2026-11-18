@@ -17,12 +17,13 @@ struct SetupScreen: View {
   @State private var errors: FieldErrors = [:]
 
   var body: some View {
-    ScreenFrame(title: "Your list") {
-      FieldBox(label: "Date of loss", error: errors["date"]) { dateRow }
-      ChoiceRow(label: "What happened", options: [("hurricane", "Hurricane"), ("flood", "Flood"), ("wind", "Wind"), ("fire", "Fire"), ("other", "Other")], selection: $cause)
+    ScreenFrame(title: S.t("setup.title")) {
+      FieldBox(label: S.t("setup.date"), error: errors["date"]) { dateRow }
+      ChoiceRow(label: S.t("setup.cause"), options: [("hurricane", "Hurricane"), ("flood", "Flood"), ("wind", "Wind"), ("fire", "Fire"), ("other", "Other")], selection: $cause)
       moneyField
-      ChoiceRow(label: "Home", options: [("house", "House"), ("apartment", "Apartment"), ("other", "Other")], selection: $home)
-      Button("Start my list", action: start).buttonStyle(.sandbag).padding(.top, T.gap)
+      ChoiceRow(label: S.t("setup.home"), options: [("house", "House"), ("apartment", "Apartment"), ("other", "Other")], selection: $home)
+      Button(S.t("setup.start"), action: start).buttonStyle(.sandbag).padding(.top, T.gap)
+      Button(S.t("more.walkthrough")) { if app.loadWalkthrough() { started() } }.buttonStyle(.sandbagSecond)
     }
     .onAppear {
       let d = DueDates.today(now: Date()).split(separator: "-").compactMap { Int($0) }
@@ -49,17 +50,17 @@ struct SetupScreen: View {
   }
 
   private func menuLabel(_ s: String) -> some View {
-    HStack(spacing: 4) {
+    HStack(spacing: T.space.tight) {
       Text(s).font(T.bodyBold).foregroundStyle(T.p.text)
-      Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(T.p.main)
+      Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
     }
-    .padding(.horizontal, 10).frame(minHeight: 44)
-    .background(RoundedRectangle(cornerRadius: 8).fill(T.p.raised))
+    .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch)
+    .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
   }
 
   private var moneyField: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      FieldBox(label: "Money", error: errors["currency"]) {
+      FieldBox(label: S.t("setup.money"), error: errors["currency"]) {
         Menu {
           ForEach(Setup.listed, id: \.self) { c in Button(c) { currency = c } }
           Button("Other") { currency = "OTHER" }
@@ -67,17 +68,17 @@ struct SetupScreen: View {
           HStack {
             Text(currency == "OTHER" ? "Other" : currency).font(T.bodyBold).foregroundStyle(T.p.text)
             Spacer()
-            Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(T.p.main)
+            Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
           }
-          .frame(minHeight: 44)
+          .frame(minHeight: T.size.touch)
         }
       }
       if currency == "OTHER" {
-        HintField(label: "Currency code", hint: "JPY", text: $otherCode, capitalization: .characters)
-        VStack(alignment: .leading, spacing: 6) {
-          ChoiceRow(label: "Decimal places", options: [(0, "0"), (1, "1"), (2, "2"), (3, "3")], selection: Binding(get: { otherPlaces }, set: { otherPlaces = $0 ?? 2 }))
-          Text("Example: \(Money.format(123456, currency: otherCode.count == 3 ? otherCode.uppercased() : "USD", places: otherPlaces, locale: Locale(identifier: "en_US")))")
-            .font(T.money(14)).foregroundStyle(T.p.secondText)
+        HintField(label: S.t("setup.other_code"), hint: "JPY", text: $otherCode, capitalization: .characters)
+        VStack(alignment: .leading, spacing: T.space.snug) {
+          ChoiceRow(label: S.t("setup.places"), options: [(0, "0"), (1, "1"), (2, "2"), (3, "3")], selection: Binding(get: { otherPlaces }, set: { otherPlaces = $0 ?? 2 }))
+          Text(S.t("setup.example", ["amount": Money.format(123456, currency: otherCode.count == 3 ? otherCode.uppercased() : "USD", places: otherPlaces, locale: Locale(identifier: "en_US"))]))
+            .font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
       }
     }

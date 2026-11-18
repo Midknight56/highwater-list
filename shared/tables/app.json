@@ -1,5 +1,6 @@
 {
   "app_name": "Highwater List",
+  "short_name": "Highwater",
   "maker": "Midknight Entertainment Ltd.",
   "app_id": "com.midknightltd.highwaterlist",
   "version": "0.1.0"

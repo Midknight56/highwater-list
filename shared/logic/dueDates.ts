@@ -1,4 +1,8 @@
-// Spec 6d. Dates with no time of day, so a clock change cannot move them.
+// Spec 6d. Dates with no time of day, so a clock change cannot move them. Words from shared/tables/strings.en.json.
+import strings from '../tables/strings.en.json';
+import { fill } from './fill';
+
+const say = (key: string, vars: Record<string, string | number> = {}) => fill((strings as Record<string, string>)[key]!, vars);
 
 const DAY = 86_400_000;
 
@@ -21,11 +25,9 @@ export function addDays(iso: string, days: number): string {
 }
 
 export function leftWords(left: number): string {
-  if (left >= 2) return `${left} days left`;
-  if (left === 1) return '1 day left';
-  if (left === 0) return 'Due today';
-  if (left === -1) return '1 day late';
-  return `${-left} days late`;
+  if (left > 0) return say('policy.days_left', { n: left });
+  if (left === 0) return say('policy.due_today');
+  return say('policy.days_late', { n: -left });
 }
 
 export function dueTone(left: number): 'normal' | 'amber' | 'flare' {
@@ -43,17 +45,17 @@ export interface DueInput {
 
 export function dueFor(c: DueInput, today: string): { due: string | null; left: number | null; words: string } {
   if (c.date_mode === 'exact_date') {
-    if (!isRealDate(c.exact_due_date)) return { due: null, left: null, words: 'Needs a date' };
+    if (!isRealDate(c.exact_due_date)) return { due: null, left: null, words: say('policy.needs_date') };
     const left = dayNumber(c.exact_due_date!) - dayNumber(today);
     return { due: c.exact_due_date, left, words: leftWords(left) };
   }
   if (c.date_mode === 'calendar_days') {
-    if (!isRealDate(c.start) || c.days == null) return { due: null, left: null, words: 'Needs a start date' };
+    if (!isRealDate(c.start) || c.days == null) return { due: null, left: null, words: say('policy.needs_start') };
     const due = addDays(c.start!, c.days);
     const left = dayNumber(due) - dayNumber(today);
     return { due, left, words: leftWords(left) };
   }
-  return { due: null, left: null, words: 'Read the rule' };
+  return { due: null, left: null, words: say('policy.read_rule') };
 }
 
 /** The start date a deadline card counts from (counts_from loss_date uses the claim's loss date). */

@@ -22,13 +22,7 @@ struct ListScreen: View {
           .buttonStyle(.plain)
           .accessibilityHint("Opens what was sent")  // words-ok: no key
           if let due = app.nextDue { dueLine(due) }
-          if let undo = app.lastMerge, undo.expires > Date() {
-            HStack {
-              Text("\(S.t("list.merged")) \(undo.deleted.name)").font(T.small).foregroundStyle(T.p.text)
-              Spacer()
-              Button(S.t("common.undo")) { app.undoMerge() }.buttonStyle(QuietButtonStyle())
-            }
-          }
+          MergeUndoLine()
           if t.items == 0 && app.proposals.isEmpty { emptyState } else { rooms }
           if !app.pairs.isEmpty {
             Button { nav.sheet = .doubles } label: { ChipView(text: "\(S.t("list.check_doubles")) (\(app.pairs.count))", kind: .waiting, icon: T.icon.doubles) }

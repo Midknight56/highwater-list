@@ -10,6 +10,7 @@ import { blobBase64 } from '../data/photos';
 import { enqueue, type BookletPart } from '../ai/jobs';
 import f4 from '@shared/prompts/f4_booklet.txt?raw';
 import { BookletState } from './S11Policy';
+import { capCount } from '@kit';
 
 type Pick = 'selected' | 'left_out' | 'no_text';
 
@@ -56,7 +57,7 @@ export function BookletScreen() {
     const source_id = crypto.randomUUID();
     await guarded(() => app.store.put('private', 'policy_source', { source_id, left_out: count('left_out'), unreadable: count('no_text'), pages: pages.length }));
     await enqueue('booklet', 'F4_booklet', { work_id: crypto.randomUUID(), source_id, source_sha256: src!.sha, pages: sendPages, parts: partList }, partList.reduce((n, p) => n + p.bytes, 0));
-    app.telemetry.log('booklet_start', { pages: pages.length, kept: 0, dropped: 0, state: 'waiting_quota' });
+    app.telemetry.log('booklet_start', { pages: capCount(pages.length), kept: 0, dropped: 0, state: 'waiting_quota' });
     setStep('sent');
   };
 

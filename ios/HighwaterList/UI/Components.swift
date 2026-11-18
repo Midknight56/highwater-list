@@ -214,6 +214,75 @@ struct ErrorLine: View {
   }
 }
 
+/// A line that opens the list of what was left out. The whole line is the button.
+struct LeftOutLine: View {
+  var text: String
+  var id: String
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: T.gap) {
+        Text(text).font(T.small).foregroundStyle(T.p.text).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: T.icon.chevronRight).font(T.glyph.disclosure).foregroundStyle(T.p.main)
+      }
+      .frame(minHeight: T.size.touch)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityIdentifier(id)
+  }
+}
+
+/// "Merged Sofa. Undo". It is shown on the list and again inside the doubles sheet, so it never hides behind a sheet.
+struct MergeUndoLine: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    if let undo = app.lastMerge, undo.expires > Date() {
+      HStack {
+        Text("\(S.t("list.merged")) \(undo.deleted.name)").font(T.small).foregroundStyle(T.p.text)
+        Spacer()
+        Button(S.t("common.undo")) { app.undoMerge() }.buttonStyle(QuietButtonStyle())
+      }
+      .accessibilityIdentifier("list.merged")
+    }
+  }
+}
+
+/// One thing left out: its own words, why, and the quoted words when it is a rule.
+struct LeftOutEntry: Identifiable, Equatable {
+  let id = UUID()
+  var title: String
+  var reason: String
+  var quote: String?
+}
+
+/// The sheet behind a left out line: each entry with its words and its reason.
+struct LeftOutSheet: View {
+  var title: String
+  var entries: [LeftOutEntry]
+  var id: String
+  var close: () -> Void
+
+  var body: some View {
+    ScreenFrame(title: title, close: close) {
+      ForEach(entries) { e in
+        CardBox {
+          VStack(alignment: .leading, spacing: T.space.tight) {
+            Text(e.title).font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(e.reason).font(T.small).foregroundStyle(T.p.text)
+            if let q = e.quote { Text(q).font(T.small).italic().foregroundStyle(T.p.secondText) }
+          }
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
+    .accessibilityIdentifier(id)
+    .presentationDetents([.medium, .large])
+  }
+}
+
 struct SectionTitle: View {
   var text: String
   init(_ text: String) { self.text = text }

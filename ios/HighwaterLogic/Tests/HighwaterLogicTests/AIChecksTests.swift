@@ -38,7 +38,7 @@ struct AIChecksTests {
       let f = ai(name)
       let line = (f["input"] as! [String: Any])["line"] as! String
       let r = AIChecks.checkF2(line: line, items: lines(answer(name)["items"]!), rooms: rooms)
-      guard case let .ok(rows, _) = r else { Issue.record("\(name) gave no rows"); continue }
+      guard case let .ok(rows, _, _) = r else { Issue.record("\(name) gave no rows"); continue }
       let expect = (f["expect"] as! [String: Any])["rows"] as! [[Any]]
       let got: [String] = rows.map { "\($0.row.name)|\($0.row.qty)|\($0.row.ageYears.map(String.init) ?? "nil")" }
       let want: [String] = expect.map { "\($0[0] as! String)|\(int($0[1])!)|\(int($0[2]).map(String.init) ?? "nil")" }
@@ -49,27 +49,57 @@ struct AIChecksTests {
   @Test func f2NamedRoomIsMatchedByKind() {
     let r = AIChecks.checkF2(line: (ai("f2_room_named")["input"] as! [String: Any])["line"] as! String,
                              items: lines(answer("f2_room_named")["items"]!), rooms: rooms)
-    guard case let .ok(rows, _) = r else { Issue.record("no rows"); return }
+    guard case let .ok(rows, _, _) = r else { Issue.record("no rows"); return }
     #expect(rows[0].row.room == "Living room" && rows[0].roomId == "r1")
   }
 
   @Test func f2InputIsData() {
     let r = AIChecks.checkF2(line: "sofa", items: lines(answer("t11_input_is_data")["items"]!), rooms: rooms)
-    #expect(r == .empty(dropped: 1))
+    #expect(r == .empty(dropped: 1, left: [.init(name: "gold watch", qty: 1, ageYears: nil, why: .name)]))
   }
 
   @Test func f2InventedCountOrAgeIsRejected() {
     let base = AIChecks.LineRow(name: "sofa", qty: 1, cat: "furniture")
     var big = base; big.qty = 99
     var old = base; old.ageYears = 40
-    #expect(AIChecks.checkF2(line: "sofa", items: [big], rooms: rooms) == .empty(dropped: 1))
-    #expect(AIChecks.checkF2(line: "sofa", items: [old], rooms: rooms) == .empty(dropped: 1))
+    #expect(AIChecks.checkF2(line: "sofa", items: [big], rooms: rooms) == .empty(dropped: 1, left: [.init(name: "sofa", qty: 99, ageYears: nil, why: .qty)]))
+    #expect(AIChecks.checkF2(line: "sofa", items: [old], rooms: rooms) == .empty(dropped: 1, left: [.init(name: "sofa", qty: 1, ageYears: 40, why: .age)]))
     if case .empty = AIChecks.checkF2(line: "sofa", items: [base], rooms: rooms) { Issue.record("plain sofa must pass") }
+  }
+
+  @Test func f2ARowLeftOutIsListedWithItsReason() {
+    let items: [AIChecks.LineRow] = [
+      .init(name: "kettle", qty: 1, cat: "appliances"),
+      .init(name: "toaster", qty: 1, cat: "appliances"),
+      .init(name: "lamp", qty: 4, cat: "furniture"),
+      .init(name: " chair ", qty: 1, cat: "furniture", ageYears: 9),
+    ]
+    let r = AIChecks.checkF2(line: "kettle, lamp and a chair", items: items, rooms: rooms)
+    guard case let .ok(rows, dropped, left) = r else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row.name) == ["kettle"] && dropped == 3)
+    #expect(left == [.init(name: "toaster", qty: 1, ageYears: nil, why: .name), .init(name: "lamp", qty: 4, ageYears: nil, why: .qty),
+                     .init(name: "chair", qty: 1, ageYears: 9, why: .age)])
+  }
+
+  @Test func f2OneInventedNameOneUnstatedNumberAndOneGoodRow() {
+    let items: [AIChecks.LineRow] = [
+      .init(name: "kettle", qty: 1, cat: "appliances"),
+      .init(name: "gold watch", qty: 1, cat: "jewelry_watches"),
+      .init(name: "lamp", qty: 7, cat: "furniture"),
+    ]
+    let r = AIChecks.checkF2(line: "kettle and a lamp", items: items, rooms: rooms)
+    guard case let .ok(rows, dropped, left) = r else { Issue.record("no rows"); return }
+    #expect(rows.count == 1 && dropped == 2 && left.map(\.why) == [.name, .qty])
+  }
+
+  @Test func f2NothingLeftOutWhenEveryRowPasses() {
+    let r = AIChecks.checkF2(line: "kettle and 2 lamps", items: [.init(name: "kettle", qty: 1, cat: "appliances"), .init(name: "lamp", qty: 2, cat: "furniture")], rooms: rooms)
+    #expect(r.left.isEmpty)
   }
 
   @Test func f2UnknownRoomBecomesNil() {
     let r = AIChecks.checkF2(line: "lamp in the attic", items: [.init(name: "lamp", qty: 1, cat: "furniture", room: "attic")], rooms: rooms)
-    guard case let .ok(rows, _) = r else { Issue.record("no rows"); return }
+    guard case let .ok(rows, _, _) = r else { Issue.record("no rows"); return }
     #expect(rows[0].row.room == nil && rows[0].roomId == nil)
   }
 

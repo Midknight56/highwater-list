@@ -32,7 +32,7 @@ struct BoundsTests {
     let r = Rig(steps: [.answer(Self.photoRows(9), source: .inCloud), .answer(Self.photoRows(1), source: .inCloud)])
     guard case let .success(p) = r.app.addPhoto(data: AppModel.sampleRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     r.cloudOn()
-    guard case let .added(rows, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["sofa"])
     #expect(r.fake.requests.count == 2)
     #expect(r.fake.requests.last?.prompt.contains("items more than 8 items") == true)
@@ -61,7 +61,7 @@ struct BoundsTests {
     let args = Rig.json(["name": "chair", "qty": 5000, "cat": "furniture", "age_years": NSNull(), "room": NSNull()])
     let good = AITests.lines([["name": "chair", "qty": 2, "cat": "furniture", "age_years": NSNull(), "room": NSNull()]])
     let r = Rig(steps: [.callTools(args, then: "done", source: .onDevice), .answer(good, source: .onDevice)])
-    guard case let .added(rows, _, _) = await r.app.submitLine("2 chairs", roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.submitLine("2 chairs", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.qty) == [2])
     #expect(r.fake.requests.count == 2)
   }

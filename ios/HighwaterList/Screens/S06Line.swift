@@ -14,6 +14,8 @@ struct LineScreen: View {
   @State private var error: String?
   @State private var request: AppModel.SendRequest?
   @State private var task: Task<Void, Never>?
+  @State private var left: [AIChecks.LeftRow] = []
+  @State private var showLeft = false
 
   var body: some View {
     ScreenFrame(title: S.t("line.title"), close: { task?.cancel(); nav.close() }) {
@@ -34,6 +36,9 @@ struct LineScreen: View {
       if let note {
         WaitCard(title: note)
       }
+      if !left.isEmpty {
+        LeftOutLine(text: AppModel.leftOutWords(left.count), id: "line.left_out") { showLeft = true }
+      }
       if let putIn {
         HStack {
           Text(S.t("line.put_in", ["room": putIn])).font(T.small).foregroundStyle(T.p.text)
@@ -51,6 +56,9 @@ struct LineScreen: View {
       if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit(grant: false) }  // words-ok: no key
       #endif
     }
+    .sheet(isPresented: $showLeft) {
+      LeftOutSheet(title: S.t("line.left_title"), entries: AppModel.leftOutEntries(left), id: "line.left_sheet") { showLeft = false }
+    }
     .sheet(item: $request) { req in
       SendSheet(request: req, onSend: { request = nil; app.recordSend(req); submit(grant: true) }, onNotNow: { request = nil; submitPlainOnly() }).environment(app)
     }
@@ -63,8 +71,12 @@ struct LineScreen: View {
       let r = await app.submitLine(text, roomId: roomId, grantSend: grant)
       busy = false
       switch r {
-      case let .added(rows, moved, n):
+      case let .added(rows, moved, n, out):
         link(rows)
+        left = out
+        #if DEBUG
+        if Launch.demoLeftSheet, !out.isEmpty { showLeft = true }
+        #endif
         ids = rows.map(\.id)
         putIn = moved
         note = n

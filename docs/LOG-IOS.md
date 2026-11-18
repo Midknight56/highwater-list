@@ -319,4 +319,64 @@ For the lead:
   the offer cut text and the ready check. They are user facing and not in the file, or in the file under another name.
 - `AppModel.lastError` ("Not saved. ...") is for logs and tests, no screen shows it.
 
+## Lane ios hw left: rows and rules left out are shown (17 Nov)
+
+Port of the web change on main 4a66da0. A row or rule that passes the schema and fails a content check is listed with
+its reason, never dropped unseen.
+
+### What changed
+
+| Part | Change |
+| --- | --- |
+| Logic `AIChecks.swift` | `checkF2` returns `left` (`name`, `qty`, `ageYears`, `why` of name, qty or age) beside the rows. New `checkCards` returns `kept` and `left` (`kind`, `title`, `quote`, `why` of quote, amount or timing). Same order as the web: quote, then amount, then timing. An empty amount or timing text is no check, as on the web. |
+| S6 typed line | `LineOutcome.dropped` is now the real count and `LineOutcome.left` holds the rows. The tool path (`ProposalSink`) lists rows it refused, once each. The guided path adds its own. `LineResult.added` carries `left`. S6 shows a tappable line (`line.left_out`) that opens a sheet (`line.left_title`) with each row and its reason (`line.why_name`, `line.why_qty`, `line.why_age`, `line.no_name`). |
+| S11 booklet | `applyBooklet` uses `checkCards`. `BookletOutcome.left` keeps the rules. The result line is a button when there is a rule left out, also when every rule failed. It opens `booklet.left_title` with each rule, its reason (`booklet.why_quote`, `booklet.why_amount`, `booklet.why_timing`) and its quoted words. |
+| Toast check | The app has two lines like a toast. The S6 "Put in" undo sits inside its own sheet: it shows. The merge undo ("Merged. Undo") was drawn on the list only, so it hid behind the S8 sheet where the merge happens. Fixed: `MergeUndoLine` shows on the list and at the top of the S8 sheet. |
+| Words | Every new line goes through `S.t` with the keys above. No new keys, no change in `shared/`. |
+| Debug launch flags | `-demoLeftOut`, `-demoLeftRules`, `-demoLeftSheet`, `-demoMerge`. They are for pictures and UI tests, like `-demo`. |
+
+`booklet_result.left` on iPhone is `AppModel.lastBooklet.left`. The iPhone keeps `lastBooklet` in memory only, as before, so the list of rules left out is gone after a restart, like the result line.
+
+### Tests, each shown red on the old code
+
+| Test | Red on the old code |
+| --- | --- |
+| Logic `f2ARowLeftOutIsListedWithItsReason`, `f2OneInventedNameOneUnstatedNumberAndOneGoodRow`, `f2NothingLeftOutWhenEveryRowPasses`, `f2InputIsData`, `f2InventedCountOrAgeIsRejected` | Old source: build fails, `AIChecks.LeftRow` and the `left` value do not exist. |
+| Logic `cardsLeftOutAreListedWithQuoteAmountOrTiming`, `aCardThatFailsQuoteAndAmountIsLeftOutForItsQuote` | Old source: build fails, `type 'AIChecks' has no member 'checkCards'`. |
+| App `aRowThatFailsAContentCheckIsCountedAndListedBesideTheGoodRow`, `theLeftOutLineAndItsSheetReadTheSharedWords`, `aRowTheToolPassRefusedIsListedToo` | With the pass through put back to `left: []` (the old `dropped: 0` behaviour): all three fail. |
+| App `aRuleLeftOutIsKeptWithItsReasonAndTheSheetListsIt`, `anAmountOrATimeLimitThatIsNotInTheQuotedWordsIsListedWithThatReason`, `whenEveryRuleFailsTheCheckTheRulesAreStillListed` | With `BookletOutcome.left` put back to `[]`: all three fail. |
+| UI `testTheTypedLineShowsTheLeftOutRowAndItsReason` | `left: []` in `readLine`: "no left out line". |
+| UI `testTheBookletResultOpensTheRulesLeftOut` | Result line back to plain text: fails. |
+| UI `testTheMergeUndoLineShowsInsideTheDoublesSheet` | `MergeUndoLine` taken out of S8: "the undo line is hidden behind the sheet". |
+
+One test of mine was too weak at first: a button behind a sheet is still in the accessibility tree, so the merge test now needs a button that can be tapped. A second finding: the merge test needs `-fresh`, because the first run merges the only pair and saves it, and later runs on the same simulator find no pair.
+
+### Done bar
+
+| Check | Result |
+| --- | --- |
+| `cd ios/HighwaterLogic && swift test` | PASS, 73 tests |
+| App tests on EF1FE33D | PASS, 89 tests (includes `StringsOnlyTests`) |
+| UI tests on EF1FE33D | PASS, 4 tests (3 new, plus `UnfilledWordsTests` over every main screen) |
+| `ios-theme-check.sh` | PASS |
+| `internal_names`, `model`, `public_text`, `secrets` gates | PASS, PASS, PASS, PASS |
+
+### Pictures (looked at each one, `docs/ios-screens/`)
+
+| File | What it shows |
+| --- | --- |
+| `S06-left-out.png` | S6 with the line "1 item left out. It was not in your words." and the rows under it. |
+| `S06-left-out-sheet.png` | The sheet "Left out" with "diamond ring" and "This name is not in your words." |
+| `S11-left-rules.png` | S11 with the result line "2 rules found, 2 dropped." as a button with a chevron. |
+| `S11-left-rules-sheet.png` | The sheet "Rules left out" with two rules, each with its reason and quoted words. |
+| `toast-before-S8-merge.png` | Before: S8 after a merge, no undo line in the sheet. |
+| `toast-after-S8-merge.png` | After: "Merged. sofas" with Undo at the top of the sheet. |
+
+Nothing is clipped. No sheet sits behind the tab bar.
+
+### Not done, and why
+
+- The S11 pictures use the seeded outcome (`-demoLeftRules`), not a real booklet run. The real run is covered by the three app tests on the scripted backend.
+- No push. The owner merges.
+
 DONE

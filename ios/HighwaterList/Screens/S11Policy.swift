@@ -5,6 +5,7 @@ import SwiftUI
 struct PolicyScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
+  @State private var showLeft = false
 
   var body: some View {
     @Bindable var nav = nav
@@ -29,7 +30,15 @@ struct PolicyScreen: View {
       .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: String.self) { id in RuleCardScreen(cardId: id) }
     }
-    .task { await app.applyFinishedJobs() }
+    .task {
+      await app.applyFinishedJobs()
+      #if DEBUG
+      if Launch.demoLeftSheet, app.lastBooklet?.left.isEmpty == false { showLeft = true }
+      #endif
+    }
+    .sheet(isPresented: $showLeft) {
+      LeftOutSheet(title: S.t("booklet.left_title"), entries: app.lastBooklet?.leftEntries ?? [], id: "booklet.left_sheet") { showLeft = false }
+    }
   }
 
   private var pageCard: some View {
@@ -64,7 +73,9 @@ struct PolicyScreen: View {
         if let job = app.jobs.last(where: { $0.kind == "booklet" && $0.status != .removed }), job.status != .done {
           WaitCard(title: job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.clock(job.nextTryAt)]) : app.jobState(job))
         } else if let o = app.lastBooklet {
-          Text(o.words).font(T.small).foregroundStyle(T.p.text)
+          // A count of rules left out opens the list of each one and why.
+          if o.left.isEmpty { Text(o.words).font(T.small).foregroundStyle(T.p.text) }
+          else { LeftOutLine(text: o.words, id: "booklet.left_out") { showLeft = true } }
         }
         Button(S.t("policy.add_booklet")) { nav.sheet = .booklet }.buttonStyle(.sandbag)
         Text(S.t("policy.review_booklet")).font(T.small).foregroundStyle(T.p.secondText)

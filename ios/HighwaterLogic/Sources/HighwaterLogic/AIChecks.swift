@@ -78,9 +78,31 @@ public enum AIChecks {
     public var roomId: String?
   }
 
+  /// A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen).
+  public struct LeftRow: Sendable, Equatable {
+    public enum Why: String, Sendable, Equatable { case name, qty, age }
+    public var name: String
+    public var qty: Int
+    public var ageYears: Int?
+    public var why: Why
+
+    public init(name: String, qty: Int, ageYears: Int? = nil, why: Why) {
+      self.name = name
+      self.qty = qty
+      self.ageYears = ageYears
+      self.why = why
+    }
+  }
+
   public enum F2Result: Sendable, Equatable {
-    case ok(rows: [CheckedLine], dropped: Int)
-    case empty(dropped: Int)
+    case ok(rows: [CheckedLine], dropped: Int, left: [LeftRow])
+    case empty(dropped: Int, left: [LeftRow])
+
+    public var left: [LeftRow] {
+      switch self {
+      case let .ok(_, _, left), let .empty(_, left): left
+      }
+    }
   }
 
   /// R14: a native answer may leave out nullable fields. They become null; a missing name still fails the schema.
@@ -95,14 +117,15 @@ public enum AIChecks {
     let lineWords = Set(words(line))
     let stated = Set(QuoteCheck.numbersIn(line))
     var rows: [CheckedLine] = []
-    var dropped = 0
+    var left: [LeftRow] = []
     for r in items {
       let content = words(r.name).filter { $0.count >= 3 || $0.allSatisfy(\.isASCIIDigit) }
       let invented = content.isEmpty || content.contains { !lineWords.contains($0) }
       let badQty = r.qty != 1 && !stated.contains(r.qty)
       let badAge = r.ageYears.map { !stated.contains($0) } ?? false
       if invented || badQty || badAge {
-        dropped += 1
+        left.append(LeftRow(name: r.name.trimmingCharacters(in: .whitespacesAndNewlines), qty: r.qty, ageYears: r.ageYears,
+                            why: invented ? .name : (badQty ? .qty : .age)))
         continue
       }
       let want = r.room?.trimmingCharacters(in: .whitespaces).lowercased()
@@ -114,7 +137,7 @@ public enum AIChecks {
       kept.room = room?.name
       rows.append(CheckedLine(row: kept, roomId: room?.id))
     }
-    return rows.isEmpty ? .empty(dropped: dropped) : .ok(rows: rows, dropped: dropped)
+    return rows.isEmpty ? .empty(dropped: left.count, left: left) : .ok(rows: rows, dropped: left.count, left: left)
   }
 
   public struct PlainRow: Sendable, Equatable {
@@ -126,6 +149,86 @@ public enum AIChecks {
   public static func plainRow(_ line: String) -> PlainRow {
     let t = line.trimmingCharacters(in: .whitespacesAndNewlines)
     return PlainRow(row: LineRow(name: String(t.prefix(80)), qty: 1, cat: "other"), originalWords: t)
+  }
+
+  // MARK: F4 rule cards
+
+  /// A rule card as the model sent it, before the quote check.
+  public struct RawCard: Sendable, Equatable {
+    public var kind: String
+    public var title: String
+    public var quote: String
+    public var amountText: String?
+    public var timingText: String?
+
+    public init(kind: String, title: String, quote: String, amountText: String? = nil, timingText: String? = nil) {
+      self.kind = kind
+      self.title = title
+      self.quote = quote
+      self.amountText = amountText
+      self.timingText = timingText
+    }
+  }
+
+  /// A rule the quote check left out, kept so the person is shown it and why.
+  public struct LeftCard: Sendable, Equatable {
+    public enum Why: String, Sendable, Equatable { case quote, amount, timing }
+    public var kind: String
+    public var title: String
+    public var quote: String
+    public var why: Why
+
+    public init(kind: String, title: String, quote: String, why: Why) {
+      self.kind = kind
+      self.title = title
+      self.quote = quote
+      self.why = why
+    }
+  }
+
+  public struct KeptCard: Sendable, Equatable {
+    /// Position in the answer's cards.
+    public var index: Int
+    public var page: Int
+    public var endPage: Int
+
+    public init(index: Int, page: Int, endPage: Int) {
+      self.index = index
+      self.page = page
+      self.endPage = endPage
+    }
+  }
+
+  public struct CardsResult: Sendable, Equatable {
+    public var kept: [KeptCard]
+    public var left: [LeftCard]
+    public var dropped: Int { left.count }
+
+    public init(kept: [KeptCard], left: [LeftCard]) {
+      self.kept = kept
+      self.left = left
+    }
+  }
+
+  /// The quote check (spec 6g) on every card. Same order as the web: quote first, then amount, then timing.
+  public static func checkCards(_ cards: [RawCard], pages: [SentPage]) -> CardsResult {
+    var kept: [KeptCard] = []
+    var left: [LeftCard] = []
+    for (i, c) in cards.enumerated() {
+      let why: LeftCard.Why?
+      var found: (page: Int, endPage: Int)?
+      if case let .found(page, endPage, _) = QuoteCheck.findQuote(pages, c.quote) { found = (page, endPage) }
+      if found == nil { why = .quote }
+      else if let a = c.amountText, !a.isEmpty, !QuoteCheck.amountInQuote(a, c.quote) { why = .amount }
+      else if let t = c.timingText, !t.isEmpty, !QuoteCheck.norm(c.quote).contains(QuoteCheck.norm(t)) { why = .timing }
+      else { why = nil }
+      if let why {
+        left.append(LeftCard(kind: c.kind, title: String(c.title.prefix(80)), quote: c.quote, why: why))
+      } else if let found {
+        kept.append(KeptCard(index: i, page: found.page, endPage: found.endPage))
+      }
+    }
+    return CardsResult(kept: kept, left: left)
   }
 
   // MARK: F3 damage note

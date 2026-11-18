@@ -114,7 +114,9 @@ final class AIService {
     var rows: [AIChecks.CheckedLine]
     var source: AnswerSource
     var model: String?
-    var dropped: Int
+    /// Rows that passed the schema and failed a content check. They are shown, never dropped unseen.
+    var left: [AIChecks.LeftRow]
+    var dropped: Int { left.count }
     /// The plain code row when no model gave a usable answer (the whole line is kept as `original_words`).
     var plain: AIChecks.PlainRow?
     var failure: AIFailure?
@@ -122,23 +124,25 @@ final class AIService {
 
   func readLine(_ line: String, rooms: [AIChecks.RoomRef], cloudText: Bool) async -> LineOutcome {
     let plain = { (why: AIFailure?) in
-      LineOutcome(rows: [], source: .byApp, model: nil, dropped: 0, plain: AIChecks.plainRow(line), failure: why)
+      LineOutcome(rows: [], source: .byApp, model: nil, left: [], plain: AIChecks.plainRow(line), failure: why)
     }
     if !gate.isReady && !cloudText { return plain(.missing) }
     let spec = textSpec("F2_line", cloudText: cloudText)
     let sink = ProposalSink(bounds: bounds)
     let tool = AddItemTool(line: line, rooms: rooms, sink: sink, counter: counter)
-    script(DemoScript.f2(line: line))
+    script(DemoScript.f2(line: line, invented: Launch.demoLeftOut))
     // The proven iPhone route: the device model calls add_item once for each item.
     let first = await router.run(spec, prompt: prompts.f2Tool(line: line, rooms: rooms.map(\.name)), tools: [tool])
     var source = first.answer?.source ?? .byApp
     var model = first.answer?.modelName
     var rows = await sink.rows
+    var left = await sink.left
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
     // Too many rows in all breaks a limit too: the whole tool answer is refused and the guided ask below runs.
     if case .fail = bounds.check(json: ProposalSink.json(await sink.taken), "f2_line_items.schema.json") {
       rows = []
+      left = []
       failure = .badOutput
     }
     if rows.isEmpty, failure == nil || failure == .badOutput {
@@ -154,7 +158,10 @@ final class AIService {
       }
       switch second {
       case let .answer(a):
-        if case let .ok(checked, _) = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms) { rows = checked }
+        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms)
+        if case let .ok(good, _, _) = checked { rows = good }
+        // What the tool pass refused stays listed beside what the guided answer left out.
+        for r in checked.left where !left.contains(r) { left.append(r) }
         source = a.source
         model = a.modelName
         failure = nil
@@ -163,7 +170,7 @@ final class AIService {
       }
     }
     if rows.isEmpty { return plain(failure ?? .badOutput) }
-    return LineOutcome(rows: rows, source: source, model: model, dropped: 0, plain: nil, failure: nil)
+    return LineOutcome(rows: rows, source: source, model: model, left: left, plain: nil, failure: nil)
   }
 
   nonisolated static func lineRow(_ a: LineRowAnswer) -> AIChecks.LineRow {

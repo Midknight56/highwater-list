@@ -57,7 +57,7 @@ export function ModelScreen() {
       {help && (
         <Sheet title={t('gate.how')} onClose={() => setHelp(false)}>
           <ol class="steps">{t('gate.help').split(/\s(?=\d\.\s)/).map((line) => <li key={line}>{line.replace(/^\d\.\s/, '')}</li>)}</ol>
-          <Button onClick={() => navigator.clipboard?.writeText('chrome://flags/#prompt-api-for-gemini-nano-multimodal-input')}>{t('gate.copy')}</Button>
+          <Button onClick={() => navigator.clipboard?.writeText('chrome://flags/#prompt-api-multimodal-input')}>{t('gate.copy')}</Button>
         </Sheet>
       )}
     </section>

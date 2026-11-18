@@ -15,6 +15,7 @@ struct DoublesScreen: View {
   var body: some View {
     ScreenFrame(title: S.t("list.check_doubles"), close: { finish() }, closeLabel: S.t("common.done")) {
       let pairs = app.pairs
+      MergeUndoLine()
       if pairs.isEmpty {
         EmptyStateView(picture: { RoomScene() }, line: S.t("doubles.empty"), button: S.t("common.done")) { finish() }
       } else if let (a, b) = pairs.first {
@@ -22,7 +23,15 @@ struct DoublesScreen: View {
         card(a, b)
       }
     }
-    .onAppear { if startPairs < 0 { startPairs = app.pairs.count; app.log("doubles_start", ["pairs": .number(startPairs), "merged": .number(0)]) } } // theme-ok: a log count, not a design value
+    .onAppear {
+      if startPairs < 0 { startPairs = app.pairs.count; app.log("doubles_start", ["pairs": .number(startPairs), "merged": .number(0)]) } // theme-ok: a log count, not a design value
+      #if DEBUG
+      if Launch.demoMerge, merged == 0, let (a, b) = app.pairs.first {
+        same(a, b, priceDiffers: false, noteDiffers: false, union: [])
+        app.lastMerge?.expires = Date().addingTimeInterval(Launch.demoUndoSeconds)  // the demo keeps the line up long enough to photograph
+      }
+      #endif
+    }
   }
 
   private func finish() {

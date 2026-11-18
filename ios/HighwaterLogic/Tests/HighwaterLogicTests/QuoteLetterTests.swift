@@ -17,6 +17,27 @@ struct QuoteLetterTests {
     }
   }
 
+  @Test func cardsLeftOutAreListedWithQuoteAmountOrTiming() {
+    let pages = [SentPage(page: 1, text: "The limit for furniture is USD 500.50 in total. A proof of loss is due within sixty (60) calendar days after the date of loss.")]
+    let good = AIChecks.RawCard(kind: "deadline", title: "Proof of loss", quote: "A proof of loss is due within sixty (60) calendar days after the date of loss.",
+                                timingText: "within sixty (60) calendar days")
+    let badQuote = AIChecks.RawCard(kind: "duty", title: "Invented", quote: "Send photos within a week of the loss.")
+    let badAmount = AIChecks.RawCard(kind: "sub_limit", title: "Furniture limit", quote: "The limit for furniture is USD 500.50 in total.", amountText: "USD 900")
+    let badTiming = AIChecks.RawCard(kind: "deadline", title: "Proof of loss", quote: "A proof of loss is due within sixty (60) calendar days after the date of loss.",
+                                     timingText: "within ten (10) business days")
+    let r = AIChecks.checkCards([good, badQuote, badAmount, badTiming], pages: pages)
+    #expect(r.kept == [.init(index: 0, page: 1, endPage: 1)] && r.dropped == 3)
+    #expect(r.left.map(\.why) == [.quote, .amount, .timing])
+    #expect(r.left[0] == .init(kind: "duty", title: "Invented", quote: "Send photos within a week of the loss.", why: .quote))
+  }
+
+  @Test func aCardThatFailsQuoteAndAmountIsLeftOutForItsQuote() {
+    let pages = [SentPage(page: 1, text: "Something else entirely.")]
+    let c = AIChecks.RawCard(kind: "sub_limit", title: String(repeating: "t", count: 100), quote: "The limit is USD 10.", amountText: "USD 99")
+    let r = AIChecks.checkCards([c], pages: pages)
+    #expect(r.left.map(\.why) == [.quote] && r.left[0].title.count == 80)
+  }
+
   @Test func numberWordsGolden() {
     for c in cases("number_words") {
       #expect(QuoteCheck.numberFromWords(c.input as! String) == int(c.expect), "\(c.name)")

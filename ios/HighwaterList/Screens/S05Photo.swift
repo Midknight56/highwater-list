@@ -161,7 +161,7 @@ struct PhotoScreen: View {
     task = Task {
       let r = await app.readCrop(photoId: photoId, roomId: roomId)
       switch r {
-      case let .added(rows, _, note):
+      case let .added(rows, _, note, _):
         proposalIds = rows.map(\.id)
         message = note
         step = rows.isEmpty ? .failed : .review

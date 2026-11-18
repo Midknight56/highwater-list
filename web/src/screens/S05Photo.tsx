@@ -1,6 +1,6 @@
 // S5 Photo capture and review: one photo in (saved at once as evidence), rows out, each kept by the person.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { msBucket } from '@kit';
+import { msBucket, capCount } from '@kit';
 import { t, Button, Reading } from '../ui/parts';
 import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
 import { WaitCard, gateReason } from '../ui/modelCard';
@@ -83,7 +83,7 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
     let input = preMade;
     if (!input) { const copy = await jpegCopy(src, 1024, 0.8); input = { base64: await blobBase64(copy.blob), bytes: copy.blob.size }; }
     const out = await readPhoto(input.base64, input.bytes, room!.kind, { cloud, signal: stop.current.signal });
-    app.telemetry.log('photo_read_end', { source: out.side === 'cloud' ? 'cloud' : out.side === 'device' ? 'device' : 'none', rows: out.rows.length, ms: msBucket(Date.now() - t0), ok: out.why ? '0' : '1' });
+    app.telemetry.log('photo_read_end', { source: out.side === 'cloud' ? 'cloud' : out.side === 'device' ? 'device' : 'none', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.why ? '0' : '1' });
     if (out.why === 'quota') { setWait(Date.now() + 3_600_000); setStep('saved'); return; }
     if (out.why) { if (out.why !== 'stopped' && out.why !== 'no_model') setErr(t('photo.error')); setStep('saved'); return; }
     setCut(out.cut);

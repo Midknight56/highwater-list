@@ -89,10 +89,11 @@ fun RoomScreen(
                 .padding(horizontal = Tokens.edge, vertical = Tokens.inner)
                 .heightIn(min = 52.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            // A gap between the name and the Prices pill, at every font size (ScreensTest s4RoomPopulated).
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             Row(
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
             ) {

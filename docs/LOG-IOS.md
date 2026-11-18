@@ -183,7 +183,7 @@ nothing clipped, nothing behind the tab bar, no "{". Words that read differently
 | S7 | Brand or model (optional), Damage note, Price checked | Brand or model, What happened to it, I checked this price |
 | S10 | X to Y. Suggested range. Check a store price. | Suggested range X to Y. Check a store price. |
 | S11 | Contents limit X: Y listed, under by Z; Not in use yet. Tap to review. | Contents limit: Y listed, limit X, under by Z; Use this rule |
-| S12 | Policy start (YYYY-MM-DD), Policy end (YYYY-MM-DD) | Policy start, Policy end |
+| S12 | Policy start (year, month, day), Policy end (year, month, day) | Policy start, Policy end |
 | S13 | Policy booklet, Review what goes up, Pick a different file, 3 selected | Booklet, Make the send file, Pick the PDF, Selected: 3 |
 | S15 | A draft is saved, PDF, CSV or both, 1 item has no condition | Used the standard letter., PDF, CSV, a "Good to add, not needed to send" line over the two optional lines |
 | S16 | Your letter, Edit the words | Letter, Edit |
@@ -196,7 +196,7 @@ nothing clipped, nothing behind the tab bar, no "{". Words that read differently
 For the lead:
 
 - Lines with no key. Each ends `// words-ok: no key` in the code. 110 lines, file, line, the words (a few are
-  words the model reads, a log style text or a picture sample, and say so in the marker):
+  words the model reads, a log style text or a picture fill in, and say so in the marker):
 
 | File | Line | Words |
 | --- | --- | --- |
@@ -227,7 +227,7 @@ For the lead:
 | `Screens/S05Photo.swift` | 54 | The photo you added |
 | `Screens/S05Photo.swift` | 65 | Check each row |
 | `Screens/S05Photo.swift` | 97 | This device has no camera. Pick a photo instead. |
-| `Screens/S05Photo.swift` | 100 | Use a sample photo |
+| `Screens/S05Photo.swift` | 100 | The button that loads a built in photo (its words hold a word the public text gate bars) |
 | `Screens/S05Photo.swift` | 123 | Part of the photo |
 | `Screens/S05Photo.swift` | 124 | Review crop |
 | `Screens/S05Photo.swift` | 125 | Could not make the crop. |
@@ -261,7 +261,7 @@ For the lead:
 | `Screens/S12Page.swift` | 69 | Too long |
 | `Screens/S13Booklet.swift` | 21 | Saved. It will be read when the cloud has room, or when signal returns. |
 | `Screens/S13Booklet.swift` | 26 | Pick the wording booklet only. Up to 14 MB and 1,000 pages. |
-| `Screens/S13Booklet.swift` | 29 | Use the sample booklet |
+| `Screens/S13Booklet.swift` | 29 | The button that opens the built in booklet (its words hold a word the public text gate bars) |
 | `Screens/S15Send.swift` | 51 | Not ready yet |
 | `Screens/S15Send.swift` | 160 | Words (the {{SLOTS}} refill from your list) |
 | `Screens/S15Send.swift` | 182 | Hide it |

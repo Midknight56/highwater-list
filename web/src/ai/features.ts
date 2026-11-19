@@ -44,6 +44,22 @@ function failOf(reason: string): Fallback {
   return { kind: 'fallback', why: 'checks' };
 }
 
+/**
+ * Spec C R33: Stop ends the wait at once. The router races a call only against its own timeout (90 s on the device), so
+ * a model that does not honour the abort would keep the screen on "Writing" until then. The stopped answer is dropped.
+ */
+function untilStopped<T>(p: Promise<CheckedResult<T>>, signal?: AbortSignal): Promise<CheckedResult<T>> {
+  if (!signal) return p;
+  const stopped = { ok: false, reason: 'aborted' } as unknown as CheckedResult<T>;
+  if (signal.aborted) { p.catch(() => {}); return Promise.resolve(stopped); }
+  return new Promise((resolve, reject) => {
+    const onStop = () => resolve(stopped);
+    signal.addEventListener('abort', onStop, { once: true });
+    p.then((r) => { signal.removeEventListener('abort', onStop); resolve(signal.aborted ? stopped : r); },
+      (e) => { signal.removeEventListener('abort', onStop); if (signal.aborted) resolve(stopped); else reject(e); });
+  });
+}
+
 /** A text feature: device first; the cloud only with the text yes, an open gate, and a clean scan (16.A2, 5a). */
 async function textCall<T>(feature: TextFeature, prompt: string, scanText: string, check: (v: T, text: string) => CheckResult, extra: { signal?: AbortSignal; onText?: (s: string) => void } = {}): Promise<Got<T>> {
   const personal = personalHit(scanText, personalValues());
@@ -52,10 +68,10 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
   const take = (r: CheckedResult<T>): Got<T> | null => (r.ok ? { kind: 'ok', value: (r.value ?? (r.text as unknown)) as T, side: sideOf(r), model: r.modelName } : null);
 
   if (await deviceReady()) {
-    const r = await app.hybrid.router.runChecked<T>(feature, input, {
+    const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, {
       check, opts: { mode: 'ONLY_ON_DEVICE', signal: extra.signal, onText: extra.onText ? (s) => extra.onText!(s) : undefined },
       escalateToCloud: () => cloudOk() && app.state.consent.text_features.includes(feature),
-    });
+    }), extra.signal);
     const got = take(r);
     if (got) return got;
     if (!r.ok && r.reason !== 'device_missing' && r.reason !== 'device_busy' && r.reason !== 'device_quota') return failOf(r.reason);
@@ -79,7 +95,7 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
     consentGiven = true;
   }
   if (!cloudOk()) return { kind: 'fallback', why: 'closed' };
-  const r = await app.hybrid.router.runChecked<T>(feature, input, { check, opts: { mode: AFTER_YES[feature], consentGiven, signal: extra.signal } });
+  const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, { check, opts: { mode: AFTER_YES[feature], consentGiven, signal: extra.signal } }), extra.signal);
   return take(r) ?? failOf(r.ok ? 'checks' : r.reason);
 }
 

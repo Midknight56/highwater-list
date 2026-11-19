@@ -39,6 +39,7 @@ firebase-config.local.*
 # Internal notes
 docs/internal/
 web/dist-size/
+web/dist-r37/
 
 # Device proof: the proof build and its local receipts (raw model answers). Never committed.
 web/dist-proof/

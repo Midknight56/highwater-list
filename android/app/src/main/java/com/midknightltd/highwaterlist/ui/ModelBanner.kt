@@ -3,7 +3,6 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -48,10 +47,9 @@ fun ModelMissingCard(gate: GateState, cloud: Boolean, onType: () -> Unit, onClou
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(text = S("gate.missing"), style = Type.bodyBold, color = Tokens.p.text)
             Text(text = gateLine(gate), style = Type.small, color = Tokens.p.secondText)
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                SandbagButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.testTag("model-type"))
-                if (cloud) SandbagButton(text = S("gate.use_cloud"), kind = SandbagKind.Second, onClick = onCloud, modifier = Modifier.testTag("model-cloud"))
-            }
+            // Stacked: a button fills its row, so two on one row left Use the cloud with no width.
+            SandbagButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag("model-type"))
+            if (cloud) SandbagButton(text = S("gate.use_cloud"), kind = SandbagKind.Second, onClick = onCloud, modifier = Modifier.fillMaxWidth().testTag("model-cloud"))
         }
     }
 }

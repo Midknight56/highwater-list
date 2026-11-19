@@ -213,14 +213,16 @@ extension AppModel {
   /// Applies every finished job once. A newer booklet's cards are never replaced by an older job's result.
   func applyFinishedJobs() async {
     await refreshJobs()
-    var applied = Set(defaults.stringArray(forKey: "highwater.appliedJobs") ?? [])
+    let before = Set(defaults.stringArray(forKey: "highwater.appliedJobs") ?? [])
+    var applied = before
     for j in jobs where j.status == .done && !applied.contains(j.id) {
       guard let result = j.result else { continue }
       if j.kind == "booklet" { applyBooklet(job: j, result: result) }
       if j.kind == "prices" { applyPricesJob(job: j, result: result) }
       applied.insert(j.id)
     }
-    defaults.set(Array(applied), forKey: "highwater.appliedJobs")
+    // Written only when a job was applied: the start's call never puts a key back after Delete my data.
+    if applied != before { defaults.set(Array(applied), forKey: "highwater.appliedJobs") }
   }
 
   /// The quote check: a card is kept only when its quote is in the booklet's own words.

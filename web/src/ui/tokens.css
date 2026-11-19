@@ -214,7 +214,9 @@ body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: aut
 .seg.col .btn { width: 100%; }
 .dlbar.err { background: var(--error); color: var(--bg); font-weight: 700; }
 .panes { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 24px; align-items: start; }
-.pane-right { position: sticky; top: calc(var(--bar-h) + 8px); }
+/* The room pane scrolls with the page, as on a phone, and its add bar sticks to the window bottom. Stuck to the top
+   and taller than the window, its lower rows could never be reached (layout gate S3 list at 1280x800, model card). */
+.pane-right { min-width: 0; }
 .addbar.big { position: static; }
 .proposal .row-line .input { min-width: 0; }
 .proposal .row-line.wrap select.grow { min-width: 140px; }

@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.midknightltd.highwaterlist.data.cloudOpen
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Format
 import com.midknightltd.highwaterlist.data.Item
@@ -230,6 +231,16 @@ fun RoomScreen(
                 .padding(top = Tokens.inner),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
+            // Spec A 3a line 129, as iPhone S04Room.swift:85: the card scrolls with the room, above its rows.
+            val gateNow by core.gate.state.collectAsState()
+            // Read the saved consent as state, so the card follows the cloud setting while the room is open.
+            val privNow by core.privateData.collectAsState()
+            ModelMissingCard(
+                gate = gateNow,
+                cloud = privNow.let { core.online && core.cloudOpen() },
+                onType = { nav.to(Screen.ItemDetail("new:$roomId")) },
+                onCloud = { nav.to(Screen.LineScreen(roomId)) },
+            )
             val unconfirmed = items.filter { !it.confirmed }
             if (unconfirmed.size > 1) {
                 Row(

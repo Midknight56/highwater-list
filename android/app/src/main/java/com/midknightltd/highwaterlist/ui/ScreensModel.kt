@@ -39,14 +39,7 @@ fun ScreensModel(
     // As web S20: the state is logged each time it changes; Checking is not a state web has.
     LaunchedEffect(gate) { gateWord(gate)?.let { core.telemetry.log("model_state", mapOf("platform" to "android", "state" to it)) } }
 
-    val words = when (val g = gate) {
-        GateState.Checking -> S("common.reading")
-        GateState.Missing -> S("gate.phone_none") // spec A 11, Android UNAVAILABLE
-        is GateState.CanDownload -> S("gate.downloadable")
-        is GateState.Downloading -> S("gate.downloading", "pct" to (g.bytesTotal?.takeIf { it > 0 }?.let { g.bytesDownloaded * 100 / it } ?: 0))
-        is GateState.Ready -> S("gate.available")
-        is GateState.DownloadFailed -> S("gate.error")
-    }
+    val words = gateLine(gate)
 
     ScreenFrame(
         title = S("more.model"),

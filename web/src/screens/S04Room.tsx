@@ -14,6 +14,7 @@ import { rowValue } from '@shared/logic/totals';
 import type { Item } from '../data/repo';
 import { LineSheet } from './S06Line';
 import { ElseSheet } from './S09Else';
+import { ModelMissing } from '../ui/modelCard';
 
 function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const x0 = useRef(0);
@@ -126,6 +127,9 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
     <section data-screen="S4" class="stack room-screen">
       {!embedded && <Button small class="backbtn" onClick={() => go('list')}>{t('common.back')}</Button>}
       <div class="row-line"><RoomHead id={id} />{needPrice && <Button small onClick={() => go(`prices/${id}`)}>{t('room.prices')}</Button>}</div>
+      {/* Spec A 3a line 129, as iPhone S04Room.swift:85: the card scrolls with the room, above its rows. In the fixed add
+          bar it was cut off. */}
+      <ModelMissing onType={() => go(`item/new?room=${id}`)} onCloud={() => go(`room/${id}?sheet=line`)} />
       {items.length === 0 ? (
         <Empty art={<EmptyRoom />} line={t('room.empty')}><AddBar id={id} big /></Empty>
       ) : (

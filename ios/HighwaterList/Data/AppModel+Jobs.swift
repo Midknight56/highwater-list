@@ -140,6 +140,8 @@ extension AppModel {
     case .failed: S.t("ledger.failed")
     case .removed: S.t("ledger.cancelled")
     case .blocked: S.t("ledger.blocked")
+    // Highwater queues no source version, so the kit never marks a job superseded here.
+    case .superseded: S.t("common.done")
     }
   }
 

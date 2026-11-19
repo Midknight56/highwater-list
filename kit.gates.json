@@ -20,5 +20,6 @@
     {"feature": "F3_note", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."},
     {"feature": "F6_letter", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."},
     {"feature": "F7_room", "why": "Spec A, consent before the instance: until every 16.A2 check passes, F2, F3, F6 and F7 run ONLY_ON_DEVICE; PREFER_ON_DEVICE falls back to the cloud inside the SDK (Rev: E06)."}
-  ]
+  ],
+  "prodGuard": {"keys": ["VITE_FIREBASE_API_KEY", "VITE_FIREBASE_APP_ID", "VITE_FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_PROJECT_ID", "VITE_RECAPTCHA_ENTERPRISE_SITE_KEY"], "testMode": "e2e", "markers": ["Pat Example"]}
 }

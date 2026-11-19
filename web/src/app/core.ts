@@ -11,7 +11,8 @@ import { createMemoryRemote, type TreeRemote } from '../data/syncRemote';
 import { listPhotos, movePhotoNames, type PhotoMeta } from '../data/photos';
 import { createHybrid, type Hybrid } from '../ai/hybrid';
 import { traceBackend, traceRouter } from '../ai/trace';
-import { createDemoBackend, demoLanguageModel, type DemoBackend, type DeviceState } from '../ai/demoBackend';
+// Types only: the demo model loads through a dynamic import in start(), so a production build leaves it out.
+import type { DemoBackend, DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
 import { jobHandlers, onJobFinished, applyUnfinished } from '../ai/jobs';
 import { logJobChanges, logReject } from './events';
@@ -81,10 +82,14 @@ export function useApp(): AppState {
   return s;
 }
 
+/** Dev and the e2e build. Vite replaces both parts at build time, so in a release build every `if (TEST_BUILD)` block,
+ *  and the demo model it imports, is left out of the bundle (tools/gates/prod_guard.mjs proves it). */
+const TEST_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
+
 /** Fake mode: dev builds only. A production URL with ?fake=1 gets the real app (R37). */
 /** Dev builds and the end to end test build only (`vite build --mode e2e`). A release build drops this code. */
 export function isFake(): boolean {
-  if (!import.meta.env.DEV && import.meta.env.MODE !== 'e2e') return false;
+  if (!TEST_BUILD) return false;
   return new URLSearchParams(location.search).get('fake') === '1';
 }
 
@@ -310,7 +315,8 @@ export async function start(): Promise<void> {
   let source: RemoteSource | undefined;
   let backend;
   let languageModel: unknown;
-  if (fake) {
+  if (TEST_BUILD && fake) {
+    const { createDemoBackend, demoLanguageModel } = await import('../ai/demoBackend');
     const manual = createManualSignal(params.get('offline') === '1' ? false : navigator.onLine);
     window.addEventListener('online', () => manual.set(true));
     window.addEventListener('offline', () => manual.set(false));
@@ -337,6 +343,9 @@ export async function start(): Promise<void> {
       source = app.fb.source;
       app.remote = app.fb.remote;
     } else {
+      // No Firebase: only dev and test builds reach here (a production build stops without its keys).
+      if (!TEST_BUILD) throw new Error('no firebase keys in this build');
+      const { createDemoBackend } = await import('../ai/demoBackend');
       backend = createDemoBackend({ state: 'no_api', online: () => false });
       app.remote = createMemoryRemote();
       (app.remote as ReturnType<typeof createMemoryRemote>).setOnline(false);

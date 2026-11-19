@@ -71,7 +71,12 @@ struct PolicyScreen: View {
       VStack(alignment: .leading, spacing: T.pad) {
         Text(S.t("policy.booklet")).font(T.bodyBold).foregroundStyle(T.p.text)
         if let job = app.jobs.last(where: { $0.kind == "booklet" && $0.status != .removed }), job.status != .done {
-          if job.status == .failed {
+          if let note = app.jobNote(job) {
+            // R10: the app closed mid send; it may have reached the cloud. Only Try now sends it again.
+            Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("booklet.uncertain")
+            Button(S.t("ledger.try_now")) { Task { await app.tryNow(job.id) } }.buttonStyle(.sandbag)
+              .accessibilityIdentifier("booklet.try_now")
+          } else if job.status == .failed {
             Text(S.t("booklet.failed")).font(T.small).foregroundStyle(T.p.error)
           } else if job.status == .blocked {
             // Kit V48: still refused after the one sign in refresh. Try now takes it back to waiting.

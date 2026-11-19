@@ -62,6 +62,7 @@ struct LedgerScreen: View {
           Text(Bytes.text(j.bytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed || j.status == .blocked ? T.p.error : T.p.text)
+        if let note = app.jobNote(j) { Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("job.uncertain.\(j.id)") }
         if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
         if j.deviceId == app.prefs.deviceId {
           if app.canTryNow(j) {

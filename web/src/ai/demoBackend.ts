@@ -90,6 +90,8 @@ export function createDemoBackend(o: { state?: DeviceState; online?: () => boole
           const e = Object.assign(new Error(`AI: ${step.error.message ?? 'error'} (AI/fetch-error)`), { name: 'FirebaseError', code: step.error.code ?? 'fetch-error' }) as Error & { customErrorData?: unknown };
           const details: unknown[] = [];
           if (step.error.retryAfterMs !== undefined) details.push({ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: `${step.error.retryAfterMs / 1000}s` });
+          // Raw error details as the service sends them (QuotaFailure and the like), passed through unchanged.
+          if (step.error.details) details.push(...step.error.details);
           e.customErrorData = { status: step.error.status, statusText: '', errorDetails: details };
           throw e;
         }

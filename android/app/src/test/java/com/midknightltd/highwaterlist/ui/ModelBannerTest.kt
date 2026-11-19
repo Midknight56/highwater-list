@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.midknightltd.highwaterlist.data.answerEligibility
+import com.midknightltd.highwaterlist.data.setCloudHelp
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
@@ -81,6 +83,21 @@ class ModelBannerTest {
         assertTrue(cloud.size.height / density <= 80, "Use the cloud is ${cloud.size.height / density} dp tall")
         val bad = CaptureKit.layoutProblems(rule, 360, density)
         assertTrue(bad.isEmpty(), bad.joinToString("; "))
+    }
+
+    /** The card follows the cloud setting while the room is open (it read the setting once before). */
+    @Test fun useTheCloudAppearsWhenCloudHelpTurnsOnWithTheRoomOpen() {
+        val w = DebugWorld(CoroutineScope(SupervisorJob() + Dispatchers.Main), device = FakeDeviceControl(DeviceStatus.UNAVAILABLE), world = FakeWorld(deviceAvailable = false))
+        runBlocking { w.core.start() }
+        Seed.populated(w.core)
+        val room = w.core.workspace.value.orderedRooms[0]
+        rule.setContent { HighwaterListApp(core = w.core, initialScreen = Screen.RoomDetail(room.id)) }
+        rule.waitForIdle()
+        assertFalse(has("model-cloud"), "cloud help is off")
+        w.core.answerEligibility(true, "US")
+        w.core.setCloudHelp(true)
+        rule.waitForIdle()
+        assertTrue(has("model-cloud"), "Use the cloud shows once cloud help is on")
     }
 
     @Test fun noCardWhenTheModelIsReady() {

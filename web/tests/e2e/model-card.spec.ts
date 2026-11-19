@@ -15,6 +15,7 @@ test('no model: the card shows its reason and Type it in opens the by hand form'
   await expect(card).toContainText('No on device model here.');
   // On screen, not cut off by the fixed add bar.
   await expect(card).toBeInViewport({ ratio: 1 });
+  await expect(card.getByRole('button')).toHaveText(['Type it in']);
   await card.getByRole('button', { name: 'Type it in', exact: true }).click();
   await expect(page).toHaveURL(/#\/item\/new/);
 });
@@ -25,7 +26,8 @@ test('no model, cloud help on: both buttons show and Use the cloud opens the typ
   await page.evaluate(() => { location.hash = `#/room/${(window as any).__hl.state.snap.rooms[0].id}`; });
   const card = page.locator('[data-state="model-missing"]');
   await expect(card).toBeInViewport({ ratio: 1 });
-  await expect(card.getByRole('button', { name: 'Type it in', exact: true })).toBeVisible();
+  // Spec A line 129: exactly the two ways on. A third "On device model" button read as a contradiction.
+  await expect(card.getByRole('button')).toHaveText(['Type it in', 'Use the cloud']);
   await card.getByRole('button', { name: 'Use the cloud', exact: true }).click();
   await expect(page).toHaveURL(/sheet=line/);
 });

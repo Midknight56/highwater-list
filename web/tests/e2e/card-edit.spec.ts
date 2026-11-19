@@ -15,7 +15,7 @@ test('R41 an edited amount stays apart from the booklet\'s own words', async ({ 
       id: '00000000-0000-4000-8000-0000000004a1', schema_version: 1, kind: 'sub_limit', title: 'Jewelry', quote: q, page: 2, end_page: null, origin: 'cloud',
       source_id: 's1', source_sha256: 'src-hash', quote_sha256: 'quote-hash', amount_text: '1,500 dollars', timing_text: null,
       amount_minor: 150000, scope: 'whole_claim', item_ids: [], scope_confirmed: false, deadline_task: null, date_mode: null, days: null,
-      counts_from: null, start_date: null, exact_due_date: null, in_use: false, edited: false, model: 'gemini-test', revision: 1,
+      counts_from: null, start_date: null, exact_due_date: null, in_use: false, edited: false, model: 'gemini-3.8-flash', revision: 1,
       created_at: now, updated_at: now,
     });
   }, quote);

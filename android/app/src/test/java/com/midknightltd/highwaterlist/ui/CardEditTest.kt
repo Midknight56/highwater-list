@@ -42,7 +42,7 @@ class CardEditTest {
     private val card = RuleCard(
         id = "card-r41", kind = "sub_limit", title = "Jewelry", quote = quote, page = 2, origin = "cloud", sourceId = "s1",
         sourceSha256 = "src-hash", quoteSha256 = "quote-hash", amountText = "1,500 dollars", amountMinor = 150_000, scope = "whole_claim",
-        model = "gemini-test", createdAt = "x", updatedAt = "x",
+        model = "gemini-3.8-flash", createdAt = "x", updatedAt = "x",
     )
 
     private fun tap(tag: String) {

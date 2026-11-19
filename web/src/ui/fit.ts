@@ -40,7 +40,7 @@ export function useBarHeight<T extends HTMLElement>(name: string) {
     const off = watch(el, () => {
       const cs = getComputedStyle(el);
       if (cs.position !== 'fixed') root.style.removeProperty(name);
-      else if (cs.display === 'none') root.style.setProperty(name, '0px');
+      else if (cs.display === 'none') root.style.setProperty(name, '0rem');
       else root.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect().height)}px`);
     });
     stop.current = () => { off(); root.style.removeProperty(name); };

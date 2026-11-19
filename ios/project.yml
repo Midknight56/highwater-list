@@ -41,8 +41,11 @@ targets:
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_ENTITLEMENTS: HighwaterList/HighwaterList.entitlements
       configs:
+        Debug:
+          APP_ATTEST_ENVIRONMENT: development
         # A release app is stripped: the debug map (object file paths, the empty test module's names) goes to the dSYM.
         Release:
+          APP_ATTEST_ENVIRONMENT: production
           DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
           DEPLOYMENT_POSTPROCESSING: YES
           STRIP_INSTALLED_PRODUCT: YES

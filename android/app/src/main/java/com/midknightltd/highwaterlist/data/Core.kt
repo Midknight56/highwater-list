@@ -245,6 +245,8 @@ class Core(val env: Env) {
         store = env.jobStore,
         // R39: attempt 20 is the last automatic one; attempt 21 needs Try now (runNow). Web sets maxAttempts 20 too.
         policy = ExponentialBackoff(failAfterTries = 20),
+        // R10: a run that lapsed with no saved answer may have reached the cloud: held as uncertain until Try now.
+        holdLapsed = true,
         models = { config.models("cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,

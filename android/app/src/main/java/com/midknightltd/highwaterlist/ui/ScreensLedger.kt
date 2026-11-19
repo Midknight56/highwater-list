@@ -45,6 +45,8 @@ private fun stateKey(s: JobStatus) = when (s) {
     JobStatus.DONE -> "common.done"
     JobStatus.FAILED -> "ledger.failed"
     JobStatus.BLOCKED -> "ledger.blocked"
+    // Highwater queues no source version, so the kit never marks a job superseded here.
+    JobStatus.SUPERSEDED -> "common.done"
 }
 
 /** S22 Ledger: per feature counts (device, cloud, waiting, rejected) from the run ledger, then the jobs. */
@@ -118,6 +120,8 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
                 }
                 Text(text = words, style = AppType.small, color = AppTheme.pal.error)
             }
+            // R10: the app closed mid send; it may have reached the cloud.
+            if (j.status == JobStatus.FAILED && j.uncertain) Text(text = S("job.uncertain"), style = AppType.small, color = AppTheme.pal.error, modifier = Modifier.testTag("job-uncertain"))
             if (!here && j.status != JobStatus.DONE) Text(text = S("ledger.on_phone"), style = AppType.small, color = AppTheme.pal.secondText)
             if (here) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {

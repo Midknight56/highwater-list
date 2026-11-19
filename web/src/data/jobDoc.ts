@@ -3,7 +3,7 @@
 import type { Job } from '@kit';
 import type { JobDoc } from './repo';
 
-const STATE: Record<Job['status'], JobDoc['state']> = { waiting: 'queued', running: 'running', waiting_quota: 'waiting_quota', done: 'done', failed: 'failed', removed: 'cancelled', blocked: 'paused' };
+const STATE: Record<Job['status'], JobDoc['state']> = { waiting: 'queued', running: 'running', waiting_quota: 'waiting_quota', done: 'done', failed: 'failed', removed: 'cancelled', blocked: 'paused', superseded: 'cancelled' }; // Highwater queues no source version: never superseded here
 const ERR: Record<string, JobDoc['last_error']> = { offline: 'offline', rate_limited: 'http_429', server_busy: 'http_503', app_check: 'http_401', unauthenticated: 'http_401', forbidden: 'http_403', too_big: 'http_413', bad_output: 'check_failed' };
 
 /** The mirror record for one job, as it goes to Firestore (tests save it for the rules replay). */

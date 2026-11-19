@@ -1,4 +1,5 @@
 // S22 Ledger: per feature counts (device, cloud, waiting, rejected), then the jobs with Try now, Cancel and Retry.
+import { jobNote } from '../ai/jobNote';
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerCounts, Job } from '@kit';
 import { t, Button } from '../ui/parts';
@@ -11,7 +12,7 @@ import { enqueue, type BookletPayload, type PricesPayload, grantFor } from '../a
 
 const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6_letter', 'F7_room', 'F8_price'];
 const NAMES: Record<string, string> = { F1_photo: 'F1 Photo', F2_line: 'F2 Typed line', F3_note: 'F3 Note', F4_booklet: 'F4 Booklet', F5_page: 'F5 Your page', F6_letter: 'F6 Letter', F7_room: 'F7 What else', F8_price: 'F8 Prices' };
-const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked' };
+const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked', superseded: 'common.done' }; // never superseded here (no source version)
 
 export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): string {
   const lines = [`Feature\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
@@ -63,12 +64,13 @@ export function Ledger() {
                 <div class="row-line"><strong class="grow">{NAMES[j.feature] ?? j.kind}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
                 {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused')}</span>}
+                {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
                 {here && (
                   <div class="row-btns">
                     {(((j.status === 'waiting' || j.status === 'waiting_quota') && !early) || j.status === 'blocked') && s.online && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}
                     {(j.status === 'waiting' || j.status === 'waiting_quota') && <Button small onClick={async () => { await act('job_action', { action: 'cancel', kind: j.kind }, () => app.hybrid.queue.remove(j.id)); await refreshWaiting(); }}>{t('common.cancel')}</Button>}
-                    {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, () => retry(j))}>{t('ledger.retry')}</Button>}
+                    {j.status === 'failed' && <Button small onClick={() => act('job_action', { action: 'retry', kind: j.kind }, async () => { if (j.uncertain) { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); } else await retry(j); })}>{t('ledger.retry')}</Button>}
                   </div>
                 )}
               </div>

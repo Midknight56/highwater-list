@@ -227,6 +227,7 @@ fun BookletStateLine(core: Core) {
         is BookletStatus.Reading -> Triple(S("policy.reading_parts", "a" to status.a, "b" to status.b), emptyList(), false)
         is BookletStatus.Failed -> Triple(S("booklet.failed"), status.left, true)
         is BookletStatus.Blocked -> Triple(S("ledger.blocked"), emptyList(), true)
+        is BookletStatus.Uncertain -> Triple(S("job.uncertain"), emptyList(), true)
         is BookletStatus.Done -> {
             val r = status.result
             val main = if (r.failedParts > 0) S("booklet.partly", "n" to r.found, "p" to r.failedParts) else S("policy.rules_found", "n" to r.found, "d" to r.dropped)
@@ -237,11 +238,13 @@ fun BookletStateLine(core: Core) {
     val color = if (error) AppTheme.pal.error else AppTheme.pal.secondText
     if (left.isEmpty()) {
         Text(text = text, style = AppType.small, color = color, modifier = Modifier.testTag("booklet-state"))
-        (status as? BookletStatus.Blocked)?.let { b ->
-            // Sign in again, then Try now runs the job once more (kit V48 does not run a blocked job by itself).
+        // Blocked: sign in again, then Try now (kit V48 does not run a blocked job by itself). Uncertain (R10): the app
+        // closed mid send; only Try now sends it again.
+        val heldId = (status as? BookletStatus.Blocked)?.jobId ?: (status as? BookletStatus.Uncertain)?.jobId
+        heldId?.let { id ->
             val scope = rememberCoroutineScope()
             SandbagButton(text = S("ledger.try_now"), kind = SandbagKind.Second, enabled = online, modifier = Modifier.testTag("booklet-try-now"),
-                onClick = { scope.launch { core.queue.runNow(b.jobId); core.runJobsNow() } })
+                onClick = { scope.launch { core.queue.runNow(id); core.runJobsNow() } })
         }
     } else {
         // A row that opens the list, marked like the other rows that open something.

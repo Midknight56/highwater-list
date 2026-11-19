@@ -48,6 +48,8 @@ export function queuePolicy(minGapMs: number): QueuePolicy {
     maxAttempts: 20,
     minGapMs,
     leaseMs: 180000,
+    // R10: a run that lapsed with no saved answer may have reached the cloud; it waits for Try now, never resent by itself.
+    onLapse: 'hold',
     busyRetriesMs: [2000, 4000, 8000],
   };
 }

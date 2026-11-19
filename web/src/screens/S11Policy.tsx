@@ -1,4 +1,5 @@
 // S11 Policy: your page, your booklet, limits, dates, other rules. Each rule with its own scope; never added together.
+import { jobNote } from '../ai/jobNote';
 import { useEffect, useState } from 'preact/hooks';
 import { limitListed, limitStatus } from '@shared/logic/limits';
 import { rowValue } from '@shared/logic/totals';
@@ -53,6 +54,8 @@ export function BookletState() {
       </ul>
     </Sheet>
   );
+  // R10: only Try now sends an uncertain job again.
+  if (job && jobNote(job)) return <><span class="err" data-booklet="uncertain">{jobNote(job)}</span><Button small disabled={!s.online} onClick={async () => { await app.hybrid.queue.runNow(job.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button></>;
   if (job?.status === 'failed' || res?.failed) return <>{line('failed', 'err', t('booklet.failed'))}{sheet}</>;
   if (res && (!src || src.source_id === res.source_id)) {
     const extra = src ? ` ${t('booklet.pages_line', { read: res.pages_sent, left: src.left_out, bad: src.unreadable })}` : '';

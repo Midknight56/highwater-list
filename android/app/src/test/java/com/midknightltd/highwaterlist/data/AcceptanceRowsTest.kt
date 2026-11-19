@@ -38,6 +38,21 @@ class AcceptanceRowsTest {
         try { block(w) } finally { scope.cancel() }
     }
 
+    /** R12: a price range arrives after the person confirmed a price: their price stays, the range is skipped. */
+    @Test fun r12ALateRangeNeverReplacesAConfirmedPrice() = runTest {
+        world { w ->
+            val row = w.core.items.first().copy(priceState = "none", unitPriceMinor = null, estLowMinor = null, estHighMinor = null)
+            assertTrue(w.core.saveItem(row))
+            val asked = listOf(w.core.workspace.value.items.getValue(row.id))
+            assertTrue(w.core.saveItem(asked[0].copy(priceState = "confirmed", unitPriceMinor = 12500)))
+            val out = PricesOut(mapOf(row.id to PriceRangeOut(2000, 4000, Side.CLOUD)), emptyList())
+            assertEquals(1, w.core.applyPrices(asked, out), "the late range is skipped")
+            val now = w.core.workspace.value.items.getValue(row.id)
+            assertEquals("confirmed" to 12500L, now.priceState to now.unitPriceMinor)
+            assertNull(now.estLowMinor)
+        }
+    }
+
     /** T39: 3 rows asked; one renamed and one deleted before the answer: only the unchanged row gets its range. */
     @Test fun t39PriceRangesLandOnlyOnRowsThatDidNotChange() = runTest {
         world { w ->

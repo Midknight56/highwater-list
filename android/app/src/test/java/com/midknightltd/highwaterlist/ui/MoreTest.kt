@@ -89,6 +89,7 @@ class MoreTest {
         assertEquals(0, rule.onAllNodes(hasTestTag("more-link-google"), useUnmergedTree = true).fetchSemanticsNodes().size, "no link button once linked")
     }
 
+    /** R29: the Google sign in already has a list: both counts show for the choice. */
     @Test fun aGoogleAccountWithItsOwnListShowsBothCountsAndKeepThisStays() {
         val w = world(signedIn = true) {
             it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.InUse("other")
@@ -104,8 +105,11 @@ class MoreTest {
         tap("more-keep-this")
         assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "choice" to "this")), link(w))
         assertEquals(mine, w.core.workspace.value.items.size)
+        // R29: neither list is erased or merged: nothing of this list goes into the other account.
+        assertTrue(w.account.written.keys.none { it.startsWith("users/uid-other/") }, "nothing written to the other account")
     }
 
+    /** R29 too: the account's list replaces the one in use with nothing merged in; the old one is kept whole as a file. */
     @Test fun useMyAccountLoadsTheAccountListAndKeepsTheOldOneAsAFile() {
         val w = world(signedIn = true) { w0 ->
             w0.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.InUse("other")
@@ -120,6 +124,7 @@ class MoreTest {
                 cards = emptyList(),
             )
         }
+        val oldIds = w.core.workspace.value.items.keys
         tap("more-account")
         tap("more-link-google")
         tap("more-use-account")
@@ -127,6 +132,10 @@ class MoreTest {
         assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "1", "choice" to "account")), link(w))
         assertTrue(w.core.workspace.value.unsynced.isEmpty(), "the account's list is not sent back up")
         assertTrue(w.store.files.keys.any { it.startsWith("archive/") }, "the old list is kept as a file")
+        val kept = w.store.files.entries.single { Regex("""^archive/list-[^/]+\.json$""").matches(it.key) }.value
+        val old = com.midknightltd.highwaterlist.data.StoreJson.decodeFromString(com.midknightltd.highwaterlist.data.Workspace.serializer(), String(kept))
+        assertEquals(oldIds, old.items.keys, "the old list is kept whole, not erased")
+        assertTrue(w.account.written.keys.none { it.startsWith("users/uid-other/") }, "the old list is not merged into the account")
     }
 
     @Test fun closingTheGooglePickerChangesNothing() {

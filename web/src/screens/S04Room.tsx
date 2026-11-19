@@ -98,16 +98,12 @@ function RoomHead({ id }: { id: string }) {
 
 export function AddBar({ id, big }: { id: string; big?: boolean }) {
   return (
-    <>
-    {/* Spec A 3a line 129: no on device model, a card with the reason, Type it in and (online, allowed) Use the cloud. */}
-    <ModelMissing onType={() => go(`item/new?room=${id}`)} onCloud={() => go(`room/${id}?sheet=line`)} />
     <div class={big ? 'addbar big' : 'addbar'} data-addbar>
       <Button kind="main" onClick={() => go(`capture/${id}`)}>{t('room.photo')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=line`)}>{t('room.type')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=else`)}>{t('room.what_else')}</Button>
       <Button onClick={() => go(`item/new?room=${id}`)}>{t('room.by_hand')}</Button>
     </div>
-    </>
   );
 }
 
@@ -131,6 +127,9 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
     <section data-screen="S4" class="stack room-screen">
       {!embedded && <Button small class="backbtn" onClick={() => go('list')}>{t('common.back')}</Button>}
       <div class="row-line"><RoomHead id={id} />{needPrice && <Button small onClick={() => go(`prices/${id}`)}>{t('room.prices')}</Button>}</div>
+      {/* Spec A 3a line 129, as iPhone S04Room.swift:85: the card scrolls with the room, above its rows. In the fixed add
+          bar it was cut off. */}
+      <ModelMissing onType={() => go(`item/new?room=${id}`)} onCloud={() => go(`room/${id}?sheet=line`)} />
       {items.length === 0 ? (
         <Empty art={<EmptyRoom />} line={t('room.empty')}><AddBar id={id} big /></Empty>
       ) : (

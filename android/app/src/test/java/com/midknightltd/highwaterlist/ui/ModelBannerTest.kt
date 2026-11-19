@@ -1,6 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -63,6 +64,23 @@ class ModelBannerTest {
         assertFalse(has("model-cloud"), "no Use the cloud while offline")
         rule.onNodeWithTag("model-type", useUnmergedTree = true).performClick(); rule.waitForIdle()
         assertFalse(has("model-missing"), "Type it in opens the by hand form")
+    }
+
+    /** Both buttons fit: Type it in once filled the row, and Use the cloud got no width (one letter per line). */
+    @Test fun withCloudBothButtonsFitTheCard() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w360dp-h640dp-xxhdpi")
+        rule.setContent {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = Tokens.edge)) {
+                ModelMissingCard(GateState.Missing, cloud = true, onType = {}, onCloud = {})
+            }
+        }
+        rule.waitForIdle()
+        val cloud = rule.onNodeWithTag("model-cloud", useUnmergedTree = true).fetchSemanticsNode()
+        val density = cloud.layoutInfo.density.density
+        assertTrue(cloud.size.width / density >= 120, "Use the cloud is ${cloud.size.width / density} dp wide")
+        assertTrue(cloud.size.height / density <= 80, "Use the cloud is ${cloud.size.height / density} dp tall")
+        val bad = CaptureKit.layoutProblems(rule, 360, density)
+        assertTrue(bad.isEmpty(), bad.joinToString("; "))
     }
 
     @Test fun noCardWhenTheModelIsReady() {

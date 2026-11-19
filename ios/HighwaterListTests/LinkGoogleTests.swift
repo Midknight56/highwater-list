@@ -19,7 +19,10 @@ final class FakeLinker: GoogleLinker {
     return answer
   }
   func peekItems(_ handle: LinkHandle, claimPath: String) async -> Int? { theirs }
+  /// Runs when the switch works: the account the phone is now signed in as.
+  var onSwitch: (() -> Void)?
   func useAccount(_ handle: LinkHandle) async -> Bool {
+    if switchWorks { onSwitch?() }
     usedHandle = switchWorks
     if switchWorks { isGoogle = true }
     return switchWorks

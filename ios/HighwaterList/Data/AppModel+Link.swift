@@ -126,6 +126,8 @@ extension AppModel {
   /// kept first as an older list, never deleted. Photos and policy sources stay with the device. Every record is
   /// checked against its schema before any of it lands. False when the switch, the read or a check fails.
   func useAccountList() async -> Bool {
+    // A sync still running finishes under the old sign in before the switch (R26 owner switch).
+    await syncChain?.value
     guard let linker, let handle = linkHandle, await linker.useAccount(handle) else { return false }
     linkHandle = nil
     guard let tree = await linker.readTree(claimPath: Self.claimPath) else { return false }
@@ -149,6 +151,8 @@ extension AppModel {
       lastError = "Not opened. \(error)"  // words-ok: for logs and tests, no screen shows it
       return false
     }
+    // The list here is now that account's own, so the next sign in adopts it (R26 owner switch).
+    defaults.removeObject(forKey: Self.ownerKey)
     reload()
     log("link_end", ["provider": .word(linkProvider), "ok": .word("1"), "choice": .word("account")])
     return true

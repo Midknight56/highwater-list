@@ -227,6 +227,8 @@ extension AppModel {
 
   /// The quote check: a card is kept only when its quote is in the booklet's own words.
   private func applyBooklet(job: CloudJob, result: String) {
+    // R25: a booklet sent after this one is in use; this late result adds no card and keeps the newer result line.
+    if jobs.contains(where: { $0.kind == "booklet" && $0.id != job.id && $0.status != .removed && $0.createdAt > job.createdAt }) { return }
     guard let root = (try? JSONSerialization.jsonObject(with: Data(result.utf8))) as? [String: Any],
           let cards = root["cards"] as? [[String: Any]],
           let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any],
@@ -338,6 +340,17 @@ extension AppModel {
     let c = RuleCard(id: Dates.newId(), kind: kind, title: String(t.prefix(80)), origin: "typed", amountMinor: amountMinor, scope: "quote_only",
                      deadlineTask: isDate ? (task ?? "other") : nil, dateMode: isDate ? "exact_date" : nil, exactDueDate: exactDate, createdAt: now, updatedAt: now)
     return commit([("rule_card", c.id, c)]) ? c : nil
+  }
+
+  /// R41: a typed amount on a card read from the booklet. The quote, its hashes and the booklet's own amount words stay
+  /// as they were; the amount is a separate value, marked as the person's edit the moment it differs (web card-edit,
+  /// Android CardEditTest). Before this, each key saved the amount first, so Use this rule never saw a difference.
+  @discardableResult
+  func editCardAmount(_ c: RuleCard, text: String) -> Bool {
+    var x = c
+    x.amountMinor = Money.parseOrNil(text, places: places, max: 199_799_998_002_000)
+    if c.origin == "cloud", x.amountMinor != c.amountMinor { x.edited = true }
+    return saveCard(x)
   }
 
   @discardableResult

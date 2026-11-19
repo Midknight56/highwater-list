@@ -297,7 +297,7 @@ struct RuleCardScreen: View {
   private func limitFields(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
       if let t = c.amountText { Text(S.t("card.wrote", ["text": t])).font(T.small).foregroundStyle(T.p.secondText) }
-      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; var x = c; x.amountMinor = Money.parseOrNil($0, places: app.places, max: 199_799_998_002_000); app.saveCard(x) }), keyboard: .decimalPad).pointTarget("card.amount")
+      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; app.editCardAmount(c, text: $0) }), keyboard: .decimalPad).pointTarget("card.amount")
       ChoiceRow(label: S.t("card.applies"), options: [("whole_claim", S.t("card.whole")), ("selected_items", S.t("card.select"))],
                 selection: Binding(get: { c.scope == "quote_only" ? nil : c.scope }, set: { var x = c; x.scope = $0 ?? "quote_only"; app.saveCard(x); picking = $0 == "selected_items" }))
       if c.scope == "selected_items" { itemPicker(c) }

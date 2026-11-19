@@ -62,8 +62,15 @@ extension AppModel {
     guard let accountSync else { return }
     // One chain, so the journal keeps the order the saves were made in.
     let before = syncChain
+    // The owner the save was made under: a switch that runs first sends these to that owner's own folder (R26).
+    let owner = defaults.string(forKey: Self.ownerKey)
     syncChain = Task {
       await before?.value
+      if let owner, owner != defaults.string(forKey: Self.ownerKey) {
+        let parked = FileSyncJournal(url: ownerFolder(owner).appending(path: "sync-journal.json"))
+        for c in changes { try? await parked.add(SyncChange(id: UUID().uuidString.lowercased(), path: c.path, kind: c.kind, after: c.after)) }
+        return
+      }
       for c in changes { try? await accountSync.record(path: c.path, kind: c.kind, after: c.after) }
     }
     if consent.syncOn { Task { await syncAccount() } }
@@ -76,6 +83,9 @@ extension AppModel {
     let before = syncChain
     let run = Task {
       await before?.value
+      // R26 and R43: another account on this phone (or a new one after the old was deleted) never gets the last
+      // owner's list or its waiting writes.
+      if let uid = await accountSync.signedInUid() { await adoptOwner(uid) }
       if let report = try? await accountSync.syncNow() {
         if report.skipped == nil { signedIn = true }
         if report.skipped == "sign_in" { signedIn = false }

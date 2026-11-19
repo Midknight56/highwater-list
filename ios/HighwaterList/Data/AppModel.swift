@@ -16,6 +16,13 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
   static let claimId = "00000000-0000-4000-8000-000000000001"
+  /// The kit's Highwater queue, stopped after 20 tries (R39, web maxAttempts 20, Android AttemptCapTest): try 21 runs
+  /// only after Try now or Retry.
+  nonisolated static let queuePolicy: QueuePolicy = {
+    var p = QueuePolicy.lossList
+    p.maxAttempts = 20
+    return p
+  }()
 
   let shared: URL
   let folder: URL
@@ -166,7 +173,7 @@ final class AppModel {
     prefs = loadedPrefs
     consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
     _jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
-    queue = CloudQueue(store: _jobStore, policy: .lossList, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
+    queue = CloudQueue(store: _jobStore, policy: Self.queuePolicy, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
                        models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) },
                        hasStandingYes: { [standing] in standing.has($0) })
     // Account sync: the test account when one is passed, else Firestore when the app runs on Firebase.

@@ -230,8 +230,17 @@ export async function adoptAccount(uid: string, opts: { copyLocal?: boolean } = 
 /** An empty local store on a signed in account: read the account's list from the cloud once. */
 export async function pullTree() {
   try {
-    const tree = await app.remote.tree(claimPath);
-    if (tree) await app.repo.putRecords(tree as never);
+    const tree = (await app.remote.tree(claimPath)) as { claim: { id: string }; rooms: Array<{ id: string }>; items: Array<{ id: string }>; cards?: Array<{ id: string }> } | null;
+    if (!tree) return;
+    // R29: the account's own list comes down as the cloud has it. It goes into the records, not the journal, so
+    // nothing of it is queued to go back up.
+    await app.store.tx(['records'], async (t) => {
+      t.put('records', claimPath, tree.claim);
+      for (const r of tree.rooms) t.put('records', `${claimPath}/rooms/${r.id}`, r);
+      for (const i of tree.items) t.put('records', `${claimPath}/items/${i.id}`, i);
+      for (const c of tree.cards ?? []) t.put('records', `${claimPath}/cards/${c.id}`, c);
+    });
+    await app.repo.load();
   } catch { /* offline: the list arrives on the next start */ }
 }
 

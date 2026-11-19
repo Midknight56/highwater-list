@@ -13,10 +13,10 @@ Fonts (SIL Open Font License 1.1, https://openfontlicense.org)
     (https://github.com/JetBrains/JetBrainsMono)
   The full licence text ships with each package in web/node_modules/@fontsource/<name>/LICENSE.
   The PDF export embeds these font files from shared/fonts/, each licence beside it as OFL-<name>.txt:
-    AtkinsonHyperlegibleNext-Regular.ttf and -Bold.ttf, version 2.001, from
+    shared/fonts/AtkinsonHyperlegibleNext-Regular.ttf and shared/fonts/AtkinsonHyperlegibleNext-Bold.ttf, version 2.001, from
       https://github.com/googlefonts/atkinson-hyperlegible-next (fonts/ttf)
-    JetBrainsMono-Regular.ttf and -Bold.ttf, version 2.305, from https://github.com/JetBrains/JetBrainsMono (fonts/ttf)
-    NotoSans-Regular.ttf and -Bold.ttf, version 2.015, Copyright 2022 The Noto Project Authors, from the
+    shared/fonts/JetBrainsMono-Regular.ttf and shared/fonts/JetBrainsMono-Bold.ttf, version 2.305, from https://github.com/JetBrains/JetBrainsMono (fonts/ttf)
+    shared/fonts/NotoSans-Regular.ttf and shared/fonts/NotoSans-Bold.ttf, version 2.015, Copyright 2022 The Noto Project Authors, from the
       Noto Sans release 2.015 of https://github.com/notofonts/latin-greek-cyrillic (unhinted/ttf). Used only for
       letters the app fonts lack (Greek, Cyrillic, more Latin).
 

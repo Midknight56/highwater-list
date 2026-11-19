@@ -75,7 +75,7 @@ extension AppModel {
     switch r {
     case let .success(s):
       log("letter_end", ["source": .word(Self.sourceWord(s.source)), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .draft(body: s.value, side: s.source == .inCloud ? .cloud : .device, model: s.model)
+      return .draft(body: s.value, side: Self.side(s.source, reported: s.reported) ?? .device, model: s.model)
     case .failure:
       log("letter_end", ["source": .word("builtin"), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
       return .builtin(builtinLetterBody(asks: asks))

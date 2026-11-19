@@ -26,6 +26,17 @@ extension AppModel {
   }
 
   /// The chip an item shows: only values a model made. Typed and built in values show none.
+  /// The chip for an answer just given: "Source not reported" when the SDK named no side (R40, web features.ts sideOf),
+  /// never "In the cloud" or "On this device" then.
+  static func side(_ source: AnswerSource?, reported: Bool) -> SourceChip.Side? {
+    guard reported else { return .unknown }
+    switch source {
+    case .onDevice: return .device
+    case .inCloud: return .cloud
+    default: return nil
+    }
+  }
+
   static func chip(for source: String) -> SourceChip.Side? {
     switch source {
     case "device": .device
@@ -175,7 +186,7 @@ extension AppModel {
     switch r {
     case let .success(s):
       log("note_write_end", ["source": .word(Self.sourceWord(s.source)), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .note(text: s.value, side: s.source == .inCloud ? .cloud : .device)
+      return .note(text: s.value, side: Self.side(s.source, reported: s.reported) ?? .device)
     case .failure:
       log("note_write_end", ["source": .word("none"), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
       return .own(notes)
@@ -207,7 +218,7 @@ extension AppModel {
     await refreshLedger()
     prefs.shownPrompts[roomId] = Array(Set(shown + out.pills.map(\.name)))
     savePrefs()
-    let side: SourceChip.Side? = out.source == .onDevice ? .device : (out.source == .inCloud ? .cloud : nil)
+    let side = out.source == nil ? nil : Self.side(out.source, reported: out.reported)
     return Suggestion(pills: out.pills, side: side, needsSend: nil)
   }
 
@@ -283,7 +294,7 @@ extension AppModel {
       }
       commit(put)
       log("price_end", ["source": .word(Self.sourceWord(p.source)), "rows": .number(rows.count), "kept": .number(put.count), "ms": .word(Self.msWord(ms))])
-      return .applied(kept: put.count, noPrice: rows.count - put.count - changed, changed: changed, side: p.source == .inCloud ? .cloud : .device)
+      return .applied(kept: put.count, noPrice: rows.count - put.count - changed, changed: changed, side: Self.side(p.source, reported: p.reported) ?? .device)
     }
   }
 
@@ -339,11 +350,11 @@ extension AppModel {
     return r
   }
 
-  func readCrop(photoId: String, roomId: String) async -> LineResult {
+  func readCrop(photoId: String, roomId: String, crop: CropFile) async -> LineResult {
     guard let r = room(roomId) else { return .failed(S.t("room.pick_first")) }
     log("photo_read_start")
     let started = Date()
-    let out = await ai.readPhotoCrop(roomKind: r.kind, cloudAllowed: cloudPhotoOffered)
+    let out = await ai.readPhotoCrop(roomKind: r.kind, crop: crop.data, cloudAllowed: cloudPhotoOffered)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
     switch out {

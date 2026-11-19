@@ -34,6 +34,8 @@ struct Sourced<V> {
   var value: V
   var source: AnswerSource
   var model: String?
+  /// False when the SDK named no side: the kit says cloud, and the screen shows "Source not reported" (R40).
+  var reported = true
 }
 
 /// Why a call gave nothing the screen can use. It keeps the kit's `FailureKind`, so a queue handler can rethrow it.
@@ -205,7 +207,7 @@ final class AIService {
     }
     switch out {
     case let .answer(a):
-      if case let .ok(clean) = AIChecks.checkF3(a.value, notes: words, itemName: name) { return .success(Sourced(value: clean, source: a.source, model: a.modelName)) }
+      if case let .ok(clean) = AIChecks.checkF3(a.value, notes: words, itemName: name) { return .success(Sourced(value: clean, source: a.source, model: a.modelName, reported: a.sourceReported)) }
       return .failure(.badOutput)
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
@@ -225,7 +227,7 @@ final class AIService {
       return .pass
     }
     switch out {
-    case let .answer(a): return .success(Sourced(value: a.value.trimmingCharacters(in: .whitespacesAndNewlines), source: a.source, model: a.modelName))
+    case let .answer(a): return .success(Sourced(value: a.value.trimmingCharacters(in: .whitespacesAndNewlines), source: a.source, model: a.modelName, reported: a.sourceReported))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }
@@ -236,6 +238,7 @@ final class AIService {
     var pills: [AIChecks.Pill]
     var source: AnswerSource?
     var model: String?
+    var reported = true
   }
 
   func suggest(roomKind: String, onList: [String], shown: [String], cloudText: Bool) async -> Pills {
@@ -251,7 +254,7 @@ final class AIService {
     switch out {
     case let .answer(a):
       let pills = AIChecks.checkF7(a.value.suggestions, onList: onList, shown: shown, builtin: table)
-      return Pills(pills: pills, source: a.source, model: a.modelName)
+      return Pills(pills: pills, source: a.source, model: a.modelName, reported: a.sourceReported)
     case .failed:
       return Pills(pills: AIChecks.builtinPills(onList: onList, shown: shown, builtin: table), source: nil, model: nil)
     }
@@ -263,6 +266,7 @@ final class AIService {
     var ranges: [Int: [Int]]
     var noPrice: [Int]
     var source: AnswerSource
+    var reported = true
     var model: String?
   }
 
@@ -274,6 +278,7 @@ final class AIService {
     var ranges: [Int: [Int]] = [:]
     var noPrice: [Int] = []
     var last: (AnswerSource, String?) = (.onDevice, nil)
+    var reported = true
     for chunk in stride(from: 0, to: rows.count, by: limit).map({ Array(rows[$0..<min($0 + limit, rows.count)]) }) {
       // A cloud batch of 20 that falls back to the device is split into batches of 5 by the caller (5c F8).
       let sent = chunk.map(\.n)
@@ -296,22 +301,24 @@ final class AIService {
           noPrice += none
         }
         last = (a.source, a.modelName)
+        reported = reported && a.sourceReported
       case let .failed(kind, _): return .failure(AIFailure(kind))
       }
     }
-    return .success(PriceRows(ranges: ranges, noPrice: noPrice, source: last.0, model: last.1))
+    return .success(PriceRows(ranges: ranges, noPrice: noPrice, source: last.0, reported: reported, model: last.1))
   }
 
   // MARK: F1 photo to rows (iPhone: cloud only, for one reviewed crop)
 
-  func readPhotoCrop(roomKind: String, cloudAllowed: Bool) async -> Result<Sourced<[AIChecks.PhotoRow]>, AIFailure> {
+  func readPhotoCrop(roomKind: String, crop: Data, cloudAllowed: Bool) async -> Result<Sourced<[AIChecks.PhotoRow]>, AIFailure> {
     if !cloudAllowed { return .failure(.cloudOff) }
     let spec = FeatureSpec(id: "F1_photo", mode: .onlyInCloud, cloudModels: light)
     #if DEBUG
     script(DemoScript.f1(roomKind: roomKind))
     #endif
     let bounds = bounds
-    let out = await router.run(spec, prompt: prompts.f1(max: photoRowsMax, roomKind: roomKind), generating: PhotoItemsAnswer.self) {
+    let out = await router.run(spec, prompt: prompts.f1(max: photoRowsMax, roomKind: roomKind), files: [FilePart(mimeType: "image/jpeg", data: crop)],
+                               generating: PhotoItemsAnswer.self) {
       bounds.check($0, "f1_photo_items.schema.json")
     }
     switch out {
@@ -330,13 +337,14 @@ final class AIService {
     var model: String?
   }
 
-  func readBookletPart(pageMap: String) async -> Result<BookletRead, AIFailure> {
+  func readBookletPart(pageMap: String, pdf: Data) async -> Result<BookletRead, AIFailure> {
     let spec = FeatureSpec(id: "F4_booklet", mode: .onlyInCloud, cloudModels: heavy)
     #if DEBUG
     script(DemoScript.f4())
     #endif
     let bounds = bounds
-    let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), generating: RuleCardsAnswer.self) {
+    let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), files: [FilePart(mimeType: "application/pdf", data: pdf)],
+                               generating: RuleCardsAnswer.self) {
       bounds.check($0, "f4_rule_cards.schema.json")
     }
     switch out {
@@ -348,26 +356,26 @@ final class AIService {
   // MARK: S20 try it
 
   /// A full sentence request, ONLY_ON_DEVICE, never to the cloud (a one word request drifted 3 times in 10).
-  func tryDevice() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?), AIFailure> {
+  func tryDevice() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
     let spec = FeatureSpec(id: "F7_room", mode: .onlyOnDevice)
     #if DEBUG
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .onDevice)])
     #endif
     let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
-    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName))
+    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName, a.sourceReported))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }
 
-  func tryCloud() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?), AIFailure> {
+  func tryCloud() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
     let spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: light)
     #if DEBUG
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .inCloud, model: light.first)])
     #endif
     let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {
-    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName))
+    case let .answer(a): return .success((a.value, a.milliseconds, a.source, a.modelName, a.sourceReported))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }

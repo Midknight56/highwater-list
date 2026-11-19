@@ -121,8 +121,16 @@ extension AppModel {
 
   /// A failed job is retried as a new job with the same payload (S22), only while the Send for that content stands.
   func retryJob(_ job: CloudJob) async {
-    guard grantFor(job.payload) != nil else { return }
     let p: [String: TelemetryValue] = ["action": .word("retry"), "kind": .word(job.kind)]
+    // R10: a job held after a lapsed run is sent again as itself, so a send that did reach the cloud is not doubled.
+    if jobNote(job) != nil {
+      log("job_action_start", p)
+      try? await queue.runNow(id: job.id)
+      await refreshJobs()
+      log("job_action_end", p.merging(["result": .word("success")]) { $1 })
+      return
+    }
+    guard grantFor(job.payload) != nil else { return }
     log("job_action_start", p)
     try? await queue.remove(id: job.id)
     let ok = (try? await queue.enqueue(kind: job.kind, feature: job.feature, target: job.target, payload: job.payload, payloadRef: job.payloadRef, approved: true)) != nil
@@ -145,7 +153,10 @@ extension AppModel {
     }
   }
 
-  func canTryNow(_ j: CloudJob) -> Bool { j.isLive || j.status == .blocked }
+  func canTryNow(_ j: CloudJob) -> Bool { j.isLive || j.status == .blocked || jobNote(j) != nil }
+
+  /// R10: the words for a job held after a lapsed run. It may have reached the cloud, so it waits for Try now.
+  func jobNote(_ j: CloudJob) -> String? { j.status == .failed && j.uncertain == true ? S.t("job.uncertain") : nil }
 
   func jobTitle(_ kind: String) -> String {
     switch kind {

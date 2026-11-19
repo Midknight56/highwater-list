@@ -71,7 +71,12 @@ struct PolicyScreen: View {
       VStack(alignment: .leading, spacing: T.pad) {
         Text(S.t("policy.booklet")).font(T.bodyBold).foregroundStyle(T.p.text)
         if let job = app.jobs.last(where: { $0.kind == "booklet" && $0.status != .removed }), job.status != .done {
-          if job.status == .failed {
+          if let note = app.jobNote(job) {
+            // R10: the app closed mid send; it may have reached the cloud. Only Try now sends it again.
+            Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("booklet.uncertain")
+            Button(S.t("ledger.try_now")) { Task { await app.tryNow(job.id) } }.buttonStyle(.sandbag)
+              .accessibilityIdentifier("booklet.try_now")
+          } else if job.status == .failed {
             Text(S.t("booklet.failed")).font(T.small).foregroundStyle(T.p.error)
           } else if job.status == .blocked {
             // Kit V48: still refused after the one sign in refresh. Try now takes it back to waiting.
@@ -292,7 +297,7 @@ struct RuleCardScreen: View {
   private func limitFields(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
       if let t = c.amountText { Text(S.t("card.wrote", ["text": t])).font(T.small).foregroundStyle(T.p.secondText) }
-      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; var x = c; x.amountMinor = Money.parseOrNil($0, places: app.places, max: 199_799_998_002_000); app.saveCard(x) }), keyboard: .decimalPad).pointTarget("card.amount")
+      HintField(label: S.t("card.amount"), hint: "1500.00", text: Binding(get: { amountText }, set: { amountText = $0; app.editCardAmount(c, text: $0) }), keyboard: .decimalPad).pointTarget("card.amount")
       ChoiceRow(label: S.t("card.applies"), options: [("whole_claim", S.t("card.whole")), ("selected_items", S.t("card.select"))],
                 selection: Binding(get: { c.scope == "quote_only" ? nil : c.scope }, set: { var x = c; x.scope = $0 ?? "quote_only"; app.saveCard(x); picking = $0 == "selected_items" }))
       if c.scope == "selected_items" { itemPicker(c) }

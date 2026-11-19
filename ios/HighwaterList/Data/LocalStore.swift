@@ -48,6 +48,7 @@ final class LocalStore {
   /// Reads the file. No file yet is an empty store; a file that cannot be read keeps `loadError`.
   func load() {
     guard FileManager.default.fileExists(atPath: url.path) else {
+      records = [:]
       loadError = nil
       return
     }

@@ -31,4 +31,14 @@ class StringKeysTest {
         }.toList()
         assertEquals("screen keys missing from the shared tables", emptyList<String>(), missing)
     }
+
+    /** The tab names come from the table (tab.list and the rest), as on web and iPhone, never typed in the code. */
+    @Test
+    fun theTabNamesComeFromTheSharedTable() {
+        TestShared.install()
+        val typed = Regex("""^\s*\w+\(("[^".]+")\)""", RegexOption.MULTILINE).findAll(File("src/main/java/com/midknightltd/highwaterlist/ui/Nav.kt").readText())
+            .map { it.value.trim() }.toList()
+        assertEquals("tab words typed in Nav.kt", emptyList<String>(), typed)
+        assertEquals(listOf("tab.list", "tab.policy", "tab.send", "tab.more").map { S(it) }, MainTab.entries.map { it.title })
+    }
 }

@@ -26,7 +26,9 @@ export type Got<T> = { kind: 'ok'; value: T; side: Side; model: string | null } 
 const fill = (tpl: string, v: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k]! : m)).trimEnd();
 const AFTER_YES: Record<TextFeature, 'PREFER_ON_DEVICE' | 'PREFER_IN_CLOUD'> = { F2_line: 'PREFER_ON_DEVICE', F3_note: 'PREFER_ON_DEVICE', F6_letter: 'PREFER_ON_DEVICE', F7_room: 'PREFER_ON_DEVICE', F8_price: 'PREFER_IN_CLOUD' };
 
-function sideOf(r: { source?: string }): Side {
+/** The side the answer reports. No reported source (the kit then says cloud, sourceReported false) is unknown (R40). */
+function sideOf(r: { source?: string; sourceReported?: boolean }): Side {
+  if (r.sourceReported === false) return 'unknown';
   return r.source === 'device' ? 'device' : r.source === 'cloud' ? 'cloud' : 'unknown';
 }
 

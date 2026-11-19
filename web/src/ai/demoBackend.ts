@@ -97,6 +97,8 @@ export function createDemoBackend(o: { state?: DeviceState; online?: () => boole
         }
         if (step && 'text' in step && step.source) s = step.source;
         await new Promise((r) => setTimeout(r, 150));
+        // R40: an answer whose SDK reply names no source (the kit then says cloud, not reported).
+        if (step && 'text' in step && step.sourceReported === false) return { text: step.text, source: 'cloud' as const, sourceReported: false as const };
         return { text: step && 'text' in step ? step.text : plainAnswer(input.prompt), source: s };
       };
       return {

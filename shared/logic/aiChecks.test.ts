@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, checkF8, mergeRows } from './aiChecks';
+import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, checkF8, mergeRows, type MergeRow } from './aiChecks';
 import { numbersIn } from './quoteCheck';
 import { checkLetterDraft } from './letter';
 
@@ -165,9 +165,10 @@ describe('F8', () => {
 describe('6f merge (T16)', () => {
   const base = { age_years: null, condition: null, brand_model: '', damage_note: '', est_low_minor: null, est_high_minor: null };
   it('(qty 1, estimate) into (qty 2, confirmed $300.00 typed)', () => {
-    const a = { ...base, id: 'b', created_at: '2026-11-17T12:00:01.000Z', qty: 1, photo_ids: ['p2'], price_state: 'estimate' as const,
+    // Two rows of the one row type: the newer an estimate, the older a typed confirmed price.
+    const a: MergeRow = { ...base, id: 'b', created_at: '2026-11-17T12:00:01.000Z', qty: 1, photo_ids: ['p2'], price_state: 'estimate',
       unit_price_minor: null, est_low_minor: 20000, est_high_minor: 40000, price_origin: 'cloud_estimate', price_checked: false };
-    const b = { ...base, id: 'a', created_at: '2026-11-17T12:00:00.000Z', qty: 2, photo_ids: ['p1'], price_state: 'confirmed' as const,
+    const b: MergeRow = { ...base, id: 'a', created_at: '2026-11-17T12:00:00.000Z', qty: 2, photo_ids: ['p1'], price_state: 'confirmed',
       unit_price_minor: 30000, price_origin: 'typed', price_checked: true };
     const { keep, deleteId } = mergeRows(a, b);
     expect([keep.id, deleteId, keep.qty, keep.price_state, keep.unit_price_minor, keep.price_origin, keep.photo_ids]).toEqual([

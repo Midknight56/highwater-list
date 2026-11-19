@@ -67,6 +67,8 @@ fun HighwaterListApp(
                 ),
                 onOpenLedger = { nav.to(Screen.LedgerScreen) },
             )
+            val gateNow by core.gate.state.collectAsState()
+            ModelBar(gateNow)
         }
 
         Box(

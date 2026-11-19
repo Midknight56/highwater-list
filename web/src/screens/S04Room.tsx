@@ -14,6 +14,7 @@ import { rowValue } from '@shared/logic/totals';
 import type { Item } from '../data/repo';
 import { LineSheet } from './S06Line';
 import { ElseSheet } from './S09Else';
+import { ModelMissing } from '../ui/modelCard';
 
 function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const x0 = useRef(0);
@@ -97,12 +98,16 @@ function RoomHead({ id }: { id: string }) {
 
 export function AddBar({ id, big }: { id: string; big?: boolean }) {
   return (
+    <>
+    {/* Spec A 3a line 129: no on device model, a card with the reason, Type it in and (online, allowed) Use the cloud. */}
+    <ModelMissing onType={() => go(`item/new?room=${id}`)} onCloud={() => go(`room/${id}?sheet=line`)} />
     <div class={big ? 'addbar big' : 'addbar'} data-addbar>
       <Button kind="main" onClick={() => go(`capture/${id}`)}>{t('room.photo')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=line`)}>{t('room.type')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=else`)}>{t('room.what_else')}</Button>
       <Button onClick={() => go(`item/new?room=${id}`)}>{t('room.by_hand')}</Button>
     </div>
+    </>
   );
 }
 

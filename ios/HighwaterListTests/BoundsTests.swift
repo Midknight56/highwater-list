@@ -32,7 +32,7 @@ struct BoundsTests {
     let r = Rig(steps: [.answer(Self.photoRows(9), source: .inCloud), .answer(Self.photoRows(1), source: .inCloud)])
     guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     r.cloudOn()
-    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id, crop: r.app.makeCrop(photoId: p.id, crop: .whole)!) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["sofa"])
     #expect(r.fake.requests.count == 2)
     #expect(r.fake.requests.last?.prompt.contains("items more than 8 items") == true)
@@ -42,7 +42,7 @@ struct BoundsTests {
     let r = Rig(steps: [.answer(Self.photoRows(9), source: .inCloud), .answer(Self.photoRows(12), source: .inCloud)])
     guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
     r.cloudOn()
-    guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("expected the failed state"); return }
+    guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id, crop: r.app.makeCrop(photoId: p.id, crop: .whole)!) else { Issue.record("expected the failed state"); return }
     #expect(r.fake.requests.count == 2)
     #expect(r.app.items.isEmpty)
   }

@@ -181,7 +181,7 @@ struct LetterScreen: View {
         if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
         Button(S.t(comparing ? "letter.hide" : "letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)
         HStack(spacing: T.gap) {
-          Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == .cloud ? "cloud" : (draftSide == .device ? "device" : "builtin"); draft = nil; save() }.buttonStyle(.sandbag)
+          Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == nil ? "builtin" : (draftSide == .device ? "device" : "cloud"); draft = nil; save() }.buttonStyle(.sandbag)
           Button(S.t("letter.keep_mine")) { draft = nil }.buttonStyle(.sandbagSecond)
         }
       }
@@ -199,7 +199,7 @@ struct LetterScreen: View {
   }
 
   private func apply(_ text: String, side s: SourceChip.Side?, builtin: Bool) {
-    if body_.isEmpty { body_ = text; side = s; origin = builtin ? "builtin" : (s == .cloud ? "cloud" : "device"); save() }
+    if body_.isEmpty { body_ = text; side = s; origin = builtin ? "builtin" : (s == .device ? "device" : "cloud"); save() }
     else { draft = text; draftSide = s }
   }
 

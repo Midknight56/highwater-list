@@ -16,13 +16,8 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
   static let claimId = "00000000-0000-4000-8000-000000000001"
-  /// The kit's Highwater queue, stopped after 20 tries (R39, web maxAttempts 20, Android AttemptCapTest): try 21 runs
-  /// only after Try now or Retry.
-  nonisolated static let queuePolicy: QueuePolicy = {
-    var p = QueuePolicy.lossList
-    p.maxAttempts = 20
-    return p
-  }()
+  /// The kit's Highwater queue: it stops after 20 tries (R39), and try 21 runs only after Try now or Retry.
+  nonisolated static let queuePolicy = QueuePolicy.lossList
 
   let shared: URL
   let folder: URL

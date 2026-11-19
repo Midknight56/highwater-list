@@ -157,9 +157,9 @@ struct PhotoScreen: View {
     app.recordSend(req)
     app.log("crop_review_end", ["result": .word("send")])
     step = .reading
-    guard let photoId else { return }
+    guard let photoId, let cropFile else { return }
     task = Task {
-      let r = await app.readCrop(photoId: photoId, roomId: roomId)
+      let r = await app.readCrop(photoId: photoId, roomId: roomId, crop: cropFile)
       switch r {
       case let .added(rows, _, note, _):
         proposalIds = rows.map(\.id)

@@ -203,15 +203,18 @@ struct AITests {
     #expect(r2.app.missingPolicyNumber)
   }
 
-  @Test func photoRowsOnIPhoneAreCloudOnlyAndNeedAllTheChecks() async {
+  @Test func photoRowsOnIPhoneAreCloudOnlyAndNeedAllTheChecks() async throws {
     let json = Rig.json(["items": [["name": "sofa", "qty": 1, "cat": "furniture"], ["name": "floor", "qty": 1, "cat": "other"]]])
     let r = Rig(steps: [.answer(json, source: .inCloud, model: "gemini-3.5-flash-lite")])
     guard case let .success(p) = r.app.addPhoto(data: AppModel.walkthroughRoomPhoto(), roomId: r.living.id) else { Issue.record("no photo"); return }
-    guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("cloud is off, expected a refusal"); return }
+    guard case .failed = await r.app.readCrop(photoId: p.id, roomId: r.living.id, crop: r.app.makeCrop(photoId: p.id, crop: .whole)!) else { Issue.record("cloud is off, expected a refusal"); return }
     #expect(r.fake.requests.isEmpty)
     r.cloudOn()
-    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id) else { Issue.record("no rows"); return }
+    guard case let .added(rows, _, _, _) = await r.app.readCrop(photoId: p.id, roomId: r.living.id, crop: r.app.makeCrop(photoId: p.id, crop: .whole)!) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["sofa"] && rows[0].source == "cloud" && rows[0].photoIds == [p.id])
+    // HW-IOS-GAPS 9.1: the reviewed crop goes up as an image part, the same bytes the person reviewed.
+    let sent = try #require(r.fake.requests.last?.files.first)
+    #expect(sent.mimeType == "image/jpeg" && sent.data == r.app.makeCrop(photoId: p.id, crop: .whole)?.data)
     #expect(r.app.photo(p.id)?.sharedCrop == true)
   }
 

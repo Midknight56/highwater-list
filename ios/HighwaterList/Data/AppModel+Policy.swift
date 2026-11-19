@@ -178,15 +178,23 @@ extension AppModel {
   private func runBookletJob(_ job: CloudJob) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let pages = (info["pages"] as? [Int]) ?? []
+    // The selected pages' text, saved when the job was queued; each part goes up as its own PDF (web jobs.ts parts).
+    let saved = (info["work"] as? String).flatMap { try? Data(contentsOf: photoURL("work/\($0)/pages.json")) }
+      .flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [[String: Any]] } ?? []
+    let text = Dictionary(saved.compactMap { p in (p["page"] as? Int).map { ($0, p["text"] as? String ?? "") } }, uniquingKeysWith: { a, _ in a })
     var all: [[String: Any]] = []
     var unreadable = 0
     for part in Self.parts(of: pages) {
-      let map = (try? String(data: JSONSerialization.data(withJSONObject: ["pages": part]), encoding: .utf8)) ?? "{}"
+      let file = buildSendFile(part.map { BookletPage(number: $0, text: text[$0] ?? "", state: .selected) })
+      // The model gives the page in the sent file; the map turns it back into the booklet's own page number.
+      let pairs = file.pageMap.enumerated().map { ["file_page": $0.offset + 1, "original_page": $0.element] }
+      let map = (try? String(data: JSONSerialization.data(withJSONObject: pairs), encoding: .utf8)) ?? "[]"
       try mayDispatch(job.payload)
-      switch await ai.readBookletPart(pageMap: map) {
+      switch await ai.readBookletPart(pageMap: map, pdf: file.data) {
       case let .success(r):
         for c in r.cards {
-          all.append(["kind": c.kind, "title": c.title, "quote": c.quote, "page": c.page, "amount_text": c.amount_text as Any? ?? NSNull(),
+          let page = file.pageMap.indices.contains(c.page - 1) ? file.pageMap[c.page - 1] : c.page
+          all.append(["kind": c.kind, "title": c.title, "quote": c.quote, "page": page, "amount_text": c.amount_text as Any? ?? NSNull(),
                       "timing_text": c.timing_text as Any? ?? NSNull(), "model": r.model as Any? ?? NSNull()])
         }
       case let .failure(f):

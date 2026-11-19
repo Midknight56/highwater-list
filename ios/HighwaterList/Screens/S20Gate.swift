@@ -74,7 +74,7 @@ struct GateScreen: View {
       let r = cloud ? await app.ai.tryCloud() : await app.ai.tryDevice()
       busy = false
       switch r {
-      case let .success(v): result = v.text; ms = v.ms; side = v.source == .inCloud ? .cloud : .device; model = v.model
+      case let .success(v): result = v.text; ms = v.ms; side = AppModel.side(v.source, reported: v.reported); model = v.model
       case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : AppModel.tryFailureWords(f, cloud: cloud)
       }
       await app.refreshLedger()

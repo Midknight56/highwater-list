@@ -14,5 +14,10 @@ object Shared {
 
     fun text(path: String): String = reader(path)
 
+    /** Binary shared files (the PDF fonts in fonts/). Set beside [reader]. */
+    @Volatile var bytesReader: (String) -> ByteArray = { error("Shared.bytesReader is not set") }
+
+    fun bytes(path: String): ByteArray = bytesReader(path)
+
     fun clear() = cache.clear()
 }

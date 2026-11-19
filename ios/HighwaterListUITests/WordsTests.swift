@@ -22,6 +22,7 @@ final class UnfilledWordsTests: XCTestCase {
       sleep(4)
       let raw = app.descendants(matching: .any).allElementsBoundByIndex.map(\.label).filter { $0.contains("{") }
       if !raw.isEmpty { found.append("\(id): \(raw)") }
+      checkNoSlots(app, id)
       app.terminate()
     }
     XCTAssertEqual(found, [], "unfilled words on screen")

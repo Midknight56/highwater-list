@@ -27,6 +27,7 @@ final class RealModelProofTests: XCTestCase {
   }
 
   private func save(_ app: XCUIApplication, _ name: String) {
+    checkNoSlots(app, name)
     let shot = app.screenshot()
     let attachment = XCTAttachment(screenshot: shot)
     attachment.name = name

@@ -20,6 +20,7 @@ final class GreyedTests: XCTestCase {
     let why = app.buttons["\(button).why"]
     XCTAssertTrue(why.waitForExistence(timeout: 15), "\(button): no reason under the greyed button", line: line)
     XCTAssertTrue(why.label.contains(reason), "\(button): reason reads \"\(why.label)\"", line: line)
+    checkNoSlots(app, button, line: line)
     app.buttons[button].tap()
     XCTAssertTrue(any(app, "\(target).outline").waitForExistence(timeout: 5), "\(button): a tap on the greyed button did not outline \(target)", line: line)
     let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: any(app, "\(target).outline"))

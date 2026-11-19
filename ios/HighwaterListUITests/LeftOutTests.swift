@@ -21,6 +21,7 @@ final class LeftOutTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Left out"].waitForExistence(timeout: 10), "no sheet")
     XCTAssertTrue(app.staticTexts["diamond ring"].exists, "the row's words are missing")
     XCTAssertTrue(app.staticTexts["This name is not in your words."].exists, "the reason is missing")
+    checkNoSlots(app, "S6 left out sheet")
   }
 
   func testTheBookletResultOpensTheRulesLeftOut() {
@@ -33,6 +34,7 @@ final class LeftOutTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["Jewelry limit"].exists)
     XCTAssertTrue(app.staticTexts["Its amount is not in its quoted words."].exists)
     XCTAssertTrue(app.staticTexts["Its quoted words are not in your PDF."].exists)
+    checkNoSlots(app, "S11 rules left out sheet")
   }
 
   /// The undo line of a merge sits inside the doubles sheet, not only on the list behind it.
@@ -47,5 +49,6 @@ final class LeftOutTests: XCTestCase {
     }
     XCTAssertTrue(tappable, "the undo line is hidden behind the sheet")
     XCTAssertTrue(app.staticTexts["Check doubles"].exists, "the sheet is not the front screen")
+    checkNoSlots(app, "S8 doubles sheet")
   }
 }

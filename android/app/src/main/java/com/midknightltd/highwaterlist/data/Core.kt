@@ -390,8 +390,12 @@ class Core(val env: Env) {
 
     suspend fun syncNow() = syncLock.withLock {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        // R43: a list that belongs to another user (deleted elsewhere, so a new anonymous user arrived with no sign out
+        // here) is put aside under its owner, never sent under this user.
+        ws.value.ownerUid?.takeIf { it != signed.uid }?.let { parkOwner(it) }
         // R26: this person's own list comes back first, if it waits on this phone; nothing of another person is sent.
         unparkOwner(signed.uid)
+        if (ws.value.ownerUid == null) replaceWorkspace(ws.value.copy(ownerUid = signed.uid))
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()

@@ -25,10 +25,12 @@ Web libraries
   PDF.js 6.5.438, Apache License 2.0, Copyright Mozilla Foundation, in web/node_modules/pdfjs-dist
   Preact 11.2.0, MIT License, Copyright Jason Miller
   PDF Lib 1.17.1, MIT License, Copyright Andrew Dillon, in web/node_modules/pdf-lib
+  fontkit 1.1.1, the PDF Lib fork, MIT License, Copyright 2014 and later Devon Govett, fork changes by Andrew Dillon,
+    in web/node_modules/@pdf-lib/fontkit (https://github.com/Hopding/fontkit, from
+    https://github.com/foliojs/fontkit)
 
 Android libraries
   PdfBox-Android 2.0.27.0 (com.tom-roush:pdfbox-android), Apache License 2.0, Copyright Tom Roush and
     the Apache Software Foundation (https://github.com/TomRoush/PdfBox-Android)
 
-The web PDF export still uses the PDF standard fonts Helvetica and Helvetica Bold, which the PDF reader supplies; no
-font file is embedded for them. The Android PDF export embeds the fonts above.
+The web and Android PDF exports both embed the fonts above.

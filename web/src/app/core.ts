@@ -211,8 +211,12 @@ export async function adoptAccount(uid: string, opts: { copyLocal?: boolean } = 
   const next = await openOwner(target, app.state.fake);
   const hasRecords = (await next.all('records')).length > 0;
   const localHasClaim = !!app.state.snap.claim;
-  if (!hasRecords && localHasClaim && opts.copyLocal !== false) await copyStore(app.store, next);
-  const keepOld = opts.copyLocal === false && localHasClaim;
+  // R26, R43: only a list made before any sign in (owner local/<install>) moves into the first account. A list that
+  // belongs to another account (owner B after A, or a new anonymous user after the account was deleted elsewhere) is
+  // never copied: its records, private pages and waiting writes stay in that account's own store.
+  const fromLocal = app.store.ownerKey.startsWith('local/');
+  if (!hasRecords && localHasClaim && fromLocal && opts.copyLocal !== false) await copyStore(app.store, next);
+  const keepOld = (opts.copyLocal === false || !fromLocal) && localHasClaim;
   const oldKey = app.store.ownerKey;
   app.store.close();
   if (!app.state.fake && !keepOld) await deleteOwnerDb(oldKey).catch(() => undefined);

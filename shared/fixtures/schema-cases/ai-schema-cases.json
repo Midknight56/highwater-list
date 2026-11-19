@@ -1,0 +1,622 @@
+{
+  "about": "Spec C T08: answers each shared AI schema must take (accept) and refuse (reject). Android runs them through the @Generable class and the kit's schema guard; web through ajv. An omitted nullable field is not allowed by the shared schemas (every field is required), so such a case is a reject.",
+  "cases": {
+    "f1_photo_items": {
+      "schema": "ai/f1_photo_items.schema.json",
+      "feature": "F1_photo",
+      "accept": [
+        {
+          "items": []
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "electronics"
+            }
+          ]
+        }
+      ],
+      "reject": [
+        {
+          "items": [
+            {
+              "name": "",
+              "qty": 1,
+              "cat": "electronics"
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 0,
+              "cat": "electronics"
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "spaceships"
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "electronics",
+              "price": 5
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            },
+            {
+              "name": "lamp",
+              "qty": 1,
+              "cat": "other"
+            }
+          ]
+        },
+        {}
+      ]
+    },
+    "f2_line_items": {
+      "schema": "ai/f2_line_items.schema.json",
+      "feature": "F2_line",
+      "accept": [
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": 3,
+              "room": "Kitchen"
+            }
+          ]
+        },
+        {
+          "items": []
+        }
+      ],
+      "reject": [
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 1000,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": 100,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 1.5,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            },
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": "2",
+              "cat": "furniture",
+              "age_years": null,
+              "room": null
+            }
+          ]
+        },
+        {
+          "items": [
+            {
+              "name": "chair",
+              "qty": 2,
+              "cat": "furniture",
+              "room": null
+            }
+          ]
+        }
+      ]
+    },
+    "f4_rule_cards": {
+      "schema": "ai/f4_rule_cards.schema.json",
+      "feature": "F4_booklet",
+      "accept": [
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "deadline",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": null,
+              "timing_text": "within 60 days"
+            }
+          ],
+          "more_possible": true
+        },
+        {
+          "cards": [],
+          "more_possible": false
+        }
+      ],
+      "reject": [
+        {
+          "cards": [
+            {
+              "kind": "bonus",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "Jewelry",
+              "quote": "too short",
+              "page": 2,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 0,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ]
+        },
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": "1,500 dollars",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "sub_limit",
+              "title": "Jewelry",
+              "quote": "Jewelry and watches are covered up to 1,500 dollars.",
+              "page": 2,
+              "amount_text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "timing_text": null
+            }
+          ],
+          "more_possible": false
+        },
+        {
+          "cards": [
+            {
+              "kind": "duty",
+              "title": "Tell us fast",
+              "quote": "You must tell us about a loss quickly.",
+              "page": 3,
+              "amount_text": null
+            }
+          ],
+          "more_possible": false
+        }
+      ]
+    },
+    "f5_personal_page": {
+      "schema": "ai/f5_personal_page.schema.json",
+      "feature": "F5_page",
+      "accept": [
+        {
+          "insured_name": "Sam Lee",
+          "address": null,
+          "policy_number": "HP-1",
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": "2026-01-01",
+          "period_end": null
+        },
+        {
+          "insured_name": null,
+          "address": null,
+          "policy_number": null,
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": null,
+          "period_end": null
+        }
+      ],
+      "reject": [
+        {
+          "insured_name": "Sam Lee",
+          "address": null,
+          "policy_number": "HP-1",
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": "Jan 1 2026",
+          "period_end": null
+        },
+        {
+          "insured_name": "Sam Lee",
+          "address": null,
+          "policy_number": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": "2026-01-01",
+          "period_end": null
+        },
+        {
+          "insured_name": "Sam Lee",
+          "address": null,
+          "policy_number": "HP-1",
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": "2026-01-01",
+          "period_end": null,
+          "phone": "555"
+        },
+        {
+          "insured_name": 5,
+          "address": null,
+          "policy_number": "HP-1",
+          "contents_limit_text": null,
+          "deductible_text": null,
+          "period_start": "2026-01-01",
+          "period_end": null
+        },
+        {
+          "insured_name": "Sam Lee"
+        }
+      ]
+    },
+    "f7_room_prompts": {
+      "schema": "ai/f7_room_prompts.schema.json",
+      "feature": "F7_room",
+      "accept": [
+        {
+          "suggestions": [
+            "lamp",
+            "sofa"
+          ]
+        },
+        {
+          "suggestions": []
+        }
+      ],
+      "reject": [
+        {
+          "suggestions": [
+            "x"
+          ]
+        },
+        {
+          "suggestions": [
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp",
+            "lamp"
+          ]
+        },
+        {
+          "suggestions": [
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ]
+        },
+        {
+          "suggestions": [
+            3
+          ]
+        },
+        {}
+      ]
+    },
+    "f8_prices": {
+      "schema": "ai/f8_prices.schema.json",
+      "feature": "F8_price",
+      "accept": [
+        {
+          "estimates": [
+            {
+              "n": 1,
+              "low": 2000,
+              "high": 4000
+            }
+          ]
+        },
+        {
+          "estimates": [
+            {
+              "n": 2,
+              "low": null,
+              "high": null
+            }
+          ]
+        },
+        {
+          "estimates": []
+        }
+      ],
+      "reject": [
+        {
+          "estimates": [
+            {
+              "n": 0,
+              "low": 2000,
+              "high": 4000
+            }
+          ]
+        },
+        {
+          "estimates": [
+            {
+              "n": 1,
+              "low": 0,
+              "high": 4000
+            }
+          ]
+        },
+        {
+          "estimates": [
+            {
+              "n": 1,
+              "low": 2000,
+              "high": 200001
+            }
+          ]
+        },
+        {
+          "estimates": [
+            {
+              "n": 1,
+              "low": 2000
+            }
+          ]
+        },
+        {
+          "estimates": [
+            {
+              "n": 21,
+              "low": 1,
+              "high": 2
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

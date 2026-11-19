@@ -135,9 +135,11 @@ textarea.input { min-height: 96px; resize: vertical; }
 .thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--raised); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
 .strip { display: flex; gap: var(--gap); overflow-x: auto; padding-bottom: 4px; }
 .pills { display: flex; flex-wrap: wrap; gap: var(--gap); }
-.addbar { position: sticky; bottom: calc(var(--tab-h) + 8px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding: 8px 0; background: var(--bg); }
+/* The add bar's own solid background reaches down under the fixed tab bar, so no row shows through between the two;
+   the bottom padding keeps its buttons above the tab bar (lead review 18 Nov, S4 band). */
+.addbar { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding: 8px 0 calc(var(--tab-h) + 8px + env(safe-area-inset-bottom)); margin-bottom: calc(-1 * (var(--tab-h) + var(--edge) * 2)); background: var(--bg); }
 @media (max-width: 520px) { .addbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 900px) { .addbar { bottom: 0; } .split { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; } }
+@media (min-width: 900px) { .addbar { bottom: 0; padding-bottom: 8px; margin-bottom: calc(-1 * var(--edge)); } .split { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; } }
 .toast { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--tab-h) + 24px); z-index: 50; display: flex; gap: var(--gap); align-items: center;
   padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); max-width: 640px; margin: 0 auto; }
 .toast .grow { flex: 1; }

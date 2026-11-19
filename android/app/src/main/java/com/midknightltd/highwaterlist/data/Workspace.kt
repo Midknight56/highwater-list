@@ -15,6 +15,8 @@ data class Workspace(
     val sources: Map<String, PolicySource> = emptyMap(),
     val unsynced: Set<String> = emptySet(),
     val tourDone: Boolean = false,
+    /** R43: the user id this list belongs to, set on its first sync. Another user signed in never gets it or sends it. */
+    @SerialName("owner_uid") val ownerUid: String? = null,
 ) {
     fun room(id: String): Room? = rooms[id]
     fun item(id: String): Item? = items[id]

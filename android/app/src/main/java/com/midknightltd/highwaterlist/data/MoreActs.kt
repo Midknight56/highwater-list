@@ -36,7 +36,7 @@ internal fun ownerPark(uid: String) = "archive/owner-${uid.filter { it.isLetterO
 
 private val jobRows = ListSerializer(JobRow.serializer())
 
-private suspend fun Core.parkOwner(uid: String) {
+internal suspend fun Core.parkOwner(uid: String) {
     val base = ownerPark(uid)
     val w = workspace.value
     val p = privateData.value

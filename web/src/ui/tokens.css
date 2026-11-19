@@ -131,6 +131,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 /* 4 px inside, 4 px back out: focus rings are not cut off by the scroll box. */
 .sheet-body { display: flex; flex-direction: column; gap: var(--gap); overflow: auto; min-height: 0; padding: 4px; margin: -4px -4px 0; }
 .sheet-head .title { flex: 1; min-width: 0; }
+/* A short screen (the keyboard open, reach-320.mjs) can leave the body no room under a tall head: the whole sheet scrolls. */
+@media (max-height: 480px) { .sheet { overflow: auto; } .sheet-body { overflow: visible; flex: 0 0 auto; } }
 
 /* Status lines */
 .dlbar { padding: 8px var(--edge); background: var(--raised); font-size: 14px; }

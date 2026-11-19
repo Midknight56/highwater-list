@@ -91,6 +91,8 @@ targets:
       - path: HighwaterListUITests
     dependencies:
       - target: HighwaterList
+      - package: HybridKit
+        product: HybridKitTesting
     settings:
       base:
         SWIFT_VERSION: "6.0"

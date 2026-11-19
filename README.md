@@ -13,12 +13,12 @@ Every model call goes through Firebase AI Logic, and each of its eight features 
 lines, damage notes, room reminders and the cover letter run on the device first; after you say yes to Cloud help they
 run PREFER_ON_DEVICE. The personal policy page runs ONLY_ON_DEVICE. The long policy booklet runs ONLY_IN_CLOUD from a
 queue that waits for signal and for the free daily limit. Each answer shows which side wrote it, read from the SDK's
-own `inferenceSource` on web and Android. Plain code checks every answer: a row whose name is not in your words, or a
+own `inferenceSource` on web and Android. If the SDK does not say which side answered, the chip says "Source not reported" and never guesses. Plain code checks every answer: a row whose name is not in your words, or a
 number you did not say, is left out and listed with why; a booklet rule must quote the booklet word for word. App
 Check guards every cloud call: on 18 Nov a call with no token got HTTP 401 and a call with a token got HTTP 200.
 Cloud Firestore keeps the list with no signal, and Remote Config holds the model lists. Proof: 77 of 77 Firestore
 rules tests pass, and 68 of them fail against a rules file that allows everything; 3 of 3 tests show the whole
-Walkthrough claim reaching the account; 305 web, 72 browser, 263 shared logic and 282 Android tests pass.
+Walkthrough claim reaching the account; 367 web, 263 shared logic, 463 Android and 72 browser tests pass.
 
 **Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
 It is a finished tool for one hard week, on web, Android and iPhone: a first run tour, the claim, rooms,

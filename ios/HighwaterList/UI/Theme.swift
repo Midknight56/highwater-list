@@ -178,7 +178,6 @@ extension T {
   /// Opacity of pressed, off and soft states.
   enum fade {
     static let pressed: Double = 0.85
-    static let quietPressed: Double = 0.7
     static let off: Double = 0.45
     static let mainEdge: Double = 0.55
     static let dangerEdge: Double = 0.7

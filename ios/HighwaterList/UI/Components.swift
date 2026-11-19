@@ -116,12 +116,17 @@ extension ButtonStyle where Self == SandbagButtonStyle {
 
 /// A text button with no fill, for "Skip", "Cancel" and the like. At least 44 points tall.
 struct QuietButtonStyle: ButtonStyle {
+  /// Pressed, the words keep their colour and a raised fill shows behind them (as Android's press shade): faded words
+  /// were 4.02 to 1 on a card.
+  static let pressedFill = T.p.raised
+
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(T.bodyBold)
       .foregroundStyle(T.p.main)
+      .padding(.horizontal, T.space.cozy)
       .frame(minWidth: T.size.touch, minHeight: T.size.touch)
-      .opacity(configuration.isPressed ? T.fade.quietPressed : 1)
+      .background(RoundedRectangle(cornerRadius: T.radius.field).fill(configuration.isPressed ? Self.pressedFill : .clear))
   }
 }
 

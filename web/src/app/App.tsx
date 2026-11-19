@@ -6,6 +6,7 @@ import { useRoute, go, tabOf, type Route } from './route';
 import { t, Button, Toast, Sheet, Waterline } from '../ui/parts';
 import { useMedia } from '../ui/theme';
 import { Mark } from '../ui/art';
+import { useBarHeight, useLoose } from '../ui/fit';
 import appInfo from '@shared/tables/app.json';
 import { Tour } from '../screens/S01Tour';
 import { Setup } from '../screens/S02Setup';
@@ -38,12 +39,13 @@ function useNarrow() {
 function TopBar() {
   const s = useApp();
   const narrow = useNarrow();
+  const top = useLoose<HTMLElement>(1 / 5);
   const [status, setStatus] = useState(false);
   const signal = s.online ? <span class="chip plain" data-chip="signal">{t('chip.online')}</span> : <span class="chip wait" data-chip="signal">{t('chip.offline')}</span>;
   const syncWord = !s.consent.sync_on || s.account === 'none' ? (s.waiting > 0 && s.consent.sync_on ? t('chip.waiting', { n: s.waiting }) : t('chip.saved_here'))
     : s.waiting > 0 ? t('chip.waiting', { n: s.waiting }) : t('chip.synced');
   return (
-    <header class="topbar">
+    <header class="topbar" ref={top}>
       <div class="mark" aria-label={appInfo.app_name}>
         <span class="mark-row"><Mark /> {narrow ? '' : appInfo.app_name}</span>
         <Waterline />
@@ -69,8 +71,9 @@ function TopBar() {
 const TABS: Array<['list' | 'policy' | 'send' | 'more', string]> = [['list', 'tab.list'], ['policy', 'tab.policy'], ['send', 'tab.send'], ['more', 'tab.more']];
 
 function TabBar({ current }: { current: string }) {
+  const bar = useBarHeight<HTMLElement>('--tab-h');
   return (
-    <nav class="tabbar" aria-label={t('nav.tabs')}>
+    <nav class="tabbar" ref={bar} aria-label={t('nav.tabs')}>
       {TABS.map(([k, label]) => (
         <button key={k} class="tab" aria-current={current === k ? 'page' : undefined} onClick={() => go(k)}>{t(label)}</button>
       ))}

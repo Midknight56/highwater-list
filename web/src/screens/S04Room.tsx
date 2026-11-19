@@ -15,6 +15,7 @@ import type { Item } from '../data/repo';
 import { LineSheet } from './S06Line';
 import { ElseSheet } from './S09Else';
 import { ModelMissing } from '../ui/modelCard';
+import { useLoose } from '../ui/fit';
 
 function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const x0 = useRef(0);
@@ -97,8 +98,10 @@ function RoomHead({ id }: { id: string }) {
 }
 
 export function AddBar({ id, big }: { id: string; big?: boolean }) {
+  // Its own buttons, not the room it keeps for the tab bar, may take a third of the screen before it scrolls with the page.
+  const bar = useLoose<HTMLDivElement>(1 / 3, '--tab-h');
   return (
-    <div class={big ? 'addbar big' : 'addbar'} data-addbar>
+    <div class={big ? 'addbar big' : 'addbar'} ref={bar} data-addbar>
       <Button kind="main" onClick={() => go(`capture/${id}`)}>{t('room.photo')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=line`)}>{t('room.type')}</Button>
       <Button onClick={() => go(`room/${id}?sheet=else`)}>{t('room.what_else')}</Button>

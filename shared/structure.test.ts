@@ -55,7 +55,10 @@ describe('tables', () => {
   });
   it('events carry only enums and counts, never text (kit telemetry format)', () => {
     const e = json('tables/events.json');
-    expect(Object.keys(e).length).toBe(63);
+    // 63 until 16.A9 added the 20 action start and end events (dfd0385). Every event is on the privacy page.
+    expect(Object.keys(e).length).toBe(83);
+    const privacy = read('../PRIVACY.md');
+    expect(Object.keys(e).filter((k) => !privacy.includes(k))).toEqual([]);
     for (const params of Object.values(e) as any[])
       for (const v of Object.values(params)) expect(v === 'int' || (Array.isArray(v) && v.every((x) => typeof x === 'string'))).toBe(true);
   });

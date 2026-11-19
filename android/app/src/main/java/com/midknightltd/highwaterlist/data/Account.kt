@@ -131,6 +131,9 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
         s.value = SignInState.Unknown
     }
 
+    /** Test hook: another person signs in on this device (R26). */
+    fun signInAs(uid: String, email: String? = null) { s.value = SignInState.SignedIn(uid, email) }
+
     /** Tests set what Link Google answers, the other account's list, and the trees the cloud holds. */
     var linkAnswer: LinkOut = LinkOut.Failed
     var otherItems: Int? = 0

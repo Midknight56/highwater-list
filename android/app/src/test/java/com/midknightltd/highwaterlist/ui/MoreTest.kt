@@ -190,7 +190,9 @@ class MoreTest {
         tap("more-sign-out-yes")
         rule.waitUntil(5_000) { "sign_out_end" in names(w) }
         assertEquals(SignInState.Unknown, w.account.state.value)
-        assertTrue(w.core.workspace.value.items.isNotEmpty(), "signing out keeps the list on this device")
+        // R26: the list stays on this device, put aside under the person's user id, and the next person sees none of it.
+        assertTrue(w.core.workspace.value.items.isEmpty(), "the next person sees none of the list")
+        assertTrue(w.env.store.getFile(com.midknightltd.highwaterlist.data.ownerPark("uid-test") + "/workspace.json") != null, "signing out keeps the list on this device")
     }
 
     @Test fun signedOutAccountHasNoSignOutButton() {

@@ -390,6 +390,8 @@ class Core(val env: Env) {
 
     suspend fun syncNow() = syncLock.withLock {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return@withLock
+        // R26: this person's own list comes back first, if it waits on this phone; nothing of another person is sent.
+        unparkOwner(signed.uid)
         val w = ws.value
         val done = mutableSetOf<String>()
         val problems = mutableMapOf<String, List<String>>()

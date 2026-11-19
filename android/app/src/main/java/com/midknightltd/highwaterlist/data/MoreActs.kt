@@ -19,11 +19,56 @@ fun Core.accountKind(): String = when (val s = env.account.state.value) {
 /** Changes made here that the account does not have yet (web pendingCount). */
 fun Core.pendingChanges(): Int = workspace.value.unsynced.size
 
-/** S19 Sign out, as web: the account signs out; the list stays on this device. */
+/**
+ * S19 Sign out. R26: the list, the private data and the cloud jobs of the person signing out wait on this device under
+ * their user id (web keeps one store per owner, accounts/<uid>), and the phone starts empty. The next person to sign in
+ * sees none of it, and none of it goes up under them. The same person signing in again gets it back ([unparkOwner]).
+ */
 suspend fun Core.signOutAccount() {
     telemetry.log("sign_out_start")
+    (env.account.state.value as? SignInState.SignedIn)?.uid?.let { parkOwner(it) }
     env.account.signOut()
     telemetry.log("sign_out_end", mapOf("ok" to "1"))
+}
+
+/** Where a signed out person's data waits: a folder under archive/, never listed as an older list (archiveLists). */
+internal fun ownerPark(uid: String) = "archive/owner-${uid.filter { it.isLetterOrDigit() || it == '-' || it == '_' }}"
+
+private val jobRows = ListSerializer(JobRow.serializer())
+
+private suspend fun Core.parkOwner(uid: String) {
+    val base = ownerPark(uid)
+    val w = workspace.value
+    val p = privateData.value
+    val jobs = env.jobStore.all()
+    env.store.putFile("$base/workspace.json", StoreJson.encodeToString(Workspace.serializer(), w).toByteArray())
+    env.store.putFile("$base/private.json", StoreJson.encodeToString(PrivateData.serializer(), p.copy(prefs = null)).toByteArray())
+    env.store.putFile("$base/jobs.json", StoreJson.encodeToString(jobRows, jobs.map { it.toRow() }).toByteArray())
+    jobs.forEach { env.jobStore.remove(it.id) }
+    replaceWorkspace(Workspace(tourDone = w.tourDone))
+    // Prefs (language, text size) belong to the phone; everything else belongs to the person.
+    savePrivate { PrivateData(prefs = it.prefs) }
+}
+
+/**
+ * R26: [uid] signed in and has data waiting on this device: it comes back, before anything is sent. A list made here
+ * since then is kept as an older list, so nothing is lost or merged.
+ */
+internal suspend fun Core.unparkOwner(uid: String) {
+    val base = ownerPark(uid)
+    val parked = env.store.getFile("$base/workspace.json")
+        ?.let { runCatching { StoreJson.decodeFromString(Workspace.serializer(), String(it, Charsets.UTF_8)) }.getOrNull() } ?: return
+    val now = workspace.value
+    if (now.claim != null || now.unsynced.isNotEmpty())
+        env.store.putFile("archive/list-${env.clock.nowMs()}.json", StoreJson.encodeToString(Workspace.serializer(), now).toByteArray())
+    replaceWorkspace(parked)
+    env.store.getFile("$base/private.json")
+        ?.let { runCatching { StoreJson.decodeFromString(PrivateData.serializer(), String(it, Charsets.UTF_8)) }.getOrNull() }
+        ?.let { back -> savePrivate { back.copy(prefs = it.prefs) } }
+    env.store.getFile("$base/jobs.json")
+        ?.let { runCatching { StoreJson.decodeFromString(jobRows, String(it, Charsets.UTF_8)) }.getOrNull() }
+        ?.forEach { env.jobStore.put(it.toJob()) }
+    listOf("workspace.json", "private.json", "jobs.json").forEach { env.store.deleteFile("$base/$it") }
 }
 
 /** S19 "Ask before each text send": every per feature yes is taken back. */

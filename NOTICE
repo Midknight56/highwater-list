@@ -12,6 +12,13 @@ Fonts (SIL Open Font License 1.1, https://openfontlicense.org)
     Copyright 2020 The JetBrains Mono Project Authors
     (https://github.com/JetBrains/JetBrainsMono)
   The full licence text ships with each package in web/node_modules/@fontsource/<name>/LICENSE.
+  The PDF export embeds these font files from shared/fonts/, each licence beside it as OFL-<name>.txt:
+    AtkinsonHyperlegibleNext-Regular.ttf and -Bold.ttf, version 2.001, from
+      https://github.com/googlefonts/atkinson-hyperlegible-next (fonts/ttf)
+    JetBrainsMono-Regular.ttf and -Bold.ttf, version 2.305, from https://github.com/JetBrains/JetBrainsMono (fonts/ttf)
+    NotoSans-Regular.ttf and -Bold.ttf, version 2.015, Copyright 2022 The Noto Project Authors, from the
+      NotoSans-v2.015 release of https://github.com/notofonts/latin-greek-cyrillic (unhinted/ttf). Used only for
+      letters the app fonts lack (Greek, Cyrillic, more Latin).
 
 Web libraries
   Firebase JavaScript SDK 13.4.0, Apache License 2.0, Copyright Google LLC
@@ -23,5 +30,5 @@ Android libraries
   PdfBox-Android 2.0.27.0 (com.tom-roush:pdfbox-android), Apache License 2.0, Copyright Tom Roush and
     the Apache Software Foundation (https://github.com/TomRoush/PdfBox-Android)
 
-The PDF export uses the PDF standard fonts Helvetica and Helvetica Bold, which the PDF reader supplies; no font file
-is embedded for them.
+The web PDF export still uses the PDF standard fonts Helvetica and Helvetica Bold, which the PDF reader supplies; no
+font file is embedded for them. The Android PDF export embeds the fonts above.

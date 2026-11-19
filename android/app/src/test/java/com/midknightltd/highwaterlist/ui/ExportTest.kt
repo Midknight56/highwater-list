@@ -151,8 +151,14 @@ class ExportTest {
                 .copy(unitPriceMinor = 1000L * n, priceState = "confirmed", priceChecked = true, damageState = "destroyed").toCsvItem()
         }
         val long = PDDocument.load(pdf(many))
-        // Page 1 is the summary; the table of 120 rows takes two more.
-        assertEquals(3, long.numberOfPages)
+        // Page 1 is the summary; the table of 120 rows breaks onto more pages (cells wrap, never cut: spec A 3545), every
+        // row lands on one of them, and the last footer counts them all.
+        val pages = long.numberOfPages
+        assertTrue("the table breaks pages", pages >= 3)
+        val all = PDFTextStripper().getText(long)
+        for (n in 1..120) assertTrue("row $n is in the PDF", Regex("""\bRow $n\b""").containsMatchIn(all))
+        val lastPage = PDFTextStripper().apply { startPage = pages; endPage = pages }.getText(long)
+        assertTrue("the last footer says $pages of $pages", lastPage.contains(S("pdf.page", "n" to pages, "total" to pages)))
         long.close()
     }
 

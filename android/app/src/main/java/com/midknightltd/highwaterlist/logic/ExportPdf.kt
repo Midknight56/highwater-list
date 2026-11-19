@@ -14,7 +14,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
-import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -126,11 +126,35 @@ fun fullLetter(core: Core, body: String): String {
     return composeLetter(head, fillSlots(body, letterSlotValues(core)))
 }
 
+/** One embedded font and the letters it has (asked once per letter). */
+private class Face(val font: PDFont) {
+    private val has = HashMap<Int, Boolean>()
+    fun has(cp: Int): Boolean = has.getOrPut(cp) { runCatching { font.encode(String(Character.toChars(cp))).isNotEmpty() }.getOrDefault(false) }
+}
+
+/** Spec A 3545: the app's licensed fonts, embedded (only the letters used). Text is Atkinson Hyperlegible Next, money is
+ *  JetBrains Mono; a letter they lack comes from Noto Sans, and a letter no font has prints as a visible box. */
+private class Faces(private val doc: PDDocument) {
+    private fun load(name: String) = Face(PDType0Font.load(doc, Shared.bytes("fonts/$name").inputStream(), true))
+    val text = load("AtkinsonHyperlegibleNext-Regular.ttf")
+    val textBold = load("AtkinsonHyperlegibleNext-Bold.ttf")
+    val mono = load("JetBrainsMono-Regular.ttf")
+    val monoBold = load("JetBrainsMono-Bold.ttf")
+    val noto = load("NotoSans-Regular.ttf")
+    val notoBold = load("NotoSans-Bold.ttf")
+    fun chain(bold: Boolean, money: Boolean): List<Face> = when {
+        money -> if (bold) listOf(monoBold, notoBold) else listOf(mono, noto)
+        else -> if (bold) listOf(textBold, notoBold, monoBold) else listOf(text, noto, mono)
+    }
+}
+
+/** The box a letter no font has prints as (JetBrains Mono has it). */
+private const val BOX = 0x25A1
+
 private class Writer(val size: Pair<Float, Float>) {
     val m = 40f
     val doc = PDDocument()
-    val font: PDFont = PDType1Font.HELVETICA
-    val bold: PDFont = PDType1Font.HELVETICA_BOLD
+    val faces = Faces(doc)
     var page: PDPage? = null
     var cs: PDPageContentStream? = null
     var y = 0f
@@ -164,48 +188,69 @@ private class Writer(val size: Pair<Float, Float>) {
         if (y - h < m + 24f) newPage()
     }
 
-    fun textWidth(s: String, f: PDFont, size: Float): Float {
-        val safe = s.replace(Regex("[\r\n\t]"), " ")
-        return runCatching { f.getStringWidth(safe) / 1000f * size }.getOrDefault(size * 0.5f * safe.length)
-    }
-
-    fun text(s: String, x: Float, size: Float = 10f, isBold: Boolean = false, maxW: Float? = null) {
-        var v = winAnsi(s).replace(Regex("[\r\n\t]"), " ")
-        val f = if (isBold) bold else font
-        if (maxW != null) {
-            while (v.length > 1 && textWidth(v, f, size) > maxW) {
-                v = v.dropLast(2) + "."
-            }
+    /** The text cut into runs, each in the first font of [chain] that has its letters; never a "?" or a lost accent. */
+    fun runs(s: String, chain: List<Face>): List<Pair<Face, String>> {
+        val out = mutableListOf<Pair<Face, StringBuilder>>()
+        val t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC)
+        var k = 0
+        while (k < t.length) {
+            var cp = t.codePointAt(k)
+            k += Character.charCount(cp)
+            if (cp < 0x20 || cp == 0x7f) cp = 0x20
+            val face = chain.firstOrNull { it.has(cp) } ?: faces.mono.also { cp = BOX }
+            if (out.isNotEmpty() && out.last().first === face) out.last().second.appendCodePoint(cp)
+            else out += face to StringBuilder().appendCodePoint(cp)
         }
-        val stream = cs ?: return
-        stream.beginText()
-        stream.setFont(f, size)
-        stream.newLineAtOffset(x, y)
-        stream.showText(v)
-        stream.endText()
+        return out.map { it.first to it.second.toString() }
     }
 
-    fun line(s: String, size: Float = 10f, isBold: Boolean = false) {
-        need(size + 6f)
-        text(s, m, size, isBold, this.size.first - m * 2f)
-        y -= size + 6f
-    }
+    fun width(s: String, size: Float, bold: Boolean = false, money: Boolean = false): Float =
+        runs(s, faces.chain(bold, money)).sumOf { (f, r) -> (f.font.getStringWidth(r) / 1000f * size).toDouble() }.toFloat()
 
-    fun wrap(s: String, size: Float = 10.5f) {
-        for (para in s.split("\n")) {
+    /** [s] split into lines no wider than [maxW]: at spaces, and inside a word only when the word alone is too wide. */
+    fun lines(s: String, size: Float, maxW: Float, bold: Boolean = false, money: Boolean = false): List<String> {
+        val out = mutableListOf<String>()
+        for (para in s.split(Regex("""\r?\n"""))) {
             var cur = ""
-            for (w in para.split(Regex("\\s+")).filter { it.isNotEmpty() }) {
-                val next = if (cur.isEmpty()) w else "$cur $w"
-                if (textWidth(winAnsi(next), font, size) > this.size.first - m * 2f && cur.isNotEmpty()) {
-                    line(cur, size)
-                    cur = w
-                } else {
-                    cur = next
+            for (word in para.split(Regex("""[ \t]+""")).filter { it.isNotEmpty() }) {
+                val next = if (cur.isEmpty()) word else "$cur $word"
+                if (width(next, size, bold, money) <= maxW) { cur = next; continue }
+                if (cur.isNotEmpty()) out += cur
+                cur = ""
+                var piece = ""
+                for (ch in word.codePoints().toArray()) {
+                    val more = piece + String(Character.toChars(ch))
+                    if (piece.isNotEmpty() && width(more, size, bold, money) > maxW) { out += piece; piece = String(Character.toChars(ch)) } else piece = more
                 }
+                cur = piece
             }
-            line(cur, size)
+            out += cur
+        }
+        return out.ifEmpty { listOf("") }
+    }
+
+    /** One line of text at [x], as written (no shortening). */
+    fun draw(s: String, x: Float, size: Float = 10f, bold: Boolean = false, money: Boolean = false, atY: Float = y, stream: PDPageContentStream? = cs) {
+        val st = stream ?: return
+        st.beginText()
+        st.newLineAtOffset(x, atY)
+        for ((f, r) in runs(s, faces.chain(bold, money))) {
+            st.setFont(f.font, size)
+            st.showText(r)
+        }
+        st.endText()
+    }
+
+    /** A paragraph across the page: wrapped, never cut. */
+    fun line(s: String, size: Float = 10f, isBold: Boolean = false) {
+        for (l in lines(s, size, this.size.first - m * 2f, isBold)) {
+            need(size + 6f)
+            draw(l, m, size, isBold)
+            y -= size + 6f
         }
     }
+
+    fun wrap(s: String, size: Float = 10.5f) = line(s, size)
 
     fun drawThumb(thumbBytes: ByteArray, x: Float, y: Float, width: Float, height: Float) {
         try {
@@ -223,20 +268,8 @@ private class Writer(val size: Pair<Float, Float>) {
         for (i in 0 until totalPages) {
             val p = doc.getPage(i)
             val stream = PDPageContentStream(doc, p, PDPageContentStream.AppendMode.APPEND, true, true)
-            val pageStr = winAnsi(S("pdf.page", "n" to i + 1, "total" to totalPages)).replace(Regex("[\r\n\t]"), " ")
-            stream.beginText()
-            stream.setFont(font, 8f)
-            stream.newLineAtOffset(m, 20f)
-            stream.showText(pageStr)
-            stream.endText()
-
-            val footText = winAnsi(foot).replace(Regex("[\r\n\t]"), " ")
-            val w = textWidth(footText, font, 8f)
-            stream.beginText()
-            stream.setFont(font, 8f)
-            stream.newLineAtOffset(size.first - m - w, 20f)
-            stream.showText(footText)
-            stream.endText()
+            draw(S("pdf.page", "n" to i + 1, "total" to totalPages), m, 8f, atY = 20f, stream = stream)
+            draw(foot, size.first - m - width(foot, 8f), 8f, atY = 20f, stream = stream)
             stream.close()
         }
         val out = ByteArrayOutputStream()
@@ -291,39 +324,8 @@ fun buildListPdf(o: ListPdfIn): ByteArray {
     // The table, on new pages.
     w.newPage()
     val W = w.size.first - w.m * 2f
-    val cols: List<Pair<String, Float>> = listOf(
-        S("pdf.col_no") to 0.04f,
-        S("pdf.col_room") to 0.1f,
-        S("pdf.col_item") to 0.17f,
-        S("pdf.col_brand") to 0.1f,
-        S("pdf.col_qty") to 0.04f,
-        S("pdf.col_age") to 0.04f,
-        S("pdf.col_condition") to 0.07f,
-        S("pdf.col_state") to 0.07f,
-        S("pdf.col_each") to 0.08f,
-        S("pdf.col_total") to 0.08f,
-        S("pdf.col_price_is") to 0.09f,
-        S("pdf.col_what") to 0.12f,
-    )
-    fun head() {
-        var x = w.m
-        w.need(14f)
-        for ((h, f) in cols) {
-            w.text(h, x, 7f, true, f * W - 2f)
-            x += f * W
-        }
-        w.y -= 12f
-    }
-    head()
-
     val roomName = o.rooms.associate { it.id to it.name }
-    for ((n, i) in rows.withIndex()) {
-        val thumb = o.thumbs?.get(i.id)
-        val h = if (thumb != null) 40f else 12f
-        if (w.y - h < w.m + 24f) {
-            w.newPage()
-            head()
-        }
+    val table = rows.withIndex().map { (n, i) ->
         val est = i.price_state == "estimate"
         val each = when {
             i.price_state == "confirmed" -> i.unit_price_minor?.let { plainAmount(it, places) } ?: ""
@@ -334,7 +336,7 @@ fun buildListPdf(o: ListPdfIn): ByteArray {
             else -> ""
         }
         val total = if (i.price_state == "none") "" else plainAmount(rowValue(i), places)
-        val cells = listOf(
+        i to listOf(
             (n + 1).toString(),
             roomName[i.room_id] ?: "",
             i.name,
@@ -348,13 +350,51 @@ fun buildListPdf(o: ListPdfIn): ByteArray {
             priceIs(i, o.labels),
             i.damage_note,
         )
+    }
+    val heads = listOf("pdf.col_no", "pdf.col_room", "pdf.col_item", "pdf.col_brand", "pdf.col_qty", "pdf.col_age", "pdf.col_condition",
+        "pdf.col_state", "pdf.col_each", "pdf.col_total", "pdf.col_price_is", "pdf.col_what").map { S(it) }
+    val share = mutableListOf(0.04f, 0.1f, 0.17f, 0.1f, 0.04f, 0.04f, 0.07f, 0.07f, 0.08f, 0.08f, 0.09f, 0.12f)
+    // The number, amount and count columns are never cut or broken: they widen to their widest value, taking the room
+    // from the word columns (item, brand, what happened), which wrap instead.
+    val money = setOf(0, 4, 5, 8, 9)
+    for (k in money) {
+        val need = (table.maxOfOrNull { w.width(it.second[k], 7f, money = true) } ?: 0f) + 4f
+        val extra = need / W - share[k]
+        if (extra > 0f) {
+            share[k] += extra
+            for (t in listOf(2, 3, 11)) share[t] -= extra / 3f
+        }
+    }
+    val colW = share.map { it * W - 2f }
+    val lineH = 8.5f
+    fun head() {
+        val hl = heads.mapIndexed { k, h -> w.lines(h, 7f, colW[k], bold = true) }
+        val h = hl.maxOf { it.size } * lineH + 4f
+        w.need(h)
         var x = w.m
-        for ((k, c) in cells.withIndex()) {
-            w.text(c, x, 7f, false, cols[k].second * W - 2f)
-            x += cols[k].second * W
+        for ((k, ls) in hl.withIndex()) {
+            ls.forEachIndexed { r, l -> w.draw(l, x, 7f, bold = true, atY = w.y - r * lineH) }
+            x += share[k] * W
+        }
+        w.y -= h
+    }
+    head()
+
+    for ((i, cells) in table) {
+        val thumb = o.thumbs?.get(i.id)
+        val cl = cells.mapIndexed { k, c -> if (k in money) listOf(c) else w.lines(c, 7f, colW[k]) }
+        val h = maxOf(if (thumb != null) 40f else 0f, cl.maxOf { it.size } * lineH + 3.5f)
+        if (w.y - h < w.m + 24f) {
+            w.newPage()
+            head()
+        }
+        var x = w.m
+        for ((k, ls) in cl.withIndex()) {
+            ls.forEachIndexed { r, l -> w.draw(l, x, 7f, money = k in money, atY = w.y - r * lineH) }
+            x += share[k] * W
         }
         if (thumb != null) {
-            w.drawThumb(thumb, w.m + 0.04f * W, w.y - 38f, 34f, 34f)
+            w.drawThumb(thumb, w.m + share[0] * W, w.y - 38f, 34f, 34f)
         }
         w.y -= h
     }

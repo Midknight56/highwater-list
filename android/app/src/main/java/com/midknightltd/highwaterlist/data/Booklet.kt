@@ -164,6 +164,9 @@ fun Core.registerBookletJob() {
     queue.register(BOOKLET_JOB) { job, _ -> runBooklet(job) }
 }
 
+/** The kinds web's kit queue fails at once (FAIL_AT_ONCE in web/kit/queue.ts) that Android's FailureKind has. */
+private val FAIL_AT_ONCE = setOf(FailureKind.TOO_BIG, FailureKind.FORBIDDEN)
+
 internal suspend fun Core.runBooklet(job: CloudJob): HandlerResult {
     val p = loadPayload(job.payloadRef) ?: return HandlerResult.Fail("payload_missing")
     val progressFile = "work/${p.workId}/progress.json"
@@ -183,6 +186,11 @@ internal suspend fun Core.runBooklet(job: CloudJob): HandlerResult {
             is RunResult.Failed -> {
                 if (r.failure.kind == FailureKind.BAD_OUTPUT) {
                     done += PartDone(i, failed = true)
+                } else if (r.failure.kind in FAIL_AT_ONCE) {
+                    // Spec C R15: a part over the input quota (or a refused one) cannot pass by trying again. Fail now, onto
+                    // the manual path. The kit queue on Android retries every kind; web's queue fails these at once.
+                    env.store.putFile(progressFile, StoreJson.encodeToString(partsSerializer, done).toByteArray())
+                    return HandlerResult.Fail(r.failure.kind.word)
                 } else {
                     env.store.putFile(progressFile, StoreJson.encodeToString(partsSerializer, done).toByteArray())
                     return HandlerResult.Retry(r.failure)

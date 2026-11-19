@@ -1,7 +1,6 @@
 // The "model missing" card (3a) and the waiting card for a used up cloud limit.
 import { t, Button } from './parts';
 import { useApp, cloudOpen } from '../app/core';
-import { go } from '../app/route';
 import { time } from '../app/format';
 
 export function gateReason(kind: string): string {
@@ -24,7 +23,6 @@ export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?
       <div class="row-btns">
         <Button onClick={onType}>{t('gate.type_it')}</Button>
         {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
-        <Button onClick={() => go('model')}>{t('more.model')}</Button>
       </div>
     </div>
   );

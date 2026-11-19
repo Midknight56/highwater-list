@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { createSchemaGuard } from '../../kit/schemaGuard';
-import type { JsonSchema } from '../../kit/interfaces';
+import type { JsonSchema } from '../../kit/types';
 
 const root = join(__dirname, '../../../shared');
 const schemaDir = join(root, 'schemas');

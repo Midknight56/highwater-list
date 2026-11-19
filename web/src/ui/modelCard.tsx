@@ -14,7 +14,8 @@ export function gateReason(kind: string): string {
 
 export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?: () => void }) {
   const s = useApp();
-  if (s.gate.kind === 'available') return null;
+  // Downloading shows the bar under the top bar instead (3a); capture stays usable by hand.
+  if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
   const cloud = !!onCloud && s.online && cloudOpen();
   return (
     <div class="card" data-state="model-missing">

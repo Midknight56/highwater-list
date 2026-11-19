@@ -1,0 +1,24 @@
+import { test, expect } from '@playwright/test';
+
+// Spec A 3a, line 129: on the room screen, with no on device model, a card with the reason and the two ways on.
+// "Type it in" opens the by hand form; "Use the cloud" shows only when online and cloud help is allowed.
+async function firstRoom(page: import('@playwright/test').Page, device: string) {
+  await page.goto(`/?fake=1&seed=walkthrough&device=${device}#/list`);
+  await expect.poll(() => page.evaluate(() => (window as any).__hl.state.snap.rooms.length)).toBeGreaterThan(0);
+  await page.evaluate(() => { location.hash = `#/room/${(window as any).__hl.state.snap.rooms[0].id}`; });
+  await expect(page.locator('[data-screen="S4"]')).toBeVisible();
+}
+
+test('no model: the card shows its reason and Type it in opens the by hand form', async ({ page }) => {
+  await firstRoom(page, 'unavailable');
+  const card = page.locator('[data-state="model-missing"]');
+  await expect(card).toContainText('No on device model here.');
+  await card.getByRole('button', { name: 'Type it in', exact: true }).click();
+  await expect(page).toHaveURL(/#\/item\/new/);
+});
+
+test('model ready: no card', async ({ page }) => {
+  await firstRoom(page, 'available');
+  await expect(page.locator('[data-addbar]')).toBeVisible();
+  await expect(page.locator('[data-state="model-missing"]')).toHaveCount(0);
+});

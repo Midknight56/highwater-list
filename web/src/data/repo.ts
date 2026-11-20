@@ -91,6 +91,12 @@ export interface Repo {
   putRecords(r: { claim: Claim; rooms: Room[]; items: Item[]; cards?: Card[] }): Promise<void>;
 }
 
+/** Start my list ran while a claim is saved. Nothing was written: a second claim at revision 1 would be refused by the
+ *  rules for good (stepped) and would bring six more rooms. */
+export class ClaimExistsError extends Error {
+  constructor() { super('a claim is already saved'); this.name = 'ClaimExistsError'; }
+}
+
 /** The saved list could not be read. Nothing was written; start up shows err.load (src/app/startMessage.ts). */
 export class LoadError extends Error {
   constructor(readonly cause: unknown) { super('the saved list could not be read'); this.name = 'LoadError'; }
@@ -134,7 +140,7 @@ export function createRepo(o: { store: OwnerStore; now?: () => string; newId?: (
     async createClaim(f, rooms = DEFAULT_ROOMS) {
       const t = now();
       const claim: Claim = { id: CLAIM_ID, schema_version: 1, ...f, country: null, revision: 1, created_at: t, updated_at: t };
-      await write(base(), claim as never);
+      await writeWithChange(o.store, base(), claim as never, newId, { ifAbsent: () => new ClaimExistsError() });
       s = { ...s, claim };
       for (const [i, [name, kind]] of rooms.entries()) {
         const room: Room = { id: newId(), schema_version: 1, name, kind, order: i, revision: 1, created_at: t, updated_at: t };

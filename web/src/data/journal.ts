@@ -48,10 +48,13 @@ export async function writeWithChange(
   path: string,
   after: Record<string, unknown> | null,
   newId: () => string,
+  o: { ifAbsent?: () => Error } = {},
 ): Promise<Change> {
   if (!PATH.test(path)) throw new Error(`journal: bad path ${path}`);
   return store.tx(['records', 'changes', 'meta'], async (t: Tx) => {
     const before = await t.get<Record<string, unknown>>('records', path);
+    // A create that must not land on a saved record (the claim): refused inside the same transaction.
+    if (before && o.ifAbsent) throw o.ifAbsent();
     const seq = ((await t.get<number>('meta', 'seq')) ?? 0) + 1;
     const change: Change = { schema_version: 1, id: newId(), owner_key: store.ownerKey, path, base_sha256: await recordHash(before), after, state: 'pending' };
     t.put('meta', 'seq', seq);

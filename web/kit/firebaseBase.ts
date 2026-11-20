@@ -22,7 +22,11 @@ export interface Kit {
   appCheck: AppCheck | null;
   remoteConfig: RemoteConfig;
   signInQuietly(): Promise<'signed_in' | 'needs_signal'>;
-  linkGoogle(): Promise<{ linked: true } | { linked: false; reason: 'in_use' | 'cancelled' | 'other'; credential?: unknown }>;
+  /**
+   * Links Google to this sign in. When it does not link, [code] is the Firebase error code (auth/...), or 'unknown':
+   * a code only, never a token or an email, so the app can log why without keeping anything personal.
+   */
+  linkGoogle(): Promise<{ linked: true } | { linked: false; reason: 'in_use' | 'cancelled' | 'other'; code?: string; credential?: unknown }>;
   /** Refresh the App Check token and the sign in (the queue's `refreshAuth`). */
   refreshAuth(): Promise<void>;
   currentUser(): User | null;
@@ -93,13 +97,14 @@ export function initKit(o: {
         await linkWithPopup(user, new GoogleAuthProvider());
         return { linked: true };
       } catch (e) {
-        const code = (e as { code?: string }).code ?? '';
+        const code = (e as { code?: string }).code || 'unknown';
         if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
           const credential = GoogleAuthProvider.credentialFromError(e as never) ?? undefined;
           return { linked: false, reason: 'in_use', ...(credential ? { credential } : {}) };
         }
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return { linked: false, reason: 'cancelled' };
-        return { linked: false, reason: 'other' };
+        console.warn('linkGoogle did not link:', code);
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return { linked: false, reason: 'cancelled', code };
+        return { linked: false, reason: 'other', code };
       }
     },
     async refreshAuth() {

@@ -2,7 +2,7 @@
 // sheets that can open over any screen (What goes up, conflicts, the toast, the storage error).
 import { useEffect, useState } from 'preact/hooks';
 import { useApp, set, app } from './core';
-import { useRoute, go, tabOf, type Route } from './route';
+import { useRoute, go, tabOf, routeFor, type Route } from './route';
 import { t, Button, Toast, Sheet, Waterline } from '../ui/parts';
 import { useMedia } from '../ui/theme';
 import { Mark } from '../ui/art';
@@ -121,7 +121,8 @@ export function App() {
   const s = useApp();
   const r = useRoute();
   useEffect(() => {
-    if (!s.snap.claim && !['tour', 'setup', 'about'].includes(r.name)) go(s.prefs.tour_done ? 'setup' : 'tour', true);
+    const to = routeFor({ hasClaim: !!s.snap.claim, tourDone: s.prefs.tour_done, route: r.name });
+    if (to) go(to, true);
   }, [s.snap.claim, r.name]);
   const full = FULL.has(r.name);
   return (

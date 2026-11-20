@@ -36,3 +36,13 @@ export function tabOf(name: string): 'list' | 'policy' | 'send' | 'more' {
   if (['more', 'model', 'up', 'ledger', 'about'].includes(name)) return 'more';
   return 'list';
 }
+
+/**
+ * Where the app must go for the saved list, or null to stay. No claim: the tour, then Setup. A saved claim: never the
+ * tour or Setup again (Back or an old link could reach them, and Setup would make a second claim).
+ */
+export function routeFor(o: { hasClaim: boolean; tourDone: boolean; route: string }): string | null {
+  if (o.hasClaim) return o.route === 'tour' || o.route === 'setup' ? 'list' : null;
+  if (['tour', 'setup', 'about'].includes(o.route)) return null;
+  return o.tourDone ? 'setup' : 'tour';
+}

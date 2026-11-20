@@ -8,7 +8,7 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { todayIso } from '../app/format';
 import { formatMoney } from '@shared/logic/money';
-import type { Cause, HomeKind } from '../data/repo';
+import { ClaimExistsError, type Cause, type HomeKind } from '../data/repo';
 
 const REGION_CURRENCY: Record<string, string> = { CA: 'CAD', US: 'USD', JM: 'JMD', GB: 'GBP', AU: 'AUD', BB: 'BBD', BS: 'BSD', TT: 'TTD', MX: 'MXN', IE: 'EUR', FR: 'EUR', DE: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', AG: 'XCD', DM: 'XCD', GD: 'XCD', KN: 'XCD', LC: 'XCD', VC: 'XCD' };
 export function localeCurrency(lang = navigator.language): string {
@@ -35,8 +35,17 @@ export function Setup() {
   const start = async () => {
     if (dateErr || codeErr || busy) return;
     setBusy(true);
-    const made = await act('claim_create', {}, () => app.repo.createClaim({ loss_date: date, cause, currency: code, currency_places: plc, home_kind: home }));
+    const made = await act('claim_create', {}, async () => {
+      try {
+        return await app.repo.createClaim({ loss_date: date, cause, currency: code, currency_places: plc, home_kind: home });
+      } catch (e) {
+        if (e instanceof ClaimExistsError) return 'exists' as const;
+        throw e;
+      }
+    }, (r) => (r === 'exists' ? 'blocked' : 'success'));
     setBusy(false);
+    // A claim is already saved: show it, never a second one (the shell then keeps Setup closed).
+    if (made === 'exists') { await app.repo.load(); go('list', true); return; }
     if (!made) return;
     app.telemetry.log('claim_create', { cause, home_kind: home });
     go('list', true);

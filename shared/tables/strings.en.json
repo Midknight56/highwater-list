@@ -300,6 +300,8 @@
   "more.enable_sync": "Enable sync",
   "more.keep_local": "Keep local",
   "more.link_google": "Link Google",
+  "more.link_cancelled": "Google sign in did not finish. Try again.",
+  "more.link_failed": "Google sign in did not work. Everything on this device still works.",
   "more.sign_out": "Sign out",
   "more.sign_out_warn": "{n} {n|change is|changes are} not sent yet. They stay on this device.",
   "more.anonymous": "Signed in with no account",

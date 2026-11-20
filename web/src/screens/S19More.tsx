@@ -7,7 +7,7 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { dateText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
-import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, type LinkResult } from '../app/account';
+import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, linkLineKey, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
 import { offlineWords, applyUpdate } from '../app/offline';
 import { restoreFromFile, olderLists, openOlderList, type OlderList } from '../app/lists';
@@ -67,7 +67,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       )}
-      {link?.kind === 'failed' && <p class="err" role="alert">{t('err.cloud_refused')}</p>}
+      {linkLineKey(link) && <p class={link?.kind === 'failed' ? 'err' : 'small'} role="alert" data-link-line={link?.kind}>{t(linkLineKey(link)!)}</p>}
       {s.account !== 'none' && (!outAsk ? <Button kind="danger" onClick={() => setOutAsk(true)}>{t('more.sign_out')}</Button> : (
         <div class="card">
           {pending > 0 && <span>{t('more.sign_out_warn', { n: pending })}</span>}

@@ -12,11 +12,11 @@ export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: u
 export async function linkGoogle(): Promise<LinkResult> {
   app.telemetry.log('link_start', { provider: 'google' });
   if (app.state.fake) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
-  if (!app.fb) return { kind: 'failed' };
+  if (!app.fb) return linkFailed();
   if (app.state.account === 'none') await signIn();
   const r = await app.fb.kit.linkGoogle();
   if (r.linked) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
-  if (r.reason === 'cancelled') return { kind: 'cancelled' };
+  if (r.reason === 'cancelled') { app.telemetry.log('link_end', { provider: 'google', ok: '0', reason: 'cancelled' }); return { kind: 'cancelled' }; }
   if (r.reason === 'in_use' && r.credential) {
     // Look at the other account in a separate auth context, so this one stays signed in.
     const { initializeApp, deleteApp } = await import('firebase/app');
@@ -30,12 +30,25 @@ export async function linkGoogle(): Promise<LinkResult> {
       const items = claim.exists() ? (await getDocs(collection(db, `users/${u.user.uid}/${claimPath}/items`))).size : 0;
       return { kind: 'collision', credential: r.credential, theirs: { items, saved: claim.exists() ? String(claim.data().updated_at ?? '') : null } };
     } catch {
-      return { kind: 'failed' };
+      return linkFailed();
     } finally {
       await deleteApp(side).catch(() => undefined);
     }
   }
+  return linkFailed();
+}
+
+// The reason is cancelled or failed only; the auth code goes to the console (kit linkGoogle), never to the log.
+function linkFailed(): LinkResult {
+  app.telemetry.log('link_end', { provider: 'google', ok: '0', reason: 'failed' });
   return { kind: 'failed' };
+}
+
+/** The line S19 shows under Link Google: the sign in did not finish, or did not work. Null when there is nothing to say. */
+export function linkLineKey(r: LinkResult | null): 'more.link_cancelled' | 'more.link_failed' | null {
+  if (r?.kind === 'cancelled') return 'more.link_cancelled';
+  if (r?.kind === 'failed') return 'more.link_failed';
+  return null;
 }
 
 /** "Use account list": switch to the other sign in. The list on this device stays as a local archive. */

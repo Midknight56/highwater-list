@@ -349,6 +349,26 @@ test.describe('journey 2: bad paths', () => {
     await expect(page.locator('[data-refused]')).toHaveCount(0);
   });
 
+  test('1d Back after Start my list, or an old Setup link, never makes a second claim', async ({ page }) => {
+    // 20 Nov: the judges preview showed Setup again over a saved claim. Start my list made a second claim at revision 1
+    // and six more rooms; the account refused the claim for good ("1 waiting", then "2 waiting").
+    await begin(page, '');
+    const chip = page.locator('[data-chip="status"], [data-chip="sync"]');
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    const rooms = await page.locator('[data-room]').count();
+    await page.goBack();
+    await expect(page.locator('[data-screen="S3"]')).toBeVisible();
+    await expect(page.locator('[data-screen="S1"], [data-screen="S2"]')).toHaveCount(0);
+    await go(page, 'setup');
+    await expect(page.locator('[data-screen="S3"]')).toBeVisible();
+    await go(page, 'tour');
+    await expect(page.locator('[data-screen="S3"]')).toBeVisible();
+    await expect(page.locator('[data-room]')).toHaveCount(rooms);
+    await expect(chip).toContainText('All synced', { timeout: 30_000 });
+    await go(page, 'ledger');
+    await expect(page.locator('[data-refused]')).toHaveCount(0);
+  });
+
   test('1c a record the account refuses waits alone and says so in the Ledger; the rest still syncs', async ({ page }) => {
     await begin(page, '');
     const chip = page.locator('[data-chip="status"], [data-chip="sync"]');

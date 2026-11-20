@@ -148,7 +148,7 @@ cut to 999.
 | `job_done` | kind: booklet, prices, photo_read; reason: schema, not_json, empty, ids, digits, quote, amount, timing, personal, length, paragraphs, words, unknown_slot, missing_slot, estimate_slot, forbidden, stale, offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown |
 | `job_fail` | kind: booklet, prices, photo_read; reason: schema, not_json, empty, ids, digits, quote, amount, timing, personal, length, paragraphs, words, unknown_slot, missing_slot, estimate_slot, forbidden, stale, offline, http_429, http_503, http_401, http_403, http_413, check_failed, unknown |
 | `link_start` | provider: google, apple; ok: 0, 1; choice: account, this |
-| `link_end` | provider: google, apple; ok: 0, 1; choice: account, this |
+| `link_end` | provider: google, apple; ok: 0, 1; choice: account, this; reason: cancelled, failed |
 | `sign_out_start` | ok: 0, 1 |
 | `sign_out_end` | ok: 0, 1 |
 | `delete_data_start` | ok: 0, 1 |

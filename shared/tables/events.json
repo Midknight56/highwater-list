@@ -718,6 +718,10 @@
     "choice": [
       "account",
       "this"
+    ],
+    "reason": [
+      "cancelled",
+      "failed"
     ]
   },
   "sign_out_start": {

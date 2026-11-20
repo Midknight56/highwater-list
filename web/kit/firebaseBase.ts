@@ -23,12 +23,10 @@ export interface Kit {
   remoteConfig: RemoteConfig;
   signInQuietly(): Promise<'signed_in' | 'needs_signal'>;
   /**
-   * Links Google to this sign in. When it does not link, [code] is the Firebase error code (auth/...), or 'unknown':
-   * a code only, never a token or an email, so the app can log why without keeping anything personal.
-   */
-  /**
-   * Link Google with a popup. 'blocked': the browser refused the window (auth/popup-blocked) or shut it less than
-   * BLOCKED_CLOSE_MS after it opened, before anyone could pick an account (a pop-up blocker extension does this).
+   * Links Google to this sign in with a popup. When it does not link, [code] is the Firebase error code (auth/...), or
+   * 'unknown': a code only, never a token or an email, so the app can log why without keeping anything personal.
+   * 'blocked': the browser refused the window (auth/popup-blocked) or shut it less than BLOCKED_CLOSE_MS after it
+   * opened, before anyone could pick an account (a pop-up blocker extension does this).
    * 'cancelled': the person closed it later. No redirect fallback: authDomain is another origin, so redirect is not
    * reliable in Chrome.
    */

@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 import com.midknightltd.highwaterlist.data.Money
 import com.midknightltd.highwaterlist.data.money
 import com.midknightltd.highwaterlist.logic.mid
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 
 /**
@@ -390,7 +389,7 @@ fun ItemScreen(
         }
 
         if (askingDelete) {
-            AlertDialog(
+            ThemedDialog(
                 modifier = Modifier.testTag("item-delete-ask"),
                 onDismissRequest = { askingDelete = false },
                 title = { Text(S("room.delete_item", "name" to item.name), style = Type.title) },
@@ -399,7 +398,7 @@ fun ItemScreen(
             )
         }
         if (leaving) {
-            AlertDialog(
+            ThemedDialog(
                 modifier = Modifier.testTag("item-unsaved"),
                 onDismissRequest = { leaving = false },
                 title = { Text(S("item.unsaved"), style = Type.title) },

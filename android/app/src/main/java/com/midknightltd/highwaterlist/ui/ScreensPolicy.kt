@@ -258,7 +258,7 @@ fun BookletStateLine(core: Core) {
         }
     }
     if (showLeft) {
-        androidx.compose.material3.AlertDialog(
+        ThemedDialog(
             onDismissRequest = { showLeft = false },
             title = { Text(text = S("booklet.left_title"), style = AppType.title, color = AppTheme.pal.text) },
             text = {

@@ -3,7 +3,6 @@ package com.midknightltd.highwaterlist.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import com.midknightltd.highwaterlist.logic.rowValue
 import androidx.compose.foundation.layout.Arrangement
@@ -174,7 +173,7 @@ fun RoomScreen(
         }
 
         if (askDeleteRoom && room != null) {
-            AlertDialog(
+            ThemedDialog(
                 onDismissRequest = { askDeleteRoom = false },
                 title = { Text(S("room.delete_ask", "name" to room.name), style = Type.title) },
                 confirmButton = {
@@ -189,7 +188,7 @@ fun RoomScreen(
         }
 
         askingItem?.let { gone ->
-            AlertDialog(
+            ThemedDialog(
                 onDismissRequest = { askingItem = null },
                 title = { Text(S("room.delete_item", "name" to gone.name), style = Type.title) },
                 confirmButton = { TextButton(onClick = { core.deleteItem(gone); askingItem = null }) { Text(S("common.delete"), color = Tokens.p.error) } },

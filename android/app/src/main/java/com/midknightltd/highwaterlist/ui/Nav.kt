@@ -97,7 +97,14 @@ class NavState(initial: Screen) {
     }
 }
 
+/**
+ * The stack lives in [core] (navHolder) with the screen it started on, so an activity made again with the same start
+ * opens on the screen it was on, not the first tab. A different start screen gets a new stack.
+ */
 @Composable
-fun rememberNavState(initial: Screen = Screen.Main(MainTab.List)): NavState {
-    return remember { NavState(initial) }
+fun rememberNavState(initial: Screen = Screen.Main(MainTab.List), core: com.midknightltd.highwaterlist.data.Core? = null): NavState {
+    return remember {
+        val kept = core?.navHolder as? Pair<*, *>
+        (kept?.takeIf { it.first == initial }?.second as? NavState) ?: NavState(initial).also { core?.navHolder = initial to it }
+    }
 }

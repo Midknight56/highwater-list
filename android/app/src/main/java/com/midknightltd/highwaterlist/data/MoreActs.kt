@@ -1,7 +1,9 @@
 package com.midknightltd.highwaterlist.data
 
 import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.hybridkit.base.GoogleToken
 import com.midknightltd.hybridkit.base.SignInState
+import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -131,16 +133,44 @@ sealed interface LinkView {
 
 private val claimPath get() = "claims/${Core.CLAIM_ID}"
 
-/** S19 Link Google, as web linkGoogle. [idToken] is null when the person closed the Google picker. */
-suspend fun Core.linkGoogle(idToken: String?): LinkView {
+/**
+ * S19 Link Google, as web linkGoogle, from what the Google picker gave. A closed picker is [LinkView.Cancelled]; a picker
+ * or link that did not work is [LinkView.Failed]. link_end carries the reason (cancelled or failed) only; the error code
+ * stays in logcat (kit GoogleSignIn).
+ */
+suspend fun Core.linkGoogle(token: GoogleToken): LinkView {
     telemetry.log("link_start", mapOf("provider" to "google"))
-    if (idToken == null) return LinkView.Cancelled
+    val idToken = when (token) {
+        is GoogleToken.Token -> token.idToken
+        is GoogleToken.Cancelled -> return linkCancelled()
+        is GoogleToken.Failed -> return linkFailed()
+    }
     if (env.account.state.value !is SignInState.SignedIn) env.account.ensure(online)
     return when (val r = env.account.linkGoogle(idToken)) {
         LinkOut.Linked -> LinkView.Linked.also { telemetry.log("link_end", mapOf("provider" to "google", "ok" to "1", "choice" to "this")) }
-        is LinkOut.InUse -> env.account.peekItems(r.handle, claimPath)?.let { LinkView.Clash(r.handle, it) } ?: LinkView.Failed
-        LinkOut.Cancelled -> LinkView.Cancelled
-        LinkOut.Failed -> LinkView.Failed
+        is LinkOut.InUse -> env.account.peekItems(r.handle, claimPath)?.let { LinkView.Clash(r.handle, it) } ?: linkFailed()
+        LinkOut.Cancelled -> linkCancelled()
+        LinkOut.Failed -> linkFailed()
+    }
+}
+
+private fun Core.linkCancelled(): LinkView = LinkView.Cancelled.also { telemetry.log("link_end", mapOf("provider" to "google", "ok" to "0", "reason" to "cancelled")) }
+private fun Core.linkFailed(): LinkView = LinkView.Failed.also { telemetry.log("link_end", mapOf("provider" to "google", "ok" to "0", "reason" to "failed")) }
+
+/**
+ * Starts Link Google in the core's scope: the answer goes to [Core.link] even when the screen that asked is made again
+ * while the picker is up. One link at a time.
+ */
+fun Core.startLink(token: suspend () -> GoogleToken) {
+    if (linkBusy.value) return
+    linkBusy.value = true
+    link.value = null
+    env.scope.launch {
+        try {
+            link.value = try { linkGoogle(token()) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { linkFailed() }
+        } finally {
+            linkBusy.value = false
+        }
     }
 }
 

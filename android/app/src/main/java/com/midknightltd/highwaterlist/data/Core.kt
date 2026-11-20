@@ -138,6 +138,16 @@ class Core(val env: Env) {
     /** True while the app is the top foreground app. MainActivity sets it on start and stop (spec A 11, BACKGROUND_USE_BLOCKED). */
     val inFront = MutableStateFlow(true)
 
+    /**
+     * S19 Link Google: its answer and whether it is out. Kept in the core, not the screen, so an activity made again while
+     * the Google picker is up (a restart) still gets the answer and shows it.
+     */
+    val link = MutableStateFlow<LinkView?>(null)
+    val linkBusy = MutableStateFlow(false)
+
+    /** The screen stack (ui NavState), kept here for the same reason: a restart stays on the screen it was on. */
+    var navHolder: Any? = null
+
     /** "Use this version": this device's record goes up over the account one (web journal.ts keepLocal). */
     suspend fun keepMine(key: String) {
         val signed = env.account.state.value as? SignInState.SignedIn ?: return

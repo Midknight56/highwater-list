@@ -58,7 +58,7 @@ class MoreTest {
 
     private val sent = mutableListOf<Intent>()
 
-    private var token: String? = "google-id-token"
+    private var token: com.midknightltd.hybridkit.base.GoogleToken = com.midknightltd.hybridkit.base.GoogleToken.Token("google-id-token")
     private var pick: (() -> Pair<Long, () -> java.io.InputStream>?)? = null
 
     private fun world(signedIn: Boolean = false, populated: Boolean = true, setUp: (DebugWorld) -> Unit = {}): DebugWorld {
@@ -138,21 +138,33 @@ class MoreTest {
         assertTrue(w.account.written.keys.none { it.startsWith("users/uid-other/") }, "the old list is not merged into the account")
     }
 
-    @Test fun closingTheGooglePickerChangesNothing() {
-        token = null
+    /** 20 Nov: a Google picker that closed after the account pick (Play services "[16]") showed nothing at all. */
+    @Test fun aClosedGooglePickerSaysTheSignInDidNotFinish() {
+        token = com.midknightltd.hybridkit.base.GoogleToken.Cancelled("TYPE_USER_CANCELED:16")
         val w = world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Linked }
         tap("more-account")
         tap("more-link-google")
-        assertEquals(emptyList(), link(w))
-        assertEquals(0, rule.onAllNodes(hasTestTag("more-link-failed"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("more-link-cancelled", useUnmergedTree = true).performScrollTo().assertTextEquals(S("more.link_cancelled"))
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "reason" to "cancelled")), link(w))
         rule.onNodeWithText(S("more.anonymous"), useUnmergedTree = true).performScrollTo()
     }
 
-    @Test fun aFailedLinkSaysTheCloudRefused() {
-        world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Failed }
+    @Test fun aRefusedLinkSaysTheSignInDidNotWorkNotThatTheCloudRefused() {
+        val w = world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Failed }
         tap("more-account")
         tap("more-link-google")
-        rule.onNodeWithTag("more-link-failed", useUnmergedTree = true).performScrollTo()
+        rule.onNodeWithTag("more-link-failed", useUnmergedTree = true).performScrollTo().assertTextEquals(S("more.link_failed"))
+        assertEquals(0, rule.onAllNodesWithText(S("err.cloud_refused"), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "reason" to "failed")), link(w))
+    }
+
+    @Test fun aGooglePickerFailureSaysTheSignInDidNotWork() {
+        token = com.midknightltd.hybridkit.base.GoogleToken.Failed("TYPE_NO_CREDENTIAL")
+        val w = world(signedIn = true) { it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.Linked }
+        tap("more-account")
+        tap("more-link-google")
+        rule.onNodeWithTag("more-link-failed", useUnmergedTree = true).performScrollTo().assertTextEquals(S("more.link_failed"))
+        assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "reason" to "failed")), link(w))
     }
 
     private fun tap(tag: String) {

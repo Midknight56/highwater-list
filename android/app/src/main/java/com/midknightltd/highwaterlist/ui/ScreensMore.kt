@@ -31,7 +31,7 @@ import com.midknightltd.highwaterlist.data.accountKind
 import com.midknightltd.highwaterlist.data.askAgain
 import com.midknightltd.highwaterlist.data.LinkView
 import com.midknightltd.highwaterlist.data.keepThisList
-import com.midknightltd.highwaterlist.data.linkGoogle
+import com.midknightltd.highwaterlist.data.startLink
 import com.midknightltd.highwaterlist.data.useAccountList
 import com.midknightltd.highwaterlist.data.copyArchive
 import com.midknightltd.highwaterlist.data.OlderList
@@ -57,12 +57,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /** Gets a Google ID token for Link Google. Tests give their own; the app uses Credential Manager. */
-val LocalGoogleToken = androidx.compose.runtime.staticCompositionLocalOf<(suspend (android.content.Context) -> String?)?> { null }
+val LocalGoogleToken = androidx.compose.runtime.staticCompositionLocalOf<(suspend (android.content.Context) -> com.midknightltd.hybridkit.base.GoogleToken)?> { null }
 
 /** Credential Manager with the project's web client id, which the google-services plugin reads from the config file. */
-private suspend fun realGoogleToken(ctx: android.content.Context): String? {
+private suspend fun realGoogleToken(ctx: android.content.Context): com.midknightltd.hybridkit.base.GoogleToken {
     val id = ctx.resources.getIdentifier("default_web_client_id", "string", ctx.packageName)
-    require(id != 0) { "no web client in google-services.json" }
+    if (id == 0) return com.midknightltd.hybridkit.base.GoogleToken.Failed("NO_WEB_CLIENT")
     var c = ctx
     while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
     return com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))
@@ -89,7 +89,8 @@ fun ScreensMore(
     val shareUri = LocalShareUri.current
     val tokenHook = LocalGoogleToken.current
 
-    var open by remember { mutableStateOf<String?>(null) }
+    // Saved with the screen, so a restart keeps the open card (the account card while the Google picker is up).
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var syncAsk by remember { mutableStateOf(false) }
     fun toggle(name: String) { open = if (open == name) null else name }
 
@@ -194,8 +195,8 @@ fun ScreensMore(
         )
         if (open == "account") {
             var outAsk by remember { mutableStateOf(false) }
-            var link by remember { mutableStateOf<LinkView?>(null) }
-            var linkBusy by remember { mutableStateOf(false) }
+            val link by core.link.collectAsState()
+            val linkBusy by core.linkBusy.collectAsState()
             val kind = remember(account) { core.accountKind() }
             CardBox(modifier = Modifier.testTag("more-account-card")) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
@@ -207,13 +208,7 @@ fun ScreensMore(
                         SandbagButton(
                             text = S("more.link_google"), primary = true, enabled = !linkBusy && core.online,
                             modifier = Modifier.fillMaxWidth().testTag("more-link-google"),
-                            onClick = {
-                                scope.launch {
-                                    linkBusy = true
-                                    link = try { core.linkGoogle((tokenHook ?: ::realGoogleToken)(context)) } catch (e: Exception) { LinkView.Failed }
-                                    linkBusy = false
-                                }
-                            },
+                            onClick = { core.startLink { (tokenHook ?: ::realGoogleToken)(context) } },
                         )
                     }
                     when (val l = link) {
@@ -229,14 +224,15 @@ fun ScreensMore(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                                 SandbagButton(text = S("more.use_account"), primary = false, modifier = Modifier.weight(1f).testTag("more-use-account"), onClick = {
-                                    scope.launch { link = if (core.useAccountList(l.handle)) null else LinkView.Failed }
+                                    scope.launch { core.link.value = if (core.useAccountList(l.handle)) null else LinkView.Failed }
                                 })
                                 SandbagButton(text = S("more.keep_this"), primary = true, modifier = Modifier.weight(1f).testTag("more-keep-this"), onClick = {
-                                    core.keepThisList(); link = null
+                                    core.keepThisList(); core.link.value = null
                                 })
                             }
                         }
-                        LinkView.Failed -> Text(text = S("err.cloud_refused"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-link-failed"))
+                        LinkView.Cancelled -> Text(text = S("more.link_cancelled"), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-link-cancelled"))
+                        LinkView.Failed -> Text(text = S("more.link_failed"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-link-failed"))
                         else -> {}
                     }
                     if (kind != "none") {

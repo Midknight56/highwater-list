@@ -29,7 +29,7 @@ struct AppleLinkTests {
   @Test func anAppleAccountWithItsOwnListShowsBothCountsAndKeepThisSaysApple() async {
     linker.appleAnswer = .inUse(LinkHandle("other"))
     linker.theirs = 4
-    #expect(await w.app.linkApple(.token(Self.token)) == .clash(theirs: 4))
+    #expect(await w.app.linkApple(.token(Self.token)) == .clash(theirs: 4, saved: "2026-11-18T14:05:00.000Z"))
     w.app.keepThisList()
     #expect(events("link_end") == [["provider": .word("apple"), "ok": .word("0"), "choice": .word("this")]])
   }

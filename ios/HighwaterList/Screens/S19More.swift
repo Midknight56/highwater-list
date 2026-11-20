@@ -273,21 +273,10 @@ struct AccountScreen: View {
         .buttonStyle(.sandbag).disabled(busy || !app.online || app.linker == nil).accessibilityIdentifier("more.link_google")
       }
       switch link {
-      case let .clash(theirs)?:
-        CardBox {
-          VStack(alignment: .leading, spacing: T.space.snug) {
-            Text(S.t("more.collision")).font(T.body).foregroundStyle(T.p.text)
-            row(S.t("more.this_device"), String(app.items.count))
-            row(S.t("more.your_account"), String(theirs))
-            HStack(spacing: T.space.snug) {
-              Button(S.t("more.use_account")) { Task { link = await app.useAccountList() ? nil : .failed } }
-                .buttonStyle(.sandbagSecond).accessibilityIdentifier("more.use_account")
-              Button(S.t("more.keep_this")) { app.keepThisList(); link = nil }
-                .buttonStyle(.sandbag).accessibilityIdentifier("more.keep_this")
-            }
-          }
-        }
-        .accessibilityIdentifier("more.collision")
+      case let .clash(theirs, saved)?:
+        ClashCard(mine: app.items.count, mineSaved: app.claim?.updatedAt, theirs: theirs, theirSaved: saved, busy: busy,
+                  use: { Task { link = await app.useAccountList() ? nil : .failed } },
+                  keep: { app.keepThisList(); link = nil })
       case let view? where view.lineKey != nil:
         Text(S.t(view.lineKey!)).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier(view.lineKey!)
       default:

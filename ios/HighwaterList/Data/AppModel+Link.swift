@@ -20,8 +20,9 @@ enum LinkOut {
 /// What S19 shows after Link Google (Android `LinkView`).
 enum LinkView: Equatable {
   case linked
-  /// That Google account already has its own list: `theirs` items there, the person picks.
-  case clash(theirs: Int)
+  /// That Google account already has its own list: `theirs` items there, last saved at `saved` (ISO text, nil when the
+  /// claim has no time). The person picks.
+  case clash(theirs: Int, saved: String?)
   case cancelled
   case failed
 
@@ -33,6 +34,13 @@ enum LinkView: Equatable {
     default: nil
     }
   }
+}
+
+/// The other sign in's list, seen without leaving this sign in (Android `OtherList`).
+struct OtherList: Equatable {
+  let items: Int
+  /// The claim's updated_at as ISO text; nil when it has none.
+  let savedAt: String?
 }
 
 /// One claim as the account holds it, with its rooms, items and cards.
@@ -67,8 +75,9 @@ protocol GoogleLinker: AnyObject {
   func linkApple(_ token: AppleToken) async -> LinkOut
   /// Shows the Google picker and links the answer to the sign in in use.
   func link() async -> LinkOut
-  /// How many items the other sign in's claim at `claimPath` holds, without leaving this sign in.
-  func peekItems(_ handle: LinkHandle, claimPath: String) async -> Int?
+  /// How many items the other sign in's claim at `claimPath` holds and when it was last saved, without leaving this
+  /// sign in.
+  func peekList(_ handle: LinkHandle, claimPath: String) async -> OtherList?
   /// Switches to the other sign in.
   func useAccount(_ handle: LinkHandle) async -> Bool
   /// The claim at `users/{uid}/{claimPath}` of the sign in in use, read from the server. Nil when the read fails.
@@ -115,10 +124,10 @@ extension AppModel {
       log("link_end", ["provider": .word(provider), "ok": .word("1"), "choice": .word("this")])
       return .linked
     case let .inUse(handle):
-      guard let theirs = await linker.peekItems(handle, claimPath: Self.claimPath) else { return ended(.failed, provider: provider) }
+      guard let theirs = await linker.peekList(handle, claimPath: Self.claimPath) else { return ended(.failed, provider: provider) }
       linkHandle = handle
       linkProvider = provider
-      return .clash(theirs: theirs)
+      return .clash(theirs: theirs.items, saved: theirs.savedAt)
     case .cancelled:
       return ended(.cancelled, provider: provider)
     case .failed:

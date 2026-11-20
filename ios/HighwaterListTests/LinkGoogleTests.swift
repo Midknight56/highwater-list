@@ -9,6 +9,7 @@ import Testing
 final class FakeLinker: GoogleLinker {
   var answer: LinkOut = .linked
   var theirs: Int? = 3
+  var theirSaved: String? = "2026-11-18T14:05:00.000Z"
   var tree: CloudTree?
   var switchWorks = true
   private(set) var usedHandle = false
@@ -18,7 +19,7 @@ final class FakeLinker: GoogleLinker {
     if case .linked = answer { isGoogle = true }
     return answer
   }
-  func peekItems(_ handle: LinkHandle, claimPath: String) async -> Int? { theirs }
+  func peekList(_ handle: LinkHandle, claimPath: String) async -> OtherList? { theirs.map { OtherList(items: $0, savedAt: theirSaved) } }
   /// Runs when the switch works: the account the phone is now signed in as.
   var onSwitch: (() -> Void)?
   func useAccount(_ handle: LinkHandle) async -> Bool {
@@ -81,7 +82,7 @@ struct LinkGoogleTests {
   @Test func theLineSaysCancelledOrFailedNotCloudRefused() {
     #expect(LinkView.cancelled.lineKey == "more.link_cancelled")
     #expect(LinkView.failed.lineKey == "more.link_failed")
-    #expect(LinkView.linked.lineKey == nil && LinkView.clash(theirs: 1).lineKey == nil)
+    #expect(LinkView.linked.lineKey == nil && LinkView.clash(theirs: 1, saved: nil).lineKey == nil)
     #expect(S.t("more.link_cancelled") != "more.link_cancelled" && S.t("more.link_failed") != "more.link_failed")
   }
 
@@ -92,7 +93,7 @@ struct LinkGoogleTests {
 
   @Test func anAccountWithItsOwnListShowsBothCounts() async {
     linker.answer = .inUse(LinkHandle("cred"))
-    #expect(await w.app.linkGoogle() == .clash(theirs: 3))
+    #expect(await w.app.linkGoogle() == .clash(theirs: 3, saved: "2026-11-18T14:05:00.000Z"))
     #expect(w.app.linkHandle != nil)
   }
 

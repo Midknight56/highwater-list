@@ -58,7 +58,7 @@ final class FirebaseGoogleLinker: GoogleLinker {
   }
 
   /// Looks at the other sign in from a second Firebase app with a memory only cache, deleted after (Android `peek`).
-  func peekItems(_ handle: LinkHandle, claimPath: String) async -> Int? {
+  func peekList(_ handle: LinkHandle, claimPath: String) async -> OtherList? {
     guard let credential = handle.value as? AuthCredential, let options = FirebaseApp.app()?.options else { return nil }
     let name = "inspect\(Int(Date().timeIntervalSince1970 * 1000))"
     FirebaseApp.configure(name: name, options: options)
@@ -71,10 +71,22 @@ final class FirebaseGoogleLinker: GoogleLinker {
       settings.cacheSettings = MemoryCacheSettings()
       db.settings = settings
       let base = "users/\(uid)/\(claimPath)"
-      guard try await db.document(base).getDocument(source: .server).exists else { return 0 }
-      return try await db.collection("\(base)/items").getDocuments(source: .server).count
+      let claim = try await db.document(base).getDocument(source: .server)
+      guard claim.exists else { return OtherList(items: 0, savedAt: nil) }
+      let items = try await db.collection("\(base)/items").getDocuments(source: .server).count
+      let at = claim.get("updated_at")
+      return OtherList(items: items, savedAt: Self.savedAt((at as? Timestamp)?.dateValue() ?? at))
     } catch {
       return nil
+    }
+  }
+
+  /// updated_at as ISO text: the app writes text; a Firestore time (given here as its Date) reads as ISO text too.
+  static func savedAt(_ v: Any?) -> String? {
+    switch v {
+    case let s as String: s.isEmpty ? nil : s
+    case let d as Date: Dates.stamp(d)
+    default: nil
     }
   }
 

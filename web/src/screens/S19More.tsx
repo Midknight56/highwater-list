@@ -67,7 +67,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       )}
-      {linkLineKey(link) && <p class={link?.kind === 'failed' ? 'err' : 'small'} role="alert" data-link-line={link?.kind}>{t(linkLineKey(link)!)}</p>}
+      {linkLineKey(link) && <p class={link?.kind === 'failed' || link?.kind === 'blocked' ? 'err' : 'small'} role="alert" data-link-line={link?.kind}>{t(linkLineKey(link)!)}</p>}
       {s.account !== 'none' && (!outAsk ? <Button kind="danger" onClick={() => setOutAsk(true)}>{t('more.sign_out')}</Button> : (
         <div class="card">
           {pending > 0 && <span>{t('more.sign_out_warn', { n: pending })}</span>}

@@ -7,7 +7,7 @@ import { waitingCount } from '../data/journal';
 import { walkthroughRecords } from '../data/repo';
 import walkthrough from '@shared/fixtures/walkthrough/claim.json';
 
-export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: unknown; theirs: { items: number; saved: string | null } } | { kind: 'cancelled' } | { kind: 'failed' };
+export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: unknown; theirs: { items: number; saved: string | null } } | { kind: 'blocked' } | { kind: 'cancelled' } | { kind: 'failed' };
 
 export async function linkGoogle(): Promise<LinkResult> {
   app.telemetry.log('link_start', { provider: 'google' });
@@ -16,6 +16,8 @@ export async function linkGoogle(): Promise<LinkResult> {
   if (app.state.account === 'none') await signIn();
   const r = await app.fb.kit.linkGoogle();
   if (r.linked) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
+  // The browser refused or shut the Google window at once (a pop-up blocker, 20 Nov): the person has to allow pop-ups.
+  if (r.reason === 'blocked') { app.telemetry.log('link_end', { provider: 'google', ok: '0', reason: 'blocked' }); return { kind: 'blocked' }; }
   if (r.reason === 'cancelled') { app.telemetry.log('link_end', { provider: 'google', ok: '0', reason: 'cancelled' }); return { kind: 'cancelled' }; }
   if (r.reason === 'in_use' && r.credential) {
     // Look at the other account in a separate auth context, so this one stays signed in.
@@ -38,14 +40,15 @@ export async function linkGoogle(): Promise<LinkResult> {
   return linkFailed();
 }
 
-// The reason is cancelled or failed only; the auth code goes to the console (kit linkGoogle), never to the log.
+// The reason is blocked, cancelled or failed only; the auth code goes to the console (kit linkGoogle), never to the log.
 function linkFailed(): LinkResult {
   app.telemetry.log('link_end', { provider: 'google', ok: '0', reason: 'failed' });
   return { kind: 'failed' };
 }
 
-/** The line S19 shows under Link Google: the sign in did not finish, or did not work. Null when there is nothing to say. */
-export function linkLineKey(r: LinkResult | null): 'more.link_cancelled' | 'more.link_failed' | null {
+/** The line S19 shows under Link Google: allow pop-ups, the sign in did not finish, or did not work. Null when there is nothing to say. */
+export function linkLineKey(r: LinkResult | null): 'more.link_blocked' | 'more.link_cancelled' | 'more.link_failed' | null {
+  if (r?.kind === 'blocked') return 'more.link_blocked';
   if (r?.kind === 'cancelled') return 'more.link_cancelled';
   if (r?.kind === 'failed') return 'more.link_failed';
   return null;

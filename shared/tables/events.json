@@ -720,6 +720,7 @@
       "this"
     ],
     "reason": [
+      "blocked",
       "cancelled",
       "failed"
     ]

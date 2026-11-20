@@ -34,6 +34,14 @@ describe('Link Google that does not link', () => {
     expect(JSON.stringify(ends)).not.toContain('auth/');
   });
 
+  // 20 Nov, his Chrome: a pop-up blocker extension shut the Google window about 2 s after the click (kit reason blocked).
+  it('a window the browser blocked or shut at once says to allow pop-ups, and logs the reason only', async () => {
+    const { r, key, ends } = await tryLink({ linked: false, reason: 'blocked', code: 'auth/popup-closed-by-user' });
+    expect(r.kind).toBe('blocked');
+    expect(key).toBe('more.link_blocked');
+    expect(ends.at(-1)).toEqual({ provider: 'google', ok: '0', reason: 'blocked' });
+  });
+
   it('a link that works shows no line', async () => {
     const { r, key } = await tryLink({ linked: true });
     expect(r.kind).toBe('linked');

@@ -26,7 +26,13 @@ export interface Kit {
    * Links Google to this sign in. When it does not link, [code] is the Firebase error code (auth/...), or 'unknown':
    * a code only, never a token or an email, so the app can log why without keeping anything personal.
    */
-  linkGoogle(): Promise<{ linked: true } | { linked: false; reason: 'in_use' | 'cancelled' | 'other'; code?: string; credential?: unknown }>;
+  /**
+   * Link Google with a popup. 'blocked': the browser refused the window (auth/popup-blocked) or shut it less than
+   * BLOCKED_CLOSE_MS after it opened, before anyone could pick an account (a pop-up blocker extension does this).
+   * 'cancelled': the person closed it later. No redirect fallback: authDomain is another origin, so redirect is not
+   * reliable in Chrome.
+   */
+  linkGoogle(): Promise<{ linked: true } | { linked: false; reason: 'in_use' | 'blocked' | 'cancelled' | 'other'; code?: string; credential?: unknown }>;
   /** Refresh the App Check token and the sign in (the queue's `refreshAuth`). */
   refreshAuth(): Promise<void>;
   currentUser(): User | null;
@@ -38,6 +44,9 @@ export interface Kit {
    */
   clearLocalCache(): Promise<void>;
 }
+
+/** A Google window shut sooner than this was shut by the browser, not by a person picking or closing (20 Nov: about 2 s). */
+export const BLOCKED_CLOSE_MS = 4_000;
 
 export function initKit(o: {
   firebaseConfig: FirebaseOptions;
@@ -93,6 +102,7 @@ export function initKit(o: {
     async linkGoogle() {
       const user = auth.currentUser;
       if (!user) return { linked: false, reason: 'other' };
+      const opened = Date.now();
       try {
         await linkWithPopup(user, new GoogleAuthProvider());
         return { linked: true };
@@ -103,6 +113,8 @@ export function initKit(o: {
           return { linked: false, reason: 'in_use', ...(credential ? { credential } : {}) };
         }
         console.warn('linkGoogle did not link:', code);
+        if (code === 'auth/popup-blocked') return { linked: false, reason: 'blocked', code };
+        if (code === 'auth/popup-closed-by-user' && Date.now() - opened < BLOCKED_CLOSE_MS) return { linked: false, reason: 'blocked', code };
         if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return { linked: false, reason: 'cancelled', code };
         return { linked: false, reason: 'other', code };
       }

@@ -65,12 +65,8 @@ private suspend fun realGoogleToken(ctx: android.content.Context): com.midknight
     if (id == 0) return com.midknightltd.hybridkit.base.GoogleToken.Failed("NO_WEB_CLIENT")
     var c = ctx
     while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
-    // A closed picker is null (the cancel line); a failed picker throws (the failure line). The kit logs the reason.
-    return when (val t = com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))) {
-        is com.midknightltd.hybridkit.base.GoogleToken.Token -> t.idToken
-        is com.midknightltd.hybridkit.base.GoogleToken.Cancelled -> null
-        is com.midknightltd.hybridkit.base.GoogleToken.Failed -> error("Google sign in failed: ${t.reason}")
-    }
+    // Token, Cancelled (the did not finish line) or Failed (the did not work line); the kit logs the reason.
+    return com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))
 }
 
 /** S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about. As web S19. */

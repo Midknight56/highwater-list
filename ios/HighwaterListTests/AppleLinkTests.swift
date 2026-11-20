@@ -34,14 +34,16 @@ struct AppleLinkTests {
     #expect(events("link_end") == [["provider": .word("apple"), "ok": .word("0"), "choice": .word("this")]])
   }
 
-  @Test func closingTheAppleSheetEndsNothing() async {
+  @Test func closingTheAppleSheetEndsCancelled() async {
     #expect(await w.app.linkApple(.cancelled) == .cancelled)
-    #expect(events("link_start").count == 1 && events("link_end").isEmpty)
+    #expect(events("link_start").count == 1)
+    #expect(events("link_end") == [["provider": .word("apple"), "ok": .word("0"), "reason": .word("cancelled")]])
     #expect(linker.appleTokens.isEmpty)
   }
 
-  @Test func aFailedAppleAnswerFails() async {
+  @Test func aFailedAppleAnswerEndsFailed() async {
     #expect(await w.app.linkApple(.failed) == .failed)
+    #expect(events("link_end") == [["provider": .word("apple"), "ok": .word("0"), "reason": .word("failed")]])
     #expect(linker.appleTokens.isEmpty)
   }
 

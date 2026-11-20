@@ -24,6 +24,15 @@ enum LinkView: Equatable {
   case clash(theirs: Int)
   case cancelled
   case failed
+
+  /// The line S19 shows under the link buttons (web `linkLineKey`): the sign in did not finish, or did not work.
+  var lineKey: String? {
+    switch self {
+    case .cancelled: "more.link_cancelled"
+    case .failed: "more.link_failed"
+    default: nil
+    }
+  }
 }
 
 /// One claim as the account holds it, with its rooms, items and cards.
@@ -70,7 +79,8 @@ protocol GoogleLinker: AnyObject {
 
 /// S19 Link Google, as Android `MoreActs.kt` and web `account.ts`: link_start, then link_end ok 1 choice this when
 /// linked. When that Google account has its own list, both counts show and the person picks: Keep this list, or Use
-/// account list. Closing the picker or a refused link ends nothing.
+/// account list. Closing the picker ends with reason cancelled, any other refusal with reason failed: only the reason
+/// class goes to the log, never the auth code.
 extension AppModel {
   static var claimPath: String { "claims/\(claimId)" }
 
@@ -83,37 +93,44 @@ extension AppModel {
 
   func linkGoogle() async -> LinkView {
     log("link_start", ["provider": .word("google")])
-    guard let linker else { return .failed }
+    guard let linker else { return ended(.failed, provider: "google") }
     return await linked(await linker.link(), provider: "google")
   }
 
   /// Sign in with Apple, on iPhone only: the same steps and collision sheet as Google, with provider apple.
   func linkApple(_ answer: AppleAnswer) async -> LinkView {
     log("link_start", ["provider": .word("apple")])
-    guard let linker else { return .failed }
+    guard let linker else { return ended(.failed, provider: "apple") }
     switch answer {
     case let .token(token): return await linked(await linker.linkApple(token), provider: "apple")
-    case .cancelled: return .cancelled
-    case .failed: return .failed
+    case .cancelled: return ended(.cancelled, provider: "apple")
+    case .failed: return ended(.failed, provider: "apple")
     }
   }
 
   private func linked(_ out: LinkOut, provider: String) async -> LinkView {
-    guard let linker else { return .failed }
+    guard let linker else { return ended(.failed, provider: provider) }
     switch out {
     case .linked:
       log("link_end", ["provider": .word(provider), "ok": .word("1"), "choice": .word("this")])
       return .linked
     case let .inUse(handle):
-      guard let theirs = await linker.peekItems(handle, claimPath: Self.claimPath) else { return .failed }
+      guard let theirs = await linker.peekItems(handle, claimPath: Self.claimPath) else { return ended(.failed, provider: provider) }
       linkHandle = handle
       linkProvider = provider
       return .clash(theirs: theirs)
     case .cancelled:
-      return .cancelled
+      return ended(.cancelled, provider: provider)
     case .failed:
-      return .failed
+      return ended(.failed, provider: provider)
     }
+  }
+
+  /// link_end ok 0 with the reason class, cancelled or failed.
+  private func ended(_ view: LinkView, provider: String) -> LinkView {
+    let reason = view == .cancelled ? "cancelled" : "failed"
+    log("link_end", ["provider": .word(provider), "ok": .word("0"), "reason": .word(reason)])
+    return view
   }
 
   /// "Keep this list": this iPhone stays as it is, on its own sign in.

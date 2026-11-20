@@ -29,20 +29,30 @@ export function useLoose<T extends HTMLElement>(share: number, less?: string) {
   }, [share, less]);
 }
 
-/** The room kept under the page for a fixed bottom bar (`--tab-h`) is its measured height; none for the left rail. */
+/**
+ * The room kept under the page for a fixed bottom bar (`--tab-h`) is its measured height; none for the left rail.
+ * `<name>-room` keeps the last height the bar had on screen, also while a field in use hides it: the tap on the page's
+ * last button takes the focus off the field and the bar comes back at once, so the button must already sit above it.
+ */
 export function useBarHeight<T extends HTMLElement>(name: string) {
   const stop = useRef<(() => void) | null>(null);
   return useCallback((el: T | null) => {
     stop.current?.();
     stop.current = null;
     const root = document.documentElement;
-    if (!el) { root.style.removeProperty(name); return; }
+    const room = `${name}-room`;
+    const clear = () => { root.style.removeProperty(name); root.style.removeProperty(room); };
+    if (!el) { clear(); return; }
     const off = watch(el, () => {
       const cs = getComputedStyle(el);
-      if (cs.position !== 'fixed') root.style.removeProperty(name);
+      if (cs.position !== 'fixed') clear();
       else if (cs.display === 'none') root.style.setProperty(name, '0rem');
-      else root.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect().height)}px`);
+      else {
+        const h = `${Math.ceil(el.getBoundingClientRect().height)}px`;
+        root.style.setProperty(name, h);
+        root.style.setProperty(room, h);
+      }
     });
-    stop.current = () => { off(); root.style.removeProperty(name); };
+    stop.current = () => { off(); clear(); };
   }, [name]);
 }

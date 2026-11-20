@@ -44,3 +44,18 @@ test('S4: no row shows between the add bar and the tab bar, and the last row scr
   });
   expect(gap, 'the last row ends above the add bar').toBeGreaterThanOrEqual(0);
 });
+
+// A field in use hides the tab bar on a phone. The tap on the page's last button takes the focus off the field, so the
+// bar comes back at once: the button must already sit above where the bar comes back, or the tap lands on the bar
+// (journey 1 on the phone, 20 Nov: S12 Save stayed on S12, "S11 not visible").
+test('S12: Save under a field in use is not covered when the tab bar comes back', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the tab bar sits at the bottom only on a phone');
+  await page.goto('/?fake=1&seed=walkthrough&device=available#/policy');
+  await page.locator('[data-card="page"]').click();
+  const s12 = page.locator('[data-screen="S12"]');
+  if (await s12.getByRole('button', { name: 'Type it' }).isVisible().catch(() => false)) await s12.getByRole('button', { name: 'Type it' }).click();
+  await page.locator('#p-policy_number').fill('HL 2201 77');
+  await expect(page.locator('.tabbar')).toBeHidden();
+  await s12.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('[data-screen="S11"]')).toBeVisible();
+});

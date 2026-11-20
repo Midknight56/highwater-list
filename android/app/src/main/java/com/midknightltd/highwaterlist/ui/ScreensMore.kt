@@ -65,7 +65,12 @@ private suspend fun realGoogleToken(ctx: android.content.Context): String? {
     require(id != 0) { "no web client in google-services.json" }
     var c = ctx
     while (c !is android.app.Activity && c is android.content.ContextWrapper) c = c.baseContext
-    return com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))
+    // A closed picker is null (the cancel line); a failed picker throws (the failure line). The kit logs the reason.
+    return when (val t = com.midknightltd.hybridkit.base.GoogleSignIn.idToken(c, ctx.getString(id))) {
+        is com.midknightltd.hybridkit.base.GoogleToken.Token -> t.idToken
+        is com.midknightltd.hybridkit.base.GoogleToken.Cancelled -> null
+        is com.midknightltd.hybridkit.base.GoogleToken.Failed -> error("Google sign in failed: ${t.reason}")
+    }
 }
 
 /** S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about. As web S19. */

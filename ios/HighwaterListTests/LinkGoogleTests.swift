@@ -65,16 +65,24 @@ struct LinkGoogleTests {
     #expect(w.app.accountKind == "google")
   }
 
-  @Test func closingThePickerEndsNothing() async {
+  @Test func closingThePickerEndsCancelled() async {
     linker.answer = .cancelled
     #expect(await w.app.linkGoogle() == .cancelled)
-    #expect(starts() == 1 && ends().isEmpty)
+    #expect(starts() == 1)
+    #expect(ends() == [["provider": .word("google"), "ok": .word("0"), "reason": .word("cancelled")]])
   }
 
-  @Test func aRefusedLinkFails() async {
+  @Test func aRefusedLinkEndsFailed() async {
     linker.answer = .failed
     #expect(await w.app.linkGoogle() == .failed)
-    #expect(ends().isEmpty)
+    #expect(ends() == [["provider": .word("google"), "ok": .word("0"), "reason": .word("failed")]])
+  }
+
+  @Test func theLineSaysCancelledOrFailedNotCloudRefused() {
+    #expect(LinkView.cancelled.lineKey == "more.link_cancelled")
+    #expect(LinkView.failed.lineKey == "more.link_failed")
+    #expect(LinkView.linked.lineKey == nil && LinkView.clash(theirs: 1).lineKey == nil)
+    #expect(S.t("more.link_cancelled") != "more.link_cancelled" && S.t("more.link_failed") != "more.link_failed")
   }
 
   @Test func noLinkerFails() async {

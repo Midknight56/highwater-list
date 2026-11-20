@@ -288,8 +288,8 @@ struct AccountScreen: View {
           }
         }
         .accessibilityIdentifier("more.collision")
-      case .failed?:
-        Text(S.t("err.cloud_refused")).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("more.link_failed")
+      case let view? where view.lineKey != nil:
+        Text(S.t(view.lineKey!)).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier(view.lineKey!)
       default:
         EmptyView()
       }

@@ -14,6 +14,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
+/** The other sign in's list, read for the choice: how many items, and when it was last saved (null when unknown). */
+data class OtherList(val items: Int, val savedAt: String?)
+
 /** Link Google, as the app sees it. [InUse.handle] is the other sign in (a Firebase credential in the real app). */
 sealed interface LinkOut {
     data object Linked : LinkOut
@@ -41,8 +44,8 @@ interface Account {
     suspend fun refreshSession() {}
     suspend fun signOut()
     suspend fun linkGoogle(idToken: String): LinkOut
-    /** How many items the other sign in's claim at [claimPath] holds (web: shown beside this device's count). */
-    suspend fun peekItems(handle: Any, claimPath: String): Int?
+    /** The other sign in's list at [claimPath]: its item count and last saved time (web: shown beside this device's). */
+    suspend fun peekList(handle: Any, claimPath: String): OtherList?
     suspend fun useAccount(handle: Any): Boolean
     /** The claim at [base] (users/<uid>/claims/<id>) with its rooms, items and cards. Null when the read fails. */
     suspend fun readTree(base: String): CloudTree?
@@ -137,12 +140,14 @@ class LocalOnlyAccount(initial: SignInState = SignInState.NeedsSignal, var accep
     /** Tests set what Link Google answers, the other account's list, and the trees the cloud holds. */
     var linkAnswer: LinkOut = LinkOut.Failed
     var otherItems: Int? = 0
+    /** The other list's claim updated_at, as ISO text; null when it has none. */
+    var otherSaved: String? = null
     val trees = mutableMapOf<String, CloudTree>()
 
     override suspend fun linkGoogle(idToken: String): LinkOut = linkAnswer.also {
         if (it == LinkOut.Linked) s.value = SignInState.SignedIn((s.value as? SignInState.SignedIn)?.uid ?: "uid-test", "person@gmail.com")
     }
-    override suspend fun peekItems(handle: Any, claimPath: String): Int? = otherItems
+    override suspend fun peekList(handle: Any, claimPath: String): OtherList? = otherItems?.let { OtherList(it, otherSaved) }
     override suspend fun useAccount(handle: Any): Boolean {
         s.value = SignInState.SignedIn("uid-other", "person@gmail.com")
         return true
@@ -195,11 +200,20 @@ class FirestoreAccount(private val kit: KitFirebase) : Account {
         is com.midknightltd.hybridkit.base.LinkResult.Failed -> LinkOut.Failed
     }
 
-    override suspend fun peekItems(handle: Any, claimPath: String): Int? =
+    override suspend fun peekList(handle: Any, claimPath: String): OtherList? =
         kit.peek(handle as com.google.firebase.auth.AuthCredential) { db, uid ->
             val base = "users/$uid/$claimPath"
-            if (!db.document(base).get().await().exists()) 0 else db.collection("$base/items").get().await().size()
+            val claim = db.document(base).get().await()
+            if (!claim.exists()) OtherList(0, null)
+            else OtherList(db.collection("$base/items").get().await().size(), savedAt(claim.get("updated_at")))
         }
+
+    /** updated_at as ISO text: the app writes text; a Firestore time is read as its ISO text too. */
+    private fun savedAt(v: Any?): String? = when (v) {
+        is String -> v.ifEmpty { null }
+        is com.google.firebase.Timestamp -> v.toDate().toInstant().toString()
+        else -> null
+    }
 
     override suspend fun useAccount(handle: Any): Boolean =
         kit.signInWith(handle as com.google.firebase.auth.AuthCredential) is SignInState.SignedIn

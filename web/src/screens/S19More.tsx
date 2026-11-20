@@ -5,7 +5,7 @@ import { t, Button, Sheet, Field } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
-import { dateText, todayIso } from '../app/format';
+import { dateText, savedText, todayIso } from '../app/format';
 import { proofDue } from '../app/derive';
 import { linkGoogle, useAccountList, signOut, pendingCount, deleteData, archiveCount, resumeDeletion, loadWalkthrough, linkLineKey, type LinkResult } from '../app/account';
 import { exportCopy } from '../app/copy';
@@ -41,6 +41,11 @@ function ClaimSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** One side of the choice: its item count and, when there is one, the day it was last saved. */
+function sideText(n: number, saved: string | null): string {
+  return saved ? t('more.collision_row', { n, date: savedText(saved) }) : t('more.collision_row_new', { n });
+}
+
 function AccountSheet({ onClose }: { onClose: () => void }) {
   const s = useApp();
   const [pending, setPending] = useState(0);
@@ -57,14 +62,13 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
       {link?.kind === 'collision' && (
         <div class="card" data-collision>
           <span>{t('more.collision')}</span>
-          <table class="table"><tbody>
-            <tr><td>{t('more.this_device')}</td><td class="num">{s.snap.items.length}</td></tr>
-            <tr><td>{t('more.your_account')}</td><td class="num">{link.theirs.items}</td></tr>
-          </tbody></table>
-          <div class="row-btns">
-            <Button onClick={async () => { await useAccountList(link.credential); setLink(null); onClose(); }}>{t('more.use_account')}</Button>
-            <Button kind="main" onClick={() => { setLink(null); app.telemetry.log('link_end', { provider: 'google', ok: '0', choice: 'this' }); }}>{t('more.keep_this')}</Button>
-          </div>
+          <p data-side="device"><b>{t('more.this_device')}</b><br />{sideText(s.snap.items.length, s.snap.claim?.updated_at ?? null)}</p>
+          <p data-side="account"><b>{t('more.your_account')}</b><br />{sideText(link.theirs.items, link.theirs.saved)}</p>
+          {/* Each choice says what it does to this device's list (20 Nov: a tap swapped the list without that being clear). */}
+          <Button wide onClick={async () => { await useAccountList(link.credential); setLink(null); onClose(); }}>{t('more.use_account')}</Button>
+          <p class="small">{t('more.use_account_note')}</p>
+          <Button kind="main" wide onClick={() => { setLink(null); app.telemetry.log('link_end', { provider: 'google', ok: '0', choice: 'this' }); }}>{t('more.keep_this')}</Button>
+          <p class="small">{t('more.keep_this_note')}</p>
         </div>
       )}
       {linkLineKey(link) && <p class={link?.kind === 'failed' || link?.kind === 'blocked' ? 'err' : 'small'} role="alert" data-link-line={link?.kind}>{t(linkLineKey(link)!)}</p>}

@@ -100,13 +100,41 @@ class MoreTest {
         tap("more-link-google")
         rule.onNodeWithText(S("more.collision"), useUnmergedTree = true).performScrollTo()
         val inCard = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("more-collision"))
-        rule.onNode(androidx.compose.ui.test.hasText("42") and inCard, useUnmergedTree = true).performScrollTo()
-        rule.onNode(androidx.compose.ui.test.hasText(mine.toString()) and inCard, useUnmergedTree = true).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasText(S("more.collision_row_new", "n" to 42)) and inCard, useUnmergedTree = true).performScrollTo()
+        rule.onNode(androidx.compose.ui.test.hasText(S("more.collision_row", "n" to mine, "date" to com.midknightltd.highwaterlist.data.Format.date(w.core.workspace.value.claim!!.updatedAt))) and inCard, useUnmergedTree = true).performScrollTo()
         tap("more-keep-this")
         assertEquals(listOf(mapOf<String, Any>("provider" to "google", "ok" to "0", "choice" to "this")), link(w))
         assertEquals(mine, w.core.workspace.value.items.size)
         // R29: neither list is erased or merged: nothing of this list goes into the other account.
         assertTrue(w.account.written.keys.none { it.startsWith("users/uid-other/") }, "nothing written to the other account")
+    }
+
+    /**
+     * R29, line 887: both counts and last saved dates. 20 Nov: on his Pixel he tapped "Use account list" without seeing
+     * that it swaps the list on the phone, so each choice now says what it does to this device's list.
+     */
+    @Test fun theChoiceSaysWhatEachButtonDoesWithCountsAndDates() {
+        // The smallest screen the words must fit: 320 dp wide (the lead's 320 px bar, as on web).
+        org.robolectric.RuntimeEnvironment.setQualifiers("w320dp-h640dp-xxhdpi")
+        val w = world(signedIn = true) {
+            it.account.linkAnswer = com.midknightltd.highwaterlist.data.LinkOut.InUse("other")
+            it.account.otherItems = 3
+            it.account.otherSaved = "2026-11-18T15:00:00Z"
+        }
+        val ws = w.core.workspace.value
+        tap("more-account")
+        tap("more-link-google")
+        val inCard = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("more-collision"))
+        fun shows(text: String) = rule.onNode(androidx.compose.ui.test.hasText(text) and inCard, useUnmergedTree = true).performScrollTo()
+        shows(S("more.collision"))
+        shows(S("more.collision_row", "n" to ws.items.size, "date" to com.midknightltd.highwaterlist.data.Format.date(ws.claim!!.updatedAt)))
+        shows(S("more.collision_row", "n" to 3, "date" to com.midknightltd.highwaterlist.data.Format.date("2026-11-18")))
+        shows(S("more.use_account_note"))
+        shows(S("more.keep_this_note"))
+        rule.onNodeWithTag("more-keep-this", useUnmergedTree = true).performScrollTo()
+        CaptureKit.save(rule, "more-collision-320")
+        val bad = CaptureKit.layoutProblems(rule, 320, rule.density.density)
+        assertEquals(emptyList<String>(), bad, "the choice fits 320 dp")
     }
 
     /** R29 too: the account's list replaces the one in use with nothing merged in; the old one is kept whole as a file. */

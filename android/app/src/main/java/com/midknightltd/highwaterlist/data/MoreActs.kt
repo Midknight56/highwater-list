@@ -125,8 +125,8 @@ fun Core.proofDue(): ProofDue? {
 /** What the S19 account card shows after Link Google. */
 sealed interface LinkView {
     data object Linked : LinkView
-    /** That Google account already has its own list: [theirs] items there, the person picks. */
-    data class Clash(val handle: Any, val theirs: Int) : LinkView
+    /** That Google account already has its own list: [theirs] items there, last saved [theirSaved]; the person picks. */
+    data class Clash(val handle: Any, val theirs: Int, val theirSaved: String? = null) : LinkView
     data object Cancelled : LinkView
     data object Failed : LinkView
 }
@@ -148,7 +148,7 @@ suspend fun Core.linkGoogle(token: GoogleToken): LinkView {
     if (env.account.state.value !is SignInState.SignedIn) env.account.ensure(online)
     return when (val r = env.account.linkGoogle(idToken)) {
         LinkOut.Linked -> LinkView.Linked.also { telemetry.log("link_end", mapOf("provider" to "google", "ok" to "1", "choice" to "this")) }
-        is LinkOut.InUse -> env.account.peekItems(r.handle, claimPath)?.let { LinkView.Clash(r.handle, it) } ?: linkFailed()
+        is LinkOut.InUse -> env.account.peekList(r.handle, claimPath)?.let { LinkView.Clash(r.handle, it.items, it.savedAt) } ?: linkFailed()
         LinkOut.Cancelled -> linkCancelled()
         LinkOut.Failed -> linkFailed()
     }

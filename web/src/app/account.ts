@@ -11,6 +11,8 @@ export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: u
 
 export async function linkGoogle(): Promise<LinkResult> {
   app.telemetry.log('link_start', { provider: 'google' });
+  // Test mode: link=collision answers as a Google account that already has a list of 3 items would.
+  if (app.state.fake && new URLSearchParams(location.search).get('link') === 'collision') return { kind: 'collision', credential: null, theirs: { items: 3, saved: '2026-11-18T15:00:00.000Z' } };
   if (app.state.fake) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
   if (!app.fb) return linkFailed();
   if (app.state.account === 'none') await signIn();
@@ -30,7 +32,7 @@ export async function linkGoogle(): Promise<LinkResult> {
       const db = getFirestore(side);
       const claim = await getDoc(doc(db, `users/${u.user.uid}/${claimPath}`));
       const items = claim.exists() ? (await getDocs(collection(db, `users/${u.user.uid}/${claimPath}/items`))).size : 0;
-      return { kind: 'collision', credential: r.credential, theirs: { items, saved: claim.exists() ? String(claim.data().updated_at ?? '') : null } };
+      return { kind: 'collision', credential: r.credential, theirs: { items, saved: claim.exists() ? savedAt(claim.data().updated_at) : null } };
     } catch {
       return linkFailed();
     } finally {
@@ -38,6 +40,13 @@ export async function linkGoogle(): Promise<LinkResult> {
     }
   }
   return linkFailed();
+}
+
+/** updated_at as ISO text: the app writes text; a Firestore time (toDate) is read as its ISO text too. */
+function savedAt(v: unknown): string | null {
+  if (typeof v === 'string') return v || null;
+  const d = (v as { toDate?: () => Date } | null)?.toDate?.();
+  return d ? d.toISOString() : null;
 }
 
 // The reason is blocked, cancelled or failed only; the auth code goes to the console (kit linkGoogle), never to the log.

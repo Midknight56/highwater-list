@@ -215,22 +215,20 @@ fun ScreensMore(
                     when (val l = link) {
                         is LinkView.Clash -> Column(modifier = Modifier.testTag("more-collision"), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                             Text(text = S("more.collision"), style = AppType.body, color = AppTheme.pal.text)
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(text = S("more.this_device"), style = AppType.body, color = AppTheme.pal.text)
-                                Text(text = ws.items.size.toString(), style = AppType.bodyBold, color = AppTheme.pal.text)
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(text = S("more.your_account"), style = AppType.body, color = AppTheme.pal.text)
-                                Text(text = l.theirs.toString(), style = AppType.bodyBold, color = AppTheme.pal.text)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                                SandbagButton(text = S("more.use_account"), primary = false, modifier = Modifier.weight(1f).testTag("more-use-account"), onClick = {
-                                    scope.launch { core.link.value = if (core.useAccountList(l.handle)) null else LinkView.Failed }
-                                })
-                                SandbagButton(text = S("more.keep_this"), primary = true, modifier = Modifier.weight(1f).testTag("more-keep-this"), onClick = {
-                                    core.keepThisList(); core.link.value = null
-                                })
-                            }
+                            // R29: both counts and last saved dates, then each choice with what it does to this device's
+                            // list (20 Nov: a tap swapped the list on his Pixel without that being clear).
+                            Text(text = S("more.this_device"), style = AppType.bodyBold, color = AppTheme.pal.text)
+                            Text(text = sideText(ws.items.size, ws.claim?.updatedAt), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-side-device"))
+                            Text(text = S("more.your_account"), style = AppType.bodyBold, color = AppTheme.pal.text)
+                            Text(text = sideText(l.theirs, l.theirSaved), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-side-account"))
+                            SandbagButton(text = S("more.use_account"), primary = false, modifier = Modifier.fillMaxWidth().testTag("more-use-account"), onClick = {
+                                scope.launch { core.link.value = if (core.useAccountList(l.handle)) null else LinkView.Failed }
+                            })
+                            Text(text = S("more.use_account_note"), style = AppType.small, color = AppTheme.pal.secondText)
+                            SandbagButton(text = S("more.keep_this"), primary = true, modifier = Modifier.fillMaxWidth().testTag("more-keep-this"), onClick = {
+                                core.keepThisList(); core.link.value = null
+                            })
+                            Text(text = S("more.keep_this_note"), style = AppType.small, color = AppTheme.pal.secondText)
                         }
                         LinkView.Cancelled -> Text(text = S("more.link_cancelled"), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("more-link-cancelled"))
                         LinkView.Failed -> Text(text = S("more.link_failed"), style = AppType.body, color = AppTheme.pal.error, modifier = Modifier.testTag("more-link-failed"))
@@ -452,3 +450,7 @@ private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: 
         }
     }
 }
+
+/** One side of the R29 choice: its item count and, when known, the day it was last saved. */
+private fun sideText(n: Int, saved: String?): String =
+    if (saved != null) S("more.collision_row", "n" to n, "date" to com.midknightltd.highwaterlist.data.Format.date(saved)) else S("more.collision_row_new", "n" to n)

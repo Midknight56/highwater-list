@@ -43,8 +43,8 @@ fun HighwaterListApp(
     val online by core.env.signal.online.collectAsState()
     val account by core.env.account.state.collectAsState()
     val sheetOpen = core.sheetFlow.collectAsState().value != null
-    LaunchedEffect(Unit) { core.start() }
-    LaunchedEffect(online) { if (online) core.onSignal() }
+    LaunchedEffect(Unit) { core.launchStart() }
+    LaunchedEffect(online) { if (online) core.launchOnSignal() }
     val currentScreen = nav.current.value
     // The system Back goes back one screen, as the on screen back button does (it closed the whole app before).
     androidx.activity.compose.BackHandler(enabled = !sheetOpen && nav.backTarget() != null) { nav.systemBack() }

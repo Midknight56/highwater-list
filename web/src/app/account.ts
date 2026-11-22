@@ -12,7 +12,7 @@ export type LinkResult = { kind: 'linked' } | { kind: 'collision'; credential: u
 export async function linkGoogle(): Promise<LinkResult> {
   app.telemetry.log('link_start', { provider: 'google' });
   // Test mode: link=collision answers as a Google account that already has a list of 3 items would.
-  if (app.state.fake && new URLSearchParams(location.search).get('link') === 'collision') return { kind: 'collision', credential: null, theirs: { items: 3, saved: '2026-11-18T15:00:00.000Z' } };
+  if (app.state.fake && new URLSearchParams(location.search).get('link') === 'collision') return { kind: 'collision', credential: null, theirs: { items: 3, saved: walkthrough.claim.updated_at } };
   if (app.state.fake) { set({ account: 'google' }); app.telemetry.log('link_end', { provider: 'google', ok: '1', choice: 'this' }); return { kind: 'linked' }; }
   if (!app.fb) return linkFailed();
   if (app.state.account === 'none') await signIn();

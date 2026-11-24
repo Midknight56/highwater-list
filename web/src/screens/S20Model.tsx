@@ -15,6 +15,13 @@ export function ModelScreen() {
   const [help, setHelp] = useState(false);
   const [out, setOut] = useState<{ text: string; side: 'device' | 'cloud' | 'unknown'; ms: number } | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // After a press of Check again that still finds no model, say so by the button (and to screen readers).
+  const [stillNone, setStillNone] = useState(false);
+  const checkAgain = async () => {
+    setStillNone(false);
+    const st = await app.hybrid.gate.refresh();
+    setStillNone(st.kind === 'no_api' || st.kind === 'unavailable' || st.kind === 'error');
+  };
   useEffect(() => { app.telemetry.log('model_state', { platform: 'web', state: g.kind }); }, [g.kind]);
   const pct = g.kind === 'downloading' ? Math.round(g.progress * 100) : 0;
   const get = async () => {
@@ -49,7 +56,10 @@ export function ModelScreen() {
         {g.kind === 'no_api' && <Button onClick={() => setHelp(true)}>{t('gate.how')}</Button>}
         {g.kind === 'unavailable' && <span class="small">{t('gate.help').split('Needs:')[1] ? `Needs:${t('gate.help').split('Needs:')[1]}` : ''}</span>}
         {g.kind === 'downloadable' && <Button kind="main" onClick={get}>{t('gate.get')}</Button>}
-        {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={() => app.hybrid.gate.refresh()}>{t('gate.check')}</Button>}
+        {(g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <Button onClick={checkAgain}>{t('gate.check')}</Button>}
+        {/* Read out by screen readers: the region is always there, so a new line in it is announced. */}
+        <p class="sr-only" role="status" data-live="gate-check">{stillNone && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') ? t('gate.still_none') : ''}</p>
+        {stillNone && (g.kind === 'no_api' || g.kind === 'unavailable' || g.kind === 'error') && <p class="small flush" aria-hidden="true" data-line="still-none">{t('gate.still_none')}</p>}
         {g.kind === 'available' && <Button kind="main" disabled={busy} onClick={tryIt}>{t('gate.try')}</Button>}
         {s.online && cloudOpen() && <Button disabled={busy} onClick={tryCloud}>{t('gate.try_cloud')}</Button>}
       </div>

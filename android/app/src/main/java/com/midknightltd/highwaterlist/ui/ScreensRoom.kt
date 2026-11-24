@@ -275,14 +275,18 @@ fun RoomScreen(
                                 }
                                 .clickable { nav.to(Screen.ItemDetail(item.id)) }
                         ) {
-                            Row(
+                            // A FlowRow: on a small phone at the largest text, Delete goes under the item instead of
+                            // squeezing the name and price until they break (ScreensTest, 320 dp at 200%).
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+                                itemVerticalAlignment = Alignment.CenterVertically
                             ) {
+                              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = Tokens.gap)) {
                                 Thumb(core = core, photoId = item.photoIds.firstOrNull(), category = item.category)
                                 Spacer(modifier = Modifier.width(Tokens.gap))
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(text = item.name, style = Type.bodyBold, color = Tokens.p.text)
                                         if (item.qty > 1) {
@@ -299,6 +303,7 @@ fun RoomScreen(
                                         SourceChip(side = item.source)
                                     }
                                 }
+                              }
 
                                 QuietButton(
                                     text = S("common.delete"),

@@ -173,7 +173,8 @@ fun TopBar(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (back != null) {
-            BackButton(onClick = back, close = onBack == null && head.close, label = if (onBack == null) head.label else null)
+            // 12 after Back (outside its touch area), so the chips never sit closer when they share its row.
+            BackButton(onClick = back, close = onBack == null && head.close, label = if (onBack == null) head.label else null, modifier = Modifier.padding(end = Tokens.gap))
         } else {
             Row(
                 modifier = Modifier.heightIn(min = Tokens.touch).semantics(mergeDescendants = true) { heading() },
@@ -220,9 +221,10 @@ fun BottomBar(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     // The four tabs share one row: at the largest font (2.0) a tab name no longer fits with 8 dp each
-                    // side on a 320 dp phone, so the tab grows to 1.2 at most. Everything else grows to the full size.
+                    // side on a 320 dp phone (the active tab's bolder name too), so the tab grows to 1.1 at most. Everything else
+                    // grows to the full size.
                     val d = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.2f))) {
+                    CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.1f))) {
                         AppIcon(tab.icon, tint = if (on) Tokens.p.text else Tokens.p.secondText, fill = on)
                         Text(
                             text = tab.title,

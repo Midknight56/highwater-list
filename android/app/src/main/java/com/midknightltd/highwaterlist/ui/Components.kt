@@ -732,7 +732,9 @@ fun HeroCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(160.dp)
+            // At least 160, and taller when the text needs it (320 dp at 200%: ListFitTest).
+            .heightIn(min = 160.dp)
+            .testTag("list-hero")
             .clip(RoundedCornerShape(Tokens.corner))
             .background(Tokens.p.surface)
             .border(1.dp, Tokens.p.line, RoundedCornerShape(Tokens.corner))

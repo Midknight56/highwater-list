@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import com.midknightltd.highwaterlist.data.unconfirmedPriceItems
 import com.midknightltd.highwaterlist.data.SendOut
 import com.midknightltd.highwaterlist.data.sendPricesLater
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScreensPrices(
     core: Core,
@@ -129,12 +131,16 @@ fun ScreensPrices(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Row(
+                            // A FlowRow: at the largest text on a small phone the source chip goes under the name instead of
+                            // breaking its words (ScreensTest, 320 dp at 200%).
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(
+                                    modifier = Modifier.padding(end = Tokens.gap),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {

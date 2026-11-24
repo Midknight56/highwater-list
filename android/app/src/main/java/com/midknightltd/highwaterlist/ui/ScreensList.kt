@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import com.midknightltd.highwaterlist.data.proofDue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import com.midknightltd.highwaterlist.data.undoMerge
 /**
  * S3 List (home): the hero number, the rooms, one tap to add.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ListScreen(
     core: Core,
@@ -158,12 +160,14 @@ fun ListScreen(
                             }
                             .clickable { nav.to(Screen.RoomDetail(room.id)) }
                     ) {
-                        Row(
+                        // A FlowRow: at the largest text on a small phone the amount goes under the name instead of
+                        // breaking the name in the middle (ListFitTest, 320 dp at 200%).
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            itemVerticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.padding(end = Tokens.gap)) {
                                 Text(text = room.name, style = Type.bodyBold, color = Tokens.p.text)
                                 Text(
                                     text = itemWords(itemsInRoom.size),

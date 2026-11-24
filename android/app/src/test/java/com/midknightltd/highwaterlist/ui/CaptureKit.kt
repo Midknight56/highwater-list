@@ -21,6 +21,8 @@ val PHONES = listOf(
     Phone("pixel4a-393x851", 393, 851),
     Phone("galaxyA51-412x915", 412, 915),
     Phone("small-360x640-font200", 360, 640, 2f),
+    // The smallest phone of the redesign brief: 320 dp wide at the largest text.
+    Phone("small-320x640-font200", 320, 640, 2f),
 )
 
 object CaptureKit {

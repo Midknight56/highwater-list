@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,6 +89,7 @@ fun ScreensOffer(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PaidRow(core: Core, item: Item, cut: OfferRowDetail?) {
     val places = core.workspace.value.claim?.currencyPlaces ?: 2
@@ -106,8 +108,9 @@ private fun PaidRow(core: Core, item: Item, cut: OfferRowDetail?) {
     }
     CardBox {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(text = item.name, style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+            // A FlowRow: at the largest text on a small phone the amount goes under the name instead of breaking it.
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(text = item.name, style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
                 Text(text = core.money(item.qty * (item.unitPriceMinor ?: 0L)), style = AppType.money, color = AppTheme.pal.text)
             }
             HintField(

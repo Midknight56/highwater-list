@@ -1,10 +1,8 @@
 {
   "base": "https://highwater-list.web.app",
-  "look": {
+  "colors": {
     "bg": "rgb(11, 34, 51)",
     "text": "rgb(243, 250, 255)",
-    "font": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
-    "titleFont": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
     "accent": "#ffb020"
   },
   "thumbnail": [

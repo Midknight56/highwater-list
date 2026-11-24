@@ -66,7 +66,9 @@ enum Launcher {
     case "S11": nav.tab = .policy
     case "S12": nav.sheet = .page
     case "S13": nav.sheet = .booklet
-    case "S14": nav.tab = .policy; if let c = app.cards.first { nav.policyPath = [c.id] }
+    // The seeded cards share one time and get new ids each launch, so "first" changed from run to run: open the card
+    // from the lowest page, which is the same card every time.
+    case "S14": nav.tab = .policy; if let c = app.cards.min(by: { ($0.page ?? .max, $0.title) < ($1.page ?? .max, $1.title) }) { nav.policyPath = [c.id] }
     case "S15": nav.tab = .send
     case "S16": nav.sheet = .letter
     case "S17": nav.sheet = .export

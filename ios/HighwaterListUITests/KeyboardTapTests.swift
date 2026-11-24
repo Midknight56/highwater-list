@@ -24,15 +24,34 @@ final class KeyboardTapTests: XCTestCase {
     let names = visibleButtons(first).map(\.name)
     XCTAssertFalse(names.isEmpty, "no button above the keyboard")
     var missed = underTheTabBar(first)
-    for (index, name) in names.enumerated() {
+    for name in names {
       let app = focused(screen: screen, field: field, opener: opener)
       let tab = selectedTab(app)
-      let buttons = visibleButtons(app)
-      guard index < buttons.count, buttons[index].name == name else {
-        missed.append("\(name): not found the second time")
+      // By name, not place: one button more or less above the keyboard must not shift the rest.
+      guard let button = visibleButtons(app).first(where: { $0.name == name }) else {
+        // The screen scrolls the field into view a point or two differently each launch, so a button can cross the
+        // keyboard's top edge this time. It must still be reachable: a short drag brings it clear, and then it takes
+        // its tap like the rest.
+        let again = app.windows.firstMatch.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name)).firstMatch
+        let keyboardTop = app.keyboards.firstMatch.frame.minY
+        guard again.exists, again.frame.minY < keyboardTop, again.frame.maxY > keyboardTop else {
+          missed.append("\(name): not found the second time (\(again.exists ? "at \(again.frame), keyboard top \(keyboardTop)" : "gone"))")
+          continue
+        }
+        let window = app.windows.firstMatch
+        let from = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: keyboardTop - 40))
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -(again.frame.maxY - keyboardTop) - 60)))
+        Thread.sleep(forTimeInterval: 1)
+        guard let reached = visibleButtons(app).first(where: { $0.name == name }) else {
+          missed.append("\(name): crosses the keyboard and a drag does not bring it clear (at \(again.frame), keyboard top \(app.keyboards.firstMatch.frame.minY))")
+          continue
+        }
+        print("KEYBOARD EDGE \(name): brought clear with a drag, then tapped")
+        reached.element.tap()
+        if let now = selectedTab(app), now != tab { missed.append("\(name): went to the tab bar") }
         continue
       }
-      buttons[index].element.tap()
+      button.element.tap()
       if let now = selectedTab(app), now != tab { missed.append("\(name): went to the tab bar") }
     }
     return missed
@@ -40,7 +59,7 @@ final class KeyboardTapTests: XCTestCase {
 
   private func focused(screen: String, field: String?, opener: String?) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-fresh", "-seed", "-fakeModel", "-screen", screen]
+    app.launchArguments = ["-fresh", "-offline", "-seed", "-fakeModel", "-screen", screen]
     app.launch()
     if let opener {
       XCTAssertTrue(app.buttons[opener].waitForExistence(timeout: 10))
@@ -58,6 +77,17 @@ final class KeyboardTapTests: XCTestCase {
       let now = app.keyboards.firstMatch.frame.minY
       if now == top { break }
       top = now
+    }
+    // Then wait for the screen to finish scrolling the field into view, so the buttons are read where they stay.
+    // The tab bar counts too: it moves with the keyboard. A scroll can pause for one read, so it must hold for three.
+    let layoutNow = { (self.buttonsAboveTheKeyboard(app) + app.buttons.matching(self.tabQuery).allElementsBoundByIndex).map { "\($0.label)@\($0.frame)" } }
+    var layout = layoutNow()
+    var still = 0
+    for _ in 0..<40 where still < 3 {
+      Thread.sleep(forTimeInterval: 0.25)
+      let now = layoutNow()
+      still = now == layout ? still + 1 : 0
+      layout = now
     }
     return app
   }

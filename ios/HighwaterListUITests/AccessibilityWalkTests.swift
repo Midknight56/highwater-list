@@ -96,8 +96,11 @@ final class AccessibilityWalkTests: XCTestCase {
   private func bottomRow() -> [XCUIElement] {
     let window = app.windows.firstMatch.frame
     let low = app.buttons.allElementsBoundByIndex
-      .filter { $0.exists && !$0.label.isEmpty && $0.frame.minY > window.maxY - 140 && $0.frame.maxY <= window.maxY + 1 }
-    // The tab row is the lowest line of buttons; rows of a list that end near the bottom sit above it.
+      .filter { $0.exists && !$0.label.isEmpty && $0.frame.minY > window.maxY - 260 && $0.frame.maxY <= window.maxY + 1
+        && $0.frame.width < window.width / 2 }
+    // The tab row is the lowest line of buttons; rows of a list that end near the bottom sit above it. At the largest
+    // text size on a tall phone the tab buttons grow to about 140 points, so the row starts well above the last 140
+    // points of the screen. A tab is never half the screen wide, so a list row scrolled under the bar is left out.
     guard let line = low.map(\.frame.midY).max() else { return [] }
     return low.filter { abs($0.frame.midY - line) < 15 }
   }

@@ -99,9 +99,11 @@ const outDir = join(ROOT, cfg.out ?? 'docs/submission');
 mkdirSync(outDir, { recursive: true });
 const thumbs = [];
 for (const f of cfg.thumbnail.screens) thumbs.push(await phoneShot(f));
+const thumbTop = cfg.thumbnail.sub ? 330 : 270;
 await render(`<div class="wrap"><h1>${esc(cfg.app)}</h1><div class="answer">${esc(cfg.thumbnail.answer)}</div>`
   + (cfg.thumbnail.sub ? `<div class="sub">${esc(cfg.thumbnail.sub)}</div>` : '')
-  + `</div><div class="phones" style="top:${cfg.thumbnail.sub ? 330 : 270}px">${thumbs.map((s) => phone(s, 1000)).join('')}</div>`, join(outDir, 'thumbnail-3x2.png'));
+  // Each phone shows its whole screen down to the tab bar: nothing ends in a half cut panel.
+  + `</div><div class="phones" style="top:${thumbTop}px">${thumbs.map((s) => phone(s, 1200 - thumbTop - 28)).join('')}</div>`, join(outDir, 'thumbnail-3x2.png'));
 
 const list = [];
 for (const [i, g] of cfg.gallery.entries()) {

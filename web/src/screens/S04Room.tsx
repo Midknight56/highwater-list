@@ -16,6 +16,7 @@ import { LineSheet } from './S06Line';
 import { ElseSheet } from './S09Else';
 import { ModelMissing } from '../ui/modelCard';
 import { useLoose } from '../ui/fit';
+import { Icon, ListCard, ScreenHead } from '../ui/frame';
 
 function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
   const x0 = useRef(0);
@@ -42,6 +43,7 @@ function ItemRow({ item, onAsk }: { item: Item; onAsk: (i: Item) => void }) {
           <span class="stack-s"><strong>{item.name || '...'}</strong><span class="small">{meta}</span></span>
           <span class={item.price_state === 'none' ? 'value small' : 'value mono'}>{price}</span>
         </span>
+        <Icon name="chevron_right" class="row-chevron" />
       </button>
       <SourceChip source={chip} />
       {!item.confirmed && (
@@ -73,7 +75,7 @@ function RoomHead({ id }: { id: string }) {
   };
   return (
     <>
-      <button class="title plainbtn" data-room-head onClick={() => { setName(room.name); setRefused(null); setOpen(true); }}>{room.name}</button>
+      <button class="title plainbtn" data-room-head onClick={() => { setName(room.name); setRefused(null); setOpen(true); }}>{room.name}<Icon name="keyboard_arrow_down" /></button>
       {open && (
         <Sheet title={room.name} onClose={() => setOpen(false)}>
           <Field id="rn" label={t('room.rename')}>
@@ -102,10 +104,10 @@ export function AddBar({ id, big }: { id: string; big?: boolean }) {
   const bar = useLoose<HTMLDivElement>(1 / 3, '--tab-h');
   return (
     <div class={big ? 'addbar big' : 'addbar'} ref={bar} data-addbar>
-      <Button kind="main" onClick={() => go(`capture/${id}`)}>{t('room.photo')}</Button>
-      <Button onClick={() => go(`room/${id}?sheet=line`)}>{t('room.type')}</Button>
-      <Button onClick={() => go(`room/${id}?sheet=else`)}>{t('room.what_else')}</Button>
-      <Button onClick={() => go(`item/new?room=${id}`)}>{t('room.by_hand')}</Button>
+      <Button onClick={() => go(`capture/${id}`)}><Icon name="photo_camera" />{t('room.photo')}</Button>
+      <Button onClick={() => go(`room/${id}?sheet=line`)}><Icon name="keyboard" />{t('room.type')}</Button>
+      <Button onClick={() => go(`room/${id}?sheet=else`)}><Icon name="help" />{t('room.what_else')}</Button>
+      <Button onClick={() => go(`item/new?room=${id}`)}><Icon name="edit_note" />{t('room.by_hand')}</Button>
     </div>
   );
 }
@@ -117,6 +119,8 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
   useEffect(() => { if (room && s.prefs.last_room_id !== id) savePrefs({ last_room_id: id }); }, [id]);
   if (!room) return <Empty art={<EmptyRoom />} line={t('list.nothing_yet')}><Button onClick={() => go('list')}>{t('common.back')}</Button></Empty>;
   const items = s.snap.items.filter((i) => i.room_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const proposals = items.filter((i) => !i.confirmed);
+  const kept = items.filter((i) => i.confirmed);
   const needPrice = items.some((i) => i.confirmed && (i.price_state !== 'confirmed' || !i.price_checked));
   const close = () => go(embedded ? 'list' : `room/${id}`);
   const st = roomStats(s, id);
@@ -128,7 +132,7 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
   };
   return (
     <section data-screen="S4" class="stack room-screen">
-      {!embedded && <Button small class="backbtn" onClick={() => go('list')}>{t('common.back')}</Button>}
+      {!embedded && <ScreenHead title={room.name} back={() => go('list')} />}
       <div class="row-line"><RoomHead id={id} />{needPrice && <Button small onClick={() => go(`prices/${id}`)}>{t('room.prices')}</Button>}</div>
       {/* Spec A 3a line 129, as iPhone S04Room.swift:85: the card scrolls with the room, above its rows. In the fixed add
           bar it was cut off. */}
@@ -138,7 +142,9 @@ export function RoomScreen({ id, sheet, embedded }: { id: string; sheet?: string
       ) : (
         <>
           <div class="section-head"><span class="count">{st.count === 1 ? t('list.item_one') : t('list.items', { n: st.count })}</span></div>
-          <div class="list" role="list">{items.map((i) => <ItemRow key={i.id} item={i} onAsk={setAsking} />)}</div>
+          {/* The model's proposals come first, dashed; the kept rows are one grouped list. */}
+          {proposals.length > 0 && <div class="proposals" role="list">{proposals.map((i) => <ItemRow key={i.id} item={i} onAsk={setAsking} />)}</div>}
+          {kept.length > 0 && <ListCard>{kept.map((i) => <ItemRow key={i.id} item={i} onAsk={setAsking} />)}</ListCard>}
           {st.count > 0 && <PriceRows rows={[]} total={[room.name, money(st.total)]} />}
           <AddBar id={id} />
         </>

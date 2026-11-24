@@ -45,7 +45,7 @@ export function Ledger() {
         const name = (after?.name as string) || (after?.title as string) || (c.change.path.split('/').length === 2 ? t('setup.title') : t('ledger.waiting'));
         return <p key={c.key} class="small" data-refused={c.change.path}><strong>{name}</strong>: {t('err.cloud_refused')}</p>;
       })}
-      <div class="tablewrap">
+      <div class="tablewrap" tabIndex={0} role="region" aria-label={t('ledger.title')}>
         <table class="table" data-ledger>
           <thead><tr><th></th><th class="num">{t('ledger.device')}</th><th class="num">{t('ledger.cloud')}</th><th class="num">{t('ledger.waiting')}</th><th class="num">{t('ledger.rejected')}</th></tr></thead>
           <tbody>{FEATURES.map((f) => { const c = counts[f]; return (

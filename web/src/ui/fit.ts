@@ -30,8 +30,8 @@ export function useLoose<T extends HTMLElement>(share: number, less?: string) {
 }
 
 /**
- * The room kept under the page for a fixed bottom bar (`--tab-h`) is its measured height; none for the left rail.
- * `<name>-room` keeps the last height the bar had on screen, also while a field in use hides it: the tap on the page's
+ * The space kept under the page for a fixed bottom bar (`--tab-h`) is its measured height; none for the left rail.
+ * `<name>-space` keeps the last height the bar had on screen, also while a field in use hides it: the tap on the page's
  * last button takes the focus off the field and the bar comes back at once, so the button must already sit above it.
  */
 export function useBarHeight<T extends HTMLElement>(name: string) {
@@ -40,8 +40,8 @@ export function useBarHeight<T extends HTMLElement>(name: string) {
     stop.current?.();
     stop.current = null;
     const root = document.documentElement;
-    const room = `${name}-room`;
-    const clear = () => { root.style.removeProperty(name); root.style.removeProperty(room); };
+    const space = `${name}-space`;
+    const clear = () => { root.style.removeProperty(name); root.style.removeProperty(space); };
     if (!el) { clear(); return; }
     const off = watch(el, () => {
       const cs = getComputedStyle(el);
@@ -50,9 +50,32 @@ export function useBarHeight<T extends HTMLElement>(name: string) {
       else {
         const h = `${Math.ceil(el.getBoundingClientRect().height)}px`;
         root.style.setProperty(name, h);
-        root.style.setProperty(room, h);
+        root.style.setProperty(space, h);
       }
     });
     stop.current = () => { off(); clear(); };
   }, [name]);
+}
+
+/**
+ * A title never breaks inside a word: when its longest word is wider than its box (a long word at 320 px with the
+ * largest text), its text size goes down until that word fits. Two words may still wrap between them.
+ */
+export function useFitWord<T extends HTMLElement>() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: T | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    const ctx = document.createElement('canvas').getContext('2d');
+    stop.current = watch(el, () => {
+      if (!ctx) return;
+      const cs = getComputedStyle(el);
+      const size = parseFloat(cs.fontSize);
+      ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const longest = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width));
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (longest > room && room > 0) el.style.setProperty('font-size', `${Math.floor(size * room / longest * 0.98)}px`, 'important');
+    });
+  }, []);
 }

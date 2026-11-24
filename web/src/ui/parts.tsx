@@ -1,16 +1,14 @@
-// Shared UI parts: words, buttons, chips, sheets, fields, the high water line.
-import type { ComponentChildren, JSX, ButtonHTMLAttributes } from 'preact';
+// Shared UI parts: words, buttons, chips, sheets, fields, the accent line.
+import type { ComponentChildren, JSX, ButtonHTMLAttributes, SelectHTMLAttributes } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
-import strings from '@shared/tables/strings.en.json';
-import { fill } from '@shared/logic/fill';
+import { t } from '../app/strings';
+import { BackButton, Icon, StatusChips } from './frame';
+import { useBarHeight } from './fit';
+export { t };
 
-const S = strings as Record<string, string>;
-
-/** A string by key, with {name} slots filled. A missing key shows the key, so a test can find it. */
-export function t(key: string, vars: Record<string, string | number> = {}): string {
-  const s = S[key] ?? key;
-  return fill(s, vars);
+export function WholeWords({ text }: { text: string }) {
+  return <>{text.split(/(\s+)/u).map((word) => /\S/u.test(word) ? <span class="whole-word">{word}</span> : word)}</>;
 }
 
 type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> & { kind?: 'main' | 'second' | 'danger'; wide?: boolean; small?: boolean; disabled?: boolean; type?: 'button' | 'submit' };
@@ -24,19 +22,13 @@ export function StatusPill({ tone, children }: { tone: 'ok' | 'wait' | 'error' |
   return <span class={`status-pill ${tone}`} data-status={tone}><span class="dot" aria-hidden="true" />{children}</span>;
 }
 
-/** Money rows: the label left, the amount right in the mono font; a total row after a rule, in bold. */
-export function PriceRows({ rows, total }: { rows: Array<[string, string]>; total?: [string, string] }) {
-  return (
-    <dl class="price-rows">
-      {rows.map(([label, amount]) => <div class="pr" key={label}><dt>{label}</dt><dd class="mono">{amount}</dd></div>)}
-      {total && <div class="pr total" data-total-row><dt>{total[0]}</dt><dd class="mono">{total[1]}</dd></div>}
-    </dl>
-  );
-}
-
-/** The one next step of a form: full width, last on the screen, clear of the safe area. */
+/**
+ * The next step of a task screen (form, review, sign), pinned in a bar at the bottom; the tab bar hides while it shows.
+ * Its measured height (--act-h) is kept free under the page, so it covers nothing.
+ */
 export function BottomAction({ children }: { children: ComponentChildren }) {
-  return <div class="bottom-action" data-bottom-action>{children}</div>;
+  const bar = useBarHeight<HTMLDivElement>('--act-h');
+  return <div class="bottom-action" data-bottom-action ref={bar}>{children}</div>;
 }
 
 export type ChipSource = 'device' | 'cloud' | 'unknown' | null | undefined;
@@ -90,9 +82,13 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
   return createPortal(
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget && onClose) onClose(); }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-label={label ?? title} data-screen={screen} ref={ref}>
+        {/* Two rows, as a screen's header: Close with the status chips, then the title. */}
         <div class="sheet-head">
-          <h2 class="title">{title}</h2>
-          {onClose && <Button small onClick={onClose}>{t('common.close')}</Button>}
+          <div class="sheet-row">
+            {onClose ? <BackButton word="close" onClick={onClose} /> : <span />}
+            <StatusChips />
+          </div>
+          <h2 class="title head-title">{title}</h2>
         </div>
         {/* Only the body scrolls, so the sheet's own padding stays clear at the bottom edge. */}
         <div class="sheet-body">{children}</div>
@@ -116,7 +112,7 @@ export function Seg<T extends string>({ options, value, onChange, label }: { opt
   return (
     <div class="seg" role="group" aria-label={label}>
       {options.map(([v, l]) => (
-        <Button key={v} aria-pressed={value === v ? 'true' : 'false'} onClick={() => onChange(v)}>{l}</Button>
+        <Button key={v} aria-pressed={value === v ? 'true' : 'false'} onClick={() => onChange(v)}>{value === v && <Icon name="check" />}{l}</Button>
       ))}
     </div>
   );
@@ -141,5 +137,20 @@ export function Toast({ text, action, onAction, onDone, ms = 10000 }: { text: st
       {action && <Button small onClick={() => { onAction?.(); onDone(); }}>{action}</Button>}
     </div>,
     document.body,
+  );
+}
+
+/** A select with the kit's down arrow in place of the browser's; it takes every attribute a select takes. */
+export function Select({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <span class="select-wrap"><select {...props} class="input">{children}</select><Icon name="keyboard_arrow_down" /></span>;
+}
+
+/** Money rows: the label left, the amount right in the mono font; a total row after a rule, in bold. */
+export function PriceRows({ rows, total }: { rows: Array<[string, string]>; total?: [string, string] }) {
+  return (
+    <dl class="price-rows">
+      {rows.map(([label, amount]) => <div class="pr" key={label}><dt>{label}</dt><dd class="mono">{amount}</dd></div>)}
+      {total && <div class="pr total" data-total-row><dt>{total[0]}</dt><dd class="mono">{total[1]}</dd></div>}
+    </dl>
   );
 }

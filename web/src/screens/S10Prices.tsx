@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { msBucket, capCount } from '@kit';
 import { t, Button, Empty, Reading, SourceChip } from '../ui/parts';
 import { TwoBoxes } from '../ui/art';
+import { Icon, ScreenHead } from '../ui/frame';
 import { WaitCard } from '../ui/modelCard';
 import { app, useApp, guarded, savePrefs, askUp, saveConsent, cloudOpen } from '../app/core';
 import { go } from '../app/route';
@@ -83,14 +84,13 @@ export function Prices({ roomId }: { roomId: string | null }) {
 
   return (
     <section data-screen="S10" class="stack">
-      <Button small class="backbtn" onClick={() => go(roomId ? `room/${roomId}` : 'list')}>{t('common.back')}</Button>
-      <h1 class="title">{t('prices.title')}</h1>
+      <ScreenHead title={t('prices.title')} back={() => go(roomId ? `room/${roomId}` : 'list')} task />
       {!helpShown && <p class="small">{t('prices.help')}</p>}
       {rows.length === 0 ? <Empty art={<TwoBoxes />} line={t('prices.empty')} /> : (
         <>
           {open.length > 0 && (busy ? <Reading onStop={() => stop.current?.abort()} /> : later
-            ? <Button kind="main" wide onClick={sendLater}>{t('prices.when_connected')}</Button>
-            : <Button kind="main" wide onClick={suggest}>{t('prices.suggest')}</Button>)}
+            ? <Button kind="main" wide onClick={sendLater}><Icon name="cloud" />{t('prices.when_connected')}</Button>
+            : <Button kind="main" wide onClick={suggest}><Icon name="cloud" />{t('prices.suggest')}</Button>)}
           {msg === 'wait' && <WaitCard next={next} />}
           {msg === 'queued' && <WaitCard />}
           {msg === 'error' && <p class="err" role="alert">{t('prices.error')}</p>}

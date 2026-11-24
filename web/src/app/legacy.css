@@ -1,0 +1,108 @@
+/* Highwater List's own rules, kept from before the 24 Nov 2026 redesign for the screens the board does not draw.
+   The frame and every rule the kit also has are the kit's, in ui/tokens.css. */
+:root { --thumb: 56px; --thumb-big: 64px; --art-max: 280px; --art-sm: 220px; --art-xs: 200px; }
+
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+
+/* Hero */
+.hero { position: relative; overflow: hidden; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); padding: 20px 16px; }
+.hero .fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--hero-fill); transition: height .6s ease; }
+.hero .fill svg { position: absolute; left: 0; top: -6px; width: 100%; height: 8px; }
+.hero .inner { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.hero .big { font-size: 40px; font-weight: 700; line-height: 1.1; }
+.table td.num { font-family: var(--mono); }
+.thumb { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--raised); flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+.strip { display: flex; gap: var(--gap); overflow-x: auto; padding-bottom: 4px; }
+.pills { display: flex; flex-wrap: wrap; gap: var(--gap); }
+@media (max-width: 520px) { .addbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.plainbtn { background: none; border: 0; padding: 8px; text-align: left; cursor: pointer; color: inherit; font: inherit; min-height: 44px; }
+.title.plainbtn { font-size: 22px; font-weight: 700; }
+.rowcard { text-align: left; cursor: pointer; color: var(--text); font: inherit; width: 100%; }
+.due { padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.due.amber { background: var(--wait); color: var(--wait-text); }
+.due.flare { background: var(--error); color: var(--bg); font-weight: 700; }
+.tone-over { border-color: var(--error); border-width: 2px; }
+.tone-under { border-color: var(--device); border-width: 2px; }
+.tone-at { border-color: var(--wait); border-width: 2px; }
+.rowlink[aria-current='true'] { border-color: var(--main); border-width: 2px; }
+.pill, .pill-btn { min-height: 52px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: inherit; }
+.pill[aria-pressed='true'] { border-color: var(--main); background: var(--raised); }
+.pill-btn { align-self: flex-start; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper .btn { min-width: 52px; padding: 8px; }
+.input.age { width: 120px; flex: 0 0 auto; }
+.thumb.glyph { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--text2); }
+.strip-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.photo-top { width: 100%; max-height: 33dvh; object-fit: contain; border-radius: 14px; background: var(--bg); }
+.dropzone { align-items: center; text-align: center; border-style: dashed; border-width: 2px; }
+.desk-only { display: none; }
+.cropbox { position: relative; width: 100%; max-height: 60dvh; touch-action: none; user-select: none; overflow: hidden; border-radius: 12px; }
+.cropbox img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.cropsel { position: absolute; border: 3px solid var(--main); box-shadow: 0 0 0 9999px rgba(0, 0, 0, .45); }
+.pagestrip { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: var(--gap); }
+.page-tile { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
+.page-tile.selected { border-color: var(--device); }
+.page-tile.no_text { opacity: .7; border-style: dashed; }
+.pagetext, .payload { max-height: 40dvh; overflow: auto; font-size: 14px; font-family: var(--mono); }
+.letter { white-space: pre-wrap; line-height: 1.55; }
+.slot { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.slot.missing { color: var(--error); font-weight: 700; }
+.letter-edit { min-height: 280px; font-family: var(--font); }
+.tablewrap { overflow-x: auto; }
+.zoomwrap { overflow: auto; max-height: 70dvh; border-radius: 12px; background: var(--bg); }
+.zoomwrap img { width: 100%; height: auto; display: block; transition: transform .15s; }
+.links { margin: 0; padding-left: 20px; }
+.links a { color: var(--text); }
+.seg.col { flex-direction: column; }
+.seg.col .btn { width: 100%; }
+.panes { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 24px; align-items: start; }
+/* The room pane scrolls with the page, as on a phone, and its add bar sticks to the window bottom. Stuck to the top
+   and taller than the window, its lower rows could never be reached (layout gate S3 list at 1280x800, model card). */
+.pane-right { min-width: 0; }
+.proposal .row-line .input { min-width: 0; }
+.proposal .row-line.wrap select.grow { min-width: 140px; }
+.links { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: var(--gap); }
+.links a { display: inline-block; padding: 8px; min-height: 44px; }
+.thumb { width: var(--thumb); height: var(--thumb); }
+.thumb.big { width: var(--thumb-big); height: var(--thumb-big); }
+.art { width: 100%; max-width: var(--art-max); }
+.art.sm { max-width: var(--art-sm); }
+.art.xs { max-width: var(--art-xs); }
+/* Values that come from data are passed in as custom properties. */
+.hero .fill { height: var(--fill, 0%); }
+.rowlink[data-item] { transform: translateX(calc(var(--swipe, 0) * 1px)); }
+.cropbox { aspect-ratio: var(--ratio, 4 / 3); }
+.cropsel { left: var(--x); top: var(--y); width: var(--w); height: var(--h); }
+.zoomwrap img { transform: scale(var(--zoom, 1)); transform-origin: center; }
+
+/* Design pass 18 Nov (layout patterns only; the palette, fonts and the high water line stay as spec 11b and 11c). */
+.hero .inner .small { color: var(--text); }
+.status-pill.error .dot { background: var(--error); }
+.price-rows { margin: 0; display: flex; flex-direction: column; }
+.price-rows .pr { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap); padding: 6px 0; }
+.price-rows dt { color: var(--text2); min-width: 0; }
+.price-rows dd { margin: 0; text-align: right; color: var(--text); }
+.price-rows .total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; font-weight: 700; }
+.price-rows .total dt { color: var(--text); }
+/* S3 rooms: one colour block per room, the icon left, the name with its count under it, the amount right. */
+.room-blocks { display: grid; grid-template-columns: 1fr; gap: var(--gap); }
+.room-block { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); width: 100%;
+  min-height: 72px; padding: 12px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--raised); color: var(--text);
+  text-align: left; font: inherit; cursor: pointer; }
+.room-block[aria-current='true'] { border-color: var(--main); border-width: 2px; }
+.room-block .grow { flex: 1; min-width: 0; }
+.room-block .room-icon { width: 36px; height: 36px; color: var(--main); flex: 0 0 auto; }
+.room-block .amount { font-size: 18px; flex: 0 0 auto; }
+.room-block .name { font-size: 18px; font-weight: 700; }
+.model-names { overflow-x: auto; }
+.model-names > span, .model-id { white-space: nowrap; }
+/* S4 item rows: photo square left, name and one meta line, the value right. */
+.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap); padding: 4px 4px 0; }
+.section-head .count { font-weight: 700; }
+.rowlink .item-main { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--gap); }
+.rowlink .item-main .value { text-align: right; flex: 0 0 auto; }
+/* S7: the photo slot as a dashed box at the top. */
+.photo-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 120px;
+  padding: 16px; border: 2px dashed var(--line); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit;
+  font-weight: 700; cursor: pointer; }
+.photo-slot .room-icon { width: 32px; height: 32px; color: var(--main); }

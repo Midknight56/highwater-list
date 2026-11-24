@@ -97,22 +97,28 @@ describe('T32 analytics wrapper', () => {
 
 describe('T36 contrast', () => {
   const css = readFileSync(fileURLToPath(new URL('../../../src/ui/tokens.css', import.meta.url)), 'utf8');
-  // The palette in use: the first block, `:root, [data-palette='a']`.
-  const block = css.slice(css.indexOf('{') + 1, css.indexOf('}'));
-  const tok: Record<string, string> = {};
-  for (const m of block.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6})/g)) tok[m[1]!] = m[2]!;
+  // The palette in use: the light block (the first `:root`) and the dark block (under prefers-color-scheme: dark) over it.
+  const light = css.slice(css.indexOf('{') + 1, css.indexOf('}'));
+  const darkStart = css.indexOf('prefers-color-scheme: dark');
+  const dark = css.slice(css.indexOf('{', css.indexOf('{', darkStart) + 1) + 1, css.indexOf('}', darkStart));
+  const read = (block: string) => { const tok: Record<string, string> = {}; for (const m of block.matchAll(/--([\w-]+):\s*(#[0-9A-Fa-f]{6})/g)) tok[m[1]!] = m[2]!; return tok; };
   const lum = (hex: string) => {
     const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
   };
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
-  const PAIRS: Array<[string, string]> = [
-    ['text', 'bg'], ['text', 'surface'], ['text', 'raised'], ['text2', 'bg'], ['text2', 'surface'], ['text2-raised', 'raised'],
+  // Words need 4.5 to 1. Outlines, the amber button's edge and the focus ring need 3 to 1 (the board's README).
+  const WORDS: Array<[string, string]> = [
+    ['text', 'bg'], ['text', 'surface'], ['text', 'raised'], ['text2', 'bg'], ['text2', 'surface'], ['second-on-raised', 'raised'],
     ['main-text', 'main'], ['device-text', 'device'], ['cloud-text', 'cloud'], ['wait-text', 'wait'],
-    ['error', 'bg'], ['error', 'surface'], ['error-raised', 'raised'], ['main', 'bg'], ['main', 'surface'], ['focus', 'bg'],
+    ['error', 'bg'], ['error', 'surface'], ['error-on-raised', 'raised'], ['link', 'bg'], ['link', 'surface'], ['ok', 'surface'], ['accent-text', 'surface'],
   ];
-  it('every text and background pair is 4.5 to 1 or more; a failing pair is named', () => {
-    const fails = PAIRS.filter(([f, b]) => !tok[f] || !tok[b] || ratio(tok[f]!, tok[b]!) < 4.5).map(([f, b]) => `${f} on ${b}: ${tok[f] && tok[b] ? ratio(tok[f]!, tok[b]!).toFixed(2) : 'missing'}`);
-    expect(fails).toEqual([]);
-  });
+  const PARTS: Array<[string, string]> = [['line', 'bg'], ['line', 'surface'], ['main-edge', 'bg'], ['main-edge', 'surface'], ['focus', 'bg']];
+  const check = (tok: Record<string, string>, pairs: Array<[string, string]>, min: number) =>
+    pairs.filter(([f, b]) => !tok[f] || !tok[b] || ratio(tok[f]!, tok[b]!) < min).map(([f, b]) => `${f} on ${b}: ${tok[f] && tok[b] ? ratio(tok[f]!, tok[b]!).toFixed(2) : 'missing'}`);
+  for (const [mode, tok] of [['light', read(light)], ['dark', { ...read(light), ...read(dark) }]] as const) {
+    it(`${mode}: every text and background pair is 4.5 to 1 or more, every outline 3 to 1; a failing pair is named`, () => {
+      expect([...check(tok, WORDS, 4.5), ...check(tok, PARTS, 3)]).toEqual([]);
+    });
+  }
 });

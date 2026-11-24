@@ -4,7 +4,8 @@ import { msBucket } from '@kit';
 import labels from '@shared/tables/labels.json';
 import { mid } from '@shared/logic/totals';
 import { LINE_MAX } from '@shared/logic/money';
-import { t, Button, Field, Seg, Sheet, Reading, SourceChip, BottomAction, type ChipSource } from '../ui/parts';
+import { t, Button, Field, Seg, Sheet, Reading, SourceChip, BottomAction, type ChipSource, Select } from '../ui/parts';
+import { ScreenHead } from '../ui/frame';
 import { Camera } from '../ui/art';
 import { Thumb } from '../ui/thumb';
 import { app, useApp, guarded, refreshPhotos } from '../app/core';
@@ -119,11 +120,8 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
 
   return (
     <section data-screen="S7" class="stack">
-      <div class="row-line">
-        <Button small class="backbtn" onClick={leave}>{t('common.back')}</Button>
-        <h1 class="title grow">{t('item.title')}</h1>
-        {!isNew && it.source !== 'typed' && it.source !== 'builtin' && <SourceChip source={it.source as ChipSource} />}
-      </div>
+      <ScreenHead title={t('item.title')} back={leave} task />
+      {!isNew && it.source !== 'typed' && it.source !== 'builtin' && <div class="row-line"><SourceChip source={it.source as ChipSource} /></div>}
       <div class="field"><span class="label">{t('item.photos')}</span>
         {it.photo_ids.length < 12 && (
           <button type="button" class="photo-slot" data-photo-slot onClick={() => fileRef.current?.click()}><Camera />{t('item.add_photo')}</button>
@@ -154,14 +152,14 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
       </div>
       <div class="two">
         <Field id="iroom" label={t('item.room')}>
-          <select id="iroom" class="input" value={it.room_id} onChange={(e) => set({ room_id: e.currentTarget.value })}>
+          <Select id="iroom" value={it.room_id} onChange={(e) => set({ room_id: e.currentTarget.value })}>
             {s.snap.rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          </Select>
         </Field>
         <Field id="icat" label={t('item.category')}>
-          <select id="icat" class="input" value={it.category} onChange={(e) => set({ category: e.currentTarget.value })}>
+          <Select id="icat" value={it.category} onChange={(e) => set({ category: e.currentTarget.value })}>
             {Object.entries(labels.category).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
+          </Select>
         </Field>
       </div>
       <div class="field"><span class="label">{t('item.condition')}</span>

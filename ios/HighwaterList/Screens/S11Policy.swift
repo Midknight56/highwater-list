@@ -45,10 +45,17 @@ struct PolicyScreen: View {
     Button { nav.sheet = .page } label: {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.snug) {
-          HStack {
-            Text(S.t("policy.page")).font(T.bodyBold).foregroundStyle(T.p.text)
-            Spacer()
-            ChipView(text: S.t("policy.stays"), kind: .device, icon: T.icon.lock)
+          // Side by side when they fit; at large text the chip goes under the title, whole.
+          ViewThatFits(in: .horizontal) {
+            HStack {
+              Text(S.t("policy.page")).font(T.bodyBold).foregroundStyle(T.p.text)
+              Spacer()
+              ChipView(text: S.t("policy.stays"), kind: .device, icon: T.icon.lock)
+            }
+            VStack(alignment: .leading, spacing: T.space.snug) {
+              Text(S.t("policy.page")).font(T.bodyBold).foregroundStyle(T.p.text)
+              ChipView(text: S.t("policy.stays"), kind: .device, icon: T.icon.lock)
+            }
           }
           if let p = app.page {
             Text([p.insuredName, p.policyNumber.isEmpty ? "" : "\(S.t("page.policy_number")) \(p.policyNumber)"].filter { !$0.isEmpty }.joined(separator: ", ")).font(T.small).foregroundStyle(T.p.text)

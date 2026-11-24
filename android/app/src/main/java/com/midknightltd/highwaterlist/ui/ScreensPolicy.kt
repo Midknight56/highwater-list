@@ -50,6 +50,7 @@ import com.midknightltd.highwaterlist.logic.limitStatus
 import com.midknightltd.highwaterlist.logic.rowValue
 import com.midknightltd.highwaterlist.logic.startFor
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScreensPolicy(
     core: Core,
@@ -143,8 +144,9 @@ fun ScreensPolicy(
         val loss = ws.claim?.lossDate
         dates.filter { it.inUse }.forEach { card ->
             CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = if (loss != null) dateRow(card, loss) else card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                // A FlowRow: at the largest text the word "Typed" goes under the date instead of squeezing it until it breaks.
+                androidx.compose.foundation.layout.FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(text = if (loss != null) dateRow(card, loss) else card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
                     if (card.origin == "typed") Text(text = S("policy.typed"), style = AppType.small, color = AppTheme.pal.secondText)
                 }
             }

@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -210,7 +211,8 @@ fun ScreensPrices(
                                 SandbagButton(
                                     text = S("common.save"),
                                     kind = SandbagKind.Second,
-                                    modifier = Modifier.width(96.dp),
+                                    // As wide as its word, at least 96: "Save" breaks in a fixed 96 at the largest text.
+                                    modifier = Modifier.widthIn(min = 96.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max),
                                     onClick = {
                                         val raw = priceTexts[item.id] ?: ""
                                         if (raw.isNotBlank()) {

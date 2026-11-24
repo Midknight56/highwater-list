@@ -87,33 +87,32 @@ fun RoomScreen(
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        // Room Header
-        Row(
+        // Room Header: Back is in the shared header; the title is a button with the picker chevron, the Prices pill wraps under it.
+        HeaderBack(onBack = { nav.back() })
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Tokens.edge, vertical = Tokens.inner)
-                .heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            // A gap between the name and the Prices pill, at every font size (ScreensTest s4RoomPopulated).
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+                .padding(horizontal = Tokens.edge, vertical = Tokens.inner),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
+                    .padding(horizontal = 8.dp)
+                    .testTag("room-title"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                QuietButton(text = "<", onClick = { nav.back() })
-
                 Text(
                     text = room?.name ?: "",
                     style = Type.title,
                     color = Tokens.p.text,
-                    modifier = Modifier
-                        .semantics { heading() }
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
-                        .testTag("room-title")
+                    modifier = Modifier.semantics { heading() },
                 )
+                AppIcon("keyboard_arrow_down", tint = Tokens.p.accentText)
             }
             // "Prices" when a kept row here has no checked price: S10 for this room only (spec A S4; web S04Room.tsx:110).
             if (items.any { it.confirmed && (it.priceState != "confirmed" || !it.priceChecked) }) {

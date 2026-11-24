@@ -33,12 +33,17 @@ import org.robolectric.annotation.GraphicsMode
 class FrameTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun homeHeaderHasTheNameAndTwoChipsWithIcons() {
+    // The board draws one chip, the sync one; the signal chip shows only when there is no signal.
+    @Test fun homeHeaderHasTheNameAndOneChipWithAnIconAndTheSignalChipOnlyOffline() {
         TestShared.install()
-        rule.setContent { TopBar(title = "Highwater List", syncWords = "Saved here", syncIcon = "check_circle", onOpenLedger = {}) }
+        var online by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { TopBar(title = "Highwater List", online = online, syncWords = "Saved here", syncIcon = "check_circle", onOpenLedger = {}) }
         rule.onNodeWithText("Highwater List").assertIsDisplayed()
-        rule.onNodeWithTag("icon:wifi", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("icon:check_circle", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("chip:signal", useUnmergedTree = true).assertDoesNotExist()
+        online = false
+        rule.waitForIdle()
+        rule.onNodeWithTag("icon:wifi_off", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun aScreenWithBackPutsItInRowOneInPlaceOfTheName() {
@@ -80,7 +85,7 @@ class FrameTest {
     @Config(qualifiers = "w320dp-h640dp", fontScale = 2f)
     @Test fun wrappedChipsStartAtTheContentEdge() {
         TestShared.install()
-        rule.setContent { TopBar(title = "Highwater List", syncWords = "Saved here", onOpenLedger = {}, onBack = {}) }
+        rule.setContent { TopBar(title = "Highwater List", online = false, syncWords = "Saved here", onOpenLedger = {}, onBack = {}) }
         val density = rule.density.density
         for (tag in listOf("chip:signal", "chip:sync")) {
             val left = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left / density

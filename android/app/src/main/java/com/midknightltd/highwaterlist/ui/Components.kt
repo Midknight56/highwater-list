@@ -1,7 +1,11 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -142,6 +146,7 @@ fun SandbagButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: String? = null,
     onClick: () -> Unit,
 ) {
     SandbagButton(
@@ -150,6 +155,7 @@ fun SandbagButton(
         modifier = modifier,
         kind = if (primary) SandbagKind.Main else SandbagKind.Second,
         enabled = enabled,
+        icon = icon,
     )
 }
 
@@ -160,6 +166,7 @@ fun SandbagButton(
     modifier: Modifier = Modifier,
     kind: SandbagKind = SandbagKind.Main,
     enabled: Boolean = true,
+    icon: String? = null,
 ) {
     val fill = when (kind) {
         SandbagKind.Main -> Tokens.p.main
@@ -193,12 +200,16 @@ fun SandbagButton(
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = Type.button,
-            color = if (enabled) ink else ink.copy(alpha = 0.45f),
-            textAlign = TextAlign.Center
-        )
+        // An icon sits before the words, in the words' colour; the words name the button.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) AppIcon(icon, tint = ink)
+            Text(
+                text = text,
+                style = Type.button,
+                color = ink,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -573,11 +584,15 @@ fun <T> ChoiceRow(
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = (if (chosen) "v  " else "") + title,
-                        style = Type.smallBold,
-                        color = if (chosen) Tokens.p.mainText else Tokens.p.text
-                    )
+                    // The chosen chip: a check icon before the words (the words stay the option's own).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (chosen) Box(Modifier.testTag("chip-check")) { AppIcon("check", tint = Tokens.p.mainText, size = 16.sp) }
+                        Text(
+                            text = title,
+                            style = Type.smallBold,
+                            color = if (chosen) Tokens.p.mainText else Tokens.p.text
+                        )
+                    }
                 }
             }
         }
@@ -955,4 +970,42 @@ fun RoomScene(modifier: Modifier = Modifier) {
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
         )
     }
+}
+
+@Composable
+fun AppMarkTile(size: Dp = 28.dp, modifier: Modifier = Modifier) {
+    // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
+    // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val back = androidx.compose.runtime.remember(context) {
+        (androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.highwaterlist.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable)?.background
+    }
+    Box(
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
+            back?.let { d ->
+                d.setBounds(0, 0, this.size.width.toInt(), this.size.height.toInt())
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(com.midknightltd.highwaterlist.R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(size * 1.5f),
+        )
+    }
+}
+
+/** A 2 pt dashed edge inside the shape. */
+fun Modifier.dashedEdge(color: Color, corner: Dp): Modifier = drawBehind {
+    val w = 2.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(w / 2, w / 2),
+        size = Size(size.width - w, size.height - w),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+        style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
 }

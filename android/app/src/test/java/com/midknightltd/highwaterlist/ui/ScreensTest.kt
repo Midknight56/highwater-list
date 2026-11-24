@@ -27,10 +27,13 @@ class ScreensTest(private val phone: Phone) {
 
     @get:Rule val rule = createComposeRule()
 
+    @org.junit.After fun resetFont() = LinearFont.off()
+
     @Before fun setUp() {
         TestShared.install()
         RuntimeEnvironment.setQualifiers("w${phone.w}dp-h${phone.h}dp-xxhdpi")
         RuntimeEnvironment.setFontScale(phone.fontScale)
+        LinearFont.on(phone.fontScale)
     }
 
     private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.Main)

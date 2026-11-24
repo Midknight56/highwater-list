@@ -1,0 +1,44 @@
+{
+  "app": "Highwater List",
+  "base": "https://highwater-list.web.app",
+  "walk": "tests/e2e/judge-walk.mjs",
+  "thumbnail": {
+    "answer": "24 items. $4,678.00 documented.",
+    "sub": "Every item, its room and its price, ready for the insurer.",
+    "screens": [
+      "hw2-step-4.png",
+      "hw2-step-7.png",
+      "hw2-step-8.png"
+    ]
+  },
+  "gallery": [
+    {
+      "screen": "hw2-step-1.png",
+      "title": "Start your claim",
+      "detail": "Date of loss, what happened and your home."
+    },
+    {
+      "screen": "hw2-step-4.png",
+      "title": "24 items, 24 of 24 prices checked",
+      "detail": "$4,678.00 documented, room by room."
+    },
+    {
+      "screen": "hw2-step-5.png",
+      "title": "Each row says who read it",
+      "detail": "This TV row was read In the cloud."
+    },
+    {
+      "screen": "hw2-step-7.png",
+      "title": "Your policy booklet, read",
+      "detail": "3 pages read, 3 rules found, 0 dropped."
+    },
+    {
+      "screen": "hw2-step-8.png",
+      "title": "Files for the insurer",
+      "detail": "The contents list as PDF and CSV, and a letter."
+    }
+  ],
+  "colors": {
+    "accent": "#ffb020"
+  }
+}

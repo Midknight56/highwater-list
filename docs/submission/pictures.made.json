@@ -1,0 +1,42 @@
+{
+  "base": "https://highwater-list.web.app",
+  "look": {
+    "bg": "rgb(11, 34, 51)",
+    "text": "rgb(243, 250, 255)",
+    "font": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
+    "titleFont": "\"Atkinson Hyperlegible Next\", system-ui, sans-serif",
+    "accent": "#ffb020"
+  },
+  "thumbnail": [
+    "hw2-step-4.png",
+    "hw2-step-7.png",
+    "hw2-step-8.png"
+  ],
+  "gallery": [
+    {
+      "file": "gallery-01.png",
+      "from": "hw2-step-1.png",
+      "title": "Start your claim"
+    },
+    {
+      "file": "gallery-02.png",
+      "from": "hw2-step-4.png",
+      "title": "24 items, 24 of 24 prices checked"
+    },
+    {
+      "file": "gallery-03.png",
+      "from": "hw2-step-5.png",
+      "title": "Each row says who read it"
+    },
+    {
+      "file": "gallery-04.png",
+      "from": "hw2-step-7.png",
+      "title": "Your policy booklet, read"
+    },
+    {
+      "file": "gallery-05.png",
+      "from": "hw2-step-8.png",
+      "title": "Files for the insurer"
+    }
+  ]
+}

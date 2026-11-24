@@ -1,4 +1,5 @@
 // S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about.
+import { ScreenHead } from '../ui/frame';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
@@ -153,7 +154,7 @@ export function More({ sheet }: { sheet: string | null }) {
   const close = () => go('more');
   return (
     <section data-screen="S19" class="stack">
-      <h1 class="title">{t('tab.more')}</h1>
+      <ScreenHead title={t('tab.more')} />
       {/* The offline shell: ready, still saving, or an update waiting for a tap (spec A 3527 to 3530). */}
       {import.meta.env.PROD && <p class="small" data-offline={s.offline.ready ? 'ready' : 'saving'}>{offlineWords(s.offline)}</p>}
       {s.offline.updateReady && <div class="row-line"><span class="grow small">{t('offline.update')}</span><Button small onClick={() => { if (!applyUpdate('more')) toast(t('offline.update_wait')); }}>{t('offline.update_go')}</Button></div>}

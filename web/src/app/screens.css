@@ -78,3 +78,14 @@
   .rowlink[data-item] .row-btns.tight { flex-wrap: wrap; }
 }
 .title.plainbtn { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+
+/* Quantity: a minus button, the box, a plus button. */
+.stepper { display: flex; align-items: center; gap: var(--gap); }
+.stepper .input { text-align: center; flex: 1 1 4em; min-width: 3em; max-width: 6em; }
+.stepper .btn { flex: 0 0 auto; min-width: 48px; padding: 0 12px; border-radius: 999px; }
+
+/* Cards: a hairline edge and the board's rounder corner on every screen. */
+.card, .rowcard { border: 1px solid var(--hair); border-radius: 18px; }
+
+/* The row with Quantity holds the stepper: two columns only where each has room, else one under the other. */
+.two:has(.stepper) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }

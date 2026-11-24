@@ -1,4 +1,5 @@
 // S24 Photo: one photo as evidence. The original at full size, when it was added, what links to it, and the controls.
+import { ScreenHead } from '../ui/frame';
 import { useRef, useState } from 'preact/hooks';
 import { t, Button, Sheet } from '../ui/parts';
 import { app, useApp, guarded, refreshPhotos, toast } from '../app/core';
@@ -49,8 +50,7 @@ export function PhotoViewer({ id }: { id: string }) {
   }
   return (
     <section data-screen="S24" class="stack">
-      <Button small class="backbtn" onClick={backTo}>{t('common.back')}</Button>
-      <h1 class="title">{t('viewer.title')}</h1>
+      <ScreenHead title={t('viewer.title')} back={backTo} />
       <div class="zoomwrap" onWheel={(e) => { e.preventDefault(); setZoom((z) => Math.min(4, Math.max(1, z - e.deltaY / 500))); }}>
         {url ? <img src={url} alt={t('viewer.zoom_label')} style={{ '--zoom': String(zoom) }} /> : (
           <div class="card">

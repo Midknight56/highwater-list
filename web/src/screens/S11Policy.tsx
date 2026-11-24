@@ -1,4 +1,5 @@
 // S11 Policy: your page, your booklet, limits, dates, other rules. Each rule with its own scope; never added together.
+import { ScreenHead } from '../ui/frame';
 import { jobNote } from '../ai/jobNote';
 import { useEffect, useState } from 'preact/hooks';
 import { limitListed, limitStatus } from '@shared/logic/limits';
@@ -110,7 +111,7 @@ export function Policy() {
   const emptyAll = !s.personal && s.snap.cards.length === 0;
   return (
     <section data-screen="S11" class="stack">
-      <h1 class="title">{t('tab.policy')}</h1>
+      <ScreenHead title={t('tab.policy')} />
       <button class="card rowcard" data-card="page" onClick={() => go('page')}>
         <strong>{t('policy.page')}</strong>
         <span>{s.personal ? `${s.personal.insured_name || ''} ${s.personal.policy_number || ''}`.trim() || t('policy.page') : t('policy.add_page')}</span>

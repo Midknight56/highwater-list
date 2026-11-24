@@ -73,7 +73,11 @@ export function useFitWord<T extends HTMLElement>() {
       const cs = getComputedStyle(el);
       const size = parseFloat(cs.fontSize);
       ctx.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
-      const longest = Math.max(0, ...(el.textContent ?? '').split(/\s+/).map((w) => ctx.measureText(w).width));
+      // Measure the letters as drawn: capitals (text-transform) are wider than the text, and letter spacing adds to each.
+      const raw = el.textContent ?? '';
+      const shown = cs.textTransform === 'uppercase' ? raw.toUpperCase() : cs.textTransform === 'lowercase' ? raw.toLowerCase() : raw;
+      const spacing = parseFloat(cs.letterSpacing) || 0;
+      const longest = Math.max(0, ...shown.split(/\s+/).map((w) => ctx.measureText(w).width + spacing * w.length));
       const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       if (longest > room && room > 0) el.style.setProperty('font-size', `${Math.floor(size * room / longest * 0.98)}px`, 'important');
     });

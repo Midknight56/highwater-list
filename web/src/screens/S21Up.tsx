@@ -1,5 +1,6 @@
 // S21 What goes up: the two questions on a first cloud send, then the exact payload and its size, "Send" or "Not now".
 // Read only mode (route "up"): the last 50 payloads with byte totals, and what list sync sends.
+import { ScreenHead } from '../ui/frame';
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerEntry } from '@kit';
 import { bytesText } from '@shared/logic/bytes';
@@ -98,8 +99,7 @@ export function UpLog() {
   const counts = { rooms: s.snap.rooms.length, items: s.snap.items.length, cards: s.snap.cards.length, jobs: s.snap.jobs.length };
   return (
     <section data-screen="S21" class="stack">
-      <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
-      <h1 class="title">{t('up.title')}</h1>
+      <ScreenHead title={t('up.title')} back={() => go('more')} />
       {q.get('ask') === '1' && <div class="card"><Questions onDone={() => go('more')} /></div>}
       <div class="seg" role="group" aria-label={t('up.title')}>
         <Button aria-pressed={tab === 'model' ? 'true' : 'false'} onClick={() => setTab('model')}>{t('up.tab_model')}</Button>

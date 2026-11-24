@@ -47,7 +47,7 @@ export function StatusChips() {
 }
 
 /** What a screen puts in the header: its title, and Back (or Close) when it has one. */
-export type Head = { title: string; back?: () => void; backWord?: 'back' | 'close'; task?: boolean };
+export type Head = { title: string; back?: () => void; backWord?: 'back' | 'close' | 'done'; task?: boolean };
 let current: Head | null = null;
 const listeners = new Set<() => void>();
 function setHead(next: Head | null) { current = next; listeners.forEach((l) => l()); }
@@ -75,11 +75,12 @@ export function ScreenHead(head: Head) {
 }
 
 /** Back or Close: an icon and the word, a 44 high target. */
-export function BackButton({ onClick, word = 'back' }: { onClick: () => void; word?: 'back' | 'close' }) {
+// Done (a check) is a screen's own word for leaving a task it finished, as the board draws it on Prices.
+export function BackButton({ onClick, word = 'back' }: { onClick: () => void; word?: 'back' | 'close' | 'done' }) {
   return (
     <button class="head-back" data-head-back onClick={onClick}>
-      <Icon name={word === 'close' ? 'close' : 'arrow_back'} />
-      <span>{t(word === 'close' ? 'common.close' : 'common.back')}</span>
+      <Icon name={word === 'close' ? 'close' : word === 'done' ? 'check' : 'arrow_back'} />
+      <span>{t(word === 'close' ? 'common.close' : word === 'done' ? 'common.done' : 'common.back')}</span>
     </button>
   );
 }

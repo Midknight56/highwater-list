@@ -84,7 +84,7 @@ export function Prices({ roomId }: { roomId: string | null }) {
 
   return (
     <section data-screen="S10" class="stack">
-      <ScreenHead title={t('prices.title')} back={() => go(roomId ? `room/${roomId}` : 'list')} task />
+      <ScreenHead title={t('prices.title')} back={() => go(roomId ? `room/${roomId}` : 'list')} backWord="done" task />
       {!helpShown && <p class="small">{t('prices.help')}</p>}
       {rows.length === 0 ? <Empty art={<TwoBoxes />} line={t('prices.empty')} /> : (
         <>

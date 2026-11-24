@@ -1,4 +1,5 @@
 // S22 Ledger: per feature counts (device, cloud, waiting, rejected), then the jobs with Try now, Cancel and Retry.
+import { ScreenHead } from '../ui/frame';
 import { jobNote } from '../ai/jobNote';
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerCounts, Job } from '@kit';
@@ -37,8 +38,7 @@ export function Ledger() {
   const desk = matches('wide');
   return (
     <section data-screen="S22" class="stack">
-      <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
-      <h1 class="title">{t('ledger.title')}</h1>
+      <ScreenHead title={t('ledger.title')} back={() => go('more')} />
       {/* A record the account refused stays on this device and waits; it holds no other record (journal replay). */}
       {s.conflicts.filter((c) => c.change.state === 'rejected').map((c) => {
         const after = c.change.after as Record<string, unknown> | null;

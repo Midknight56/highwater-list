@@ -5,7 +5,7 @@ import labels from '@shared/tables/labels.json';
 import { mid } from '@shared/logic/totals';
 import { LINE_MAX } from '@shared/logic/money';
 import { t, Button, Field, Seg, Sheet, Reading, SourceChip, BottomAction, type ChipSource, Select } from '../ui/parts';
-import { ScreenHead } from '../ui/frame';
+import { Icon, ScreenHead } from '../ui/frame';
 import { Camera } from '../ui/art';
 import { Thumb } from '../ui/thumb';
 import { app, useApp, guarded, refreshPhotos } from '../app/core';
@@ -54,6 +54,8 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
   const set = (patch: Partial<Item>, extra: Partial<Draft> = {}) => { setD((x) => ({ ...x, ...extra, item: { ...x.item, ...patch } })); setDirty(true); };
 
   const qty = Number(d.qtyText);
+  // Minus and plus step the quantity by one, between 1 and 999 (the box still takes typing).
+  const bump = (n: number) => { setD((x) => ({ ...x, qtyText: String(Math.min(999, Math.max(1, (Number(x.qtyText) || 1) + n))) })); setDirty(true); };
   const qtyErr = !/^\d+$/.test(d.qtyText) || qty < 1 || qty > 999 ? t('item.qty_error') : null;
   const ageErr = d.ageText !== '' && (!/^\d+$/.test(d.ageText) || Number(d.ageText) > 99) ? t('item.age_error') : null;
   const priceParse = d.priceText.trim() ? parseAmount(d.priceText) : null;
@@ -144,7 +146,11 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
       </Field>
       <div class="two">
         <Field id="iqty" label={t('item.qty')} error={qtyErr}>
-          <input id="iqty" class="input" inputMode="numeric" value={d.qtyText} aria-invalid={qtyErr ? 'true' : 'false'} onInput={(e) => { setD((x) => ({ ...x, qtyText: e.currentTarget.value })); setDirty(true); }} />
+          <div class="stepper">
+            <Button aria-label={`${t('item.qty')}: -1`} disabled={!(qty > 1)} onClick={() => bump(-1)}><Icon name="remove" /></Button>
+            <input id="iqty" class="input" inputMode="numeric" value={d.qtyText} aria-invalid={qtyErr ? 'true' : 'false'} onInput={(e) => { setD((x) => ({ ...x, qtyText: e.currentTarget.value })); setDirty(true); }} />
+            <Button aria-label={`${t('item.qty')}: +1`} disabled={!(qty < 999)} onClick={() => bump(1)}><Icon name="add" /></Button>
+          </div>
         </Field>
         <Field id="iage" label={t('item.age')} error={ageErr}>
           <input id="iage" class="input" inputMode="numeric" value={d.ageText} aria-invalid={ageErr ? 'true' : 'false'} onInput={(e) => { setD((x) => ({ ...x, ageText: e.currentTarget.value })); setDirty(true); }} />

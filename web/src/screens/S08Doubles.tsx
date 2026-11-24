@@ -1,4 +1,5 @@
 // S8 Check doubles: one pair per card, "Same item" (merge) or "Two items". Different prices or notes: the person picks.
+import { ScreenHead } from '../ui/frame';
 import { useEffect, useState } from 'preact/hooks';
 import { mergeRows } from '@shared/logic/aiChecks';
 import { t, Button, Empty } from '../ui/parts';
@@ -81,8 +82,7 @@ export function Doubles() {
   const first = pairs[0];
   return (
     <section data-screen="S8" class="stack">
-      <Button small class="backbtn" onClick={() => go('list')}>{t('common.back')}</Button>
-      <h1 class="title">{t('doubles.pairs', { n: pairs.length })}</h1>
+      <ScreenHead title={t('doubles.pairs', { n: pairs.length })} back={() => go('list')} />
       {first ? <PairCard key={`${first[0].id}-${first[1].id}`} a={first[0]} b={first[1]} onDone={done} /> : (
         <Empty art={<TwoBoxes />} line={t('doubles.empty')}><Button onClick={() => go('list')}>{t('common.done')}</Button></Empty>
       )}

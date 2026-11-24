@@ -1,5 +1,6 @@
 // S16 Letter: asks, "Write it" (F6, text held until its checks pass), slots filled by code and underlined.
 // A new draft never replaces the person's letter: "See it" shows both, then "Use draft" or "Keep mine".
+import { ScreenHead } from '../ui/frame';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { msBucket } from '@kit';
 import { fillParts, type Ask } from '@shared/logic/letter';
@@ -74,8 +75,7 @@ export function LetterScreen() {
 
   return (
     <section data-screen="S16" class="stack">
-      <Button small class="backbtn" onClick={() => go('send')}>{t('common.back')}</Button>
-      <h1 class="title">{t('letter.title')}</h1>
+      <ScreenHead title={t('letter.title')} back={() => go('send')} />
       <div class="stack" role="group" aria-label={t('letter.title')}>
         {([['advance', 'letter.advance'], ['adjuster_visit', 'letter.visit'], ['more_time', 'letter.time']] as Array<[Ask, string]>).map(([a, k]) => (
           <label key={a} class="check"><input type="checkbox" checked={asks.includes(a)} onChange={() => toggle(a)} /> {t(k)}</label>

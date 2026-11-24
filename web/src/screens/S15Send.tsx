@@ -1,4 +1,5 @@
 // S15 Send: the ready check (6i) with a link to each fix, then Letter, Export and Offer check.
+import { ScreenHead } from '../ui/frame';
 import { useEffect, useState } from 'preact/hooks';
 import { readyCheck } from '@shared/logic/readyCheck';
 import { t, Button, StatusPill } from '../ui/parts';
@@ -31,7 +32,7 @@ export function Send() {
   if (np) optional.push([t('send.no_photo', { n: np }), firstOf(noPhoto)]);
   return (
     <section data-screen="S15" class="stack">
-      <h1 class="title">{t('tab.send')}</h1>
+      <ScreenHead title={t('tab.send')} />
       <div class="card" data-ready={r.ready ? 'yes' : 'no'}>
         {r.empty ? <StatusPill tone="wait">{t('send.add_first')}</StatusPill> : r.ready && fixes.length === 0 ? <StatusPill tone="ok">{t('send.ready')}</StatusPill> : (
           <div class="list">

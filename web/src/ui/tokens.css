@@ -219,6 +219,8 @@ input[type='file'] { display: none; }
 .long-word { display: inline-block; width: max-content; max-width: 100%; overflow-wrap: anywhere; }
 @media (min-width: 900px) { .main .bottom-action { left: 200px; } }
 .sheet .bottom-action { position: sticky; bottom: calc(-1 * var(--edge)); margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge)); }
+/* A short screen (the keyboard open): the pinned step scrolls with the sheet, so it never covers the field being typed in. */
+@media (max-height: 480px) { .sheet .bottom-action { position: static; } }
 .app-icon { width: var(--mark); height: var(--mark); flex: 0 0 auto; }
 .content.full-content { padding-bottom: var(--edge); }
 .tour .card { padding-block: calc(var(--edge) * 2); }

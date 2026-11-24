@@ -1,4 +1,5 @@
 // S13 Booklet: pick the PDF, choose pages (personal pages start left out), build a text only send file, S21, a job.
+import { ScreenHead } from '../ui/frame';
 import { useRef, useState } from 'preact/hooks';
 import { t, Button, Sheet, Reading } from '../ui/parts';
 import { bytesText } from '@shared/logic/bytes';
@@ -66,8 +67,7 @@ export function BookletScreen() {
 
   return (
     <section data-screen="S13" class="stack">
-      <Button small class="backbtn" onClick={() => go('policy')}>{t('common.back')}</Button>
-      <h1 class="title">{t('booklet.title')}</h1>
+      <ScreenHead title={t('booklet.title')} back={() => go('policy')} />
       <input ref={fileRef} type="file" accept="application/pdf" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) got(() => f.arrayBuffer()); }} />
       {step === 'pick' && <Button kind="main" wide onClick={() => fileRef.current?.click()}>{t('booklet.pick')}</Button>}
       {step === 'pick' && <Button wide data-walkthrough-booklet onClick={() => got(() => fetch(walkthroughPdf).then((r) => r.arrayBuffer()))}>{t('booklet.use_walkthrough')}</Button>}

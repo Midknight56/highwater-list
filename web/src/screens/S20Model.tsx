@@ -1,5 +1,6 @@
 // S20 On device model: the state in plain words and one action. "Try it" runs on the device only; "Try cloud" goes
 // through S21 first.
+import { ScreenHead } from '../ui/frame';
 import { plainAnswer } from '../logic/plainAnswer';
 import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, SourceChip, Reading } from '../ui/parts';
@@ -48,8 +49,7 @@ export function ModelScreen() {
   };
   return (
     <section data-screen="S20" class="stack">
-      <Button small class="backbtn" onClick={() => go('more')}>{t('common.back')}</Button>
-      <h1 class="title">{t('more.model')}</h1>
+      <ScreenHead title={t('more.model')} back={() => go('more')} />
       <div class="card" data-gate={g.kind}>
         <strong id="gate-words">{t(WORDS[g.kind] ?? 'gate.error', { pct })}</strong>
         {g.kind === 'downloading' && <div class="bar" role="progressbar" aria-labelledby="gate-words" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${pct}%` }} /></div>}

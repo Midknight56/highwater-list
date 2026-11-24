@@ -1,4 +1,5 @@
 // S18 Offer check: what the insurer paid per row, the cut, the flags of 6h with the rows they compared.
+import { ScreenHead } from '../ui/frame';
 import { useEffect, useState } from 'preact/hooks';
 import { offerSummary } from '@shared/logic/offerCheck';
 import { LINE_MAX } from '@shared/logic/money';
@@ -39,8 +40,7 @@ export function Offer() {
   }, []);
   return (
     <section data-screen="S18" class="stack">
-      <Button small class="backbtn" onClick={() => go('send')}>{t('common.back')}</Button>
-      <h1 class="title">{t('offer.title')}</h1>
+      <ScreenHead title={t('offer.title')} back={() => go('send')} />
       {sum.rows.length === 0 && <p>{t('offer.empty')}</p>}
       {sum.rows.length > 0 && (
         <div class="card raised" data-offer-summary>

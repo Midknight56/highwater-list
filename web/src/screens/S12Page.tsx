@@ -1,5 +1,6 @@
 // S12 Your page: personal facts on the device only. "Read from a photo" runs F5 device only; every filled value is
 // marked "check me" until edited or "Looks right" is tapped. Save needs every mark cleared.
+import { ScreenHead } from '../ui/frame';
 import { useRef, useState } from 'preact/hooks';
 import { msBucket } from '@kit';
 import { t, Button, Field, Reading, Sheet } from '../ui/parts';
@@ -72,8 +73,7 @@ export function PageScreen() {
 
   return (
     <section data-screen="S12" class="stack">
-      <Button small class="backbtn" onClick={() => (dirty ? setLeaving(true) : go('policy'))}>{t('common.back')}</Button>
-      <h1 class="title">{t('page.title')}</h1>
+      <ScreenHead title={t('page.title')} back={() => (dirty ? setLeaving(true) : go('policy'))} />
       <p class="card raised small" data-never>&#128274; {t('page.never')}</p>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png" capture="environment" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const x = e.currentTarget.files?.[0]; if (x) read(x); }} />
       <div class="row-btns">

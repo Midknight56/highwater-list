@@ -1,4 +1,5 @@
 // S23 About: what the app does not do, where data lives, App Check, the licence, the offer check sources, the version.
+import { ScreenHead } from '../ui/frame';
 import appInfo from '@shared/tables/app.json';
 import offerRules from '@shared/rules/offer-sources.json';
 import { t, Button } from '../ui/parts';
@@ -10,8 +11,7 @@ export function About() {
   const sources = (offerRules as { sources: Array<{ title: string; url: string }> }).sources ?? [];
   return (
     <section data-screen="S23" class="stack">
-      <Button small class="backbtn" onClick={() => go(s.snap.claim ? 'more' : 'tour')}>{t('common.back')}</Button>
-      <h1 class="title">{t('about.title')}</h1>
+      <ScreenHead title={t('about.title')} back={() => go(s.snap.claim ? 'more' : 'tour')} />
       <h2 class="title">{t('about.not_title')}</h2>
       <p>{t('about.not')}</p>
       <h2 class="title">{t('about.data_title')}</h2>

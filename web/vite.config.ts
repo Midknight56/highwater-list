@@ -19,6 +19,6 @@ export default defineConfig({
   server: { port: 5173, strictPort: true, fs: { allow: [r('..')] } },
   build: { target: 'es2022', sourcemap: false },
   test: { dir: r('..'), include: ['web/tests/unit/**/*.test.ts', 'shared/logic/**/*.test.ts'], environment: 'node',
-    // The app tests boot the whole app in Node; 5 s was too short while a game and other lanes loaded the PC.
+    // The app tests boot the whole app in Node; 5 s was too short on a busy machine.
     testTimeout: 20000 },
 });

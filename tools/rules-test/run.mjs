@@ -12,7 +12,7 @@ const major = (home) => {
   const m = /version "(\d+)/.exec(r.stderr ?? '');
   return m ? Number(m[1]) : 0;
 };
-const candidates = [process.env.JAVA_HOME, 'C:/Users/adria/Tools/jdk21/jdk-21.0.13.0.2+1', 'C:/Program Files/Android/Android Studio/jbr', '/Applications/Android Studio.app/Contents/jbr/Contents/Home'].filter(Boolean);
+const candidates = [process.env.JAVA21_HOME, process.env.JAVA_HOME, 'C:/Program Files/Android/Android Studio/jbr', '/Applications/Android Studio.app/Contents/jbr/Contents/Home'].filter(Boolean);
 const home = candidates.find((h) => major(h) >= 21);
 if (!home) { console.error('rules tests: no Java 21 or newer found (set JAVA_HOME)'); process.exit(1); }
 const env = { ...process.env, JAVA_HOME: home, PATH: `${join(home, 'bin')}${process.platform === 'win32' ? ';' : ':'}${process.env.PATH}` };

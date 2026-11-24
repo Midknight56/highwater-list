@@ -15,12 +15,13 @@ export function keepFieldFocus(event: Event) {
   if (!(held instanceof HTMLElement) || !held.matches(field)) return;
   event.preventDefault();
   // After the click has run, the field lets go unless the app moved the focus on purpose. Focus goes to the pressed
-  // button, as a normal tap leaves it, so it stays inside an open sheet; if the click removed the button, the field
-  // only lets go.
+  // button, as a normal tap leaves it, so it stays inside an open sheet. If the button cannot take focus (the click
+  // removed it or turned it off), the field still lets go, except inside an open sheet: the sheet covers the tab bar,
+  // and focus on the page body would leave the sheet.
   const release = () => setTimeout(() => {
     if (document.activeElement !== held) return;
     if (pressed.isConnected) pressed.focus({ preventScroll: true });
-    else held.blur();
+    if (document.activeElement === held && !held.closest('[role=dialog], [role=alertdialog]')) held.blur();
   }, 0);
   document.addEventListener('pointerup', release, { capture: true, once: true });
   document.addEventListener('pointercancel', release, { capture: true, once: true });

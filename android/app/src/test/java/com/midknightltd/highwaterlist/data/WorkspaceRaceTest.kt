@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 
 /**
  * The sync runs on a background thread (Dispatchers.Default) and the screens save on theirs. A room saved while the
- * sync writes its last step must not be lost, in memory or in the device file (same fault as Chalk, found by its lane).
+ * sync writes its last step must stay in memory and in the device file.
  */
 @RunWith(RobolectricTestRunner::class)
 class WorkspaceRaceTest {

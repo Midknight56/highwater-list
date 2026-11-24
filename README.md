@@ -45,6 +45,49 @@ on the device and of what was sent.
 
 ## Build it
 
+Open a terminal at the root of the app checkout. The web and Android kit source is included.
+
+### Web
+
+Install the root and web dependencies with Node.js and npm.
+
+```powershell
+npm ci
+npm --prefix web ci
+```
+
+Copy `.env.example` to `.env.local` in the app root. Fill in your Firebase project and App Check settings. Keep the settings file out of Git.
+
+```powershell
+npm --prefix web run build
+```
+
+Run these checks from the app root. The browser checks need Playwright Chromium. The Firestore rules tests use a local emulator and need Java 21 or newer.
+
+```powershell
+npm --prefix web test
+npm --prefix web run e2e
+npm --prefix web run reach320
+npm run test:shared
+npm run typecheck
+npm run test:rules
+```
+
+### Android
+
+Install JDK 17 and the Android SDK for API 37. Set `JAVA_HOME` to the JDK and `ANDROID_HOME` to the SDK, or set `sdk.dir` in `android/local.properties` for the SDK.
+Put your Firebase Android settings at `android/app/google-services.json`. Keep that file out of Git.
+
+Build the debug app and run its unit tests from PowerShell.
+
+```powershell
+Push-Location android
+.\gradlew.bat --no-daemon :app:assembleDebug :app:testDebugUnitTest
+Pop-Location
+```
+
+The debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 ### iPhone
 
 You need a Mac with Xcode (built and tested with Xcode 27.2) and XcodeGen (`brew install xcodegen`). The Xcode

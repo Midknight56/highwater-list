@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A saved file that cannot be read is never written over (lane B found this in Signed First Android): the app keeps a
+ * A saved file that cannot be read is never written over. The app keeps a
  * copy beside it, reports the problem, and refuses every save to that file, so the empty list it shows can never
  * replace the person's records.
  */

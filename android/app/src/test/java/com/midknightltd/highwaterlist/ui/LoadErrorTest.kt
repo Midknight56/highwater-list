@@ -26,8 +26,7 @@ import kotlin.test.assertTrue
 
 /**
  * A saved list that cannot be read: the app opens on the List with "Your saved work on this device could not be read. Nothing was changed."
- * and "Try again", never the tour or setup (which would make a new empty claim), and writes nothing (lane B's
- * Signed First fix, same sentence shape).
+ * and "Try again". It stays out of the tour and setup to avoid making a new empty claim. It writes nothing.
  */
 @RunWith(RobolectricTestRunner::class)
 class LoadErrorTest {

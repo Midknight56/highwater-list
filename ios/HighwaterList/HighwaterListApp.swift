@@ -29,7 +29,8 @@ struct HighwaterListApp: App {
         .environment(nav)
         .environment(\.colorScheme, T.p.dark ? .dark : .light)
         .tint(T.p.main)
-        .dynamicTypeSize(Launch.textScale.map { _ in DynamicTypeSize.xxxLarge } ?? .large)
+        // The reader's own text size; a debug run with -textScale pins the largest standard size for screen tests.
+        .dynamicTypeSize(Launch.textScale == nil ? DynamicTypeSize.xSmall...DynamicTypeSize.accessibility5 : DynamicTypeSize.xxxLarge...DynamicTypeSize.xxxLarge)
         .onOpenURL { GoogleSignInReturn.handle($0) }
         .sheet(isPresented: .constant(!app.syncConflicts.isEmpty)) {
           if let c = app.syncConflicts.first { ConflictSheet(change: c).environment(app) }

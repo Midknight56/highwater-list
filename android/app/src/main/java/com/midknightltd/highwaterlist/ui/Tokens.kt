@@ -28,6 +28,10 @@ data class Palette(
     val error: Color,
     val errorOnRaised: Color,
     val heroFill: Color,
+    // Optional roles from the 2026-11-24 redesign, with the kit's fallbacks.
+    val hair: Color = line,
+    val ok: Color = text,
+    val accentText: Color = text,
 ) {
     companion object {
         val highWater = Palette(
@@ -88,6 +92,8 @@ object Tokens {
     val corner = 14.dp
     val outline = 2.dp
     val hairline = 1.dp
+    /** True when the app's boards draw its status chips with no fill of their own and a line edge. */
+    val plainChipEdged = false
     val photoMax = 320.dp
 }
 

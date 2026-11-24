@@ -6,11 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 
 /** The four tabs. Their names come from the shared table (tab.list and the rest), the words web and iPhone show. */
-enum class MainTab(val key: String) {
-    List("tab.list"),
-    Policy("tab.policy"),
-    Send("tab.send"),
-    More("tab.more");
+enum class MainTab(val key: String, val icon: String) {
+    List("tab.list", "list_alt"),
+    Policy("tab.policy", "description"),
+    Send("tab.send", "send"),
+    More("tab.more", "more_horiz");
 
     val title: String get() = S(key)
 }

@@ -49,6 +49,7 @@ fun HighwaterListApp(
     // The system Back goes back one screen, as the on screen back button does (it closed the whole app before).
     androidx.activity.compose.BackHandler(enabled = !sheetOpen && nav.backTarget() != null) { nav.systemBack() }
 
+    ProvideHead {
     Box(modifier = Modifier.fillMaxSize().background(Tokens.p.background)) {
     Column(
         modifier = Modifier
@@ -63,6 +64,9 @@ fun HighwaterListApp(
             TopBar(
                 online = online,
                 syncWords = com.midknightltd.highwaterlist.data.syncChipWords(
+                    privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
+                ),
+                syncIcon = syncChipIcon(
                     privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
                 ),
                 onOpenLedger = { nav.to(Screen.LedgerScreen) },
@@ -137,7 +141,8 @@ fun HighwaterListApp(
         }
 
         val barTab = currentScreen.tab()
-        if (barTab != null) {
+        // A task screen pins its next step at the bottom; the tab bar hides while it shows.
+        if (barTab != null && !LocalHead.current.hasBottom) {
             BottomBar(
                 current = barTab,
                 onSelect = { tab -> nav.replace(Screen.Main(tab)) },
@@ -146,5 +151,6 @@ fun HighwaterListApp(
     }
     UpSheetHost(core)
     ConflictSheetHost(core)
+    }
     }
 }

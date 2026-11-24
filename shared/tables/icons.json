@@ -1,0 +1,11 @@
+{
+  "style": "rounded",
+  "weight": 500,
+  "names": [
+    "list_alt", "description", "send", "more_horiz",
+    "arrow_back", "close", "chevron_right", "wifi", "wifi_off", "check_circle", "cloud_done", "hourglass_empty",
+    "add", "remove", "check", "cloud", "content_copy", "download", "edit_note", "error", "event", "help", "image",
+    "keyboard", "keyboard_arrow_down", "photo_camera", "mobile",
+    "weekend", "kitchen", "bed", "bathtub", "desk", "tv", "floor_lamp", "curtains"
+  ]
+}

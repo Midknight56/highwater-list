@@ -20,7 +20,7 @@
 
 :root {
   --font: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  --mono: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
   --edge: 16px; --gap: 12px; --pad: 8px; --btn-h: 52px; --radius: 14px; --chip-h: 28px;
   --bar-h: 76px; --tab-h: 76px;
   --bp-wide: 900px; --bp-narrow: 360px;

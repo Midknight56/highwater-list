@@ -30,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -38,7 +39,10 @@ import kotlin.test.assertTrue
  * The system Back goes back one screen, as the on screen back button does; only Back on the List closes the app.
  * The What goes up sheet closes the keyboard, so Send and Not now are never under it, and Back on the sheet is Not now.
  */
+// A real phone size (Pixel 4a): Robolectric's default 320x470 is smaller than any phone in the table, and the
+// two-row header of the 24 Nov 2026 redesign left no room there for the room's rows.
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h851dp")
 class BackAndKeyboardTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

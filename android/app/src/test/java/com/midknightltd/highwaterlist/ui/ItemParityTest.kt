@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -35,7 +36,10 @@ import kotlin.test.assertTrue
  * Save, Discard or Keep editing; Delete asks first; a Room field; the line total under the price; an estimate offers
  * "Use {amount}" and "Type my own", and a used estimate shows "Estimate you accepted" with "I checked this price".
  */
+// A real phone size (Pixel 4a): Robolectric's default 320x470 is smaller than any phone in the table, and the
+// two-row header of the 24 Nov 2026 redesign left no room there for the room's rows.
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w393dp-h851dp")
 class ItemParityTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 

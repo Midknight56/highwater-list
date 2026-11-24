@@ -1,5 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -229,36 +231,54 @@ fun QuietButton(
 // Chips
 // ==========================================
 
-enum class ChipKind { Device, Cloud, Waiting, Error, Plain }
+enum class ChipKind { Device, Cloud, Waiting, Error, Plain, Edge }
+
+/** A chip's colours. A chip with a fill has no edge; an edged chip sits on the surface with a line edge (boards of 24 Nov 2026). */
+data class ChipLook(val fill: Color, val text: Color, val edge: Color?)
+
+fun chipLook(kind: ChipKind, p: Palette, plainEdged: Boolean = Tokens.plainChipEdged): ChipLook = when (kind) {
+    ChipKind.Device -> ChipLook(p.deviceChip, p.deviceChipText, null)
+    ChipKind.Cloud -> ChipLook(p.cloudChip, p.cloudChipText, null)
+    ChipKind.Waiting -> ChipLook(p.waiting, p.waitingText, null)
+    ChipKind.Error -> ChipLook(p.error, p.background, null)
+    ChipKind.Plain -> if (plainEdged) ChipLook(p.surface, p.text, p.line) else ChipLook(p.raised, p.text, null)
+    ChipKind.Edge -> ChipLook(p.surface, p.text, p.line)
+}
 
 @Composable
 fun ChipView(
     text: String,
     kind: ChipKind = ChipKind.Plain,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = false,
+    icon: String? = null,
 ) {
-    val (bg, fg) = when (kind) {
-        ChipKind.Device -> Tokens.p.deviceChip to Tokens.p.deviceChipText
-        ChipKind.Cloud -> Tokens.p.cloudChip to Tokens.p.cloudChipText
-        ChipKind.Waiting -> Tokens.p.waiting to Tokens.p.waitingText
-        ChipKind.Error -> Tokens.p.error to Tokens.p.background
-        ChipKind.Plain -> Tokens.p.raised to Tokens.p.text
-    }
+    val look = chipLook(kind, Tokens.p)
+    val bg = look.fill
+    val fg = look.text
 
+    val shape = RoundedCornerShape(Tokens.chipHeight / 2)
     Box(
         modifier = modifier
             .heightIn(min = Tokens.chipHeight)
-            .clip(RoundedCornerShape(Tokens.chipHeight / 2))
+            .clip(shape)
             .background(bg)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .then(if (look.edge != null) Modifier.border(Tokens.outline, look.edge, shape) else Modifier)
+            .padding(start = if (icon != null) 8.dp else 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = Type.smallBold,
-            color = fg,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) AppIcon(icon, tint = fg, size = 16.sp)
+            Text(
+                text = text,
+                style = Type.smallBold,
+                color = fg,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                softWrap = !singleLine,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip,
+            )
+        }
     }
 }
 
@@ -282,7 +302,9 @@ fun SignalChip(
     ChipView(
         text = if (online) S("chip.online") else S("chip.offline"),
         kind = if (online) ChipKind.Plain else ChipKind.Waiting,
-        modifier = modifier
+        modifier = modifier,
+        singleLine = true,
+        icon = if (online) "wifi" else "wifi_off",
     )
 }
 
@@ -290,7 +312,8 @@ fun SignalChip(
 fun SyncChip(
     text: String,
     onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: String? = null,
 ) {
     val m = if (onClick != null) {
         modifier
@@ -301,7 +324,7 @@ fun SyncChip(
     } else modifier
 
     Box(m, contentAlignment = Alignment.Center) {
-        ChipView(text = text, kind = ChipKind.Plain)
+        ChipView(text = text, kind = ChipKind.Plain, singleLine = true, icon = icon)
     }
 }
 

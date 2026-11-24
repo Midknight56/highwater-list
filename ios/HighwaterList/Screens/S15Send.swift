@@ -44,9 +44,9 @@ struct SendScreen: View {
     return CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.pad) {
         if r.empty {
-          Label(S.t("send.add_first"), systemImage: T.icon.addCircle).font(T.bodyBold).foregroundStyle(T.p.text)
+          Label { Text(S.t("send.add_first")) } icon: { SymbolIcon(T.icon.addCircle) }.font(T.bodyBold).foregroundStyle(T.p.text)
         } else if r.ready {
-          Label(S.t("send.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
+          Label { Text(S.t("send.ready")) } icon: { SymbolIcon(T.icon.ready) }.font(T.bodyBold).foregroundStyle(T.p.ok)
         } else {
           Text(S.t("send.not_ready")).font(T.bodyBold).foregroundStyle(T.p.text)
         }
@@ -66,7 +66,7 @@ struct SendScreen: View {
       HStack {
         Text(text).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
         Spacer()
-        Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main)
+        SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link)
       }
       .frame(minHeight: T.size.touch)
     }
@@ -106,7 +106,7 @@ struct LetterScreen: View {
       ForEach(Letter.Ask.allCases, id: \.self) { a in
         Button { if asks.contains(a) { asks.remove(a) } else { asks.insert(a) } } label: {
           HStack(spacing: T.gap) {
-            Image(systemName: asks.contains(a) ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+            SymbolIcon(asks.contains(a) ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.link)
             Text(label(a)).font(T.body).foregroundStyle(T.p.text)
           }
           .frame(minHeight: T.size.touch, alignment: .leading)
@@ -168,7 +168,7 @@ struct LetterScreen: View {
   private func paragraph(_ text: String) -> Text {
     Letter.fillParts(text, values: app.slotValues()).reduce(Text("")) { acc, p in
       var t = Text(p.text)
-      if p.slot != nil { t = t.underline().bold().foregroundColor(p.missing ? T.p.error : T.p.main) }
+      if p.slot != nil { t = t.underline().bold().foregroundColor(p.missing ? T.p.error : T.p.link) }
       return acc + t
     }
     .font(T.body)

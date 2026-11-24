@@ -30,8 +30,7 @@ struct HighwaterListApp: App {
       RootView()
         .environment(app)
         .environment(nav)
-        .environment(\.colorScheme, T.p.dark ? .dark : .light)
-        .tint(T.p.main)
+        .tint(T.p.link)
         // The reader's own text size; a debug run with -textScale pins the largest standard size for screen tests.
         .dynamicTypeSize(Launch.textScale == nil ? DynamicTypeSize.xSmall...DynamicTypeSize.accessibility5 : DynamicTypeSize.xxxLarge...DynamicTypeSize.xxxLarge)
         .onOpenURL { GoogleSignInReturn.handle($0) }
@@ -73,8 +72,11 @@ struct RootView: View {
     .fullScreenCover(item: $nav.sheet) { sheet in
       SheetHost(sheet: sheet)
         .environment(app).environment(nav)
-        .environment(\.colorScheme, T.p.dark ? .dark : .light)
-        .tint(T.p.main)
+        .tint(T.p.link)
+        // A debug run with -width shows the sheets at that width too.
+        .frame(maxWidth: Launch.value("-width").flatMap(Double.init).map { CGFloat($0) } ?? .infinity)
+        .frame(maxWidth: .infinity)
+        .background(T.p.background.ignoresSafeArea())
     }
     .onAppear {
       guard !launched else { return }
@@ -91,7 +93,10 @@ struct MainTabs: View {
   var body: some View {
     @Bindable var nav = nav
     VStack(spacing: T.space.none) {
-      TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      // A room has its own first row (Back and the status chips), so the app name bar steps aside.
+      if !(nav.tab == .list && !nav.listPath.isEmpty) {
+        TopBar(title: nil, showStatus: { nav.sheet = .status }, openLedger: { nav.sheet = .ledger })
+      }
       ZStack {
         switch nav.tab {
         case .list: ListScreen()

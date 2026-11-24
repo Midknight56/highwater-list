@@ -119,13 +119,13 @@ struct MoreScreen: View {
   private func link(_ title: String, _ sub: String, icon: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
       HStack(spacing: T.gap) {
-        Image(systemName: icon).font(T.glyph.rowIcon).foregroundStyle(T.p.main).frame(width: T.size.iconColumn)
+        SymbolIcon(icon).font(T.glyph.rowIcon).foregroundStyle(T.p.link).frame(width: T.size.iconColumn)
         VStack(alignment: .leading, spacing: T.space.hair) {
           Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
           if !sub.isEmpty { Text(sub).font(T.small).foregroundStyle(T.p.secondText) }
         }
         Spacer()
-        Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main)
+        SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link)
       }
       .padding(T.gap).frame(minHeight: T.size.listRow)
       .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
@@ -189,7 +189,7 @@ struct StatusSheet: View {
   var body: some View {
     ScreenFrame(title: S.t("chip.status"), close: { nav.close() }) {
       HStack(spacing: T.gap) {
-        ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? "wifi" : "wifi.slash")
+        ChipView(text: app.signalWords, kind: app.online ? .plain : .waiting, icon: app.online ? T.icon.online : T.icon.offline)
         ChipView(text: app.syncWords, kind: .plain, icon: T.icon.sync)
       }
       Text(S.t(app.online ? "more.signal_on" : "more.signal_off")).font(T.body).foregroundStyle(T.p.text)
@@ -238,6 +238,7 @@ struct ClaimDetailsScreen: View {
 struct AccountScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
+  @Environment(\.colorScheme) private var scheme
   @State private var link: LinkView?
   @State private var busy = false
   @State private var outAsk = false
@@ -294,7 +295,7 @@ struct AccountScreen: View {
           busy = true
           Task { link = await app.linkApple(answer); busy = false }
         }
-        .signInWithAppleButtonStyle(T.p.dark ? .white : .black)
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
         .frame(height: 48)
         .disabled(busy || !app.online || app.linker == nil)
         .accessibilityIdentifier("more.link_apple")
@@ -342,8 +343,8 @@ struct SaveCopyScreen: View {
       }
       if failed { ErrorLine(text: S.t("export.failed")) }
       if let url {
-        Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
-        ShareLink(item: url) { Label(url.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
+        Label { Text(S.t("export.ready")) } icon: { SymbolIcon(T.icon.ready) }.font(T.bodyBold).foregroundStyle(T.p.ok)
+        ShareLink(item: url) { Label { Text(url.lastPathComponent) } icon: { SymbolIcon(T.icon.share) }.lineLimit(1) }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
       } else {
         Button(S.t("export.make")) {
@@ -407,7 +408,7 @@ struct OlderListsScreen: View {
       } else {
         ForEach(rows) { r in
           Button { picked = r } label: {
-            HStack { Text(row(r)).font(T.body).foregroundStyle(T.p.text); Spacer(); Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main) }.frame(minHeight: T.size.touch)
+            HStack { Text(row(r)).font(T.body).foregroundStyle(T.p.text); Spacer(); SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link) }.frame(minHeight: T.size.touch)
           }
           .buttonStyle(.plain).accessibilityIdentifier("older.\(r.key)")
         }

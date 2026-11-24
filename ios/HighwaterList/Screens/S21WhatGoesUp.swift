@@ -48,12 +48,12 @@ struct SendSheet: View {
       ForEach(request.payload.attachments, id: \.name) { a in
         attachment(a)
       }
-      Text(freeServiceLine).font(T.small).foregroundStyle(T.p.waiting)
+      Text(freeServiceLine).font(T.small).foregroundStyle(T.p.waitWords)
       if request.kind == .pdf { Text(S.t("booklet.check_every")).font(T.smallBold).foregroundStyle(T.p.text) }
       if photoTick {
         Button { checked.toggle() } label: {
           HStack(alignment: .top, spacing: T.gap) {
-            Image(systemName: checked ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+            SymbolIcon(checked ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.link)
             Text(S.t("up.image_tick")).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
           }
           .frame(minHeight: T.size.touch)
@@ -64,7 +64,7 @@ struct SendSheet: View {
       if request.kind == .text {
         Button { skipAsking.toggle() } label: {
           HStack(spacing: T.gap) {
-            Image(systemName: skipAsking ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+            SymbolIcon(skipAsking ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.link)
             Text(S.t("up.dont_ask")).font(T.small).foregroundStyle(T.p.text)
           }
           .frame(minHeight: T.size.touch)
@@ -89,7 +89,7 @@ struct SendSheet: View {
     VStack(alignment: .leading, spacing: T.space.cozy) {
       SectionTitle(S.t(a.kind == "image" ? "up.exact_picture" : "up.exact_file"))
       HStack(spacing: T.gap) {
-        Image(systemName: a.kind == "image" ? T.icon.photo : T.icon.document).font(T.glyph.headline).foregroundStyle(T.p.main)
+        SymbolIcon(a.kind == "image" ? T.icon.photo : T.icon.document).font(T.glyph.headline).foregroundStyle(T.p.link)
         VStack(alignment: .leading) {
           Text(a.name).font(T.bodyBold).foregroundStyle(T.p.text)
           Text(Bytes.text(a.bytes)).font(T.moneySmall).foregroundStyle(T.p.secondText)
@@ -141,7 +141,7 @@ struct CountryMenu: View {
         HStack {
           Text(country.map(AppModel.countryName) ?? S.t("up.pick_country")).font(T.bodyBold).foregroundStyle(country == nil ? T.p.secondText : T.p.text)
           Spacer()
-          Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
+          SymbolIcon(T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.link)
         }
         .frame(minHeight: T.size.touch)
       }

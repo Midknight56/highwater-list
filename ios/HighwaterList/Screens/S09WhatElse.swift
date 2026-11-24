@@ -24,7 +24,7 @@ struct WhatElseScreen: View {
             let on = added[p.name] != nil
             Button { toggle(p) } label: {
               HStack(spacing: T.space.snug) {
-                Image(systemName: on ? T.icon.check : T.icon.plus).font(T.glyph.chip)
+                SymbolIcon(on ? T.icon.check : T.icon.plus).font(T.glyph.chip)
                 Text(p.name).font(T.smallBold)
               }
               .foregroundStyle(on ? T.p.mainText : T.p.text)

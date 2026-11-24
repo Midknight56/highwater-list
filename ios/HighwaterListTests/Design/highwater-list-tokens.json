@@ -1,0 +1,149 @@
+{
+  "app": "Highwater List",
+  "board": "Highwater List.dc.html",
+  "note": "Sizes are points at normal text. Each scales with the text size setting. New tokens say New in the note.",
+  "colors": [
+    {
+      "token": "--bg",
+      "light": "#F3F7F9",
+      "dark": "#0B2233",
+      "note": "Foam / storm navy"
+    },
+    {
+      "token": "--surface",
+      "light": "#FFFFFF",
+      "dark": "#12384C",
+      "note": "Lists, cards, fields"
+    },
+    {
+      "token": "--raised",
+      "light": "#E4EEF3",
+      "dark": "#1A4A62",
+      "note": "Tiles, chips, active tab"
+    },
+    {
+      "token": "--text",
+      "light": "#0B2233",
+      "dark": "#F3FAFF",
+      "note": "Text"
+    },
+    {
+      "token": "--text2",
+      "light": "#3B5567",
+      "dark": "#B8D3E0",
+      "note": "Second text"
+    },
+    {
+      "token": "--line",
+      "light": "#5C7E90",
+      "dark": "#5E93AE",
+      "note": "Control outlines (3 to 1)"
+    },
+    {
+      "token": "--hair",
+      "light": "#C3D5DF",
+      "dark": "#2C6480",
+      "note": "New. Row dividers, card edge"
+    },
+    {
+      "token": "--main",
+      "light": "#FFB020",
+      "dark": "#FFB020",
+      "note": "Signal amber"
+    },
+    {
+      "token": "--main-text",
+      "light": "#0B2233",
+      "dark": "#0B2233",
+      "note": "Words on amber"
+    },
+    {
+      "token": "--main-edge",
+      "light": "#A86B00",
+      "dark": "#B37400",
+      "note": "New. Amber button edge"
+    },
+    {
+      "token": "--link",
+      "light": "#8A5600",
+      "dark": "#FFB020",
+      "note": "New. Text buttons, icons"
+    },
+    {
+      "token": "--ok",
+      "light": "#0B6B5A",
+      "dark": "#5FE0C0",
+      "note": "New. Saved mark"
+    },
+    {
+      "token": "--device",
+      "light": "#CDEFE6",
+      "dark": "#5FE0C0",
+      "note": "On this device chip"
+    },
+    {
+      "token": "--device-text",
+      "light": "#0B4A40",
+      "dark": "#0B2233",
+      "note": "Words on device chip"
+    },
+    {
+      "token": "--cloud",
+      "light": "#D3E8FA",
+      "dark": "#7CC4FF",
+      "note": "In the cloud chip"
+    },
+    {
+      "token": "--cloud-text",
+      "light": "#0E3F6B",
+      "dark": "#0B2233",
+      "note": "Words on cloud chip"
+    },
+    {
+      "token": "--wait",
+      "light": "#F6E3B5",
+      "dark": "#F2D9A0",
+      "note": "Waiting, due date"
+    },
+    {
+      "token": "--wait-text",
+      "light": "#5A3B00",
+      "dark": "#0B2233",
+      "note": "Words on wait"
+    },
+    {
+      "token": "--error",
+      "light": "#B3261E",
+      "dark": "#FF9A8F",
+      "note": "Errors, Drop all"
+    },
+    {
+      "token": "--hero-fill",
+      "light": "#CFE3EC",
+      "dark": "#2C6480",
+      "note": "Water in the hero card"
+    }
+  ],
+  "type": {
+    "fonts": {
+      "--font": "'Atkinson Hyperlegible Next',system-ui,sans-serif",
+      "--mono": "'Atkinson Hyperlegible Mono',ui-monospace,monospace"
+    },
+    "sizes_pt": {
+      "--fs-tab": 13,
+      "--fs-small": 14,
+      "--fs-body": 17,
+      "--fs-row": 18,
+      "--fs-title": 28,
+      "--fs-hero": 44
+    }
+  },
+  "shape_pt": {
+    "--radius": 14
+  },
+  "icons": {
+    "set": "Material Symbols Rounded",
+    "weight": 500,
+    "licence": "Apache 2.0"
+  }
+}

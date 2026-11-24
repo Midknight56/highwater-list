@@ -22,10 +22,10 @@ struct GateScreen: View {
       CardBox {
         VStack(alignment: .leading, spacing: T.pad) {
           HStack {
-            Image(systemName: app.gateState == .ready ? T.icon.ready : T.icon.notReady).font(T.glyph.status).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
+            SymbolIcon(app.gateState == .ready ? T.icon.ready : T.icon.notReady).font(T.glyph.status).foregroundStyle(app.gateState == .ready ? T.p.deviceChip : T.p.waiting)
             Text(ModelGate.defaultSentence(app.gateState)).font(T.bodyBold).foregroundStyle(T.p.text)
           }
-          if let p = app.modelDownloadPercent { Text(S.t("gate.bar", ["pct": p])).font(T.moneySmall).foregroundStyle(T.p.waiting) }
+          if let p = app.modelDownloadPercent { Text(S.t("gate.bar", ["pct": p])).font(T.moneySmall).foregroundStyle(T.p.waitWords) }
         }
       }
       if ModelGate.canOpenSettings(app.gateState) {

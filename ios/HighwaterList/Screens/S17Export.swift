@@ -21,10 +21,12 @@ struct ExportScreen: View {
       if app.confirmedItems.isEmpty {
         EmptyStateView(picture: { RoomScene() }, line: S.t("send.add_first"), button: S.t("common.back")) { nav.close() }
       } else {
-        option(S.t("export.pdf"), $pdf).pointTarget("export.options")
-        option(S.t("export.csv"), $csv)
-        option(S.t("export.letter"), $letterPDF)
-        option(S.t("export.photos"), $photos)
+        ListCard {
+          option(S.t("export.pdf"), $pdf).pointTarget("export.options")
+          option(S.t("export.csv"), $csv)
+          option(S.t("export.letter"), $letterPDF)
+          option(S.t("export.photos"), $photos)
+        }
         ChoiceRow(label: S.t("export.paper"), options: [("a4", S.t("export.paper_a4")), ("letter", S.t("export.paper_letter"))], selection: Binding(get: { paper }, set: { paper = $0 ?? paper; app.prefs.paper = paper; app.savePrefs() }))
         if letterPDF, app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
         switch state {
@@ -35,14 +37,20 @@ struct ExportScreen: View {
           ErrorLine(text: S.t("export.failed"))
           Button(S.t("common.retry")) { make() }.buttonStyle(.sandbag)
         case let .done(urls):
-          Label(S.t("export.ready"), systemImage: T.icon.ready).font(T.bodyBold).foregroundStyle(T.p.deviceChip)
+          Label { Text(S.t("export.ready")) } icon: { SymbolIcon(T.icon.ready) }.font(T.bodyBold).foregroundStyle(T.p.ok)
           ForEach(urls, id: \.self) { u in
-            ShareLink(item: u) { Label(u.lastPathComponent, systemImage: T.icon.share).lineLimit(1) }.buttonStyle(.sandbagSecond)
+            ShareLink(item: u) { Label { Text(u.lastPathComponent) } icon: { SymbolIcon(T.icon.share) }.lineLimit(1) }.buttonStyle(.sandbagSecond)
           }
           Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         case .idle:
-          MainButton(title: S.t("export.make"), id: "export.make", why: makeWhy, fix: makeFix) { make() }
+          EmptyView()
         }
+      }
+    } bar: {
+      // Make files is the one amber button of the screen, pinned at the bottom while nothing is running.
+      if !app.confirmedItems.isEmpty, case .idle = state {
+        MainButton(title: S.t("export.make"), id: "export.make", why: makeWhy, fix: makeFix, icon: T.icon.makeFiles) { make() }
+          .pinnedBar()
       }
     }
     .onAppear { if let p = app.prefs.paper { paper = p } }
@@ -60,11 +68,13 @@ struct ExportScreen: View {
   private func option(_ title: String, _ on: Binding<Bool>) -> some View {
     Button { on.wrappedValue.toggle() } label: {
       HStack(spacing: T.gap) {
-        Image(systemName: on.wrappedValue ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
-        Text(title).font(T.body).foregroundStyle(T.p.text)
-        Spacer()
+        SymbolIcon(on.wrappedValue ? T.icon.checkboxOn : T.icon.checkboxOff).foregroundStyle(T.p.link)
+        Text(title).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
       }
-      .frame(minHeight: T.size.touch)
+      .padding(.horizontal, T.space.choice).padding(.vertical, T.space.cozy)
+      .frame(minHeight: T.size.listRow)
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain).accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
   }
@@ -138,9 +148,9 @@ struct OfferScreen: View {
         }
         HintField(label: S.t("offer.paid_row"), hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
         if let r = s.rows.first(where: { $0.id == i.id }) {
-          if r.offer.paidInFull { Text(S.t("offer.paid_full")).font(T.smallBold).foregroundStyle(T.p.deviceChip) }
+          if r.offer.paidInFull { Text(S.t("offer.paid_full")).font(T.smallBold).foregroundStyle(T.p.ok) }
           else {
-            Text(S.t("offer.less", ["pct": "\(r.offer.cutPctText)%"])).font(T.smallBold).foregroundStyle(T.p.waiting)
+            Text(S.t("offer.less", ["pct": "\(r.offer.cutPctText)%"])).font(T.smallBold).foregroundStyle(T.p.waitWords)
             Text(S.t("offer.diff", ["amount": app.money(r.offer.cut)])).font(T.small).foregroundStyle(T.p.text)
           }
         }
@@ -176,7 +186,7 @@ struct OfferScreen: View {
 
   private func flag(_ title: String, rows: [String], source: String) -> some View {
     VStack(alignment: .leading, spacing: T.space.tight) {
-      Label(title, systemImage: T.icon.flag).font(T.smallBold).foregroundStyle(T.p.waiting)
+      Label { Text(title) } icon: { SymbolIcon(T.icon.flag) }.font(T.smallBold).foregroundStyle(T.p.waitWords)
       Text(rows.compactMap { app.item($0)?.name }.joined(separator: ", ")).font(T.small).foregroundStyle(T.p.text)
       Text(source).font(T.small).foregroundStyle(T.p.secondText)
     }

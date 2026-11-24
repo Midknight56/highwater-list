@@ -1,18 +1,31 @@
 import CoreText
 import SwiftUI
+import UIKit
 
-/// The one palette, High Water: no grey anywhere. It matches `web/src/ui/tokens.css`. A redesign is a swap of the
+/// The one palette, High Water, in light and dark (the 24 Nov 2026 redesign tokens). Each colour follows the phone's
+/// light or dark setting; dark stays the default look. It matches `web/src/ui/tokens.css`. A redesign is a swap of the
 /// values in this file; no view holds a colour, a size, a radius, a spacing value or an icon name.
 struct Palette {
-  var dark: Bool
   var background: Color
   var surface: Color
   var raised: Color
   var text: Color
   var secondText: Color
   var line: Color
+  /// Row dividers and card edges, 1 point.
+  var hair: Color
   var main: Color
   var mainText: Color
+  /// The amber button's edge and its heavier foot.
+  var mainEdge: Color
+  /// Text buttons and their icons (Back, Done).
+  var link: Color
+  /// The saved mark, and words that say something is done or stays on the phone.
+  var ok: Color
+  /// Sand words on the page or a card (estimates, waiting): the wait chip's colour in dark, its words in light.
+  var waitWords: Color
+  /// Sky words on the page or a card.
+  var cloudWords: Color
   var deviceChip: Color
   var deviceChipText: Color
   var cloudChip: Color
@@ -21,22 +34,42 @@ struct Palette {
   var waitingText: Color
   var error: Color
   var heroFill: Color
-  /// The dark foot of a pressed or resting main button.
-  var buttonShadow: Color
 
+  /// One colour that follows light and dark. SwiftUI resolves it on its render thread too, so the closure belongs to no
+  /// actor and only picks between two colours made here (a main actor closure stops the app there).
+  nonisolated static func dynamic(day: UIColor, night: UIColor) -> UIColor {
+    UIColor { @Sendable trait in trait.userInterfaceStyle == .light ? day : night }
+  }
+
+  private static func c(_ day: UInt32, _ night: UInt32) -> Color {
+    Color(uiColor: dynamic(day: uiColor(day), night: uiColor(night)))
+  }
+
+  nonisolated static func uiColor(_ hex: UInt32) -> UIColor {
+    UIColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+  }
+
+  /// Light, then dark. With no light or dark setting the dark colour is used.
   static let highWater = Palette(
-    dark: true,
-    background: Color(hex: 0x0B2233), surface: Color(hex: 0x12384C), raised: Color(hex: 0x1A4A62),
-    text: Color(hex: 0xF3FAFF), secondText: Color(hex: 0xB8D3E0),
-    line: Color(hex: 0x2C6480), main: Color(hex: 0xFFB020), mainText: Color(hex: 0x0B2233),
-    deviceChip: Color(hex: 0x5FE0C0), deviceChipText: Color(hex: 0x0B2233),
-    cloudChip: Color(hex: 0x7CC4FF), cloudChipText: Color(hex: 0x0B2233),
-    waiting: Color(hex: 0xF2D9A0), waitingText: Color(hex: 0x0B2233),
-    error: Color(hex: 0xFF9A8F), heroFill: Color(hex: 0x2C6480),
-    buttonShadow: Color.black.opacity(0.35))
+    background: c(0xF3F7F9, 0x0B2233), surface: c(0xFFFFFF, 0x12384C), raised: c(0xE4EEF3, 0x1A4A62),
+    text: c(0x0B2233, 0xF3FAFF), secondText: c(0x3B5567, 0xB8D3E0),
+    line: c(0x5C7E90, 0x5E93AE), hair: c(0xC3D5DF, 0x2C6480),
+    main: c(0xFFB020, 0xFFB020), mainText: c(0x0B2233, 0x0B2233), mainEdge: c(0xA86B00, 0xB37400),
+    link: c(0x8A5600, 0xFFB020), ok: c(0x0B6B5A, 0x5FE0C0),
+    waitWords: c(0x5A3B00, 0xF2D9A0), cloudWords: c(0x0E3F6B, 0x7CC4FF),
+    deviceChip: c(0xCDEFE6, 0x5FE0C0), deviceChipText: c(0x0B4A40, 0x0B2233),
+    cloudChip: c(0xD3E8FA, 0x7CC4FF), cloudChipText: c(0x0E3F6B, 0x0B2233),
+    waiting: c(0xF6E3B5, 0xF2D9A0), waitingText: c(0x5A3B00, 0x0B2233),
+    error: c(0xB3261E, 0xFF9A8F), heroFill: c(0xCFE3EC, 0x2C6480))
+
+  /// The app icon keeps its dark colours.
+  static let iconBackground = Color(uiColor: uiColor(0x0B2233))
+  static let iconLine = Color(uiColor: uiColor(0xFFB020))
+  static let iconInk = Color(uiColor: uiColor(0xF3FAFF))
 }
 
-/// Type, shape and spacing. Atkinson Hyperlegible Next for words, JetBrains Mono for money, byte counts and dates.
+/// Type, shape and spacing. Atkinson Hyperlegible Next for words, Atkinson Hyperlegible Mono for money, counts, byte
+/// counts and dates.
 enum T {
   static let p = Palette.highWater
 
@@ -48,11 +81,11 @@ enum T {
   static let chipHeight: CGFloat = 28
 
   static let words = "Atkinson Hyperlegible Next"  // words-ok: font name
-  static let mono = "JetBrains Mono"
+  static let mono = "Atkinson Hyperlegible Mono"  // words-ok: font name
 
-  /// Called once at launch: the two bundled fonts are registered for this process.
+  /// Called once at launch: the bundled fonts (words, numbers and the two icon cuts) are registered for this process.
   static func registerFonts() {
-    for name in ["AtkinsonHyperlegibleNext", "JetBrainsMono"] {
+    for name in ["AtkinsonHyperlegibleNext", "AtkinsonHyperlegibleMono", "AppSymbols", "AppSymbolsFill"] {
       if let url = Bundle.main.url(forResource: name, withExtension: "ttf") {
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
       }
@@ -67,9 +100,14 @@ enum T {
     .custom(mono, size: size, relativeTo: style).weight(weight)
   }
 
-  /// Hero number 40 bold, screen title 22 bold, body 17, small 14 (nothing smaller), button 17 semibold.
-  static let hero = font(40, .bold, relativeTo: .largeTitle)
-  static let title = font(22, .bold, relativeTo: .title2)
+  /// Hero number 44 heavy, screen title 28 bold, body 17, list row 18 bold, small 14 (nothing smaller), button 17
+  /// semibold.
+  static let hero = font(44, .heavy, relativeTo: .largeTitle)
+  static let title = font(28, .bold, relativeTo: .title)
+  static let row = font(18, .bold)
+  static let chip = font(14, .bold, relativeTo: .footnote)
+  static let label = font(14, .semibold, relativeTo: .footnote)
+  static func tab(selected: Bool) -> Font { font(14, selected ? .bold : .semibold, relativeTo: .footnote) }
   static let body = font(17)
   static let bodyBold = font(17, .semibold)
   static let small = font(14, .regular, relativeTo: .footnote)
@@ -111,8 +149,11 @@ extension T {
     static let cozy: CGFloat = 8
     /// Side padding of a dropdown button.
     static let menu: CGFloat = 10
-    /// Side padding of a chip.
+    /// Side padding of a chip, and at the left of a chip that starts with an icon.
     static let chip: CGFloat = 12
+    static let chipLead: CGFloat = 8
+    /// Between a chip's icon and its words.
+    static let chipGap: CGFloat = 6
     /// Side padding of a choice pill.
     static let choice: CGFloat = 14
     /// Extra padding inside the hero card.
@@ -123,8 +164,14 @@ extension T {
   enum radius {
     static let card: CGFloat = T.corner
     static let field: CGFloat = 10
+    /// A text box and a dropdown (the board's 12).
+    static let input: CGFloat = 12
     static let control: CGFloat = 8
     static let tile: CGFloat = 6
+    /// A tab's fill, a grouped list and the hero card (the board's 12, 18 and 20).
+    static let tab: CGFloat = 12
+    static let list: CGFloat = 18
+    static let hero: CGFloat = 20
     static let accent: CGFloat = 2
   }
 
@@ -157,8 +204,17 @@ extension T {
     static let emptyPicture: CGFloat = 120
     static let tourPicture: CGFloat = 140
     static let heroMin: CGFloat = 150
-    static let tabWaveWidth: CGFloat = 24
-    static let tabWaveHeight: CGFloat = 6
+    /// A tab is at least 52 high in a column at least 60 wide; both grow with the text size.
+    static let tab: CGFloat = 52
+    static let tabColumn: CGFloat = 60
+    /// A grouped list's row, plain and with a detail line; the space around a pinned bar's buttons.
+    static let cardRow: CGFloat = 56
+    static let cardRowTall: CGFloat = 64
+    static let pinnedPad: CGFloat = 12
+    /// An item row's icon tile, and the add bar's tile (56 high, in columns at least 72 wide).
+    static let itemTile: CGFloat = 40
+    static let addTile: CGFloat = 56
+    static let addColumn: CGFloat = 72
     static let waveHeight: CGFloat = 8
     static let accentBar: CGFloat = 4
     static let hairline: CGFloat = 1
@@ -169,7 +225,7 @@ extension T {
     static let tourDotCurrent: CGFloat = 24
     static let heroWaveExtra: CGFloat = 6
     /// The darker foot under a sandbag button.
-    static let buttonFoot: CGFloat = 2
+    static let buttonFoot: CGFloat = 4
   }
 
   /// How long a field a greyed button points to keeps its outline, in seconds.

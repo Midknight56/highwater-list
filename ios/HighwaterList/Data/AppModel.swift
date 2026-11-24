@@ -384,10 +384,18 @@ final class AppModel {
 
   /// "Saved here", "12 waiting" or "All synced". "Saved here" shows only after the local write committed.
   var syncWords: String {
-    if !consent.syncOn || !signedIn && pendingSync == 0 { return S.t("chip.saved_here") }
-    let waiting = pendingSync + jobs.filter(\.isLive).count
+    guard let waiting = syncWaitingCount else { return S.t("chip.saved_here") }
     return waiting == 0 ? S.t("chip.synced") : S.t("chip.waiting", ["n": waiting])
   }
+
+  /// nil while the list is kept on this device only.
+  private var syncWaitingCount: Int? {
+    if !consent.syncOn || !signedIn && pendingSync == 0 { return nil }
+    return pendingSync + jobs.filter(\.isLive).count
+  }
+
+  /// The icon of the sync chip: a check when saved here or all synced, the sync arrows while changes wait.
+  var syncIcon: String { (syncWaitingCount ?? 0) == 0 ? T.icon.saved : T.icon.sync }
 
   func setOnline(_ value: Bool) {
     online = value

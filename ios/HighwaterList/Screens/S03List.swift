@@ -15,9 +15,12 @@ struct ListScreen: View {
           HeroCard(items: t.items, documented: app.money(t.documented), checked: t.checked,
                    estimated: t.estimates > 0 ? app.money(t.estimated) : nil, fill: t.fill)
           Button { nav.sheet = .preview } label: {
-            Text(app.bytesLineText)
-              .font(T.moneySmall).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading)
-              .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
+            HStack(alignment: .top, spacing: T.pad) {
+              SymbolIcon(T.icon.device).foregroundStyle(T.p.secondText)
+              Text(app.bytesLineText)
+                .font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: T.size.touch, alignment: .leading)
           }
           .buttonStyle(.plain)
           .accessibilityHint(S.t("list.bytes_hint"))
@@ -42,11 +45,14 @@ struct ListScreen: View {
 
   private func dueLine(_ d: AppModel.DueLine) -> some View {
     let tone = DueDates.tone(d.due.left ?? 99)
-    let color: Color = tone == .flare ? T.p.error : (tone == .amber ? T.p.waiting : T.p.text)
+    let (bg, fg): (Color, Color) = tone == .flare ? (T.p.raised, T.p.error) : (tone == .amber ? (T.p.waiting, T.p.waitingText) : (T.p.raised, T.p.text))
     return Label {
       Text(d.card.deadlineTask == "proof_of_loss" ? S.t("list.due", ["words": "\(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))"]) : "\(d.card.title) \(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))").font(T.smallBold)
-    } icon: { Image(systemName: T.icon.calendar) }
-      .foregroundStyle(color).frame(maxWidth: .infinity, alignment: .leading)
+    } icon: { SymbolIcon(T.icon.calendar) }
+      .foregroundStyle(fg)
+      .padding(.horizontal, T.space.choice).padding(.vertical, T.space.menu)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: T.radius.input).fill(bg))
   }
 
   private var emptyState: some View {
@@ -54,26 +60,16 @@ struct ListScreen: View {
   }
 
   private var rooms: some View {
-    VStack(spacing: T.space.cozy) {
+    ListCard {
       ForEach(app.rooms) { room in
+        let n = app.items(in: room.id).filter(\.confirmed).count
         NavigationLink(value: room.id) {
-          HStack(spacing: T.gap) {
-            VStack(alignment: .leading, spacing: T.space.hair) {
-              Text(room.name).font(T.bodyBold).foregroundStyle(T.p.text)
-              let n = app.items(in: room.id).filter(\.confirmed).count
-              Text(n == 0 ? S.t("list.nothing_yet") : S.t("list.items", ["n": n])).font(T.small).foregroundStyle(T.p.secondText)
-            }
-            Spacer()
-            Text(app.money(app.roomTotal(room.id))).font(T.moneyRow).foregroundStyle(T.p.text)
-            Image(systemName: T.icon.chevronRight).font(T.glyph.disclosure).foregroundStyle(T.p.main)
-          }
-          .padding(T.gap)
-          .frame(minHeight: T.size.listRow)
-          .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
-          .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
+          ListRowLabel(name: room.name, value: app.money(app.roomTotal(room.id)),
+                       detail: n == 0 ? S.t("list.nothing_yet") : S.t("list.items", ["n": n]),
+                       icon: T.roomIcon[room.kind] ?? T.roomIcon["other"])
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(room.name), \(S.t("list.items", ["n": app.items(in: room.id).filter(\.confirmed).count]))")
+        .accessibilityLabel("\(room.name), \(S.t("list.items", ["n": n]))")
       }
     }
   }

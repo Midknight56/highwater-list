@@ -21,7 +21,7 @@ struct PageScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("page.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
-      Label(S.t("page.never"), systemImage: T.icon.lockFilled).font(T.smallBold).foregroundStyle(T.p.deviceChip)
+      Label { Text(S.t("page.never")) } icon: { SymbolIcon(T.icon.lockFilled) }.font(T.smallBold).foregroundStyle(T.p.ok)
       Text(S.t("page.type_it")).font(T.bodyBold).foregroundStyle(T.p.text)
       HintField(label: S.t("page.name"), hint: S.t("page.name_hint"), text: $draft.insuredName)
       HintField(label: S.t("page.address"), hint: "Street, town", text: $draft.address)

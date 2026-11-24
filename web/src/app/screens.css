@@ -89,3 +89,18 @@
 
 /* The row with Quantity holds the stepper: two columns only where each has room, else one under the other. */
 .two:has(.stepper) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }
+
+/* Ledger: a card for each feature; its four counts are label and number pairs that wrap to fit. */
+.ledger-list { display: flex; flex-direction: column; gap: var(--gap); }
+.ledger-card { gap: 8px; }
+.ledger-name { margin: 0; font-size: var(--fs-row); font-weight: 700; overflow-wrap: anywhere; }
+.ledger-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 8px var(--gap); margin: 0; }
+.ledger-counts div { display: flex; flex-direction: column; min-width: 0; }
+.ledger-counts dt { font-size: var(--fs-small); color: var(--text2); overflow-wrap: anywhere; }
+.ledger-counts dd { margin: 0; font-size: var(--fs-row); font-weight: 500; }
+
+/* The state chip's icon takes the state's colour. */
+.status-pill .icon { flex: 0 0 auto; }
+.status-pill.ok .icon { color: var(--ok); }
+.status-pill.wait .icon { color: var(--wait-text); }
+.status-pill.error .icon { color: var(--error); }

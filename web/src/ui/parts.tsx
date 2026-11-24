@@ -19,7 +19,9 @@ export function Button({ kind = 'second', wide, small, class: cls, children, typ
 
 /** Status pill: a coloured dot and its words, before a title. Never colour alone: the words say the state. */
 export function StatusPill({ tone, children }: { tone: 'ok' | 'wait' | 'error' | 'plain'; children: ComponentChildren }) {
-  return <span class={`status-pill ${tone}`} data-status={tone}><span class="dot" aria-hidden="true" />{children}</span>;
+  // The state shows as an icon and its words (the dot was almost invisible): check, hourglass or error.
+  const icon = tone === 'ok' ? 'check_circle' : tone === 'wait' ? 'hourglass_empty' : tone === 'error' ? 'error' : null;
+  return <span class={`status-pill ${tone}`} data-status={tone}>{icon ? <Icon name={icon} /> : <span class="dot" aria-hidden="true" />}{children}</span>;
 }
 
 /**

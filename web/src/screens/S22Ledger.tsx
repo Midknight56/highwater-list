@@ -45,13 +45,19 @@ export function Ledger() {
         const name = (after?.name as string) || (after?.title as string) || (c.change.path.split('/').length === 2 ? t('setup.title') : t('ledger.waiting'));
         return <p key={c.key} class="small" data-refused={c.change.path}><strong>{name}</strong>: {t('err.cloud_refused')}</p>;
       })}
-      <div class="tablewrap" tabIndex={0} role="region" aria-label={t('ledger.title')}>
-        <table class="table" data-ledger>
-          <thead><tr><th></th><th class="num">{t('ledger.device')}</th><th class="num">{t('ledger.cloud')}</th><th class="num">{t('ledger.waiting')}</th><th class="num">{t('ledger.rejected')}</th></tr></thead>
-          <tbody>{FEATURES.map((f) => { const c = counts[f]; return (
-            <tr key={f} data-feature={f}><th>{NAMES[f]}</th><td class="num mono">{c?.device ?? 0}</td><td class="num mono">{c?.cloud ?? 0}</td><td class="num mono">{c?.waiting ?? 0}</td><td class="num mono">{c?.rejected ?? 0}</td></tr>
-          ); })}</tbody>
-        </table>
+      {/* One card per feature: its name, then the four counts as label and number pairs, so nothing runs off the screen. */}
+      <div class="ledger-list" data-ledger role="list">
+        {FEATURES.map((f) => { const c = counts[f]; return (
+          <div role="listitem" class="card ledger-card" key={f} data-feature={f}>
+            <h2 class="ledger-name">{NAMES[f]}</h2>
+            <dl class="ledger-counts">
+              <div><dt>{t('ledger.device')}</dt><dd class="mono">{c?.device ?? 0}</dd></div>
+              <div><dt>{t('ledger.cloud')}</dt><dd class="mono">{c?.cloud ?? 0}</dd></div>
+              <div><dt>{t('ledger.waiting')}</dt><dd class="mono">{c?.waiting ?? 0}</dd></div>
+              <div><dt>{t('ledger.rejected')}</dt><dd class="mono">{c?.rejected ?? 0}</dd></div>
+            </dl>
+          </div>
+        ); })}
       </div>
       <h2 class="title">{t('ledger.jobs')}</h2>
       {jobs.length === 0 ? <p class="small">{t('ledger.none')}</p> : (

@@ -1,0 +1,11 @@
+{
+  "kit_commit": "b7dee3675467a9fc160746fb4da3eb4c44527ba7",
+  "name": "Highwater List",
+  "short": "Highwater",
+  "slug": "highwater-list",
+  "pkg": "highwaterlist",
+  "class": "HighwaterList",
+  "project": "highwater-list",
+  "ios": false,
+  "resolved": {}
+}

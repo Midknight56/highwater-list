@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.test.performScrollTo
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -178,4 +179,10 @@ object LinearFont {
         saved?.let { androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory.sLookupTables = it }
         saved = null
     }
+}
+
+/** A button pinned at the bottom is outside the scroll, so there is nothing to scroll to; any other button is scrolled to. */
+fun androidx.compose.ui.test.SemanticsNodeInteraction.scrollToIfScrolls(): androidx.compose.ui.test.SemanticsNodeInteraction {
+    try { performScrollTo() } catch (_: AssertionError) { }
+    return this
 }

@@ -163,7 +163,24 @@ fun ItemScreen(
         title = if (isNew) S("item.new") else S("item.title"),
         modifier = modifier,
         onClose = { leave() },
-        closeLabel = S("common.back")
+        closeLabel = S("common.back"),
+        // The next step, Save (and Delete), is pinned at the bottom; the tab bar steps aside.
+        bottom = {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                SandbagButton(
+                    text = S("common.save"),
+                    modifier = Modifier.testTag("item-save"),
+                    onClick = { onSave() }
+                )
+                if (!isNew) {
+                    SandbagButton(
+                        text = S("common.delete"),
+                        kind = SandbagKind.Danger,
+                        onClick = { askingDelete = true }
+                    )
+                }
+            }
+        },
     ) {
         HintField(
             label = S("item.name"),
@@ -365,27 +382,6 @@ fun ItemScreen(
 
         if (errors.isNotEmpty()) {
             ErrorLine(text = S("item.fix_fields"))
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = Tokens.gap),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-        ) {
-            SandbagButton(
-                text = S("common.save"),
-                modifier = Modifier.testTag("item-save"),
-                onClick = { onSave() }
-            )
-
-            if (!isNew) {
-                SandbagButton(
-                    text = S("common.delete"),
-                    kind = SandbagKind.Danger,
-                    onClick = { askingDelete = true }
-                )
-            }
         }
 
         if (askingDelete) {

@@ -38,11 +38,25 @@ data class Palette(
             name = "A", dark = true,
             background = Color(0xFF0B2233), surface = Color(0xFF12384C), raised = Color(0xFF1A4A62),
             text = Color(0xFFF3FAFF), secondText = Color(0xFFB8D3E0), secondOnRaised = Color(0xFFB8D3E0),
-            line = Color(0xFF2C6480), main = Color(0xFFFFB020), mainText = Color(0xFF0B2233),
+            line = Color(0xFF5E93AE), main = Color(0xFFFFB020), mainText = Color(0xFF0B2233),
             deviceChip = Color(0xFF5FE0C0), deviceChipText = Color(0xFF0B2233),
             cloudChip = Color(0xFF7CC4FF), cloudChipText = Color(0xFF0B2233),
             waiting = Color(0xFFF2D9A0), waitingText = Color(0xFF0B2233),
-            error = Color(0xFFFF9A8F), errorOnRaised = Color(0xFFFF9A8F), heroFill = Color(0xFF2C6480)
+            error = Color(0xFFFF9A8F), errorOnRaised = Color(0xFFFF9A8F), heroFill = Color(0xFF2C6480),
+            hair = Color(0xFF2C6480), ok = Color(0xFF5FE0C0), accentText = Color(0xFFFFB020)
+        )
+
+        /** The board's light palette (24 Nov 2026): foam, navy words, the same signal amber. */
+        val highWaterLight = Palette(
+            name = "A", dark = false,
+            background = Color(0xFFF3F7F9), surface = Color(0xFFFFFFFF), raised = Color(0xFFE4EEF3),
+            text = Color(0xFF0B2233), secondText = Color(0xFF3B5567), secondOnRaised = Color(0xFF3B5567),
+            line = Color(0xFF5C7E90), main = Color(0xFFFFB020), mainText = Color(0xFF0B2233),
+            deviceChip = Color(0xFFCDEFE6), deviceChipText = Color(0xFF0B4A40),
+            cloudChip = Color(0xFFD3E8FA), cloudChipText = Color(0xFF0E3F6B),
+            waiting = Color(0xFFF6E3B5), waitingText = Color(0xFF5A3B00),
+            error = Color(0xFFB3261E), errorOnRaised = Color(0xFFB3261E), heroFill = Color(0xFFCFE3EC),
+            hair = Color(0xFFC3D5DF), ok = Color(0xFF0B6B5A), accentText = Color(0xFF8A5600)
         )
 
         val dryLand = Palette(
@@ -78,8 +92,17 @@ data class Palette(
 object Tokens {
     var p: Palette = Palette.highWater
 
+    /** True once a palette was picked by name (the picker): then the system's light or dark no longer chooses. */
+    var pinned = false
+
     fun setPalette(name: String) {
+        pinned = true
         p = Palette.named(name)
+    }
+
+    /** The board's light or dark High Water palette, by the system setting, unless one was picked by name. */
+    fun followSystem(dark: Boolean) {
+        if (!pinned) p = if (dark) Palette.highWater else Palette.highWaterLight
     }
 
     // Spacing rules

@@ -1,5 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.FlowRow
 import com.midknightltd.highwaterlist.data.proofDue
 import androidx.compose.foundation.clickable
@@ -102,21 +104,29 @@ fun ListScreen(
             val qc by core.queue.counts.collectAsState()
             val sent by produceState(0L, ws, qc) { value = core.ledger.sentBytes() }
             val kept = ws.photos.values.sumOf { it.originalBytes }
-            Text(
-                text = if (kept > 0) S("list.bytes", "kept" to bytesText(kept), "sent" to bytesText(sent)) else S("list.bytes_no_photos", "sent" to bytesText(sent)),
-                style = Type.small,
-                color = Tokens.p.secondText
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.Top) {
+                AppIcon("mobile", tint = Tokens.p.secondText, size = 16.sp)
+                Text(
+                    text = if (kept > 0) S("list.bytes", "kept" to bytesText(kept), "sent" to bytesText(sent)) else S("list.bytes_no_photos", "sent" to bytesText(sent)),
+                    style = Type.small,
+                    color = Tokens.p.secondText
+                )
+            }
         }
 
         // Due line, only when a due date exists: amber at 14 days or fewer, flare at 3 or fewer (spec A S3).
         core.proofDue()?.let { d ->
-            Text(
-                text = S("list.due", "words" to d.words),
-                style = if (d.tone == "normal") Type.small else Type.smallBold,
-                color = when (d.tone) { "flare" -> Tokens.p.error; "amber" -> Tokens.p.waitingText; else -> Tokens.p.secondText },
-                modifier = Modifier.padding(horizontal = Tokens.edge).testTag("list-due"),
-            )
+            // The due date as a block with its icon: the wait colours (amber), or the error colour (flare).
+            val dueFill = if (d.tone == "flare") Tokens.p.error else Tokens.p.waiting
+            val dueInk = if (d.tone == "flare") Tokens.p.background else Tokens.p.waitingText
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(dueFill).padding(horizontal = 12.dp, vertical = 10.dp).testTag("list-due"),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon("event", tint = dueInk)
+                Text(text = S("list.due", "words" to d.words), style = Type.smallBold, color = dueInk)
+            }
         }
 
         // Undo merge banner if active
@@ -146,50 +156,20 @@ fun ListScreen(
                 picture = { RoomScene() }
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                ws.orderedRooms.forEach { room ->
+            // The rooms are one grouped list: a tile with the room's icon, the name and count, the money, a chevron.
+            ListCard {
+                ws.orderedRooms.forEachIndexed { index, room ->
                     val itemsInRoom = ws.itemsIn(room.id).filter { it.confirmed }
                     val roomAmt = core.roomTotal(room.id)
-                    CardBox(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "${room.name}, ${itemWords(itemsInRoom.size)}"
-                            }
-                            .clickable { nav.to(Screen.RoomDetail(room.id)) }
-                    ) {
-                        // A FlowRow: at the largest text on a small phone the amount goes under the name instead of
-                        // breaking the name in the middle (ListFitTest, 320 dp at 200%).
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            itemVerticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.padding(end = Tokens.gap)) {
-                                Text(text = room.name, style = Type.bodyBold, color = Tokens.p.text)
-                                Text(
-                                    text = itemWords(itemsInRoom.size),
-                                    style = Type.small,
-                                    color = Tokens.p.secondText
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (itemsInRoom.isNotEmpty()) {
-                                    Text(
-                                        text = Format.money(roomAmt, cur, places),
-                                        style = Type.money,
-                                        color = Tokens.p.text
-                                    )
-                                }
-                                Text(">", style = Type.bodyBold, color = Tokens.p.main)
-                            }
-                        }
-                    }
+                    ListRow(
+                        name = room.name,
+                        sub = itemWords(itemsInRoom.size),
+                        value = if (itemsInRoom.isNotEmpty()) Format.money(roomAmt, cur, places) else null,
+                        lead = roomIcon(room.kind),
+                        leadTint = Tokens.p.accentText,
+                        divider = index > 0,
+                        onClick = { nav.to(Screen.RoomDetail(room.id)) },
+                    )
                 }
             }
         }
@@ -295,4 +275,13 @@ fun AddRoomBox(
             }
         }
     }
+}
+
+/** The room's icon: the board draws these five; any other kind takes the first. */
+internal fun roomIcon(kind: String): String = when (kind) {
+    "kitchen" -> "kitchen"
+    "bedroom" -> "bed"
+    "bathroom" -> "bathtub"
+    "office" -> "desk"
+    else -> "weekend"
 }

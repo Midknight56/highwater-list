@@ -262,9 +262,9 @@ fun RoomScreen(
             if (items.isEmpty()) {
                 EmptyStateView(line = S("room.empty"))
             } else {
-                items.forEach { item ->
-                    Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                        CardBox(
+                val itemRow: @androidx.compose.runtime.Composable (Item) -> Unit = { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(if (item.confirmed) 0.dp else Tokens.gap)) {
+                        ItemBox(kept = item.confirmed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
@@ -340,6 +340,11 @@ fun RoomScreen(
                         }
                     }
                 }
+                // The model's proposals come first, each its own dashed card; the kept rows are one grouped list.
+                val proposals = items.filter { !it.confirmed }
+                val keptRows = items.filter { it.confirmed }
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { proposals.forEach { itemRow(it) } }
+                if (keptRows.isNotEmpty()) ListCard { keptRows.forEachIndexed { index, it -> if (index > 0) HairLine(); itemRow(it) } }
             }
         }
 
@@ -384,4 +389,22 @@ fun RoomScreen(
             }
         }
     }
+}
+
+/** One row's box: a kept row is flat inside the grouped list; a proposal is its own dashed card. */
+@androidx.compose.runtime.Composable
+private fun ItemBox(kept: Boolean, modifier: Modifier = Modifier, content: @androidx.compose.runtime.Composable () -> Unit) {
+    if (kept) {
+        Box(modifier = modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.inner)) { content() }
+    } else {
+        Box(
+            modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.corner)).background(Tokens.p.surface)
+                .dashedEdge(Tokens.p.line, Tokens.corner).padding(Tokens.gap),
+        ) { content() }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun HairLine() {
+    Box(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
 }

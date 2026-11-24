@@ -23,6 +23,8 @@ fun HighwaterListApp(
 ) {
     val ws by core.workspace.collectAsState()
     val privateData by core.privateData.collectAsState()
+    // The board's light or dark palette follows the system (set before the screens below read it).
+    Tokens.followSystem(androidx.compose.foundation.isSystemInDarkTheme())
 
     val defaultScreen = when {
         // A saved list that could not be read opens on the List with its error, never the tour or a new claim.

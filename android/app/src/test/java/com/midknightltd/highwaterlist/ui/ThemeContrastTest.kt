@@ -35,13 +35,16 @@ class ThemeContrastTest {
         pair("error on background", p.error, p.background),
         pair("error on surface", p.error, p.surface),
         pair("errorOnRaised on raised", p.errorOnRaised, p.raised),
-        pair("main on background", p.main, p.background),
-        pair("main on surface", p.main, p.surface),
+        // The amber is words on the dark palettes; on the light High Water the words are the link brown (accentText).
+        pair("main on background", if (p === Palette.highWaterLight) p.accentText else p.main, p.background),
+        pair("main on surface", if (p === Palette.highWaterLight) p.accentText else p.main, p.surface),
         Contrast.Pair("text on hero water", p.text.toArgb(), water(p)),
+        // The hero card of the redesign is the water colour from edge to edge.
+        Contrast.Pair("text on hero fill", p.text.toArgb(), if (p.name == "A") p.heroFill.toArgb() else water(p)),
     )
 
     @Test fun t36EveryTextAndBackgroundPairIs45OrMoreAndAFailingPairIsNamed() {
-        val fails = listOf(Palette.highWater, Palette.dryLand, Palette.blueTarp).flatMap { p ->
+        val fails = listOf(Palette.highWater, Palette.highWaterLight, Palette.dryLand, Palette.blueTarp).flatMap { p ->
             Contrast.faults(pairs(p)).map { "palette ${p.name} $it" }
         }
         assertEquals(emptyList(), fails)

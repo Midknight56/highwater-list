@@ -84,7 +84,7 @@ class ExportTest {
     }
 
     private fun make() {
-        rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithTag("export-make", useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-done"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
     }
@@ -181,7 +181,7 @@ class ExportTest {
         show(w)
         make()
         val pdf = exportName(w.core.today(), "pdf")
-        rule.onNodeWithTag("export-file-$pdf", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithTag("export-file-$pdf", useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitForIdle()
         val i = sent.single()
         assertEquals(Intent.ACTION_SEND, i.action)
@@ -199,7 +199,7 @@ class ExportTest {
         show(w)
         ExportFaults.failNextWrite = true
         try {
-            rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+            rule.onNodeWithTag("export-make", useUnmergedTree = true).scrollToIfScrolls().performClick()
             rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-retry"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         } finally {
             ExportFaults.failNextWrite = false
@@ -210,7 +210,7 @@ class ExportTest {
         assertEquals(listOf(mapOf("format" to "pdf", "rows" to 0, "ok" to "0")),
             exports(w).map { e -> e.params.mapValues { (k, v) -> if (k == "rows") (v as Number).toInt() else v.toString() } })
 
-        rule.onNodeWithTag("export-retry", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithTag("export-retry", useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-done"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("export-retry", useUnmergedTree = true).assertDoesNotExist()
         assertTrue(File(exportDir, exportName(w.core.today(), "pdf")).exists())
@@ -223,7 +223,7 @@ class ExportTest {
         w.core.savePage(w.core.page!!.copy(policyNumber = ""))
         show(w)
         rule.onNodeWithText(S("send.policy_number")).assertDoesNotExist()
-        rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.letter")).scrollToIfScrolls().performClick()
         rule.waitForIdle()
         rule.onNodeWithText(S("send.policy_number")).assertExists()
     }
@@ -234,15 +234,15 @@ class ExportTest {
         val w = world()
         assertNull(w.core.letter)
         show(w)
-        rule.onNodeWithText(S("export.pdf")).performScrollTo().performClick()
-        rule.onNodeWithText(S("export.csv")).performScrollTo().performClick()
-        rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
-        rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.pdf")).scrollToIfScrolls().performClick()
+        rule.onNodeWithText(S("export.csv")).scrollToIfScrolls().performClick()
+        rule.onNodeWithText(S("export.letter")).scrollToIfScrolls().performClick()
+        rule.onNodeWithTag("export-make", useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithText(S("export.letter_first")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("export-done", useUnmergedTree = true).assertDoesNotExist()
         assertTrue(exportDir.listFiles().orEmpty().isEmpty())
         // The line takes you to the letter.
-        rule.onNodeWithText(S("export.letter_first")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.letter_first")).scrollToIfScrolls().performClick()
         rule.waitForIdle()
         rule.onNodeWithText(S("letter.write")).assertExists()
     }
@@ -251,8 +251,8 @@ class ExportTest {
     fun theListWithTheLetterTickedAndNoLetterMakesTheListAndSaysTheLetterIsMissing() {
         val w = world()
         show(w)
-        rule.onNodeWithText(S("export.csv")).performScrollTo().performClick()
-        rule.onNodeWithText(S("export.letter")).performScrollTo().performClick()
+        rule.onNodeWithText(S("export.csv")).scrollToIfScrolls().performClick()
+        rule.onNodeWithText(S("export.letter")).scrollToIfScrolls().performClick()
         make()
         assertEquals(setOf(exportName(w.core.today(), "pdf")), exportDir.listFiles()!!.map { it.name }.toSet())
         rule.onNodeWithText(S("export.letter_first")).assertExists()

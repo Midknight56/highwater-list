@@ -9,6 +9,9 @@ struct HighwaterListApp: App {
     T.registerFonts()
     let model: AppModel
     if Launch.fresh {
+      // Like a reinstall: the kit gives a new sign in, so forget the last run's owner too, or the new id reads as an
+      // account switch that reloads the store in the middle of setup.
+      UserDefaults.standard.removeObject(forKey: AppModel.ownerKey)
       let temp = FileManager.default.temporaryDirectory.appending(path: "hw-fresh-\(UUID().uuidString)")
       model = AppModel(folder: temp, online: !Launch.offline)
     } else {

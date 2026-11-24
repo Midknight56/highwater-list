@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -443,7 +444,8 @@ private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = title, style = AppType.title, color = AppTheme.pal.text)
+                // 18 sp, as the list rows: a long word in a 28 sp title does not fit 320 dp at the largest text.
+                Text(text = title, style = AppType.title.copy(fontSize = 18.sp, lineHeight = 24.sp), color = AppTheme.pal.text)
                 if (subtitle.isNotEmpty()) Text(text = subtitle, style = AppType.small, color = AppTheme.pal.secondText)
             }
             Text(text = ">", style = AppType.title, color = AppTheme.pal.secondText)

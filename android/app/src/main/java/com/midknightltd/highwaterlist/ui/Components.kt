@@ -1,7 +1,11 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -142,6 +146,7 @@ fun SandbagButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    icon: String? = null,
     onClick: () -> Unit,
 ) {
     SandbagButton(
@@ -150,6 +155,7 @@ fun SandbagButton(
         modifier = modifier,
         kind = if (primary) SandbagKind.Main else SandbagKind.Second,
         enabled = enabled,
+        icon = icon,
     )
 }
 
@@ -160,6 +166,7 @@ fun SandbagButton(
     modifier: Modifier = Modifier,
     kind: SandbagKind = SandbagKind.Main,
     enabled: Boolean = true,
+    icon: String? = null,
 ) {
     val fill = when (kind) {
         SandbagKind.Main -> Tokens.p.main
@@ -193,12 +200,16 @@ fun SandbagButton(
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            style = Type.button,
-            color = if (enabled) ink else ink.copy(alpha = 0.45f),
-            textAlign = TextAlign.Center
-        )
+        // An icon sits before the words, in the words' colour; the words name the button.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) AppIcon(icon, tint = ink)
+            Text(
+                text = text,
+                style = Type.button,
+                color = ink,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -573,11 +584,15 @@ fun <T> ChoiceRow(
                         .padding(horizontal = 14.dp, vertical = Tokens.inner),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = (if (chosen) "v  " else "") + title,
-                        style = Type.smallBold,
-                        color = if (chosen) Tokens.p.mainText else Tokens.p.text
-                    )
+                    // The chosen chip: a check icon before the words (the words stay the option's own).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (chosen) Box(Modifier.testTag("chip-check")) { AppIcon("check", tint = Tokens.p.mainText, size = 16.sp) }
+                        Text(
+                            text = title,
+                            style = Type.smallBold,
+                            color = if (chosen) Tokens.p.mainText else Tokens.p.text
+                        )
+                    }
                 }
             }
         }
@@ -729,71 +744,43 @@ fun HeroCard(
     modifier: Modifier = Modifier,
     estimated: String? = null
 ) {
+    // The whole card is the water colour, with the amber water line along its top (the board of 24 Nov 2026).
     Box(
         modifier = modifier
             .fillMaxWidth()
-            // At least 160, and taller when the text needs it (320 dp at 200%: ListFitTest).
-            .heightIn(min = 160.dp)
             .testTag("list-hero")
-            .clip(RoundedCornerShape(Tokens.corner))
-            .background(Tokens.p.surface)
-            .border(1.dp, Tokens.p.line, RoundedCornerShape(Tokens.corner))
+            .clip(RoundedCornerShape(20.dp))
+            // High Water: the water colour edge to edge. The older palettes keep their lighter water over the surface.
+            .background(if (Tokens.p.name == "A") Tokens.p.heroFill else androidx.compose.ui.graphics.lerp(Tokens.p.surface, Tokens.p.heroFill, 0.35f))
     ) {
-        // Wavy water level background
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val clamped = fill.coerceIn(0.0, 1.0).toFloat()
-            if (clamped > 0f) {
-                val waveH = 6.dp.toPx()
-                val wavelength = 60.dp.toPx()
-                val topY = size.height * (1f - clamped)
-                val path = Path()
-                path.moveTo(0f, topY)
-                var x = 0f
-                while (x <= size.width) {
-                    val y = topY + waveH * sin((x / wavelength) * 2 * PI.toFloat())
-                    path.lineTo(x, y)
-                    x += 4f
-                }
-                path.lineTo(size.width, size.height)
-                path.lineTo(0f, size.height)
-                path.close()
-                drawPath(path = path, color = Tokens.p.heroFill.copy(alpha = 0.35f))
+        val line = Tokens.p.main
+        Canvas(modifier = Modifier.fillMaxWidth().height(10.dp)) {
+            val amp = 3.dp.toPx()
+            val wavelength = 60.dp.toPx()
+            val path = Path()
+            var x = 0f
+            path.moveTo(0f, 5.dp.toPx())
+            while (x <= size.width) {
+                path.lineTo(x, 5.dp.toPx() + amp * sin((x / wavelength) * 2 * PI.toFloat()))
+                x += 4f
             }
+            drawPath(path = path, color = line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
         }
 
-        // Hero Card content. Every line is in the main text colour: on palette C the second text and the main colour
-        // are under 4.5 to 1 on the water (T36, ThemeContrastTest).
+        // Every line is in the main text colour: on palette C the second text and the main colour are under 4.5 to 1
+        // on the water (T36, ThemeContrastTest).
         Column(
-            modifier = Modifier
-                .padding(Tokens.gap)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.padding(start = Tokens.edge, end = Tokens.edge, top = 24.dp, bottom = Tokens.edge).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            // A FlowRow: at the largest font the amount goes under the count instead of breaking in the middle.
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                // As web S03 Hero: the item count, the documented amount, and how many prices are checked.
-                Column {
-                    Text(text = if (items == 1) S("list.item_one") else S("list.items", "n" to items), style = Type.hero, color = Tokens.p.text)
-                    Text(text = S("list.checked", "a" to checked, "b" to items), style = Type.smallBold, color = Tokens.p.text)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(text = S("list.documented", "amount" to documented), style = Type.smallBold, color = Tokens.p.text)
-                }
-            }
-
+            // As web S03 Hero: the item count, the documented amount, how many prices are checked, what is estimated.
+            Text(text = if (items == 1) S("list.item_one") else S("list.items", "n" to items), style = Type.hero.copy(fontSize = 44.sp, lineHeight = 48.sp), color = Tokens.p.text)
+            Text(text = S("list.documented", "amount" to documented), style = Type.money, color = Tokens.p.text)
+            Text(text = S("list.checked", "a" to checked, "b" to items), style = Type.small, color = Tokens.p.text)
             if (estimated != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Text(
-                        text = S("list.estimated", "amount" to estimated),
-                        style = Type.small,
-                        color = Tokens.p.text
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 4.dp)) {
+                    AppIcon("error", tint = Tokens.p.waitingText, modifier = Modifier.clip(CircleShape).background(Tokens.p.waiting))
+                    Text(text = S("list.estimated", "amount" to estimated), style = Type.smallBold, color = Tokens.p.text)
                 }
             }
         }
@@ -955,4 +942,42 @@ fun RoomScene(modifier: Modifier = Modifier) {
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
         )
     }
+}
+
+@Composable
+fun AppMarkTile(size: Dp = 28.dp, modifier: Modifier = Modifier) {
+    // The app icon as a tile, as a home screen shows it: the icon's back layer fills a rounded square and the front
+    // layer is drawn at 1.5 times (108 / 72), so its safe zone fills the tile.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Both layers come from the launcher icon itself, so a vector or a picture foreground both work.
+    val icon = androidx.compose.runtime.remember(context) {
+        androidx.core.content.ContextCompat.getDrawable(context, com.midknightltd.highwaterlist.R.mipmap.ic_launcher)
+            as? android.graphics.drawable.AdaptiveIconDrawable
+    }
+    Box(
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)).drawBehind {
+            val w = this.size.width.toInt()
+            val h = this.size.height.toInt()
+            icon?.background?.let { d ->
+                d.setBounds(0, 0, w, h)
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+            icon?.foreground?.let { d ->
+                d.setBounds(-w / 4, -h / 4, w + w / 4, h + h / 4)
+                drawIntoCanvas { c -> d.draw(c.nativeCanvas) }
+            }
+        },
+    )
+}
+
+/** A 2 pt dashed edge inside the shape. */
+fun Modifier.dashedEdge(color: Color, corner: Dp): Modifier = drawBehind {
+    val w = 2.dp.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(w / 2, w / 2),
+        size = Size(size.width - w, size.height - w),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
+        style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
 }

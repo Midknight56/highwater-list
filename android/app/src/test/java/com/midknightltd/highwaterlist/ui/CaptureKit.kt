@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.test.performScrollTo
 import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -155,4 +156,33 @@ object CaptureKit {
         }
         return false
     }
+}
+
+/**
+ * A true 200%: every size doubles, as on Android 13 and older and on the design board. Android 14 and newer scale large
+ * text less than that (the system's nonlinear curve, held in Compose's FontScaleConverterFactory), so a unit test at
+ * font scale 2.0 alone is the easier case. [on] swaps the curve for a straight line at [scale]; [off] puts it back.
+ */
+object LinearFont {
+    private var saved: androidx.collection.SparseArrayCompat<androidx.compose.ui.unit.fontscaling.FontScaleConverter>? = null
+
+    fun on(scale: Float) {
+        if (scale < 1.05f) return
+        val factory = androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory
+        saved = factory.sLookupTables
+        val table = androidx.collection.SparseArrayCompat<androidx.compose.ui.unit.fontscaling.FontScaleConverter>()
+        table.put((scale * 100f).toInt(), androidx.compose.ui.unit.fontscaling.FontScaleConverterTable(floatArrayOf(1f, 200f), floatArrayOf(scale, 200f * scale)))
+        factory.sLookupTables = table
+    }
+
+    fun off() {
+        saved?.let { androidx.compose.ui.unit.fontscaling.FontScaleConverterFactory.sLookupTables = it }
+        saved = null
+    }
+}
+
+/** A button pinned at the bottom is outside the scroll, so there is nothing to scroll to; any other button is scrolled to. */
+fun androidx.compose.ui.test.SemanticsNodeInteraction.scrollToIfScrolls(): androidx.compose.ui.test.SemanticsNodeInteraction {
+    try { performScrollTo() } catch (_: AssertionError) { }
+    return this
 }

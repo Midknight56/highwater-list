@@ -4,6 +4,8 @@ package com.midknightltd.highwaterlist.ui
 // app name with the chips, then the screen's large title), the tab bar with icons, the pinned bar of a task screen,
 // and list rows. Words come from strings; nothing here changes what a screen does, only where things sit.
 import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -78,7 +81,9 @@ internal fun iconVector(key: String, color: Color): ImageVector? {
 fun AppIcon(name: String, tint: Color, modifier: Modifier = Modifier, fill: Boolean = false, size: TextUnit = 22.sp) {
     val key = if (fill && IconPaths.containsKey("$name-fill")) "$name-fill" else name
     val vector = iconVector(key, tint) ?: return
-    val side = with(LocalDensity.current) { size.toDp() }
+    // The board: half the size stays, half grows with the phone's text size (22 sp: 22 dp, then 33 dp at 200%).
+    val half = size.value / 2
+    val side = (half + half * LocalDensity.current.fontScale).dp
     Image(
         painter = rememberVectorPainter(vector),
         contentDescription = null,
@@ -143,10 +148,26 @@ fun StatusChips(online: Boolean, syncWords: String, syncIcon: String, onOpenLedg
         horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.heightIn(min = Tokens.touch), contentAlignment = Alignment.CenterStart) {
-            SignalChip(online = online, modifier = Modifier.testTag("chip:signal"))
+        // Highwater List's board draws one chip, the sync one: the signal chip shows only when there is no signal.
+        if (!online) Box(Modifier.heightIn(min = Tokens.touch), contentAlignment = Alignment.CenterStart) {
+            SignalChip(online = false, modifier = Modifier.testTag("chip:signal"))
         }
         SyncChip(text = syncWords, icon = syncIcon, onClick = onOpenLedger, modifier = Modifier.testTag("chip:sync"))
+    }
+}
+
+/**
+ * For a screen that draws its own body (no ScreenFrame): puts Back in header row 1 and says whether a bar is pinned
+ * at the bottom (the tab bar steps aside while one shows).
+ */
+@Composable
+fun HeaderBack(onBack: () -> Unit, hasBottom: Boolean = false) {
+    val head = LocalHead.current
+    val me = remember { Any() }
+    val latest by rememberUpdatedState(onBack)
+    SideEffect { head.owner = me; head.back = { latest() }; head.close = false; head.label = null; head.hasBottom = hasBottom }
+    DisposableEffect(me) {
+        onDispose { if (head.owner === me) { head.owner = null; head.back = null; head.close = false; head.label = null; head.hasBottom = false } }
     }
 }
 
@@ -167,22 +188,26 @@ fun TopBar(
         modifier = modifier
             .fillMaxWidth()
             .background(Tokens.p.background)
-            // 12 under the chips: a control that scrolls up under the header stops 12 below them (12 between controls).
             .padding(start = Tokens.edge, end = Tokens.edge, top = 4.dp, bottom = Tokens.gap),
         horizontalArrangement = Arrangement.SpaceBetween,
+        // 12 between the rows when the chips wrap under Back or the name (separate controls, true 200% at 320 dp).
+        verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         if (back != null) {
             // 12 after Back (outside its touch area), so the chips never sit closer when they share its row.
             BackButton(onClick = back, close = onBack == null && head.close, label = if (onBack == null) head.label else null, modifier = Modifier.padding(end = Tokens.gap))
         } else {
-            Row(
+            // The app icon as a tile, the name, and the water line under them (the water line stays in the top bar).
+            Column(
                 modifier = Modifier.heightIn(min = Tokens.touch).semantics(mergeDescendants = true) { heading() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Tokens.inner),
+                verticalArrangement = Arrangement.Center,
             ) {
-                AppMark(size = 28.dp)
-                Text(title, style = Type.bodyBold, color = Tokens.p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                    AppMarkTile(size = 28.dp)
+                    Text(title, style = Type.bodyBold, color = Tokens.p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Waterline(color = Tokens.p.main, width = 140.dp)
             }
         }
         StatusChips(online = online, syncWords = syncWords, syncIcon = syncIcon, onOpenLedger = onOpenLedger)
@@ -198,11 +223,13 @@ fun BottomBar(
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // A label grows with the phone's font size up to 1.1 times, so a long bold label still fits a 320 dp phone.
+    val scale = LocalDensity.current.fontScale
+    val label = Type.smallBold.let { it.copy(fontSize = it.fontSize * (minOf(scale, 1.1f) / scale)) }
     Column(modifier = modifier.fillMaxWidth().background(Tokens.p.surface)) {
         Spacer(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = 6.dp),
-            // 12 between controls (the screen tests' rule; the kit had 4).
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -220,18 +247,12 @@ fun BottomBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    // The four tabs share one row: at the largest font (2.0) a tab name no longer fits with 8 dp each
-                    // side on a 320 dp phone (the active tab's bolder name too), so the tab grows to 1.1 at most. Everything else
-                    // grows to the full size.
-                    val d = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.1f))) {
-                        AppIcon(tab.icon, tint = if (on) Tokens.p.text else Tokens.p.secondText, fill = on)
-                        Text(
-                            text = tab.title,
-                            style = Type.smallBold.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold),
-                            color = if (on) Tokens.p.text else Tokens.p.secondText,
-                        )
-                    }
+                    AppIcon(tab.icon, tint = if (on) Tokens.p.text else Tokens.p.secondText, fill = on)
+                    Text(
+                        text = tab.title,
+                        style = label.copy(fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold),
+                        color = if (on) Tokens.p.text else Tokens.p.secondText,
+                    )
                 }
             }
         }
@@ -252,6 +273,7 @@ fun ScreenFrame(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     bottom: (@Composable () -> Unit)? = null,
+    task: Boolean = bottom != null,
     content: @Composable () -> Unit
 ) {
     ScreenFrame(
@@ -262,6 +284,7 @@ fun ScreenFrame(
         actionText = actionText,
         onAction = onAction,
         bottom = bottom,
+        task = task,
         content = content,
     )
 }
@@ -269,7 +292,7 @@ fun ScreenFrame(
 /**
  * A screen: its large title first, then the content, which scrolls. Back (or Close, when closeLabel is the Close word)
  * goes to header row 1 in place of the app name. [bottom] is the next step of a task screen, pinned to the bottom;
- * the tab bar hides while it shows.
+ * the tab bar hides while it shows. [task] hides the tab bar also when a task screen has no one next step to pin.
  */
 @Composable
 fun ScreenFrame(
@@ -280,6 +303,7 @@ fun ScreenFrame(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
     bottom: (@Composable () -> Unit)? = null,
+    task: Boolean = bottom != null,
     content: @Composable () -> Unit
 ) {
     val head = LocalHead.current
@@ -288,7 +312,8 @@ fun ScreenFrame(
     val isClose = closeLabel == S("common.close")
     val backWord = S("common.back")
     val hasBack = onClose != null
-    val hasBottom = bottom != null
+    // A task screen (form, review, sign) has no tab bar, with or without a pinned step.
+    val hasBottom = task || bottom != null
     SideEffect {
         head.owner = me
         head.back = if (hasBack) ({ latest?.invoke() }) else null
@@ -318,12 +343,30 @@ fun ScreenFrame(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = title, style = titleStyle, color = Tokens.p.text, modifier = Modifier.semantics { heading() })
+                FitTitle(title)
                 if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
             }
             content()
         }
         if (bottom != null) BottomAction(content = bottom)
+    }
+}
+
+/**
+ * The screen title. It never breaks inside a word: when its longest word is wider than the screen (a long word at
+ * 320 dp with the largest text), the title gets smaller until that word fits. Two words may still wrap between them.
+ */
+@Composable
+private fun FitTitle(title: String) {
+    val style = titleStyle
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val longest = title.split(' ').maxByOrNull { it.length }.orEmpty()
+        val wide = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
+        val room = constraints.maxWidth
+        val scale = if (wide > room && wide > 0) room.toFloat() / wide * 0.98f else 1f
+        val fitted = if (scale < 1f) style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale) else style
+        Text(text = title, style = fitted, color = Tokens.p.text, modifier = Modifier.semantics { heading() })
     }
 }
 
@@ -367,14 +410,18 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     chevron: Boolean = onClick != null,
     divider: Boolean = false,
+    enabled: Boolean = true,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (divider) Spacer(Modifier.padding(start = Tokens.edge).fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
+    // 6 dp above and below each row: the tap areas of two rows sit 12 dp apart, with the hairline in the gap.
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        if (divider) Spacer(Modifier.padding(start = Tokens.edge).offset(y = (-6).dp).fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
+        val off = onClick != null && !enabled
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .then(if (onClick != null) Modifier.semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick) else Modifier)
+                .then(if (off) Modifier.background(Tokens.p.raised).dashedEdge(Tokens.p.line, Tokens.corner) else Modifier)
+                .then(if (onClick != null) Modifier.semantics(mergeDescendants = true) { role = Role.Button }.clickable(enabled = enabled, onClick = onClick) else Modifier)
                 .padding(horizontal = Tokens.edge, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tokens.gap),

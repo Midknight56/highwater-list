@@ -210,7 +210,9 @@ class ScreenCallsTest {
         rule.onNodeWithText("0 bars", useUnmergedTree = true).assertExists()
         w.setOnline(true)
         rule.waitForIdle()
-        rule.onNodeWithText("Online", useUnmergedTree = true).assertExists()
+        // The board draws one chip: with signal back there is no Online chip, and 0 bars is gone.
+        rule.onNodeWithText("Online", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("0 bars", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun theLedgerShowsTheRealCountsAndJobs() {

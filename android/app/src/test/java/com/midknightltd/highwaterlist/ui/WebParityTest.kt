@@ -62,7 +62,7 @@ class WebParityTest {
         val item = w.core.workspace.value.items.values.first { it.confirmed }
         val wanted = mapOf(
             Screen.RoomDetail(room.id) to 4, Screen.LineScreen(room.id) to 4, Screen.WhatElse(room.id) to 4,
-            Screen.Prices to 4, Screen.Booklet to 4, Screen.ExportScreen to 4, Screen.LedgerScreen to 4, Screen.AboutScreen to 4,
+            Screen.Prices to 4, Screen.Booklet to 4, Screen.ExportScreen to 0, Screen.LedgerScreen to 4, Screen.AboutScreen to 4,
             Screen.ItemDetail(item.id) to 0, Screen.PhotoReview(room.id) to 0,
         )
         var screen by androidx.compose.runtime.mutableStateOf<Screen>(Screen.Main(MainTab.List))

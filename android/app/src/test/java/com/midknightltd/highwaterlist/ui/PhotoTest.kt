@@ -68,7 +68,7 @@ class PhotoTest {
     }
 
     private fun tap(tag: String) {
-        rule.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithTag(tag, useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitForIdle()
     }
 

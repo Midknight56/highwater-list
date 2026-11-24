@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by the kit's tools/app_icon.mjs from design/app-icon.svg. -->
+<resources>
+    <color name="launcher_bg">#0B2233</color>
+</resources>

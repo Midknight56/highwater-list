@@ -87,33 +87,32 @@ fun RoomScreen(
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        // Room Header
-        Row(
+        // Room Header: Back is in the shared header; the title is a button with the picker chevron, the Prices pill wraps under it.
+        HeaderBack(onBack = { nav.back() })
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Tokens.edge, vertical = Tokens.inner)
-                .heightIn(min = 52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            // A gap between the name and the Prices pill, at every font size (ScreensTest s4RoomPopulated).
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+                .padding(horizontal = Tokens.edge, vertical = Tokens.inner),
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
+                    .padding(horizontal = 8.dp)
+                    .testTag("room-title"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                QuietButton(text = "<", onClick = { nav.back() })
-
                 Text(
                     text = room?.name ?: "",
                     style = Type.title,
                     color = Tokens.p.text,
-                    modifier = Modifier
-                        .semantics { heading() }
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button) { renameText = room?.name ?: ""; refusal = null; renaming = !renaming }
-                        .testTag("room-title")
+                    modifier = Modifier.semantics { heading() },
                 )
+                AppIcon("keyboard_arrow_down", tint = Tokens.p.accentText)
             }
             // "Prices" when a kept row here has no checked price: S10 for this room only (spec A S4; web S04Room.tsx:110).
             if (items.any { it.confirmed && (it.priceState != "confirmed" || !it.priceChecked) }) {
@@ -263,9 +262,9 @@ fun RoomScreen(
             if (items.isEmpty()) {
                 EmptyStateView(line = S("room.empty"))
             } else {
-                items.forEach { item ->
-                    Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                        CardBox(
+                val itemRow: @androidx.compose.runtime.Composable (Item) -> Unit = { item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(if (item.confirmed) 0.dp else Tokens.gap)) {
+                        ItemBox(kept = item.confirmed,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
@@ -341,6 +340,11 @@ fun RoomScreen(
                         }
                     }
                 }
+                // The model's proposals come first, each its own dashed card; the kept rows are one grouped list.
+                val proposals = items.filter { !it.confirmed }
+                val keptRows = items.filter { it.confirmed }
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { proposals.forEach { itemRow(it) } }
+                if (keptRows.isNotEmpty()) ListCard { keptRows.forEachIndexed { index, it -> if (index > 0) HairLine(); itemRow(it) } }
             }
         }
 
@@ -385,4 +389,22 @@ fun RoomScreen(
             }
         }
     }
+}
+
+/** One row's box: a kept row is flat inside the grouped list; a proposal is its own dashed card. */
+@androidx.compose.runtime.Composable
+private fun ItemBox(kept: Boolean, modifier: Modifier = Modifier, content: @androidx.compose.runtime.Composable () -> Unit) {
+    if (kept) {
+        Box(modifier = modifier.fillMaxWidth().padding(horizontal = Tokens.edge, vertical = Tokens.inner)) { content() }
+    } else {
+        Box(
+            modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(Tokens.corner)).background(Tokens.p.surface)
+                .dashedEdge(Tokens.p.line, Tokens.corner).padding(Tokens.gap),
+        ) { content() }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun HairLine() {
+    Box(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
 }

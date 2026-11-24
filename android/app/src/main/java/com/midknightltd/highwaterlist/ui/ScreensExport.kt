@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.background
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,6 +108,16 @@ fun ScreensExport(
         title = S("export.title"),
         onBack = onBack,
         backLabel = S("common.back"),
+        // The next step, Make files, is pinned at the bottom (the tab bar steps aside).
+        bottom = if (!empty && state != "running") ({
+            SandbagButton(
+                text = S("export.make"),
+                primary = true,
+                modifier = Modifier.testTag("export-make"),
+                enabled = pdf || csv || letter,
+                onClick = { run() },
+            )
+        }) else null,
     ) {
         if (empty) {
             Text(text = S("send.add_first"), style = AppType.body, color = AppTheme.pal.text)
@@ -115,10 +126,17 @@ fun ScreensExport(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                ExportOption(title = S("export.pdf"), checked = pdf, onCheckedChange = { pdf = it })
-                ExportOption(title = S("export.csv"), checked = csv, onCheckedChange = { csv = it })
-                ExportOption(title = S("export.letter"), checked = letter, onCheckedChange = { letter = it })
-                ExportOption(title = S("export.photos"), checked = photos && pdf, enabled = pdf, onCheckedChange = { photos = it })
+                // The four choices are one grouped list with hairlines.
+                // 6 above and below each choice: the tap areas of two choices sit 12 apart, the hairline in the gap.
+                ListCard {
+                    androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 6.dp)) { ExportOption(title = S("export.pdf"), checked = pdf, onCheckedChange = { pdf = it }) }
+                    HairLine()
+                    androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 6.dp)) { ExportOption(title = S("export.csv"), checked = csv, onCheckedChange = { csv = it }) }
+                    HairLine()
+                    androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 6.dp)) { ExportOption(title = S("export.letter"), checked = letter, onCheckedChange = { letter = it }) }
+                    HairLine()
+                    androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 6.dp)) { ExportOption(title = S("export.photos"), checked = photos && pdf, enabled = pdf, onCheckedChange = { photos = it }) }
+                }
 
                 ChoiceRow(
                     label = S("export.paper"),
@@ -148,13 +166,7 @@ fun ScreensExport(
                             onClick = { job?.cancel(); state = "idle" },
                         )
                     }
-                    else -> SandbagButton(
-                        text = S("export.make"),
-                        primary = true,
-                        modifier = Modifier.testTag("export-make"),
-                        enabled = pdf || csv || letter,
-                        onClick = { run() },
-                    )
+                    else -> Unit
                 }
 
                 if (letterMissing && state != "running") {
@@ -231,4 +243,9 @@ internal fun ExportOption(
             color = if (enabled) AppTheme.pal.text else AppTheme.pal.secondText,
         )
     }
+}
+
+@androidx.compose.runtime.Composable
+private fun HairLine() {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(Tokens.hairline).background(Tokens.p.hair))
 }

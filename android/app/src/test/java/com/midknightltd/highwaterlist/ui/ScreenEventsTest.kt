@@ -50,7 +50,7 @@ class ScreenEventsTest {
     }
 
     private fun tapText(words: String) {
-        rule.onNodeWithText(words, useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithText(words, useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitForIdle()
     }
 
@@ -96,7 +96,7 @@ class ScreenEventsTest {
         val w = world()
         val item = w.core.workspace.value.confirmedItems.first()
         show(w, Screen.ItemDetail(item.id))
-        rule.onNodeWithTag("item-save", useUnmergedTree = true).performScrollTo().performClick()
+        rule.onNodeWithTag("item-save", useUnmergedTree = true).scrollToIfScrolls().performClick()
         rule.waitForIdle()
         assertEquals(mapOf<String, Any>("made_by" to item.madeBy), event(w, "item_edit").params)
     }

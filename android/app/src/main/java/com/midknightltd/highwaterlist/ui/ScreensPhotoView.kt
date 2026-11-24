@@ -1,5 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.FlowRow
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +71,7 @@ fun photoDate(iso: String): String = runCatching {
  * S24 Photo: one photo as evidence. The original at full size, when it was added, what links to it, and the controls.
  * The same parts and states as web S24 (web/src/screens/S24Photo.tsx).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScreensPhotoView(
     core: Core,
@@ -170,19 +174,20 @@ fun ScreensPhotoView(
             SectionTitle(S("viewer.linked"))
             room?.let { Text(text = it.name, style = AppType.small, color = AppTheme.pal.text) }
             links.forEach { l ->
-                Row(
+                // A FlowRow: at the largest text the Unlink button goes under the name instead of breaking it.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = l.name, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                    Text(text = l.name, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
                     QuietButton(text = S("viewer.unlink"), modifier = Modifier.testTag("photo-unlink-${l.id}"), onClick = { unlink(l.id) })
                 }
             }
             if (links.isEmpty()) Text(text = S("viewer.no_items"), style = AppType.small, color = AppTheme.pal.secondText)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                SandbagButton(text = S("viewer.export"), primary = false, modifier = Modifier.weight(1f).testTag("photo-export"), onClick = { exportOriginal() })
-                SandbagButton(text = S("viewer.delete"), kind = SandbagKind.Danger, modifier = Modifier.weight(1f).testTag("photo-delete"), onClick = { ask = true })
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                SandbagButton(text = S("viewer.export"), primary = false, modifier = Modifier.widthIn(min = 140.dp).weight(1f).testTag("photo-export"), onClick = { exportOriginal() })
+                SandbagButton(text = S("viewer.delete"), kind = SandbagKind.Danger, modifier = Modifier.widthIn(min = 140.dp).weight(1f).testTag("photo-delete"), onClick = { ask = true })
             }
             if (ask) {
                 CardBox(modifier = Modifier.testTag("photo-delete-ask")) {

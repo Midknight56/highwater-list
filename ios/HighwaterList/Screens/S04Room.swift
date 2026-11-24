@@ -113,6 +113,11 @@ struct RoomScreen: View {
   enum RowAction { case keep(String?), drop }
 
   @ScaledMetric(relativeTo: .caption) private var addColumn: CGFloat = T.size.addColumn
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  /// At the accessibility text sizes the header and tabs are tall, so the add tiles scroll with the list instead of
+  /// sitting in a pinned bar.
+  private var addScrolls: Bool { typeSize.isAccessibilitySize }
 
   private var room: Room? { app.room(roomId) }
   private var rows: [Item] { app.items(in: roomId) }
@@ -123,7 +128,7 @@ struct RoomScreen: View {
       if let refusal { ErrorLine(text: refusal).padding(.horizontal, T.edge) }
       ModelBanner(roomId: roomId) { nav.sheet = .line(roomId) }
       if rows.isEmpty { emptyBody } else { list }
-      addBar
+      if !addScrolls { addBar }
     }
     .background(T.p.background)
     .toolbar(.hidden, for: .navigationBar)
@@ -206,6 +211,7 @@ struct RoomScreen: View {
       VStack(spacing: T.gap) {
         EmptyStateView(picture: { RoomScene() }, line: S.t("room.empty"))
         Text(app.proposalNote ?? "").font(T.small).foregroundStyle(T.p.secondText)
+        if addScrolls { addTiles }
       }
       .padding(.horizontal, T.edge)
     }
@@ -257,6 +263,11 @@ struct RoomScreen: View {
         .listRowInsets(EdgeInsets(top: T.space.none, leading: T.edge, bottom: T.space.none, trailing: T.edge))
         .swipeActions(edge: .trailing) { Button(S.t("common.delete"), role: .destructive) { confirmDelete = item } }
       }
+      if addScrolls {
+        addTiles
+          .listRowBackground(Color.clear).listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: T.gap, leading: T.edge, bottom: T.gap, trailing: T.edge))
+      }
     }
     .listStyle(.plain)
     .listRowSpacing(0)
@@ -284,14 +295,15 @@ struct RoomScreen: View {
 
   /// "Photo", "Type", "What else?" and "By hand": icon over label, in one pinned bar. They fold to fewer columns when
   /// the words do not fit; they never shrink below the rules.
-  private var addBar: some View {
+  private var addBar: some View { addTiles.pinnedBar() }
+
+  private var addTiles: some View {
     TabGrid(minColumn: min(addColumn, T.size.addColumn * 1.5), rowGap: T.gap, columnGap: T.gap) {
       addButton(S.t("room.photo"), T.icon.camera) { nav.sheet = .photo(roomId) }
       addButton(S.t("room.type"), T.icon.type) { nav.sheet = .line(roomId) }
       addButton(S.t("room.what_else"), T.icon.whatElse) { nav.sheet = .whatElse(roomId) }
       addButton(S.t("room.by_hand"), T.icon.byHand) { nav.sheet = .newItem(roomId) }
     }
-    .pinnedBar()
   }
 
   private func addButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {

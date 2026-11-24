@@ -50,4 +50,21 @@ final class RedesignLayoutTests: XCTestCase {
     XCTAssertTrue(list.isSelected)
     for id in ["tab.policy", "tab.send", "tab.more"] { XCTAssertTrue(app.buttons[id].exists, id) }
   }
+
+  /// At the accessibility text sizes on a 320 point phone the chrome (header, tabs) is tall. The add tiles then scroll
+  /// with the list, so the list keeps at least a third of the screen.
+  func testTheRoomListKeepsAThirdOfTheScreenAtTheLargestTextOn320() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-fresh", "-seed", "-fakeModel", "-offline", "-screen", "S4", "-width", "320",
+                           "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+    app.launch()
+    let list = app.collectionViews.firstMatch
+    XCTAssertTrue(list.waitForExistence(timeout: 10))
+    let window = app.windows.firstMatch.frame
+    XCTAssertGreaterThanOrEqual(list.frame.height, window.height / 3, "the list area is \(list.frame.height) of \(window.height) points")
+    // The add tiles are still there, a scroll away.
+    let photo = app.buttons["Photo"]
+    for _ in 0..<8 where !photo.isHittable { list.swipeUp() }
+    XCTAssertTrue(photo.isHittable, "Photo can be reached by scrolling")
+  }
 }

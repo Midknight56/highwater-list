@@ -108,10 +108,12 @@ export function UpLog() {
       {tab === 'model' ? (
         <div class="stack">
           <div class="card"><strong class="mono">{t('up.sent_total', { n: bytesText(sent) })}</strong><span class="mono">{t('up.kept_total', { n: bytesText(keptPhotoBytes(s)) })}</span><span class="small">{t('up.content_size')}</span></div>
-          <table class="table" data-up-log>
-            <thead><tr><th>{t('ledger.title')}</th><th>{t('up.feature')}</th><th>{t('up.model')}</th><th class="num">{t('up.size')}</th></tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.id}><td>{time(r.at)}</td><td>{FEATURE[r.feature] ? t(FEATURE[r.feature]!.label) : r.feature}</td><td class="mono">{r.modelName ?? ''}</td><td class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
-          </table>
+          <div class="tablewrap">
+            <table class="table" data-up-log>
+              <thead><tr><th>{t('ledger.title')}</th><th>{t('up.feature')}</th><th>{t('up.model')}</th><th class="num">{t('up.size')}</th></tr></thead>
+              <tbody>{rows.map((r) => <tr key={r.id}><td>{time(r.at)}</td><td>{FEATURE[r.feature] ? t(FEATURE[r.feature]!.label) : r.feature}</td><td class="mono model-id">{r.modelName ?? ''}</td><td class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div class="stack">

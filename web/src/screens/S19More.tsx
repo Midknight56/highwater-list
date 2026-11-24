@@ -1,4 +1,5 @@
 // S19 More: model, cloud help, sync, ledger, claim details, account, save a copy, walkthrough, delete, about.
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
 import { t, Button, Sheet, Field } from '../ui/parts';
@@ -165,7 +166,14 @@ export function More({ sheet }: { sheet: string | null }) {
           {(closed === 'country_missing' || closed === 'age') && <Button small onClick={() => go('up?ask=1')}>{t('up.continue')}</Button>}
           <span class="small">{t('more.cloud_off')}</span>
           {s.consent.text_features.length > 0 && <Button small onClick={() => saveConsent({ text_features: [] })}>{t('more.ask_again')}</Button>}
-          <span class="small mono">{app.hybrid.config.modelList('cloud_models_light').join(', ')}</span>
+          <span class="small mono model-names">
+            {app.hybrid.config.modelList('cloud_models_light').map((model, index, models) => (
+              <Fragment key={model}>
+                <span>{model}{index < models.length - 1 ? ',' : ''}</span>
+                {index < models.length - 1 ? ' ' : null}
+              </Fragment>
+            ))}
+          </span>
           <button class="linkline small" onClick={() => go('up?tab=model')}>{t('up.title')}</button>
         </div>
         <div class="card">

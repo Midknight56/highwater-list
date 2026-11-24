@@ -10,33 +10,50 @@ struct CategoryMenu: View {
     Menu {
       ForEach(Categories.all, id: \.self) { c in Button(app.labels.category[c] ?? c) { category = c } }
     } label: {
-      HStack(spacing: T.space.snug) {
-        Image(systemName: T.icon.category[category] ?? T.icon.fallbackItem).foregroundStyle(T.p.main)
-        Text(app.labels.category[category] ?? category).font(T.smallBold).foregroundStyle(T.p.text)
-        Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
+      HStack(spacing: T.space.cozy) {
+        SymbolIcon(T.icon.category[category] ?? T.icon.fallbackItem).foregroundStyle(T.p.link)
+        Text(app.labels.category[category] ?? category).font(T.body).foregroundStyle(T.p.text)
+        SymbolIcon(T.icon.chevronDown).foregroundStyle(T.p.link)
       }
-      .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch)
-      .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
+      .inputBox()
     }
     .accessibilityLabel("\(S.t("item.category")): \(app.labels.category[category] ?? category)")
   }
 }
 
-/// A count with minus and plus buttons, each 44 points.
+/// A count with minus and plus buttons, each a 48 point square with the control edge.
 struct QtyStepper: View {
   @Binding var qty: Int
   var range = 1...999
 
   var body: some View {
-    HStack(spacing: T.space.tight) {
-      Button { qty = max(range.lowerBound, qty - 1) } label: { Image(systemName: T.icon.minus).frame(width: T.size.touch, height: T.size.touch) }
+    HStack(spacing: T.space.cozy) {
+      stepButton(T.icon.minus) { qty = max(range.lowerBound, qty - 1) }
         .accessibilityLabel("Fewer")
       Text("\(qty)").font(T.moneyBody).foregroundStyle(T.p.text).frame(minWidth: T.size.qtyLabel)
-      Button { qty = min(range.upperBound, qty + 1) } label: { Image(systemName: T.icon.plus).frame(width: T.size.touch, height: T.size.touch) }
+      stepButton(T.icon.plus) { qty = min(range.upperBound, qty + 1) }
         .accessibilityLabel(S.t("tab.more"))
     }
-    .foregroundStyle(T.p.main)
-    .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
+  }
+
+  private func stepButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
+    let shape = RoundedRectangle(cornerRadius: T.radius.input)
+    return Button(action: action) {
+      SymbolIcon(icon).foregroundStyle(T.p.text).frame(width: T.size.field, height: T.size.field)
+        .background(shape.fill(T.p.surface))
+        .overlay(shape.strokeBorder(T.p.line, lineWidth: T.stroke.edge))
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+extension View {
+  /// A dropdown's face: 48 high, radius 12, the control edge, the surface colour.
+  func inputBox() -> some View {
+    padding(.leading, T.space.chip).padding(.trailing, T.space.cozy)
+      .frame(minHeight: T.size.field)
+      .background(RoundedRectangle(cornerRadius: T.radius.input).fill(T.p.surface))
+      .overlay(RoundedRectangle(cornerRadius: T.radius.input).strokeBorder(T.p.line, lineWidth: T.stroke.edge))
   }
 }
 

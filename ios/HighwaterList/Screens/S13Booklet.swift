@@ -81,7 +81,7 @@ struct BookletScreen: View {
             app.toggle(p.number, in: &x)
             draft = x
           } label: {
-            Image(systemName: p.state == .selected ? T.icon.checkboxOn : (p.state == .noText ? T.icon.noText : T.icon.checkboxOff)).font(T.glyph.checkbox).foregroundStyle(p.state == .noText ? T.p.secondText : T.p.main)
+            SymbolIcon(p.state == .selected ? T.icon.checkboxOn : (p.state == .noText ? T.icon.noText : T.icon.checkboxOff)).font(T.glyph.checkbox).foregroundStyle(p.state == .noText ? T.p.secondText : T.p.link)
               .frame(width: T.size.touch, height: T.size.touch)
           }
           .disabled(p.state == .noText || p.state == .personal)
@@ -130,7 +130,7 @@ struct PageReview: View {
 
   var body: some View {
     ScreenFrame(title: "\(S.t("booklet.review_page")) \(page.number)", close: { done(false) }, closeLabel: S.t("common.close")) {
-      Label(S.t("booklet.personal"), systemImage: T.icon.warning).font(T.small).foregroundStyle(T.p.error)
+      Label { Text(S.t("booklet.personal")) } icon: { SymbolIcon(T.icon.warning) }.font(T.small).foregroundStyle(T.p.error)
       Text(page.text).font(T.small).foregroundStyle(T.p.text).textSelection(.enabled)
       Button(S.t("booklet.left_out")) { done(true) }.buttonStyle(.sandbag)
     }

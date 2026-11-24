@@ -44,21 +44,9 @@ struct ItemScreen: View {
     ScreenFrame(title: S.t(isNew ? "item.new" : "item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
       HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
       HintField(label: S.t("item.brand"), hint: S.t("item.brand"), text: $draft.brandModel)
-      HStack(alignment: .top, spacing: T.gap) {
-        VStack(alignment: .leading, spacing: T.space.snug) {
-          Text(S.t("item.qty")).font(T.smallBold).foregroundStyle(T.p.secondText)
-          QtyStepper(qty: $draft.qty)
-          if let e = errors["qty"] { ErrorLine(text: e) }
-        }
-        VStack(alignment: .leading, spacing: T.space.snug) {
-          Text(S.t("item.room")).font(T.smallBold).foregroundStyle(T.p.secondText)
-          Menu {
-            ForEach(app.rooms) { r in Button(r.name) { draft.roomId = r.id } }
-          } label: {
-            HStack { Text(app.room(draft.roomId)?.name ?? S.t("item.room")).font(T.smallBold).foregroundStyle(T.p.text); Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main) }
-              .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch).background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
-          }
-        }
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .top, spacing: T.gap) { qtyBlock; roomBlock }
+        VStack(alignment: .leading, spacing: T.gap) { qtyBlock; roomBlock }
       }
       VStack(alignment: .leading, spacing: T.space.snug) {
         Text(S.t("item.category")).font(T.smallBold).foregroundStyle(T.p.secondText)
@@ -97,6 +85,31 @@ struct ItemScreen: View {
     }
   }
 
+  private var qtyBlock: some View {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        Text(S.t("item.qty")).font(T.smallBold).foregroundStyle(T.p.secondText)
+        QtyStepper(qty: $draft.qty)
+        if let e = errors["qty"] { ErrorLine(text: e) }
+      }
+  }
+
+  private var roomBlock: some View {
+      VStack(alignment: .leading, spacing: T.space.snug) {
+        Text(S.t("item.room")).font(T.smallBold).foregroundStyle(T.p.secondText)
+        Menu {
+          ForEach(app.rooms) { r in Button(r.name) { draft.roomId = r.id } }
+        } label: {
+          HStack(spacing: T.space.cozy) {
+            Text(app.room(draft.roomId)?.name ?? S.t("item.room")).font(T.body).foregroundStyle(T.p.text)
+            Spacer(minLength: 0)
+            SymbolIcon(T.icon.chevronDown).foregroundStyle(T.p.link)
+          }
+          .inputBox()
+        }
+      }
+      
+  }
+
   // MARK: Price
 
   private var priceBlock: some View {
@@ -115,10 +128,10 @@ struct ItemScreen: View {
         HintField(label: S.t("item.price"), hint: "450.00", text: Binding(get: { priceText }, set: { priceText = $0 }), error: errors["price"], keyboard: .decimalPad)
         if let minor = lineMinor { Text(S.t("item.line_total", ["amount": app.money(minor)])).font(T.moneySmall).foregroundStyle(T.p.secondText) }
         if draft.priceState == .confirmed, draft.priceOrigin != "typed", !draft.priceChecked {
-          Text(S.t("item.accepted")).font(T.smallBold).foregroundStyle(T.p.waiting)
+          Text(S.t("item.accepted")).font(T.smallBold).foregroundStyle(T.p.waitWords)
           Button(S.t("item.i_checked")) { draft = app.markChecked(draft) }.buttonStyle(.sandbagSecond)
         } else if draft.priceState == .confirmed, draft.priceChecked, draft.priceOrigin != "typed" {
-          Label(S.t("item.i_checked"), systemImage: T.icon.checked).font(T.smallBold).foregroundStyle(T.p.deviceChip)
+          Label { Text(S.t("item.i_checked")) } icon: { SymbolIcon(T.icon.checked) }.font(T.smallBold).foregroundStyle(T.p.ok)
         }
       }
       if draft.priceState == .none, priceText.isEmpty { Text(S.t("prices.help")).font(T.small).foregroundStyle(T.p.secondText) }
@@ -145,7 +158,7 @@ struct ItemScreen: View {
       }
       .pointTarget("item.note")
       // A model wrote the note: the person reads it before the save.
-      if noteSide != nil { Text(S.t("item.read_note")).font(T.smallBold).foregroundStyle(T.p.waiting) }
+      if noteSide != nil { Text(S.t("item.read_note")).font(T.smallBold).foregroundStyle(T.p.waitWords) }
       if let e = errors["note"] { ErrorLine(text: e) }
       let noteEmpty = draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty
       MainButton(title: S.t("item.write_it"), id: "item.write_it", why: noteEmpty ? "Type a few words first." : nil,  // words-ok: no key
@@ -180,17 +193,17 @@ struct ItemScreen: View {
             VStack(spacing: T.space.tight) {
               Button { nav.sheet = .photoView(id) } label: {
                 Group {
-                  if let img = app.thumbnail(id) { Image(uiImage: img).resizable().scaledToFill() } else { Image(systemName: T.icon.photo).foregroundStyle(T.p.main) }
+                  if let img = app.thumbnail(id) { Image(uiImage: img).resizable().scaledToFill() } else { SymbolIcon(T.icon.photo).foregroundStyle(T.p.link) }
                 }
                 .frame(width: T.size.photoTile, height: T.size.photoTile).background(T.p.raised).clipShape(RoundedRectangle(cornerRadius: T.radius.control))
               }
               .accessibilityLabel(S.t("viewer.title"))
-              Button("Remove") { draft.photoIds.removeAll { $0 == id } }.font(T.small).foregroundStyle(T.p.main).frame(minHeight: T.size.touch)
+              Button("Remove") { draft.photoIds.removeAll { $0 == id } }.font(T.small).foregroundStyle(T.p.link).frame(minHeight: T.size.touch)
             }
           }
           if draft.photoIds.count < 12 {
             PhotosPicker(selection: $pick, matching: .images) {
-              Image(systemName: T.icon.plus).frame(width: T.size.photoTile, height: T.size.photoTile).foregroundStyle(T.p.main)
+              SymbolIcon(T.icon.plus).frame(width: T.size.photoTile, height: T.size.photoTile).foregroundStyle(T.p.link)
                 .background(RoundedRectangle(cornerRadius: T.radius.control).stroke(T.p.line, style: StrokeStyle(lineWidth: T.stroke.edge, dash: T.stroke.dash)))
             }
             .accessibilityLabel(S.t("item.add_photo"))

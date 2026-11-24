@@ -114,12 +114,14 @@ final class KeyboardTapTests: XCTestCase {
     }
   }
 
-  /// A button that the tab bar, on top, covers in part or whole.
+  /// A button that lies wholly above the tab bar yet cannot be hit: something is drawn over it. The tab bar sits under
+  /// the content, so a button cut at the scroll area's edge is only scrolled partly out, and is not counted.
   private func underTheTabBar(_ app: XCUIApplication) -> [String] {
     let tabs = app.buttons.matching(tabQuery).allElementsBoundByIndex
       .filter(\.isHittable).map(\.frame)
+    guard let barTop = tabs.map(\.minY).min() else { return [] }
     return buttonsAboveTheKeyboard(app).filter { button in
-      !button.isHittable && tabs.contains { $0.intersects(button.frame) }
+      !button.isHittable && button.frame.maxY <= barTop
     }.map { "\($0.identifier.isEmpty ? $0.label : $0.identifier): covered by the tab bar" }
   }
 }

@@ -52,7 +52,7 @@ struct SetupScreen: View {
   private func menuLabel(_ s: String) -> some View {
     HStack(spacing: T.space.tight) {
       Text(s).font(T.bodyBold).foregroundStyle(T.p.text)
-      Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
+      SymbolIcon(T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.link)
     }
     .padding(.horizontal, T.space.menu).frame(minHeight: T.size.touch)
     .background(RoundedRectangle(cornerRadius: T.radius.control).fill(T.p.raised))
@@ -68,7 +68,7 @@ struct SetupScreen: View {
           HStack {
             Text(currency == "OTHER" ? "Other" : currency).font(T.bodyBold).foregroundStyle(T.p.text)
             Spacer()
-            Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
+            SymbolIcon(T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.link)
           }
           .frame(minHeight: T.size.touch)
         }

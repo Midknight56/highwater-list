@@ -163,7 +163,7 @@ struct PolicyScreen: View {
             Text(c.origin == "typed" ? S.t("policy.typed") : S.t("card.use")).font(T.small).foregroundStyle(T.p.secondText)
           }
           Spacer()
-          Image(systemName: T.icon.chevronRight).foregroundStyle(T.p.main)
+          SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link)
         }
       }
     }
@@ -189,7 +189,7 @@ struct RuleCardScreen: View {
   var body: some View {
     VStack(spacing: T.space.none) {
       HStack {
-        Button { nav.policyPath = [] } label: { Image(systemName: T.icon.chevronLeft).font(T.glyph.back).frame(width: T.size.touch, height: T.size.touch) }.foregroundStyle(T.p.main).accessibilityLabel(S.t("common.back"))
+        Button { nav.policyPath = [] } label: { SymbolIcon(T.icon.chevronLeft).font(T.glyph.back).frame(width: T.size.touch, height: T.size.touch) }.foregroundStyle(T.p.link).accessibilityLabel(S.t("common.back"))
         Text("Rule").font(T.title).foregroundStyle(T.p.text)
         Spacer()
       }
@@ -239,7 +239,7 @@ struct RuleCardScreen: View {
         }
       }
       if c.kind == "sub_limit" { limitFields(c) } else if c.kind == "deadline" { dateFields(c) }
-      if c.edited { Text(S.t("card.edited")).font(T.smallBold).foregroundStyle(T.p.waiting) }
+      if c.edited { Text(S.t("card.edited")).font(T.smallBold).foregroundStyle(T.p.waitWords) }
       Button { ticked.toggle() } label: { checkRow(S.t("card.tick"), ticked) }.buttonStyle(.plain).pointTarget("card.tick")
       Button(S.t("card.not_mine")) { app.notMine(c); nav.policyPath = [] }.buttonStyle(.sandbagSecond)
       if c.origin == "typed" { Button(S.t("common.delete")) { app.deleteCard(c); nav.policyPath = [] }.buttonStyle(.sandbagDanger) }
@@ -254,7 +254,7 @@ struct RuleCardScreen: View {
 
   private func checkRow(_ text: String, _ on: Bool) -> some View {
     HStack(alignment: .top, spacing: T.gap) {
-      Image(systemName: on ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.main)
+      SymbolIcon(on ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.link)
       Text(text).font(T.body).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
     }
     .frame(minHeight: T.size.touch, alignment: .leading)
@@ -329,7 +329,7 @@ struct RuleCardScreen: View {
         }
       }
       let missing = c.itemIds.filter { app.item($0) == nil }.count
-      if missing > 0 { Text(S.t("policy.missing", ["n": missing])).font(T.small).foregroundStyle(T.p.waiting) }
+      if missing > 0 { Text(S.t("policy.missing", ["n": missing])).font(T.small).foregroundStyle(T.p.waitWords) }
       ForEach(app.confirmedItems) { i in
         let on = c.itemIds.contains(i.id)
         Button {
@@ -338,7 +338,7 @@ struct RuleCardScreen: View {
           app.saveCard(x)
         } label: {
           HStack {
-            Image(systemName: on ? T.icon.ready : T.icon.radioOff).foregroundStyle(T.p.main)
+            SymbolIcon(on ? T.icon.ready : T.icon.radioOff).foregroundStyle(T.p.link)
             Text(i.name).font(T.body).foregroundStyle(T.p.text)
             Spacer()
             Text(app.priceWords(i)).font(T.moneyNote).foregroundStyle(T.p.secondText)

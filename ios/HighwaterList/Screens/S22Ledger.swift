@@ -97,10 +97,10 @@ struct AboutScreen: View {
       VStack(alignment: .leading, spacing: T.space.tight) {
         Text(S.t("about.sources")).font(T.bodyBold).foregroundStyle(T.p.text)
         ForEach(app.offerSources.sources, id: \.id) { source in
-          if let url = URL(string: source.url) { Link(source.title, destination: url).font(T.body).foregroundStyle(T.p.main) }
+          if let url = URL(string: source.url) { Link(source.title, destination: url).font(T.body).foregroundStyle(T.p.link) }
         }
       }
-      note(nil, "\(S.t("about.licence")) Fonts: Atkinson Hyperlegible Next and JetBrains Mono, SIL Open Font License 1.1.")
+      note(nil, "\(S.t("about.licence")) Fonts: Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, SIL Open Font License 1.1.")
       note(nil, S.t("about.version", ["v": version]))
     }
   }

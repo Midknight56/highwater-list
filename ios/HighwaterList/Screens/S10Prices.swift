@@ -29,7 +29,7 @@ struct PricesScreen: View {
         let needing = rows.filter { $0.priceState == .none }
         MainButton(title: app.online || app.ai.gate.isReady ? S.t("prices.suggest") : S.t("prices.when_connected"), id: "prices.suggest",
                    why: needing.isEmpty ? "Every row has a price. Check each one." : nil,  // words-ok: no key
-                   fix: rows.first.map { .point("prices.row.\($0.id)") }, busy: busy ? S.t("common.reading") : nil) { suggest(needing.map(\.id), grant: false) }
+                   fix: rows.first.map { .point("prices.row.\($0.id)") }, busy: busy ? S.t("common.reading") : nil, icon: T.icon.cloud) { suggest(needing.map(\.id), grant: false) }
         ForEach(rows) { item in row(item).pointTarget("prices.row.\(item.id)") }
       }
     }
@@ -38,19 +38,28 @@ struct PricesScreen: View {
     }
   }
 
+  private func rowName(_ item: Item) -> some View {
+    HStack(spacing: T.space.snug) {
+      Text(item.name).font(T.row).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+      if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
+    }
+  }
+
+  @ViewBuilder private func rowChip(_ item: Item) -> some View {
+    if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
+  }
+
   private func row(_ item: Item) -> some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
-        HStack {
-          Text(item.name).font(T.bodyBold).foregroundStyle(T.p.text)
-          if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
-          Spacer()
-          if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
+        ViewThatFits(in: .horizontal) {
+          HStack { rowName(item); Spacer(); rowChip(item) }
+          VStack(alignment: .leading, spacing: T.space.snug) { rowName(item); rowChip(item) }
         }
         if item.priceState == .estimate, let lo = item.estLowMinor, let hi = item.estHighMinor {
-          Text(S.t("item.suggested", ["low": app.money(lo), "high": app.money(hi)])).font(T.small).foregroundStyle(T.p.waiting)
+          Text(S.t("item.suggested", ["low": app.money(lo), "high": app.money(hi)])).font(T.small).foregroundStyle(T.p.waitWords)
         } else if item.priceState == .confirmed, !item.priceChecked {
-          Text("\(app.priceWords(item)). \(S.t("item.accepted"))").font(T.small).foregroundStyle(T.p.waiting)
+          Text("\(app.priceWords(item)). \(S.t("item.accepted"))").font(T.small).foregroundStyle(T.p.waitWords)
         }
         HStack(spacing: T.gap) {
           FieldBox(label: S.t("item.price")) {
@@ -61,7 +70,9 @@ struct PricesScreen: View {
         }
         if let e = rowError(item) { ErrorLine(text: e) }
         if item.priceState == .confirmed, !item.priceChecked {
-          Button(S.t("item.i_checked")) { app.commit([("item", item.id, app.markChecked(item))]) }.buttonStyle(.sandbagSecond)
+          Button { app.commit([("item", item.id, app.markChecked(item))]) } label: {
+            Label { Text(S.t("item.i_checked")) } icon: { SymbolIcon(T.icon.check) }.labelStyle(.titleAndIcon)
+          }.buttonStyle(.sandbag)
         }
       }
     }

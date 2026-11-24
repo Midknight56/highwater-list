@@ -72,7 +72,7 @@ struct DoublesScreen: View {
             ZStack(alignment: .topTrailing) {
               Group { if let i = app.thumbnail(id) { Image(uiImage: i).resizable().scaledToFill() } else { T.p.raised } }
                 .frame(width: T.size.pickTile, height: T.size.pickTile).clipShape(RoundedRectangle(cornerRadius: T.radius.tile))
-              if picked.contains(id) { Image(systemName: T.icon.ready).foregroundStyle(T.p.main) }
+              if picked.contains(id) { SymbolIcon(T.icon.ready).foregroundStyle(T.p.link) }
             }
             .frame(width: T.size.pickTile, height: T.size.pickTile)
           }

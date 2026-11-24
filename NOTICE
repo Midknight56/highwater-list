@@ -17,7 +17,9 @@ Fonts (SIL Open Font License 1.1, https://openfontlicense.org)
     android/app/src/main/res/font/atkinson_hyperlegible_next.ttf and atkinson_hyperlegible_mono.ttf, licences in
     third_party/licenses/OFL-AtkinsonHyperlegibleNext.txt and third_party/licenses/OFL-AtkinsonHyperlegibleMono.txt.
   JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono),
-    is in the PDF export (below) and the iPhone app (ios/HighwaterList/Resources/Fonts).
+    is in the PDF export (below).
+  The iPhone app bundles Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono (ios/HighwaterList/Resources/Fonts),
+    licences in OFL-Atkinson.txt and OFL-AtkinsonMono.txt beside them.
   The PDF export embeds these font files from shared/fonts/, each licence beside it as OFL-<name>.txt:
     shared/fonts/AtkinsonHyperlegibleNext-Regular.ttf and shared/fonts/AtkinsonHyperlegibleNext-Bold.ttf, version 2.001, from
       https://github.com/googlefonts/atkinson-hyperlegible-next (fonts/ttf)
@@ -29,6 +31,8 @@ Fonts (SIL Open Font License 1.1, https://openfontlicense.org)
 Icons (Apache License 2.0)
   Material Symbols, Rounded, weight 500, by Google (https://github.com/google/material-design-icons), drawn as
     vector paths in the app on each platform. The Apache License 2.0 text is in LICENSE.
+  On iPhone the icons are a subset of the Material Symbols Rounded font, cut by ios/tools/symbols.py to the icons the
+    app uses (ios/HighwaterList/Resources/Fonts, licence in LICENSE-MaterialSymbols.txt).
 
 Web libraries
   Firebase JavaScript SDK 13.4.0, Apache License 2.0, Copyright Google LLC

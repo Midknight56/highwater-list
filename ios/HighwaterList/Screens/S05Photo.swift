@@ -89,12 +89,12 @@ struct PhotoScreen: View {
 
   private var startView: some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Button { showCamera = true } label: { Label(S.t("photo.take"), systemImage: T.icon.camera) }
+      Button { showCamera = true } label: { Label { Text(S.t("photo.take")) } icon: { SymbolIcon(T.icon.camera) } }
         .buttonStyle(.sandbag).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
       if !UIImagePickerController.isSourceTypeAvailable(.camera) {
         Text(S.t("photo.no_camera")).font(T.small).foregroundStyle(T.p.text).accessibilityIdentifier("photo.take.why")
       }
-      PhotosPicker(selection: $pickerItem, matching: .images) { Label(S.t("photo.pick"), systemImage: T.icon.pickPhoto) }
+      PhotosPicker(selection: $pickerItem, matching: .images) { Label { Text(S.t("photo.pick")) } icon: { SymbolIcon(T.icon.pickPhoto) } }
         .buttonStyle(.sandbagSecond)
       #if DEBUG
       Button(S.t("photo.try_ours")) { add(AppModel.walkthroughRoomPhoto(seed: app.photos.count)) }.buttonStyle(.sandbagSecond)

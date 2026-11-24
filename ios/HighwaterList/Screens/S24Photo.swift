@@ -43,7 +43,7 @@ struct PhotoViewScreen: View {
           }
           if links.items.isEmpty { Text(S.t("viewer.no_items")).font(T.small).foregroundStyle(T.p.secondText) }
         }
-        ShareLink(item: app.photoURL(p.originalFile)) { Label(S.t("viewer.export"), systemImage: T.icon.share) }.buttonStyle(.sandbagSecond)
+        ShareLink(item: app.photoURL(p.originalFile)) { Label { Text(S.t("viewer.export")) } icon: { SymbolIcon(T.icon.share) } }.buttonStyle(.sandbagSecond)
         Text(S.t("export.leaves")).font(T.small).foregroundStyle(T.p.secondText)
         Button(S.t("viewer.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
       } else {

@@ -129,12 +129,12 @@ struct RowsAndPhotos: View {
   var body: some View {
     HStack(alignment: .bottom, spacing: 16) {
       VStack(spacing: 4) {
-        Text("Sent").font(T.smallBold).foregroundStyle(T.p.cloudChip)
+        Text("Sent").font(T.smallBold).foregroundStyle(T.p.cloudWords)
         RoundedRectangle(cornerRadius: 8).fill(T.p.cloudChip).frame(width: 52, height: 40)
           .overlay(VStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(T.p.background).frame(width: 34, height: 4) } })
       }
       VStack(spacing: 4) {
-        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.deviceChip)  // words-ok: picture text
+        Text("Stays here").font(T.smallBold).foregroundStyle(T.p.ok)  // words-ok: picture text
         RoundedRectangle(cornerRadius: 8).fill(T.p.deviceChip).frame(width: 130, height: 96)
           .overlay(RoomScene().scaleEffect(0.55).clipped())
       }

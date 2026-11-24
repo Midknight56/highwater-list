@@ -3,37 +3,46 @@ import SwiftUI
 import Testing
 @testable import Highwater_List
 
-/// The one palette is the web's: `web/src/ui/tokens.css` names the same values.
+/// The palette is the design hand off's: `ios/HighwaterListTests/Design/highwater-list-tokens.json` holds the light and dark values of
+/// each colour role.
 @MainActor
 struct ThemeTests {
-  static let tokens: String = {
+  static let colors: [String: (light: UInt32, dark: UInt32)] = {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    return (try? String(contentsOf: root.appending(path: "web/src/ui/tokens.css"), encoding: .utf8)) ?? ""
+    guard let data = try? Data(contentsOf: root.appending(path: "ios/HighwaterListTests/Design/highwater-list-tokens.json")),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let list = json["colors"] as? [[String: Any]] else { return [:] }
+    var out: [String: (UInt32, UInt32)] = [:]
+    func value(_ any: Any?) -> UInt32? { (any as? String).flatMap { UInt32($0.dropFirst(), radix: 16) } }
+    for item in list {
+      if let name = item["token"] as? String, let light = value(item["light"]), let dark = value(item["dark"]) {
+        out[String(name.dropFirst(2))] = (light, dark)
+      }
+    }
+    return out
   }()
 
-  static func web(_ name: String) -> UInt32? {
-    guard let r = tokens.range(of: "--\(name): #", options: .literal) else { return nil }
-    return UInt32(tokens[r.upperBound...].prefix(6), radix: 16)
-  }
-
-  static func hex(_ c: Color) -> UInt32 {
+  /// The colour's value in light or dark mode.
+  static func hex(_ c: Color, dark: Bool = false) -> UInt32 {
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-    UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
+    UIColor(c).resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
     return (UInt32((r * 255).rounded()) << 16) | (UInt32((g * 255).rounded()) << 8) | UInt32((b * 255).rounded())
   }
 
-  @Test func paletteMatchesTheWebTokens() throws {
-    #expect(!Self.tokens.isEmpty, "tokens.css not found")
+  @Test func paletteMatchesTheDesignTokensInLightAndDark() throws {
+    #expect(Self.colors.count == 20, "highwater-list-tokens.json not found or incomplete")
     let p = T.p
     let pairs: [(String, Color)] = [
       ("bg", p.background), ("surface", p.surface), ("raised", p.raised), ("text", p.text), ("text2", p.secondText),
-      ("line", p.line), ("main", p.main), ("main-text", p.mainText), ("device", p.deviceChip), ("device-text", p.deviceChipText),
-      ("cloud", p.cloudChip), ("cloud-text", p.cloudChipText), ("wait", p.waiting), ("wait-text", p.waitingText),
-      ("error", p.error), ("hero-fill", p.heroFill),
+      ("line", p.line), ("hair", p.hair), ("main", p.main), ("main-text", p.mainText), ("main-edge", p.mainEdge),
+      ("link", p.link), ("ok", p.ok), ("device", p.deviceChip), ("device-text", p.deviceChipText), ("cloud", p.cloudChip),
+      ("cloud-text", p.cloudChipText), ("wait", p.waiting), ("wait-text", p.waitingText), ("error", p.error),
+      ("hero-fill", p.heroFill),
     ]
     for (name, color) in pairs {
-      let web = try #require(Self.web(name), "--\(name) missing in tokens.css")
-      #expect(Self.hex(color) == web, "--\(name): app \(String(Self.hex(color), radix: 16)), web \(String(web, radix: 16))")
+      let token = try #require(Self.colors[name], "--\(name) missing in the tokens file")
+      #expect(Self.hex(color) == token.light, "--\(name) light: app \(String(Self.hex(color), radix: 16)), tokens \(String(token.light, radix: 16))")
+      #expect(Self.hex(color, dark: true) == token.dark, "--\(name) dark: app \(String(Self.hex(color, dark: true), radix: 16)), tokens \(String(token.dark, radix: 16))")
     }
   }
 

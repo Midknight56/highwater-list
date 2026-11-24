@@ -12,6 +12,8 @@ struct LedgerScreen: View {
     ("F6_letter", "F6 Letter"), ("F7_room", "F7 Room"), ("F8_price", "F8 Price"),
   ]
 
+  @Environment(\.dynamicTypeSize) private var textSize
+
   var body: some View {
     ScreenFrame(title: S.t("ledger.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
       ForEach(Self.features, id: \.0) { id, name in
@@ -19,7 +21,9 @@ struct LedgerScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {
             Text(name).font(T.bodyBold).foregroundStyle(T.p.text)
-            HStack(alignment: .top, spacing: T.space.tight) {
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.space.tight))
+              : AnyLayout(HStackLayout(alignment: .top, spacing: T.space.tight))
+            layout {
               cell(c.device, S.t("ledger.device"))
               cell(c.cloud, S.t("ledger.cloud"))
               cell(c.waiting, S.t("ledger.waiting"))
@@ -38,12 +42,19 @@ struct LedgerScreen: View {
     .task { await app.refreshJobs() }
   }
 
-  private func cell(_ n: Int, _ label: String) -> some View {
-    VStack(spacing: T.space.hair) {
-      Text(String(n)).font(T.moneyTotal).foregroundStyle(T.p.text)
-      Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+  @ViewBuilder private func cell(_ n: Int, _ label: String) -> some View {
+    if textSize.isAccessibilitySize {
+      HStack(alignment: .firstTextBaseline, spacing: T.gap) {
+        Text(String(n)).font(T.moneyTotal).foregroundStyle(T.p.text)
+        Text(label).font(T.small).foregroundStyle(T.p.secondText)
+      }
+    } else {
+      VStack(spacing: T.space.hair) {
+        Text(String(n)).font(T.moneyTotal).foregroundStyle(T.p.text)
+        Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+      }
+      .frame(maxWidth: .infinity)
     }
-    .frame(maxWidth: .infinity)
   }
 
   /// Why Try now is greyed: no signal, or the cloud asked for a wait that is not over.

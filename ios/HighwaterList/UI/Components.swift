@@ -139,6 +139,7 @@ struct ChipView: View {
   var text: String
   var kind: ChipKind = .plain
   var icon: String?
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     let (bg, fg): (Color, Color) = switch kind {
@@ -150,12 +151,13 @@ struct ChipView: View {
     }
     HStack(spacing: T.space.tight) {
       if let icon { Image(systemName: icon).font(T.glyph.chip) }
-      Text(text).font(T.smallBold).lineLimit(1)
+      Text(text).font(T.smallBold).lineLimit(textSize.isAccessibilitySize ? nil : 1)
+        .fixedSize(horizontal: false, vertical: true)
     }
     .foregroundStyle(fg)
     .padding(.horizontal, T.space.chip)
     .frame(minHeight: T.chipHeight)
-    .background(Capsule().fill(bg))
+    .background(RoundedRectangle(cornerRadius: T.chipHeight / 2).fill(bg))
     .accessibilityElement(children: .combine)
   }
 }
@@ -347,10 +349,16 @@ struct HintField: View {
   var error: String?
   var keyboard: UIKeyboardType = .default
   var capitalization: TextInputAutocapitalization = .sentences
+  @Environment(\.dynamicTypeSize) private var textSize
+
+  /// The return key still means done when the field grows down: a new line typed into it becomes a space.
+  private var wraps: Bool { keyboard == .default && textSize.isAccessibilitySize }
 
   var body: some View {
     FieldBox(label: label, error: error) {
-      TextField("", text: $text, prompt: Text(hint).foregroundStyle(T.p.secondText))
+      TextField("", text: $text, prompt: Text(hint).foregroundStyle(T.p.secondText), axis: wraps ? .vertical : .horizontal)
+        .onChange(of: text) { _, new in if wraps, new.contains("\n") { text = new.replacingOccurrences(of: "\n", with: " ") } }
+        .accessibilityLabel(label)
         .keyboardType(keyboard)
         .textInputAutocapitalization(capitalization)
     }
@@ -591,7 +599,7 @@ struct MainButton: View {
         if fix != nil {
           Button(action: go) {
             HStack(spacing: T.pad) {
-              Text(why).multilineTextAlignment(.leading)
+              Text(why).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
               Image(systemName: T.icon.chevronRight)
             }
             .font(T.small).foregroundStyle(T.p.text)

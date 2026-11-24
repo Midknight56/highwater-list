@@ -38,14 +38,31 @@ struct PricesScreen: View {
     }
   }
 
+  private func name(_ item: Item) -> some View {
+    HStack {
+      Text(item.name).font(T.bodyBold).foregroundStyle(T.p.text)
+      if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
+    }
+  }
+
+  @ViewBuilder private func chip(_ item: Item) -> some View {
+    if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
+  }
+
   private func row(_ item: Item) -> some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
-        HStack {
-          Text(item.name).font(T.bodyBold).foregroundStyle(T.p.text)
-          if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
-          Spacer()
-          if item.priceState == .estimate { SourceChip(side: item.priceOrigin == "cloud_estimate" ? .cloud : .device) }
+        // Side by side while both fit whole; at large text sizes the chip goes under the name.
+        ViewThatFits(in: .horizontal) {
+          HStack {
+            name(item)
+            Spacer()
+            chip(item)
+          }
+          VStack(alignment: .leading, spacing: T.space.tight) {
+            name(item)
+            chip(item)
+          }
         }
         if item.priceState == .estimate, let lo = item.estLowMinor, let hi = item.estHighMinor {
           Text(S.t("item.suggested", ["low": app.money(lo), "high": app.money(hi)])).font(T.small).foregroundStyle(T.p.waiting)

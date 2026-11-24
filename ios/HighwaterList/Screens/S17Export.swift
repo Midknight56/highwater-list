@@ -136,6 +136,8 @@ struct OfferScreen: View {
           Spacer()
           Text(app.money(i.qty * (i.unitPriceMinor ?? 0))).font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
+        // The price is read with its item, so it is not a bare "US$450.00".
+        .accessibilityElement(children: .combine)
         HintField(label: S.t("offer.paid_row"), hint: "0.00", text: Binding(get: { texts[i.id] ?? "" }, set: { texts[i.id] = $0; store(i, $0) }), keyboard: .decimalPad)
         if let r = s.rows.first(where: { $0.id == i.id }) {
           if r.offer.paidInFull { Text(S.t("offer.paid_full")).font(T.smallBold).foregroundStyle(T.p.deviceChip) }

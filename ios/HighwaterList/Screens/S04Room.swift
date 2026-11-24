@@ -75,6 +75,7 @@ struct RoomScreen: View {
 
   enum RowAction { case keep(String?), drop }
 
+  @Environment(\.dynamicTypeSize) private var textSize
   private var room: Room? { app.room(roomId) }
   private var rows: [Item] { app.items(in: roomId) }
 
@@ -84,7 +85,7 @@ struct RoomScreen: View {
       if let refusal { ErrorLine(text: refusal).padding(.horizontal, T.edge) }
       ModelBanner(roomId: roomId) { nav.sheet = .line(roomId) }
       if rows.isEmpty { emptyBody } else { list }
-      addBar
+      if !textSize.isAccessibilitySize { addBar }
     }
     .background(T.p.background)
     .toolbar(.hidden, for: .navigationBar)
@@ -116,7 +117,7 @@ struct RoomScreen: View {
         Button(S.t("common.delete"), role: .destructive) { askDeleteRoom = true }
       } label: {
         HStack(spacing: T.space.snug) {
-          Text(room?.name ?? S.t("item.room")).font(T.title).foregroundStyle(T.p.text).lineLimit(1)
+          Text(room?.name ?? S.t("item.room")).font(T.title).foregroundStyle(T.p.text).lineLimit(textSize.isAccessibilitySize ? 2 : 1)
           Image(systemName: T.icon.chevronDown).font(T.glyph.dropdown).foregroundStyle(T.p.main)
         }
       }
@@ -132,6 +133,7 @@ struct RoomScreen: View {
   private var emptyBody: some View {
     ScrollView {
       VStack(spacing: T.gap) {
+        if textSize.isAccessibilitySize { addColumn }
         EmptyStateView(picture: { RoomScene() }, line: S.t("room.empty"))
         Text(app.proposalNote ?? "").font(T.small).foregroundStyle(T.p.secondText)
       }
@@ -141,6 +143,11 @@ struct RoomScreen: View {
 
   private var list: some View {
     List {
+      if textSize.isAccessibilitySize {
+        addColumn
+          .listRowBackground(Color.clear).listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets(top: 4, leading: T.edge, bottom: 4, trailing: T.edge))
+      }
       let unconfirmed = rows.filter { !$0.confirmed }
       if unconfirmed.count > 1 {
         HStack(spacing: T.gap) {
@@ -192,6 +199,15 @@ struct RoomScreen: View {
     .padding(.vertical, T.gap)
     .frame(maxWidth: .infinity)
     .background(T.p.surface.overlay(alignment: .top) { Rectangle().fill(T.p.line).frame(height: T.size.hairline) })
+  }
+
+  private var addColumn: some View {
+    VStack(spacing: T.gap) {
+      addButton(S.t("room.photo"), "camera") { nav.sheet = .photo(roomId) }
+      addButton(S.t("room.type"), "text.cursor") { nav.sheet = .line(roomId) }
+      addButton(S.t("room.what_else"), "questionmark.bubble") { nav.sheet = .whatElse(roomId) }
+      addButton(S.t("room.by_hand"), "square.and.pencil") { nav.sheet = .newItem(roomId) }
+    }
   }
 
   private func addButton(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {

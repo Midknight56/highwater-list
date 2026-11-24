@@ -34,7 +34,9 @@ struct SendSheet: View {
     ScreenFrame(title: S.t("up.title"), close: { app.log("consent_end", consentParams.merging(["result": .word("not_now")]) { $1 }); onNotNow() }, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
       HStack(spacing: T.gap) {
+        // A model id is read out as words: "gemini 3.5 flash lite", not a run of dashes.
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
+          .accessibilityLabel(request.modelName.replacingOccurrences(of: "-", with: " "))
         ChipView(text: Bytes.text(request.payload.bytes), kind: .plain)
       }
       if needsAnswers { eligibility }
@@ -163,6 +165,7 @@ struct PreviewScreen: View {
         Text(S.t("up.tab_sync")).tag(1)
       }
       .pickerStyle(.segmented)
+      .accessibilityLabel(S.t("up.title"))
       if tab == 0 { model } else { sync }
     }
     .task { await app.refreshLedger() }

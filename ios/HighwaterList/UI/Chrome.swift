@@ -78,7 +78,7 @@ struct BottomBar: View {
         Button { tab = t } label: {
           VStack(spacing: T.space.hair) {
             Image(systemName: t.icon).font(T.glyph.tab(selected: tab == t))
-            Text(t.title).font(T.smallBold)
+            Text(t.title).font(T.smallBold).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             if tab == t { WaveShape().stroke(T.p.main, lineWidth: T.stroke.edge).frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) } else { Color.clear.frame(width: T.size.tabWaveWidth, height: T.size.tabWaveHeight) }
           }
           .foregroundStyle(tab == t ? T.p.main : T.p.secondText)
@@ -86,6 +86,7 @@ struct BottomBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t.title)
+        .accessibilityShowsLargeContentViewer()
         .accessibilityAddTraits(tab == t ? .isSelected : [])
       }
     }

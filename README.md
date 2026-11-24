@@ -16,9 +16,9 @@ queue that waits for signal and for the free daily limit. Each answer shows whic
 own `inferenceSource` on web and Android. If the SDK does not say which side answered, the chip says "Source not reported" and never guesses. Plain code checks every answer: a row whose name is not in your words, or a
 number you did not say, is left out and listed with why; a booklet rule must quote the booklet word for word. App
 Check guards every cloud call: on 18 Nov a call with no token got HTTP 401 and a call with a token got HTTP 200.
-Cloud Firestore keeps the list with no signal, and Remote Config holds the model lists. Proof: 77 of 77 Firestore
-rules tests pass, and 68 of them fail against a rules file that allows everything; 3 of 3 tests show the whole
-Walkthrough claim reaching the account; 367 web, 263 shared logic, 463 Android and 72 browser tests pass.
+Cloud Firestore keeps the list with no signal, and Remote Config holds the model lists. Proof: 92 of 92 Firestore
+rules tests pass, and 76 of them fail against a rules file that allows everything; 3 of 3 tests show the whole
+Walkthrough claim reaching the account; 377 web, 263 shared logic, 471 Android and 116 browser tests pass.
 
 **Design:** "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?"
 It is a finished tool for one hard week, on web, Android and iPhone: a first run tour, the claim, rooms,

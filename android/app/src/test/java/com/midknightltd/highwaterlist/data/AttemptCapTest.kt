@@ -44,12 +44,17 @@ class AttemptCapTest {
                 if (j.status == JobStatus.WAITING) w.env.jobStore.put(j.copy(nextTryAt = 0))
                 w.core.queue.runDue(true)
             }
-            assertEquals(20, sends(), "attempt 20 is allowed, then it stops")
+            // Each attempt tries every model on the list once (a slow model steps down inside the attempt, kit 7847fa1),
+            // so the cap is counted in attempts.
             val job = w.env.jobStore.all().single()
+            assertEquals(20, job.tries, "attempt 20 is allowed, then it stops")
             assertEquals(JobStatus.FAILED, job.status)
+            val capped = sends()
+            repeat(3) { w.core.queue.runDue(true) }
+            assertEquals(capped, sends(), "nothing more is sent after the cap without Try now")
             w.core.queue.runNow(job.id)
             w.core.queue.runDue(true)
-            assertEquals(21, sends(), "attempt 21 needs the explicit Try now")
+            assertEquals(true, sends() > capped, "attempt 21 needs the explicit Try now")
         } finally { scope.cancel() }
     }
 }

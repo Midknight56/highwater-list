@@ -1,0 +1,80 @@
+/* Highwater List screen look (redesign of 24 Nov 2026, board "Highwater List"): the outlines come off most things, so the
+   amber button, the water line and the money are what the eye finds first. The app owns this file; the kit's ui/tokens.css
+   stays as it is and this file only sets the app's own shapes on top of it. */
+:root { --list-edge: var(--hair); --list-edge-w: 1px; --fs-title: 28px; --fs-hero: 44px; --fs-body: 17px; --fs-small: 14px; }
+
+/* Money and counts are set in the mono face. */
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* The hero: the water. The whole card is the water colour with the amber water line along its top. */
+.hero { border: 0; border-radius: 20px; background: var(--hero-fill); padding: 24px var(--edge) 16px; }
+.hero .fill { display: none; }
+.hero .wave { position: absolute; left: 0; top: 0; width: 100%; height: 10px; color: var(--main); }
+.hero .big { font-size: var(--fs-hero); font-weight: 800; line-height: 1.05; }
+.hero .inner .small { color: var(--text); }
+.hero-estimate { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; font-weight: 700; color: var(--text); }
+.hero-estimate .icon { color: var(--wait-text); background: var(--wait); border-radius: 50%; padding: 2px; box-sizing: content-box; flex: 0 0 auto; }
+
+/* The lines under the hero: what stays on the phone, and the due date. */
+.linkline { display: flex; align-items: center; gap: 8px; text-align: left; }
+.linkline .icon, .due .icon { flex: 0 0 auto; }
+.due { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--wait); color: var(--wait-text); font-weight: 700; }
+.due.flare { background: var(--error); color: var(--bg); }
+
+/* Rooms are one grouped list with hairlines: a tile with the room's icon, the name and count, the money, a chevron. */
+.room-tile { box-sizing: content-box; width: 1.3em; height: 1.3em; padding: 8px; border-radius: 12px; background: var(--raised); color: var(--link); }
+.list-row .row-value.mono { font-weight: 500; color: var(--text); }
+.pill-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: var(--wait); color: var(--wait-text); }
+
+/* The header: the app name with the water line under it (the water line stays in the top bar, the hero and the reading mark). */
+.topbar .mark { flex-direction: column; align-items: flex-start; justify-content: center; }
+.topbar .mark-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* A room row keeps its money on the name's line: the name needs little room, the money the rest. */
+.list-row[data-room] .row-text { flex: 1 1 6em; }
+
+/* Room: the title is a button with the picker chevron; the screen's own heading is for screen readers (Back is in the header). */
+.room-screen .head-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.row-line { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+.title.plainbtn { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-title); font-weight: 800; }
+.title.plainbtn .icon { color: var(--link); }
+
+/* Item rows: a flat row of one grouped list (a hairline between rows), or a dashed proposal. */
+.list-card .rowlink { border: 0; border-radius: 0; background: transparent; min-height: 64px; padding: 8px var(--edge); box-shadow: none; }
+.list-card .item-wrap + .item-wrap { border-top: 1px solid var(--hair); }
+.list-card > .rowlink + .rowlink { border-top: 1px solid var(--hair); }
+.proposals { display: flex; flex-direction: column; gap: var(--gap); }
+.proposals .rowlink { border: 2px dashed var(--line); background: var(--surface); }
+.rowlink .thumb { border-radius: 12px; background: var(--raised); }
+.rowlink .item-main .value.mono { font-weight: 500; }
+
+/* The four ways to add: one bar above the tab bar, an icon over each word. */
+.addbar { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); padding: 8px 0 calc(var(--tab-h) + 8px + env(safe-area-inset-bottom)); margin-bottom: calc(-1 * (var(--tab-h-space, var(--tab-h)) + var(--edge) * 2)); background: var(--bg); }
+.addbar .btn { flex-direction: column; gap: 2px; min-height: 64px; padding: 8px; font-size: var(--fs-tab); line-height: 1.2; }
+.addbar.big { position: static; }
+.addbar.loose { position: static; }
+@media (max-width: 359.98px) { .addbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Export: the four choices are one grouped list; the paper choice shows its chosen word with a check. */
+.checks { padding: 0; }
+.checks .check { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px var(--edge); }
+.checks .check + .check { border-top: 1px solid var(--hair); }
+.seg .btn { border-radius: 999px; }
+.seg .btn[aria-pressed='true'] { background: var(--main); color: var(--main-text); border-color: var(--main); }
+
+.rowlink > .plainbtn { display: flex; align-items: center; gap: 8px; }
+.rowlink > .plainbtn .item-main { flex: 1 1 auto; min-width: 0; }
+
+/* A full screen (no tab bar) with a pinned next step keeps its last field clear of the bar. */
+.content.full-content:has([data-bottom-action]) { padding-bottom: calc(var(--act-h-space, var(--act-h, 80px)) + var(--edge) * 2); }
+@media (min-width: 900px) { .addbar { padding-bottom: var(--edge); margin-bottom: calc(-1 * var(--edge)); } }
+
+/* The rules of HW's own that the kit's same-named media blocks hid. */
+@media (min-width: 900px) { .split { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 24px; align-items: start; } .desk-only { display: inline; } }
+@media (max-width: 359.98px) {
+  .rowlink[data-item] { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .rowlink[data-item] > :nth-child(n + 3) { grid-column: 2; justify-self: start; }
+  .rowlink .item-main { flex-direction: column; gap: 4px; }
+  .rowlink[data-item] .row-btns.tight { flex-wrap: wrap; }
+}
+.title.plainbtn { max-width: 100%; text-align: left; overflow-wrap: anywhere; }

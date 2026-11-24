@@ -8,6 +8,8 @@ import '@fontsource/atkinson-hyperlegible-mono/400.css';
 import '@fontsource/atkinson-hyperlegible-mono/500.css';
 import '@fontsource/atkinson-hyperlegible-mono/700.css';
 import './ui/tokens.css';
+import './app/legacy.css';
+import './app/screens.css';
 import './ui/tapGuard';
 import { start } from './app/core';
 import { App } from './app/App';

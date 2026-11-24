@@ -3,7 +3,8 @@ import { useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
 import appInfo from '@shared/tables/app.json';
 import { buildCsv, exportName, exportRows } from '@shared/logic/csv';
-import { t, Button, Reading } from '../ui/parts';
+import { t, Button, Reading, BottomAction } from '../ui/parts';
+import { Icon, ScreenHead } from '../ui/frame';
 import { app, useApp, savePrefs } from '../app/core';
 import { go } from '../app/route';
 import { money, todayIso } from '../app/format';
@@ -96,24 +97,25 @@ export function ExportScreen() {
 
   return (
     <section data-screen="S17" class="stack">
-      <Button small class="backbtn" onClick={() => go('send')}>{t('common.back')}</Button>
-      <h1 class="title">{t('export.title')}</h1>
+      <ScreenHead title={t('export.title')} back={() => go('send')} task />
       {empty ? <p>{t('send.add_first')}</p> : (
         <>
+          <div class="list-card checks">
           <label class="check"><input type="checkbox" checked={pdf} onChange={(e) => setPdf(e.currentTarget.checked)} /> {t('export.pdf')}</label>
           <label class="check"><input type="checkbox" checked={csv} onChange={(e) => setCsv(e.currentTarget.checked)} /> {t('export.csv')}</label>
           <label class="check"><input type="checkbox" checked={letter} onChange={(e) => setLetter(e.currentTarget.checked)} /> {t('export.letter')}</label>
           <label class="check"><input type="checkbox" checked={photos} disabled={!pdf} onChange={(e) => setPhotos(e.currentTarget.checked)} /> {t('export.photos')}</label>
+          </div>
           <div class="field"><span class="label">{t('export.paper')}</span>
             <div class="seg" role="group" aria-label={t('export.paper')}>
-              <Button aria-pressed={paper === 'a4' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'a4' })}>{t('export.paper_a4')}</Button>
-              <Button aria-pressed={paper === 'letter' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'letter' })}>{t('export.paper_letter')}</Button>
+              <Button aria-pressed={paper === 'a4' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'a4' })}>{paper === 'a4' && <Icon name="check" />}{t('export.paper_a4')}</Button>
+              <Button aria-pressed={paper === 'letter' ? 'true' : 'false'} onClick={() => savePrefs({ paper: 'letter' })}>{paper === 'letter' && <Icon name="check" />}{t('export.paper_letter')}</Button>
             </div>
           </div>
           {policyMissing && <button class="linkline err" onClick={() => go('page')}>{t('send.policy_number')}</button>}
           <p class="small">{t('export.leaves')}</p>
-          {state === 'running' ? <><Reading word="export.running" /><Button onClick={() => stop.current?.abort()}>{t('common.cancel')}</Button></>
-            : <Button kind="main" wide disabled={!pdf && !csv && !letter} onClick={run}>{t('export.make')}</Button>}
+          {state === 'running' && <><Reading word="export.running" /><Button onClick={() => stop.current?.abort()}>{t('common.cancel')}</Button></>}
+          {state !== 'running' && <BottomAction><Button kind="main" wide disabled={!pdf && !csv && !letter} onClick={run}><Icon name="download" />{t('export.make')}</Button></BottomAction>}
           {made.letterMissing && state !== 'running' && <button class="linkline err" data-letter-first onClick={() => go('letter')}>{t('export.letter_first')}</button>}
           {state === 'failed' && <div class="card"><span class="err" role="alert">{t('export.failed')}</span><Button onClick={run}>{t('common.retry')}</Button></div>}
           {state === 'done' && (

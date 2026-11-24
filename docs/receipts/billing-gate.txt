@@ -1,0 +1,3 @@
+billing_gate 2026-11-24T10:26:20.569Z
+highwater-list: HTTP 200 billingEnabled=false billingAccountName=none
+result: PASS

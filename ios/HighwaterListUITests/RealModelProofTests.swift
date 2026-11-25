@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// One real call on the device model and one on a cloud model, with no scripted model. It skips itself unless the
@@ -8,6 +9,11 @@ final class RealModelProofTests: XCTestCase {
   private var token = ""
 
   override func setUpWithError() throws {
+    #if targetEnvironment(simulator)
+    guard ProcessInfo.processInfo.environment["PHONE_FAKE"] == "1" else {
+      throw XCTSkip("Real model proof runs require a physical device by default")
+    }
+    #endif
     continueAfterFailure = false
     token = ProcessInfo.processInfo.environment["FIRAAppCheckDebugToken"] ?? ""
     try XCTSkipIf(token.isEmpty, "FIRAAppCheckDebugToken is not set")
@@ -26,15 +32,28 @@ final class RealModelProofTests: XCTestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
   }
 
-  private func save(_ app: XCUIApplication, _ name: String) {
+  private func windowPNG(_ app: XCUIApplication) throws -> Data {
+    let screenshot = XCUIScreen.main.screenshot()
+    let image = try XCTUnwrap(screenshot.image.cgImage, "Could not read the screen screenshot")
+    let scale = UIScreen.main.scale
+    let frame = app.windows.firstMatch.frame
+    let screen = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    let crop = frame.applying(CGAffineTransform(scaleX: scale, y: scale)).integral.intersection(screen)
+
+    if crop == screen { return screenshot.pngRepresentation }
+    let window = try XCTUnwrap(image.cropping(to: crop), "Could not crop the screenshot to the app window")
+    return try XCTUnwrap(UIImage(cgImage: window).pngData(), "Could not encode the proof screenshot")
+  }
+
+  private func save(_ app: XCUIApplication, _ name: String) throws {
     checkNoSlots(app, name)
-    let shot = app.screenshot()
-    let attachment = XCTAttachment(screenshot: shot)
+    let png = try windowPNG(app)
+    let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
     attachment.name = name
     attachment.lifetime = .keepAlways
     add(attachment)
     if let dir = ProcessInfo.processInfo.environment["REAL_PROOF_DIR"], !dir.isEmpty {
-      try? shot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appending(path: "\(name).png"))
+      try? png.write(to: URL(fileURLWithPath: dir).appending(path: "\(name).png"))
     }
   }
 
@@ -48,7 +67,7 @@ final class RealModelProofTests: XCTestCase {
     let chip = has(app, "On this device")
     XCTAssertTrue(chip.waitForExistence(timeout: 120), "no row came back with the device chip")
     XCTAssertFalse(has(app, "In the cloud").exists, "a device line shows the cloud chip")
-    save(app, "real-device-line")
+    try save(app, "real-device-line")
   }
 
   func testOneCloudCallAnswersWithTheCloudChip() throws {
@@ -67,6 +86,6 @@ final class RealModelProofTests: XCTestCase {
     XCTAssertTrue(result.waitForExistence(timeout: 120), "no cloud answer: \(has(app, "did not answer").exists ? "the model did not answer" : "nothing on screen")")
     XCTAssertTrue(has(app, "In the cloud").exists, "the answer does not show the cloud chip")
     XCTAssertTrue(app.staticTexts["gate.result_model"].exists, "no model name from the answer")
-    save(app, "real-cloud-call")
+    try save(app, "real-cloud-call")
   }
 }

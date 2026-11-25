@@ -104,3 +104,19 @@
 .status-pill.ok .icon { color: var(--ok); }
 .status-pill.wait .icon { color: var(--wait-text); }
 .status-pill.error .icon { color: var(--error); }
+
+/* Large text on a narrow phone: an item's name keeps its words and the price moves under it. */
+.row-line.wrap > .grow { flex-basis: auto; min-width: min-content; }
+/* The numbered help steps keep their numbers on the screen at any text size. */
+.steps { padding-inline-start: 1.6em; }
+
+@media (max-width: 359.98px) {
+  /* A room's row gives its name the room the arrow took (the whole row is the button). */
+  .list-row[data-room] .row-chevron { display: none; }
+  /* The sent log reads as one block for each call, each value under its heading's words. */
+  .table[data-up-log], .table[data-up-log] tbody, .table[data-up-log] tr, .table[data-up-log] td { display: block; width: auto; min-width: 0; }
+  .table[data-up-log] thead { display: none; }
+  .table[data-up-log] tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .table[data-up-log] td { border: 0; padding: 2px 6px; text-align: left; }
+  .table[data-up-log] td::before { content: attr(data-label) ": "; font-family: var(--font, inherit); font-weight: 700; }
+}

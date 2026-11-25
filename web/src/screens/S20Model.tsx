@@ -1,6 +1,7 @@
 // S20 On device model: the state in plain words and one action. "Try it" runs on the device only; "Try cloud" goes
 // through S21 first.
 import { ScreenHead } from '../ui/frame';
+import { Fragment } from 'preact';
 import { plainAnswer } from '../logic/plainAnswer';
 import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, SourceChip, Reading } from '../ui/parts';
@@ -72,7 +73,7 @@ export function ModelScreen() {
       ))}
       {help && (
         <Sheet title={t('gate.how')} onClose={() => setHelp(false)}>
-          <ol class="steps">{t('gate.help').split(/\s(?=\d\.\s)/).map((line) => <li key={line}>{line.replace(/^\d\.\s/, '')}</li>)}</ol>
+          <ol class="steps">{t('gate.help').split(/\s(?=\d\.\s)/).map((line) => <li key={line}>{line.replace(/^\d\.\s/, '').split(/(?<=\/)/).map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</li>)}</ol>
         </Sheet>
       )}
     </section>

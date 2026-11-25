@@ -3,7 +3,7 @@ import { ScreenHead } from '../ui/frame';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
-import { t, Button, Sheet, Field } from '../ui/parts';
+import { t, Button, Sheet, Field, WholeWords } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
@@ -170,7 +170,7 @@ export function More({ sheet }: { sheet: string | null }) {
           <span class="small mono model-names">
             {app.hybrid.config.modelList('cloud_models_light').map((model, index, models) => (
               <Fragment key={model}>
-                <span>{model}{index < models.length - 1 ? ',' : ''}</span>
+                <span><WholeWords text={model + (index < models.length - 1 ? ',' : '')} /></span>
                 {index < models.length - 1 ? ' ' : null}
               </Fragment>
             ))}

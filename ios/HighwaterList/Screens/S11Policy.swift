@@ -183,9 +183,10 @@ struct RuleCardScreen: View {
   @State private var daysText = ""
   @State private var dateText = ""
   @State private var picking = false
+  @State private var keyboardUp = false
 
   @Environment(\.dynamicTypeSize) private var typeSize
-  private var useScrolls: Bool { typeSize.isAccessibilitySize }
+  private var useScrolls: Bool { typeSize.isAccessibilitySize || keyboardUp }
   private var card: RuleCard? { app.card(cardId) }
 
   var body: some View {
@@ -200,7 +201,7 @@ struct RuleCardScreen: View {
         PointingScroll {
           VStack(alignment: .leading, spacing: T.gap) {
             content(c)
-            // At the accessibility text sizes the use button scrolls with the card, so the card keeps the screen.
+            // Let the card use the whole scroll area at large text sizes and while editing.
             if useScrolls { useBar(c) }
           }
           .padding(.horizontal, T.edge).padding(.bottom, T.edge)
@@ -213,6 +214,8 @@ struct RuleCardScreen: View {
     }
     .background(T.p.background)
     .toolbar(.hidden, for: .navigationBar)
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in keyboardUp = false }
     .onAppear {
       guard let c = card else { return }
       amountText = c.amountMinor.map { Money.plainAmount($0, places: app.places) } ?? ""
@@ -284,7 +287,7 @@ struct RuleCardScreen: View {
     return x
   }
 
-  /// "Use this rule" and, when it is greyed, what is missing: pinned above the tab bar so both stay in view.
+  /// "Use this rule" and, when it is greyed, what is missing.
   private func useBar(_ c: RuleCard) -> some View {
     let canUse = read && app.canUse(current(c), ticked: ticked)
     return MainButton(title: S.t("card.use"), id: "card.use", why: canUse ? nil : whyNot(c), fix: .point(whyTarget(c))) {

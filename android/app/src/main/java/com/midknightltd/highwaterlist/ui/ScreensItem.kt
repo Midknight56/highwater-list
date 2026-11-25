@@ -1,5 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import com.midknightltd.highwaterlist.data.addPhoto
 import androidx.compose.ui.semantics.contentDescription
@@ -200,28 +203,34 @@ fun ItemScreen(
             onValueChange = { brandModel = it }
         )
 
-        Row(
+        // Quantity and Room share a row (the board); at a large text size, or on a narrow screen, the Room list goes
+        // under the stepper. The Room box asks for room in dp that grows with the text size, so the row wraps in time.
+        val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+            horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.testTag("item-qty")) {
                 Text(text = S("item.qty"), style = Type.smallBold, color = Tokens.p.secondText)
+                Spacer(Modifier.height(6.dp))
                 QtyStepper(qty = qty, onChange = { qty = it })
                 if (errors.containsKey("qty")) {
                     ErrorLine(text = errors["qty"]!!)
                 }
             }
+            DropdownRow(
+                label = S("item.room"),
+                options = ws.orderedRooms.map { it.id to it.name },
+                selected = selectedRoomId,
+                onSelect = { selectedRoomId = it },
+                modifier = Modifier.weight(1f).widthIn(min = 176.dp * maxOf(1f, fontScale)).testTag("item-room"),
+            )
         }
-
-        DropdownRow(
-            label = S("item.room"),
-            options = ws.orderedRooms.map { it.id to it.name },
-            selected = selectedRoomId,
-            onSelect = { selectedRoomId = it }
-        )
 
         // Category selection
         DropdownRow(
+            modifier = Modifier.fillMaxWidth(),
             label = S("item.category"),
             options = listOf(
                 "furniture" to S("category.furniture"),

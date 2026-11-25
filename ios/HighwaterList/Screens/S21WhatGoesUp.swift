@@ -163,6 +163,7 @@ struct PreviewScreen: View {
         Text(S.t("up.tab_sync")).tag(1)
       }
       .pickerStyle(.segmented)
+      .accessibilityLabel(S.t("up.title"))
       if tab == 0 { model } else { sync }
     }
     .task { await app.refreshLedger() }

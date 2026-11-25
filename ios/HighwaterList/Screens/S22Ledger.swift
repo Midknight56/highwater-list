@@ -19,11 +19,20 @@ struct LedgerScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {
             Text(name).font(T.bodyBold).foregroundStyle(T.p.text)
-            HStack(alignment: .top, spacing: T.space.tight) {
-              cell(c.device, S.t("ledger.device"))
-              cell(c.cloud, S.t("ledger.cloud"))
-              cell(c.waiting, S.t("ledger.waiting"))
-              cell(c.rejected, S.t("ledger.rejected"))
+            // Four counts in a row; two by two, or one under another, when the words would break inside a word.
+            ViewThatFits(in: .horizontal) {
+              HStack(alignment: .top, spacing: T.space.tight) {
+                cell(c.device, S.t("ledger.device")); cell(c.cloud, S.t("ledger.cloud"))
+                cell(c.waiting, S.t("ledger.waiting")); cell(c.rejected, S.t("ledger.rejected"))
+              }
+              VStack(alignment: .leading, spacing: T.gap) {
+                HStack(alignment: .top, spacing: T.gap) { cell(c.device, S.t("ledger.device")); cell(c.cloud, S.t("ledger.cloud")) }
+                HStack(alignment: .top, spacing: T.gap) { cell(c.waiting, S.t("ledger.waiting")); cell(c.rejected, S.t("ledger.rejected")) }
+              }
+              VStack(alignment: .leading, spacing: T.gap) {
+                cell(c.device, S.t("ledger.device")); cell(c.cloud, S.t("ledger.cloud"))
+                cell(c.waiting, S.t("ledger.waiting")); cell(c.rejected, S.t("ledger.rejected"))
+              }
             }
           }
         }
@@ -41,7 +50,7 @@ struct LedgerScreen: View {
   private func cell(_ n: Int, _ label: String) -> some View {
     VStack(spacing: T.space.hair) {
       Text(String(n)).font(T.moneyTotal).foregroundStyle(T.p.text)
-      Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+      Text(label).font(T.small).foregroundStyle(T.p.secondText).multilineTextAlignment(.center).fixedSize(horizontal: true, vertical: false)
     }
     .frame(maxWidth: .infinity)
   }

@@ -168,7 +168,7 @@ struct ChipView: View {
     let pill = RoundedRectangle(cornerRadius: T.radius.card)
     HStack(spacing: T.space.chipGap) {
       if let icon { SymbolIcon(icon, scale: T.iconSize.chip) }
-      Text(text).font(T.chip).lineLimit(2).multilineTextAlignment(.leading)
+      Text(text).font(T.chip).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
     .foregroundStyle(fg)
     .padding(.vertical, T.space.tight)
@@ -698,5 +698,18 @@ struct MainButton: View {
         }
       }
     }
+  }
+}
+
+/// The face of an icon-only button: a square that grows with the icon, never under 44 points, so the button stays
+/// square at the largest text sizes.
+struct IconButtonFace: View {
+  var icon: String
+  var minSide: CGFloat = T.size.touch
+  @ScaledMetric(relativeTo: .body) private var grow: CGFloat = T.iconSize.base
+
+  var body: some View {
+    let side = max(minSide, (T.iconSize.base + grow) * 1.6)
+    SymbolIcon(icon).frame(width: side, height: side)
   }
 }

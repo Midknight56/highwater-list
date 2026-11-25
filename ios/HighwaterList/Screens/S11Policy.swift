@@ -184,21 +184,28 @@ struct RuleCardScreen: View {
   @State private var dateText = ""
   @State private var picking = false
 
+  @Environment(\.dynamicTypeSize) private var typeSize
+  private var useScrolls: Bool { typeSize.isAccessibilitySize }
   private var card: RuleCard? { app.card(cardId) }
 
   var body: some View {
     VStack(spacing: T.space.none) {
       HStack {
-        Button { nav.policyPath = [] } label: { SymbolIcon(T.icon.chevronLeft).font(T.glyph.back).frame(width: T.size.touch, height: T.size.touch) }.foregroundStyle(T.p.link).accessibilityLabel(S.t("common.back"))
+        Button { nav.policyPath = [] } label: { IconButtonFace(icon: T.icon.chevronLeft) }.foregroundStyle(T.p.link).accessibilityLabel(S.t("common.back"))
         Text("Rule").font(T.title).foregroundStyle(T.p.text)
         Spacer()
       }
       .padding(.horizontal, T.pad)
       if let c = card {
         PointingScroll {
-          content(c).padding(.horizontal, T.edge).padding(.bottom, T.edge)
+          VStack(alignment: .leading, spacing: T.gap) {
+            content(c)
+            // At the accessibility text sizes the use button scrolls with the card, so the card keeps the screen.
+            if useScrolls { useBar(c) }
+          }
+          .padding(.horizontal, T.edge).padding(.bottom, T.edge)
         } bar: {
-          useBar(c)
+          if !useScrolls { useBar(c) }
         }
       } else {
         Text(S.t("card.gone")).foregroundStyle(T.p.text)

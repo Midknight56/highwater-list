@@ -28,7 +28,8 @@
 
 /* The header: the app name with the water line under it (the water line stays in the top bar, the hero and the reading mark). */
 .topbar .mark { flex-direction: column; align-items: flex-start; justify-content: center; }
-.topbar .mark-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* The name sits over the water line: the row takes the box's width at most, so a name too long for it steps down. */
+.topbar .mark-row { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 
 /* A room row keeps its money on the name's line: the name needs little room, the money the rest. */
 .list-row[data-room] .row-text { flex: 1 1 6em; }

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../app/core';
 import { go } from '../app/route';
 import { t } from '../app/strings';
-import { useBarHeight, useLoose, useFitWord } from './fit';
+import { useBarHeight, useLoose, useFitWord, useFitLine } from './fit';
 import { Waterline } from './parts';
 import { ICONS } from './icons.gen';
 import appInfo from '@shared/tables/app.json';
@@ -89,11 +89,12 @@ export function BackButton({ onClick, word = 'back' }: { onClick: () => void; wo
 export function TopBar() {
   const head = useHeadValue();
   const top = useLoose<HTMLElement>(1 / 5);
+  const fitName = useFitLine<HTMLSpanElement>();
   return (
     <header class="topbar" ref={top}>
       {head?.back ? <BackButton onClick={head.back} word={head.backWord} /> : (
         <div class="mark" aria-label={appInfo.app_name}>
-          <span class="mark-row"><img class="app-icon" src="/icon.svg" alt="" /><span class="mark-name">{appInfo.app_name}</span></span>
+          <span class="mark-row"><img class="app-icon" src="/icon.svg" alt="" /><span class="mark-name" ref={fitName}>{appInfo.app_name}</span></span>
           <Waterline />
         </div>
       )}

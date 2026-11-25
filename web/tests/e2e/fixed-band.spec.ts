@@ -53,8 +53,13 @@ test('S12: Save under a field in use is not covered when the tab bar comes back'
   await page.goto('/?fake=1&seed=walkthrough&device=available#/policy');
   await page.locator('[data-card="page"]').click();
   const s12 = page.locator('[data-screen="S12"]');
-  if (await s12.getByRole('button', { name: 'Type it' }).isVisible().catch(() => false)) await s12.getByRole('button', { name: 'Type it' }).click();
-  await page.locator('#p-policy_number').fill('HL 2201 77');
+  // The screen can draw a moment after the press (on a loaded PC the look came first, found no button, and the fill then
+  // waited for a form that never opened): wait for the form, or the button that opens it, before choosing.
+  const typeIt = s12.getByRole('button', { name: 'Type it' });
+  const number = page.locator('#p-policy_number');
+  await expect(typeIt.or(number).first()).toBeVisible();
+  if (await typeIt.isVisible()) await typeIt.click();
+  await number.fill('HL 2201 77');
   await expect(page.locator('.tabbar')).toBeHidden();
   await s12.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('[data-screen="S11"]')).toBeVisible();

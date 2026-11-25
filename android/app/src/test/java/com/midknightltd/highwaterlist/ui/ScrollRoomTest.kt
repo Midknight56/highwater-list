@@ -11,7 +11,11 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.midknightltd.highwaterlist.data.setTourDone
+import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.debug.DebugWorld
+import com.midknightltd.hybridkit.preview.Decision
+import com.midknightltd.hybridkit.preview.Payload
+import kotlinx.coroutines.CompletableDeferred
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
 import com.midknightltd.hybridkit.fake.FakeWorld
@@ -43,7 +47,7 @@ import kotlin.test.assertTrue
 @Config(qualifiers = "w320dp-h568dp-xxhdpi")
 class ScrollRoomTest(private val screen: String, private val state: String) {
     companion object {
-        private val names = listOf("tour", "setup", "list", "policy", "send", "more", "room", "item", "prices", "doubles", "page", "booklet", "letter", "export", "offer", "model", "ledger", "about", "what-goes-up", "line", "what-else", "photo")
+        private val names = listOf("tour", "setup", "list", "policy", "send", "more", "room", "item", "prices", "doubles", "page", "booklet", "letter", "export", "offer", "model", "ledger", "about", "what-goes-up", "send-sheet", "clash-sheet", "line", "what-else", "photo")
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
@@ -80,6 +84,7 @@ class ScrollRoomTest(private val screen: String, private val state: String) {
         val room = if (screen == "tour") "" else core.workspace.value.orderedRooms.first().id
         val item = if (screen == "tour") "" else core.workspace.value.items.values.first().id
         val start: Screen = when (screen) {
+            "send-sheet", "clash-sheet" -> Screen.Main(MainTab.List)
             "tour" -> Screen.Tour
             "setup" -> Screen.Setup
             "list" -> Screen.Main(MainTab.List)
@@ -106,6 +111,21 @@ class ScrollRoomTest(private val screen: String, private val state: String) {
         rule.setContent { HighwaterListApp(core, initialScreen = start) }
         rule.waitForIdle()
         phoneBars()
+        // The two sheets that can open over any screen.
+        if (screen == "send-sheet") rule.runOnUiThread {
+            core.sheetFlow.value = Core.SheetRequest(Payload("f2_label", "A long line to send. ".repeat(20), emptyList()), CompletableDeferred<Decision>())
+        }
+        if (screen == "clash-sheet") {
+            val field = core.javaClass.getDeclaredField("conflictsFlow").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            val conflicts = field.get(core) as kotlinx.coroutines.flow.MutableStateFlow<Set<String>>
+            rule.runOnUiThread { conflicts.value = setOf("claim") }
+        }
+        rule.waitForIdle()
+        if (screen.endsWith("-sheet")) {
+            val tag = if (screen == "send-sheet") "up-sheet" else "conflict-sheet"
+            rule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
+        }
         val d = rule.density.density
         val areas = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange), useUnmergedTree = true)
             .fetchSemanticsNodes().map { it.boundsInRoot.height / d }

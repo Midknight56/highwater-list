@@ -83,3 +83,33 @@ export function useFitWord<T extends HTMLElement>() {
     });
   }, []);
 }
+
+/**
+ * A one-line name (the app name in the top bar) fits its box: while it would not fit, its text steps down 5% at a time,
+ * to 70% of its size at least, as on Android; past that it ends in an ellipsis. Its size before the step down is taken
+ * again whenever something else changes the size (the person's text size), so it never shrinks twice.
+ */
+export function useFitLine<T extends HTMLElement>() {
+  const stop = useRef<(() => void) | null>(null);
+  return useCallback((el: T | null) => {
+    stop.current?.();
+    stop.current = null;
+    if (!el) return;
+    stop.current = watch(el, () => {
+      if (el.dataset.fitSet !== el.style.fontSize) {
+        el.dataset.fitBase = String(parseFloat(getComputedStyle(el).fontSize));
+      }
+      const base = parseFloat(el.dataset.fitBase ?? '') || parseFloat(getComputedStyle(el).fontSize);
+      const set = (scale: number) => {
+        el.style.setProperty('font-size', `${base * scale}px`, 'important');
+        el.dataset.fitSet = el.style.fontSize;
+      };
+      let scale = 1;
+      set(scale);
+      while (el.scrollWidth > el.clientWidth + 0.5 && scale > 0.7 + 1e-6) {
+        scale = Math.max(0.7, scale - 0.05);
+        set(scale);
+      }
+    });
+  }, []);
+}

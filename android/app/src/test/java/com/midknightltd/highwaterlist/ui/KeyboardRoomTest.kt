@@ -18,6 +18,8 @@ import com.midknightltd.highwaterlist.data.saveLetter
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
+import com.midknightltd.highwaterlist.data.FeatureIds
+import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.gate.DeviceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +64,8 @@ class KeyboardRoomTest(private val form: String) {
             "room rename" to Form(opens = listOf("tag:room-title"), buttons = listOf("common.save")),
             "offer" to Form(),
             "line" to Form(buttons = listOf("line.add")),
+            // The rows a typed line gives back, each with its own fields (no model download: the phone reads the line).
+            "line rows" to Form(buttons = listOf("common.keep")),
             "prices" to Form(buttons = listOf("common.save")),
             "letter" to Form(opens = listOf("text:letter.edit"), buttons = listOf("common.save")),
             "card limit" to Form(buttons = listOf("card.use")),
@@ -150,7 +154,10 @@ class KeyboardRoomTest(private val form: String) {
 
     @Test fun eachFieldAndItsButtonsShowWithTheKeyboardOpen() {
         val spec = forms.getValue(form)
-        val w = DebugWorld(scope, device = FakeDeviceControl(DeviceStatus.DOWNLOADING), signedIn = true)
+        val rows = form == "line rows"
+        val read = """{"items":[{"name":"sofa","qty":1,"cat":"furniture","age_years":3,"room":null},{"name":"lamp","qty":2,"cat":"other","age_years":null,"room":null}]}"""
+        val w = DebugWorld(scope, device = FakeDeviceControl(if (rows) DeviceStatus.AVAILABLE else DeviceStatus.DOWNLOADING), signedIn = true,
+            answers = if (rows) listOf(FakeAnswer(FeatureIds.F2, side = "ON_DEVICE", text = read, times = 3)) else emptyList())
         runBlocking { w.core.start(); w.core.gate.refresh() }
         if (form != "setup") Seed.populated(w.core)
         if (form == "letter") w.core.saveLetter("Dear insurer, here is my list.", emptyList())
@@ -162,7 +169,7 @@ class KeyboardRoomTest(private val form: String) {
             "more claim", "more delete step 2" -> Screen.Main(MainTab.More)
             "room rename" -> Screen.RoomDetail(room)
             "offer" -> Screen.OfferCheckScreen
-            "line" -> Screen.LineScreen(room)
+            "line", "line rows" -> Screen.LineScreen(room)
             "prices" -> Screen.Prices
             "letter" -> Screen.LetterScreen
             "card limit" -> Screen.RuleCardDetail(NEW_CARD, "sub_limit")
@@ -174,7 +181,13 @@ class KeyboardRoomTest(private val form: String) {
         rule.setContent { HighwaterListApp(w.core, initialScreen = start) }
         rule.waitForIdle()
         bars(keyboard = false)
-        if (form != "setup") assertEquals(1, rule.onAllNodes(hasTestTag("model-bar"), useUnmergedTree = true).fetchSemanticsNodes().size, "model bar")
+        if (form != "setup" && !rows) assertEquals(1, rule.onAllNodes(hasTestTag("model-bar"), useUnmergedTree = true).fetchSemanticsNodes().size, "model bar")
+        if (rows) {
+            rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).performTextInput("a sofa 3 years old and 2 lamps")
+            rule.onAllNodes(hasText(S("line.add")) and hasClickAction()).onFirst().performScrollTo().performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)).fetchSemanticsNodes().size > 1 }
+            rule.waitForIdle()
+        }
         for (open in spec.opens) {
             val (kind, what) = open.split(':', limit = 2)
             val node = if (kind == "tag") rule.onNode(hasTestTag(what)) else rule.onAllNodes(hasText(S(what)) and hasClickAction()).onFirst()

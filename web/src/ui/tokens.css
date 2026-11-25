@@ -53,7 +53,8 @@ button, summary, [role='button'], .chip, h1, h2, h3, h4, h5, h6, [role='heading'
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--gap);
   padding: 6px var(--edge) 0; background: var(--bg); }
 .topbar .mark { display: flex; flex: 1 1 auto; align-items: center; min-height: 44px; font-weight: 700; min-width: var(--mark); }
-.topbar .mark-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .mark-row { min-width: 0; }
+.topbar .mark-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* The chips sit right of the name while they fit; when they wrap under it they start at the content edge. */
 .topbar .strip { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--gap); min-width: 0; }
 .topbar .strip > .chip { flex: 0 0 auto; }

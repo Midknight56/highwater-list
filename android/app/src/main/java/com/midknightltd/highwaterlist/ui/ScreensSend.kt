@@ -62,7 +62,7 @@ fun ScreensSend(
                         Text(text = S("send.add_first"), style = AppType.title, color = AppTheme.pal.text)
                         SandbagButton(text = S("list.add_items"), primary = true, onClick = onOpenList)
                     } else if (r.ready && core.confirmedItems.none { it.damageState == null } && !needsPolicyNumber) {
-                        Text(text = S("send.ready"), style = AppType.title, color = AppTheme.pal.success)
+                        Text(text = S("send.ready"), style = AppType.title, color = AppTheme.pal.successText)
                     }
 
                     if (r.unchecked_price > 0) {

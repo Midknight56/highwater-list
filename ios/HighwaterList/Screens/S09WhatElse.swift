@@ -1,4 +1,5 @@
 import HighwaterLogic
+import HybridKit
 import SwiftUI
 
 /// S9 What else was here? Up to 8 suggestion pills. Tap a pill to add it as an unconfirmed row; tap again to remove it.
@@ -25,7 +26,7 @@ struct WhatElseScreen: View {
             Button { toggle(p) } label: {
               HStack(spacing: T.space.snug) {
                 SymbolIcon(on ? T.icon.check : T.icon.plus).font(T.glyph.chip)
-                Text(p.name).font(T.smallBold)
+                Text(p.source == "builtin" ? p.name : plainAnswer(p.name)).font(T.smallBold)
               }
               .foregroundStyle(on ? T.p.mainText : T.p.text)
               .padding(.horizontal, T.space.choice).frame(minHeight: T.size.touch)

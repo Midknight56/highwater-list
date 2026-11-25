@@ -1,4 +1,5 @@
 import HighwaterLogic
+import HybridKit
 import SwiftUI
 
 /// S15 Send: finish and hand it over. The ready check is plain code; each line is a link to the fix.
@@ -150,7 +151,7 @@ struct LetterScreen: View {
       CardBox {
         VStack(alignment: .leading, spacing: T.pad) {
           Text(app.letterHead().insuredName.isEmpty ? "" : app.letterHead().insuredName).font(T.small).foregroundStyle(T.p.text)
-          ForEach(Array(body_.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, para in
+          ForEach(Array(LetterRec.displayBody(body_, origin: origin).components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, para in
             paragraph(para)
           }
         }
@@ -158,7 +159,10 @@ struct LetterScreen: View {
       Button(editing ? S.t("common.done") : S.t("letter.edit")) { editing.toggle(); if !editing { save(edited: true) } }.buttonStyle(.sandbagSecond)
       if editing {
         FieldBox(label: S.t("letter.words_label")) {
-          TextEditor(text: $body_).font(T.body).frame(minHeight: T.size.editorMin).scrollContentBackground(.hidden)
+          TextEditor(text: Binding(
+            get: { LetterRec.displayBody(body_, origin: origin) },
+            set: { body_ = $0 }
+          )).font(T.body).frame(minHeight: T.size.editorMin).scrollContentBackground(.hidden)
         }
       }
     }
@@ -178,7 +182,7 @@ struct LetterScreen: View {
     CardBox(raised: true) {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(S.t("letter.new_draft")).font(T.bodyBold).foregroundStyle(T.p.text)
-        if comparing { Text(app.filledBody(d)).font(T.small).foregroundStyle(T.p.text) }
+        if comparing { Text(app.filledBody(draftSide == nil ? d : plainAnswer(d))).font(T.small).foregroundStyle(T.p.text) }
         Button(S.t(comparing ? "letter.hide" : "letter.see")) { comparing.toggle() }.buttonStyle(.sandbagSecond)
         HStack(spacing: T.gap) {
           Button(S.t("letter.use_draft")) { body_ = d; side = draftSide; origin = draftSide == nil ? "builtin" : (draftSide == .device ? "device" : "cloud"); draft = nil; save() }.buttonStyle(.sandbag)

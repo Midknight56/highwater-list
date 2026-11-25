@@ -76,7 +76,7 @@ extension AppModel {
     return cards.filter { $0.kind == "deadline" && $0.inUse && $0.dateMode == "calendar_days" && $0.countsFrom == "loss_date" }.map { c in
       let before = DueDates.dueFor(.init(dateMode: c.dateMode, start: claim.lossDate, days: c.days, exactDueDate: nil), today: today()).due ?? "none"
       let after = DueDates.dueFor(.init(dateMode: c.dateMode, start: newLossDate, days: c.days, exactDueDate: nil), today: today()).due ?? "none"
-      return (c.title, Dates.medium(before), Dates.medium(after))
+      return (c.displayTitle, Dates.medium(before), Dates.medium(after))
     }
   }
 

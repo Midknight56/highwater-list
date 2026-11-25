@@ -10,7 +10,12 @@ import HybridKit
 extension AppModel {
   /// The record's name on the sheet: an item or room name, a card title, or nothing.
   func conflictName(_ change: SyncChange) -> String {
-    change.after?["name"]?.stringValue ?? change.after?["title"]?.stringValue ?? ""
+    if let name = change.after?["name"]?.stringValue {
+      let source = change.after?["source"]?.stringValue
+      return source == "device" || source == "cloud" ? plainAnswer(name) : name
+    }
+    let title = change.after?["title"]?.stringValue ?? ""
+    return change.after?["origin"]?.stringValue == "cloud" ? plainAnswer(title) : title
   }
 
   /// The account copy of the change's record. Nil when there is no signal, no sign in, or the read fails.

@@ -84,7 +84,8 @@ struct ExportScreen: View {
     state = .running
     let snap = Exporter.Snapshot(claim: claim, rooms: app.rooms, items: app.items.map(\.csv), page: app.page, labels: app.labels, paper: paper,
                                  exportDate: app.today(), locale: .current, includePhotos: photos, thumbnail: { app.thumbnail($0) }, letterText: nil)
-    let letterText = letterPDF ? app.composedLetter(body: app.letter?.body ?? "") : nil
+    let letterBody = app.letter.map { LetterRec.displayBody($0.body, origin: $0.origin) } ?? ""
+    let letterText = letterPDF ? app.composedLetter(body: letterBody) : nil
     let date = app.today()
     let rows = app.confirmedItems.count
     task = Task {
@@ -142,7 +143,7 @@ struct OfferScreen: View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
         HStack {
-          Text(i.name).font(T.bodyBold).foregroundStyle(T.p.text)
+          Text(i.displayName).font(T.bodyBold).foregroundStyle(T.p.text)
           Spacer()
           Text(app.money(i.qty * (i.unitPriceMinor ?? 0))).font(T.moneySmall).foregroundStyle(T.p.secondText)
         }
@@ -187,7 +188,7 @@ struct OfferScreen: View {
   private func flag(_ title: String, rows: [String], source: String) -> some View {
     VStack(alignment: .leading, spacing: T.space.tight) {
       Label { Text(title) } icon: { SymbolIcon(T.icon.flag) }.font(T.smallBold).foregroundStyle(T.p.waitWords)
-      Text(rows.compactMap { app.item($0)?.name }.joined(separator: ", ")).font(T.small).foregroundStyle(T.p.text)
+      Text(rows.compactMap { app.item($0)?.displayName }.joined(separator: ", ")).font(T.small).foregroundStyle(T.p.text)
       Text(source).font(T.small).foregroundStyle(T.p.secondText)
     }
   }

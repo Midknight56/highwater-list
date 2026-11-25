@@ -36,7 +36,7 @@ struct PhotoViewScreen: View {
           Text("\(S.t("item.room")): \(links.room?.name ?? "-")").font(T.body).foregroundStyle(T.p.text)
           ForEach(links.items) { i in
             HStack {
-              Text(i.name).font(T.body).foregroundStyle(T.p.text)
+              Text(i.displayName).font(T.body).foregroundStyle(T.p.text)
               Spacer()
               Button(S.t("viewer.unlink")) { app.unlink(photo: photoId, from: i) }.buttonStyle(QuietButtonStyle())
             }
@@ -67,7 +67,7 @@ struct PhotoViewScreen: View {
       Button(S.t("common.cancel"), role: .cancel) {}
     } message: {
       let links = app.links(of: photoId)
-      Text(S.t("viewer.delete_ask", ["n": links.items.count]) + (links.items.isEmpty ? "" : "\n" + links.items.map(\.name).joined(separator: ", ")))
+      Text(S.t("viewer.delete_ask", ["n": links.items.count]) + (links.items.isEmpty ? "" : "\n" + links.items.map(\.displayName).joined(separator: ", ")))
     }
   }
 }

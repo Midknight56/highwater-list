@@ -99,7 +99,7 @@ struct ProposalReview: View {
     CardBox {
       VStack(alignment: .leading, spacing: T.pad) {
         HStack {
-          TextField("", text: Binding(get: { app.item(r.id)?.name ?? "" }, set: { var x = app.item(r.id) ?? r; x.name = $0; save(x) }),
+          TextField("", text: Binding(get: { app.item(r.id)?.displayName ?? "" }, set: { var x = app.item(r.id) ?? r; x.name = $0; save(x) }),
                     prompt: Text(S.t("item.name")).foregroundStyle(T.p.secondText))
             .font(T.bodyBold).foregroundStyle(T.p.text)
           if let side = AppModel.chip(for: r.source) { SourceChip(side: side) }

@@ -1,5 +1,6 @@
 import HighwaterLogic
 import PhotosUI
+import HybridKit
 import SwiftUI
 
 /// S7 Item: see and fix one item. A draft survives the app going to the background. Back asks only when there are
@@ -18,6 +19,7 @@ struct ItemScreen: View {
   @State private var confirmBack = false
   @State private var confirmDelete = false
   @State private var noteWords = ""
+  @State private var editingOwnNote = false
   @State private var noteSide: SourceChip.Side?
   @State private var noteBusy = false
   @State private var request: AppModel.SendRequest?
@@ -42,7 +44,7 @@ struct ItemScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t(isNew ? "item.new" : "item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
-      HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.name }, set: { draft.name = $0; stash() }), error: errors["name"])
+      HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.displayName }, set: { draft.name = $0; stash() }), error: errors["name"])
       HintField(label: S.t("item.brand"), hint: S.t("item.brand"), text: $draft.brandModel)
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .top, spacing: T.gap) { qtyBlock; roomBlock }
@@ -76,7 +78,7 @@ struct ItemScreen: View {
       Button(S.t("common.discard"), role: .destructive) { Self.clearDraft(original.id); nav.close() }
       Button(S.t("common.keep_editing"), role: .cancel) {}
     }
-    .alert(S.t("room.delete_item", ["name": draft.name]), isPresented: $confirmDelete) {
+    .alert(S.t("room.delete_item", ["name": draft.displayName]), isPresented: $confirmDelete) {
       Button(S.t("common.delete"), role: .destructive) { Self.clearDraft(original.id); app.deleteItem(original); nav.close() }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
@@ -154,7 +156,11 @@ struct ItemScreen: View {
         if let side = noteSide { SourceChip(side: side) }
       }
       FieldBox(label: S.t("item.note")) {
-        TextField("", text: $draft.damageNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
+        let shownNote = Binding(
+          get: { editingOwnNote ? draft.damageNote : plainAnswer(draft.damageNote) },
+          set: { draft.damageNote = $0; editingOwnNote = true }
+        )
+        TextField("", text: shownNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
       }
       .pointTarget("item.note")
       // A model wrote the note: the person reads it before the save.
@@ -173,8 +179,8 @@ struct ItemScreen: View {
       let r = await app.writeNote(item: draft, words: words, grantSend: grant)
       noteBusy = false
       switch r {
-      case let .note(text, side): draft.damageNote = text; noteSide = side
-      case let .own(own): draft.damageNote = own; noteSide = nil
+      case let .note(text, side): draft.damageNote = text; editingOwnNote = false; noteSide = side
+      case let .own(own): draft.damageNote = own; editingOwnNote = true; noteSide = nil
       case let .needsSend(req): request = req
       }
     }

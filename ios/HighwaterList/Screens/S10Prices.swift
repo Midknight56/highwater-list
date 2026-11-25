@@ -40,7 +40,7 @@ struct PricesScreen: View {
 
   private func rowName(_ item: Item) -> some View {
     HStack(spacing: T.space.snug) {
-      Text(item.name).font(T.row).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
+      Text(item.displayName).font(T.row).foregroundStyle(T.p.text).multilineTextAlignment(.leading)
       if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
     }
   }

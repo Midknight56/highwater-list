@@ -141,7 +141,8 @@ fun ReadingMark(
 // Buttons
 // ==========================================
 
-enum class SandbagKind { Main, Second, Danger }
+/** Dashed: the board's outlined action for work that is offered, not required (Suggest prices): no raised edge, a dashed line. */
+enum class SandbagKind { Main, Second, Danger, Dashed }
 
 @Composable
 fun SandbagButton(
@@ -175,16 +176,19 @@ fun SandbagButton(
         SandbagKind.Main -> Tokens.p.main
         SandbagKind.Second -> Tokens.p.surface
         SandbagKind.Danger -> Tokens.p.surface
+        SandbagKind.Dashed -> Tokens.p.surface
     }
     val ink = when (kind) {
         SandbagKind.Main -> Tokens.p.mainText
         SandbagKind.Second -> Tokens.p.text
         SandbagKind.Danger -> Tokens.p.error
+        SandbagKind.Dashed -> Tokens.p.text
     }
     val edge = when (kind) {
         SandbagKind.Main -> Tokens.p.main.copy(alpha = 0.55f)
         SandbagKind.Second -> Tokens.p.line
         SandbagKind.Danger -> Tokens.p.error.copy(alpha = 0.7f)
+        SandbagKind.Dashed -> Tokens.p.line
     }
 
     Box(
@@ -194,11 +198,19 @@ fun SandbagButton(
             .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
             .clip(RoundedCornerShape(Tokens.corner))
-            .background(if (kind == SandbagKind.Main) Color.Black.copy(alpha = 0.35f) else edge)
-            .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
+            .background(if (kind == SandbagKind.Main) Color.Black.copy(alpha = 0.35f) else if (kind == SandbagKind.Dashed) Color.Transparent else edge)
+            .padding(bottom = if (kind == SandbagKind.Dashed) 0.dp else 2.dp) // creates the raised / set down 2pt edge effect
             .clip(RoundedCornerShape(Tokens.corner))
             .background(fill)
-            .border(1.dp, edge, RoundedCornerShape(Tokens.corner))
+            .then(
+                if (kind == SandbagKind.Dashed) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = edge,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(Tokens.corner.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()))),
+                    )
+                } else Modifier.border(1.dp, edge, RoundedCornerShape(Tokens.corner))
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center

@@ -98,6 +98,8 @@ fun ScreensPrices(
                 val gateNow by core.gate.state.collectAsState()
                 if (!online && gateNow !is com.midknightltd.hybridkit.gate.GateState.Ready) SandbagButton(
                     text = S("prices.when_connected"),
+                    kind = SandbagKind.Dashed,
+                    icon = "cloud",
                     modifier = Modifier.testTag("prices-later"),
                     enabled = needingEstimate.isNotEmpty() && !busy,
                     onClick = {
@@ -107,6 +109,8 @@ fun ScreensPrices(
                     },
                 ) else SandbagButton(
                     text = S("prices.suggest"),
+                    kind = SandbagKind.Dashed,
+                    icon = "cloud",
                     modifier = Modifier.testTag("prices-suggest"),
                     enabled = needingEstimate.isNotEmpty() && !busy,
                     onClick = {

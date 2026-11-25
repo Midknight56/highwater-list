@@ -33,9 +33,11 @@ struct GateScreen: View {
       }
       Button(S.t("gate.check")) {
         stillNone = false
-        app.refreshGate()
-        stillNone = app.gateState != .ready
-        if stillNone { UIAccessibility.post(notification: .announcement, argument: S.t("gate.still_none")) }
+        Task {
+          await app.refreshGate()
+          stillNone = app.gateState != .ready
+          if stillNone { UIAccessibility.post(notification: .announcement, argument: S.t("gate.still_none")) }
+        }
       }.buttonStyle(.sandbagSecond)
       if stillNone && app.gateState != .ready {
         Text(S.t("gate.still_none")).font(T.small).foregroundStyle(T.p.secondText).accessibilityIdentifier("gate.still_none")
@@ -60,7 +62,7 @@ struct GateScreen: View {
         }
       }
     }
-    .onAppear { app.refreshGate(); app.log("model_state", ["platform": .word("ios"), "state": .word(app.gateState == .ready ? "available" : "unavailable")]) }
+    .task { await app.refreshGate(); app.log("model_state", ["platform": .word("ios"), "state": .word(app.gateState == .ready ? "available" : "unavailable")]) }
     .sheet(item: $request) { req in
       SendSheet(request: req, onSend: { request = nil; app.recordSend(req); tryIt(cloud: true) }, onNotNow: { request = nil }).environment(app)
     }

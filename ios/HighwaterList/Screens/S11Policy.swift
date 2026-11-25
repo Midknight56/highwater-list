@@ -196,6 +196,7 @@ struct RuleCardScreen: View {
         Spacer()
       }
       .padding(.horizontal, T.pad)
+      .modifier(WindowControlClearance(existingTopPadding: T.space.none))
       if let c = card {
         PointingScroll {
           VStack(alignment: .leading, spacing: T.gap) {

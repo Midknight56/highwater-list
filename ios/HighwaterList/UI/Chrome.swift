@@ -17,6 +17,7 @@ struct TopBar: View {
     }
     .padding(.horizontal, T.edge)
     .padding(.vertical, T.space.snug)
+    .modifier(WindowControlClearance())
     .background(T.p.background)
   }
 
@@ -240,6 +241,7 @@ struct Header: View {
       Color.clear.frame(height: T.gap)
     }
     .padding(.horizontal, T.edge)
+    .modifier(WindowControlClearance())
   }
 
   @ViewBuilder private var leadButton: some View {
@@ -259,6 +261,34 @@ struct Header: View {
 
   @ViewBuilder private var chips: some View {
     if let app { HStack(spacing: T.gap) { StatusChips.signal(app); StatusChips.sync(app) } }
+  }
+}
+
+/// Reserve space above the header when the system extends the leading corner for window controls.
+/// An iPhone app in an iPad window reports the phone idiom, so the uneven top corners identify the controls.
+struct WindowControlClearance: ViewModifier {
+  var existingTopPadding: CGFloat = T.space.snug
+  @State private var topInset: CGFloat = 0
+  private static let mayMove = !ProcessInfo.processInfo.isiOSAppOnMac
+
+  func body(content: Content) -> some View {
+    if Self.mayMove { cleared(content) } else { content }
+  }
+
+  private func cleared(_ content: Content) -> some View {
+    // Back fills the 44 pt touch row here, so its tap area starts at the row's top: no allowance below the corner
+    // region (the kit's 8 pt left that tap area 2 pt inside the window controls on an iPad Pro 12.9).
+    let cornerBottomAllowance: CGFloat = 0
+    return content
+      .padding(.top, topInset)
+      .onGeometryChange(for: CGFloat.self) { [existingTopPadding] geometry in
+        let corners = geometry.containerCornerInsets
+        // The controls extend the leading corner beyond the opposite corner's radius.
+        guard corners.topLeading.width > corners.topTrailing.width else { return 0 }
+        // The outer origin already includes the safe area.
+        let rowTop = geometry.frame(in: .global).minY + existingTopPadding
+        return max(0, corners.topLeading.height - cornerBottomAllowance - rowTop)
+      } action: { topInset = $0 }
   }
 }
 

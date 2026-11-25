@@ -196,6 +196,7 @@ final class AppModel {
       pathSignal = path
       Task { await connectCloud() }
     }
+    Task { await refreshGate() }
   }
 
   /// Signs in and fetches Remote Config. When the fetch worked the cloud follows the live `cloud_enabled`.
@@ -242,7 +243,7 @@ final class AppModel {
     refreshCloudFlag()
   }
 
-  func refreshGate() { gateState = ai.gate.state }
+  func refreshGate() async { gateState = await ai.gate.check() }
 
   // MARK: Saving
 

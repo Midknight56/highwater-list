@@ -98,6 +98,7 @@ targets:
     platform: iOS
     sources:
       - path: HighwaterListUITests
+      - path: Kit/UITestSupport/WindowScreenshot.swift
     dependencies:
       - target: HighwaterList
       - package: HybridKit

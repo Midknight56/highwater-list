@@ -20,11 +20,11 @@ struct RealBackendTests {
     #expect(!(app.ai.backend is FakeBackend))
   }
 
-  @Test func theGateIsNotReadyWithNoBackend() {
+  @Test func theGateIsNotReadyWithNoBackend() async {
     let app = bareApp()
     #expect(app.gateState != .ready)
     #expect(app.gateState == .missing(.unknown))
-    #expect(app.ai.backend.deviceAvailability() == .unknown("no_config"))
+    #expect(await app.ai.backend.deviceAvailability() == .unknown("no_config"))
   }
 
   @Test func aTypedLineWithNoBackendGivesNoModelRows() async {

@@ -178,6 +178,7 @@ struct RoomScreen: View {
     }
     .padding(.horizontal, T.edge)
     .padding(.bottom, T.space.cozy)
+    .modifier(WindowControlClearance())
   }
 
   private var backButton: some View {

@@ -165,6 +165,16 @@ object CaptureKit {
      * screen behind an open sheet. A palette test cannot catch a text drawn in a colour no pair lists.
      */
     fun contrastProblems(rule: ComposeContentTestRule): List<String> {
+        // The test phone draws no end to a press shade (a real screen does), so every press shade is ended first and
+        // the colours at rest are measured.
+        repeat(10) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+            rule.waitForIdle()
+        }
+        val view = (rule.onRoot().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        rule.runOnUiThread { endShades(view.rootView) }
+        rule.waitForIdle()
         val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
         val picture = rule.onRoot().captureToImage().asAndroidBitmap()
         fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
@@ -188,7 +198,11 @@ object CaptureKit {
             val seen = HashMap<Int, Int>()
             for (y in y0 until y1) for (x in x0 until x1) picture.getPixel(x, y).let { seen[it] = (seen[it] ?: 0) + 1 }
             val ground = seen.maxByOrNull { it.value }!!.key
-            val best = seen.filter { it.value >= 3 }.keys.maxOf { com.midknightltd.hybridkit.a11y.Contrast.ratio(it, ground) }
+            // A one letter text ("!") at a low test density is all edge pixels, none seen 3 times: then every colour
+            // counts. Text drawn in the ground's own colour leaves only the ground, and reads 1 to 1.
+            val others = seen.filterKeys { it != ground }
+            val inks = others.filterValues { it >= 3 }.keys.ifEmpty { others.keys }
+            val best = inks.maxOfOrNull { com.midknightltd.hybridkit.a11y.Contrast.ratio(it, ground) } ?: 1.0
             val style = layout.layoutInput.style
             val size = if (style.fontSize.isSp) style.fontSize.value else 14f
             val large = size >= 24f || (size >= 18.66f && (style.fontWeight?.weight ?: 400) >= 700)
@@ -196,6 +210,11 @@ object CaptureKit {
             if (best < needs) out += "\"${words.take(40)}\": ${"%.2f".format(best)} to 1 (needs $needs)"
         }
         return out
+    }
+
+    private fun endShades(v: android.view.View) {
+        v.jumpDrawablesToCurrentState()
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) endShades(v.getChildAt(i))
     }
 
     private fun inSideScroll(n: SemanticsNode): Boolean {

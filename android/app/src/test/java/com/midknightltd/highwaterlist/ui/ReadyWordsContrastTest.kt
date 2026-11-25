@@ -80,9 +80,12 @@ class ReadyWordsContrastTest {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color.White)) {
                 androidx.compose.material3.Text("Pale words", color = androidx.compose.ui.graphics.Color(0xFFCDEFE6))
                 androidx.compose.material3.Text("Dark words", color = androidx.compose.ui.graphics.Color(0xFF0B2233))
+                androidx.compose.material3.Text("Gone words", color = androidx.compose.ui.graphics.Color.White)
+                androidx.compose.material3.Text("!", color = androidx.compose.ui.graphics.Color(0xFF0B2233))
             }
         }
         val named = CaptureKit.contrastProblems(rule)
-        assertTrue(named.size == 1 && "Pale words" in named.single(), "only the pale words are named: $named")
+        assertTrue(named.size == 2 && "Pale words" in named[0] && "Gone words" in named[1],
+            "the pale and the white on white words are named, the dark words and the dark \"!\" are not: $named")
     }
 }

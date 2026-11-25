@@ -1,6 +1,6 @@
 // S20 shows a test answer from a model. Models often answer in Markdown; the screen shows plain words.
 import { describe, it, expect } from 'vitest';
-import { plainAnswer } from '../../src/logic/plainAnswer';
+import { plainAnswer } from '../../kit';
 
 describe('S20 plain answer', () => {
   it('drops bold, italic, headings and code marks', () => {

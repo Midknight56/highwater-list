@@ -314,7 +314,7 @@ internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? 
     schemaRule(lineSchema.guardFile!!, raw)?.let { return LineCheck(false, "", it) }
     val v = value ?: runCatching { lenientJson.decodeFromString(LineAnswer.serializer(), raw) }.getOrNull()
         ?: return LineCheck(false, "", "the answer did not decode")
-    val c = checkF2(text, v.items.map { LineRow(it.name, it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
+    val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
     if (!c.ok) return LineCheck(false, "", c.reason ?: "check_failed")
     val fields = c.rows.joinToString("|") { r -> "name=${r.name};qty=${r.qty};cat=${r.cat};age=${r.age_years ?: ""};room=${r.room_id ?: ""}" }
     return LineCheck(true, fields, "")
@@ -328,7 +328,7 @@ private suspend fun Core.readLineInner(line: String): LineOut {
     var kept = emptyList<F2Row>()
     var left = emptyList<LeftRow>()
     val got = objCall(FeatureIds.F2, p, "$text ${names.joinToString(" ")}", lineSchema) { v ->
-        val c = checkF2(text, v.items.map { LineRow(it.name, it.qty.toLong(), it.cat, it.age_years, it.room) }, refs)
+        val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, refs)
         if (!c.ok) Reject("empty", "use only items the line names, with the line's own numbers") else {
             kept = c.rows
             left = c.left
@@ -365,8 +365,9 @@ private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
     val got = textCall(FeatureIds.F3, p, "${item.name} $w",
         call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
         check = { text ->
-            val c = checkF3(text, w, item.name)
-            if (!c.ok) Reject(reasonCode(c.reason), "one sentence, no new numbers") else { kept = c.text ?: text; null }
+            val plain = plainText(text)
+            val c = checkF3(plain, w, item.name)
+            if (!c.ok) Reject(reasonCode(c.reason), "one sentence, no new numbers") else { kept = c.text ?: plain; null }
         })
     return if (got is Got.Ok) NoteOut(kept, got.side) else NoteOut(w, null, (got as Got.Fallback).why)
 }
@@ -403,7 +404,7 @@ private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: 
     ))
     var pills = emptyList<Pill>()
     val got = objCall(FeatureIds.F7, p, names.joinToString(" "), roomSchema) { v ->
-        pills = checkF7(v.suggestions, onList, shown, builtin)
+        pills = checkF7(v.suggestions.map(::plainName), onList, shown, builtin)
         null
     }
     return if (got is Got.Ok) PillsOut(pills, got.side) else PillsOut(checkF7(emptyList(), onList, shown, builtin), null, (got as Got.Fallback).why)
@@ -443,10 +444,11 @@ private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
     val got = textCall(FeatureIds.F6, letterPrompt(i), "",
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
         check = { text ->
-            val c = checkLetterDraft(text.trim(), i.hasEstimates)
+            val draft = plainText(text)
+            val c = checkLetterDraft(draft, i.hasEstimates)
             if (!c.ok) {
                 if (c.reason == "digit") Reject("digits", "write no digits, use the slots") else Reject(reasonCode(c.reason), "letter rule: ${c.reason}")
-            } else { kept = text.trim(); null }
+            } else { kept = draft; null }
         })
     if (got is Got.Ok) return LetterOut(kept, got.side, builtin = false, model = got.model)
     val template = Shared.text("tables/letter_builtin.txt")
@@ -576,7 +578,7 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
     val check: (PhotoAnswer) -> Reject? = { v ->
         schemaRule(photoSchema.guardFile!!, lastText)?.let { Reject("schema", it) } ?: run {
             cut = v.items.size > max
-            rows = checkF1(v.items.map { PhotoRow(it.name, it.qty.toLong(), it.cat) }, stop, max)
+            rows = checkF1(v.items.map { PhotoRow(plainName(it.name), it.qty.toLong(), it.cat) }, stop, max)
             null
         }
     }
@@ -612,7 +614,9 @@ private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = { schemaRule(pageSchema.guardFile!!, lastText)?.let { Reject("schema", it) } })
     val v = r.value ?: return null
-    return checkF5(PageAnswer(v.insured_name, v.address, v.policy_number, v.contents_limit_text, v.deductible_text, v.period_start, v.period_end), places)
+    fun plain(s: String?) = s?.let(::plainName)
+    return checkF5(PageAnswer(plain(v.insured_name), plain(v.address), plain(v.policy_number), plain(v.contents_limit_text),
+        plain(v.deductible_text), plain(v.period_start), plain(v.period_end)), places)
 }
 
 // ---------- S20 Try it ----------
@@ -625,7 +629,7 @@ sealed interface TryOut {
 /** S20 "Try it": one full sentence test on the device only, never the cloud. */
 suspend fun Core.tryDevice(promptText: String): TryOut =
     when (val r = router.text(FeatureIds.F3, KitPrompt(promptText), Side.DEVICE)) {
-        is RunResult.Ok -> TryOut.Answer(r.reply.text, r.reply.side, r.reply.ms)
+        is RunResult.Ok -> TryOut.Answer(plainText(r.reply.text), r.reply.side, r.reply.ms)
         is RunResult.Failed -> TryOut.Error(r.failure.kind)
     }
 
@@ -635,7 +639,7 @@ suspend fun Core.tryCloud(promptText: String): TryOut? {
     val d = askUp(FeatureIds.F3, promptText, alwaysAsk = true) ?: return null
     if (d != Decision.SEND) return null
     return when (val r = router.text(FeatureIds.F3, KitPrompt(promptText), Side.CLOUD)) {
-        is RunResult.Ok -> TryOut.Answer(r.reply.text, r.reply.side, r.reply.ms)
+        is RunResult.Ok -> TryOut.Answer(plainText(r.reply.text), r.reply.side, r.reply.ms)
         is RunResult.Failed -> TryOut.Error(r.failure.kind)
     }
 }

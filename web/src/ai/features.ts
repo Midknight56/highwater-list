@@ -18,6 +18,7 @@ import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF5, checkF7, che
 import { checkLetterDraft, builtinBody, type Ask } from '@shared/logic/letter';
 import type { Item, Room } from '../data/repo';
 import type { TextFeature } from './consent';
+import { plainFields, plainName, plainText } from './modelWords';
 
 export type Side = 'device' | 'cloud' | 'unknown';
 export type Fallback = { kind: 'fallback'; why: 'no_model' | 'declined' | 'quota' | 'offline' | 'checks' | 'closed' | 'personal' | 'refused' | 'stopped'; nextTry?: number };
@@ -111,7 +112,7 @@ export async function readLine(line: string, rooms: Room[], signal?: AbortSignal
   let lastRows: LineOut['rows'] = [];
   let lastLeft: LeftRow[] = [];
   const got = await textCall<{ items: LineRow[] }>('F2_line', prompt, `${text} ${rooms.map((r) => r.name).join(' ')}`, (v) => {
-    const c = checkF2(text, normalizeF2(v).items, refs);
+    const c = checkF2(text, normalizeF2(v).items.map((r: LineRow) => ({ ...r, name: plainName(r.name) })), refs);
     if (!c.ok) return { ok: false, reason: 'empty', rule: 'use only items the line names, with the line\'s own numbers' };
     lastRows = c.rows;
     lastLeft = c.left;
@@ -128,7 +129,7 @@ export async function writeNote(item: Item, words: string, signal?: AbortSignal)
   const prompt = fill(f3, { name: item.name, damage_state: state, words: w });
   let kept = '';
   const got = await textCall<string>('F3_note', prompt, `${item.name} ${w}`, (_v, text) => {
-    const c = checkF3(text, w, item.name);
+    const c = checkF3(plainText(text), w, item.name);
     if (!c.ok) return { ok: false, reason: c.reason === 'digits' ? 'digits' : 'length', rule: 'one sentence, no new numbers' };
     kept = c.text;
     return { ok: true };
@@ -144,7 +145,7 @@ export async function whatElse(room: Room, onList: string[], shown: string[], si
   const prompt = fill(f7, { room_kind: (labels.room_kind as Record<string, string>)[room.kind] ?? room.kind, names: names.join(', ') || 'nothing yet' });
   let pills: Pill[] = [];
   const got = await textCall<{ suggestions: string[] }>('F7_room', prompt, names.join(' '), (v) => {
-    pills = checkF7(v.suggestions, onList, shown, builtin);
+    pills = checkF7(v.suggestions.map(plainName), onList, shown, builtin);
     return { ok: true };
   }, { signal });
   if (got.kind === 'ok') return { pills: pills.map((p) => (p.source === 'model' ? { ...p, side: got.side } : p)) as Pill[] };
@@ -164,9 +165,10 @@ export function letterPrompt(i: LetterIn): string {
 export async function writeLetter(i: LetterIn, signal?: AbortSignal): Promise<{ body: string; side: Side | null; builtin: boolean; why?: Fallback['why'] }> {
   let kept = '';
   const got = await textCall<string>('F6_letter', letterPrompt(i), '', (_v, text) => {
-    const c = checkLetterDraft(text.trim(), { estimates: i.has_estimates });
+    const draft = plainText(text);
+    const c = checkLetterDraft(draft, { estimates: i.has_estimates });
     if (!c.ok) return { ok: false, reason: c.reason === 'digit' ? 'digits' : c.reason, rule: c.reason === 'digit' ? 'write no digits, use the slots' : `letter rule: ${c.reason}` };
-    kept = text.trim();
+    kept = draft;
     return { ok: true };
   }, { signal });
   if (got.kind === 'ok') return { body: kept, side: got.side, builtin: false };
@@ -220,7 +222,7 @@ export async function readPhoto(jpegBase64: string, bytes: number, roomKind: str
   let cut = false;
   const check = (v: { items: PhotoRow[] }) => {
     cut = v.items.length > max;
-    rows = checkF1(v.items, (stop as { photo_stop: string[] }).photo_stop, max);
+    rows = checkF1(v.items.map((r) => ({ ...r, name: plainName(r.name) })), (stop as { photo_stop: string[] }).photo_stop, max);
     return { ok: true } as CheckResult;
   };
   if (!opts.cloud) {
@@ -239,7 +241,7 @@ export async function readPage(jpegBase64: string, bytes: number, places: number
   if (!(await deviceReady(['text', 'image']))) return null;
   const r = await app.hybrid.router.runChecked<PageAnswer>('F5_page', { prompt: f5.trimEnd(), attachments: [{ mimeType: 'image/jpeg', base64: jpegBase64, bytes }] }, { opts: { mode: 'ONLY_ON_DEVICE' } });
   if (!r.ok || !r.value) return null;
-  return checkF5(r.value, places);
+  return checkF5(plainFields(r.value), places);
 }
 
 /** S20 "Try it": a full sentence test, device only, never the cloud. */

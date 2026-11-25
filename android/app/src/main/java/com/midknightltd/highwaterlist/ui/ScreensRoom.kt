@@ -82,12 +82,58 @@ fun RoomScreen(
     var askDeleteRoom by remember { mutableStateOf(false) }
     var askingItem by remember { mutableStateOf<Item?>(null) }
 
+    // Add Bar (Photo, Type, What else?, By hand): pinned at the bottom. Above 1.3 times text the whole room scrolls,
+    // header and title too, with the add bar at its end: with the tabs in two rows the fixed parts left the rows a strip
+    // 15 dp high on a 320 x 568 phone, and the pinned buttons were squeezed and cut.
+    val looseBar = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
+    val AddBar: @androidx.compose.runtime.Composable (Modifier) -> Unit = { modifier ->
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+            ) {
+                SandbagButton(
+                    text = S("room.photo"),
+                    modifier = Modifier.weight(1f),
+                    onClick = { nav.to(Screen.PhotoReview(roomId)) }
+                )
+                SandbagButton(
+                    text = S("room.type"),
+                    modifier = Modifier.weight(1f),
+                    onClick = { nav.to(Screen.LineScreen(roomId)) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
+            ) {
+                SandbagButton(
+                    text = S("room.what_else"),
+                    kind = SandbagKind.Second,
+                    modifier = Modifier.weight(1f),
+                    onClick = { nav.to(Screen.WhatElse(roomId)) }
+                )
+                SandbagButton(
+                    text = S("room.by_hand"),
+                    kind = SandbagKind.Second,
+                    modifier = Modifier.weight(1f),
+                    onClick = { nav.to(Screen.ItemDetail("new:$roomId")) }
+                )
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Tokens.p.background)
+            .then(if (looseBar) Modifier.verticalScroll(rememberScrollState()) else Modifier)
     ) {
         // Room Header: Back is in the shared header; the title is a button with the picker chevron, the Prices pill wraps under it.
+        LocalPageHead.current?.invoke()
         HeaderBack(onBack = { nav.back() })
         FlowRow(
             modifier = Modifier
@@ -222,9 +268,7 @@ fun RoomScreen(
 
         // Room content: Items list or Empty state
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+            modifier = (if (looseBar) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()))
                 .padding(horizontal = Tokens.edge)
                 .padding(top = Tokens.inner),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
@@ -346,48 +390,10 @@ fun RoomScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) { proposals.forEach { itemRow(it) } }
                 if (keptRows.isNotEmpty()) ListCard { keptRows.forEachIndexed { index, it -> if (index > 0) HairLine(); itemRow(it) } }
             }
+            if (looseBar) AddBar(Modifier.padding(vertical = Tokens.inner))
         }
 
-        // Add Bar at Bottom (Photo, Type, What else?, By hand)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Tokens.edge),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
-            ) {
-                SandbagButton(
-                    text = S("room.photo"),
-                    modifier = Modifier.weight(1f),
-                    onClick = { nav.to(Screen.PhotoReview(roomId)) }
-                )
-                SandbagButton(
-                    text = S("room.type"),
-                    modifier = Modifier.weight(1f),
-                    onClick = { nav.to(Screen.LineScreen(roomId)) }
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
-            ) {
-                SandbagButton(
-                    text = S("room.what_else"),
-                    kind = SandbagKind.Second,
-                    modifier = Modifier.weight(1f),
-                    onClick = { nav.to(Screen.WhatElse(roomId)) }
-                )
-                SandbagButton(
-                    text = S("room.by_hand"),
-                    kind = SandbagKind.Second,
-                    modifier = Modifier.weight(1f),
-                    onClick = { nav.to(Screen.ItemDetail("new:$roomId")) }
-                )
-            }
-        }
+        if (!looseBar) AddBar(Modifier.padding(Tokens.edge))
     }
 }
 

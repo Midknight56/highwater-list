@@ -238,6 +238,8 @@ try {
   });
   await step('More', 'More, Delete my data. Delete your list shows what goes: Next. Type "Delete this list" and press Delete.', async () => {
     const m = [];
+    // The Export screen of the step before has no tab bar: Back first, as a person does.
+    await tap('Back', 1500);
     await need(m, 'More');
     await need(m, 'Delete my data');
     if (!(await shown('Delete your list', 4000))) m.push('no "Delete your list"');

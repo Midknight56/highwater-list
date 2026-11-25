@@ -24,6 +24,8 @@ val PHONES = listOf(
     Phone("small-360x640-font200", 360, 640, 2f),
     // The smallest phone of the redesign brief: 320 dp wide at the largest text.
     Phone("small-320x640-font200", 320, 640, 2f),
+    // The shortest phone of the brief (320 x 568), where the fixed parts leave the least room.
+    Phone("small-320x568-font200", 320, 568, 2f),
 )
 
 object CaptureKit {
@@ -97,16 +99,36 @@ object CaptureKit {
                 if (cut) out += "cut text: \"${r.layoutInput.text}\""
                 // A word broken in two across lines ("Trou / sers") is as bad as a cut one.
                 val t = r.layoutInput.text.text
+                // Text that scrolls sideways on its own, although every part of it (split at spaces and after
+                // hyphens) fits its box, reads as cut off: it should wrap. A single part wider than the box may scroll.
+                val slide = n.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.maxValue?.invoke() ?: 0f
+                if (slide > 0.5f) {
+                    val fits = Regex("""[^\s-]+-?""").findAll(t).all { part ->
+                        r.getBoundingBox(part.range.last).right - r.getBoundingBox(part.range.first).left <= n.size.width + 0.5f
+                    }
+                    if (fits) out += "scrolls sideways but could wrap: \"$t\""
+                }
                 for (line in 0 until r.lineCount - 1) {
                     val end = r.getLineEnd(line)
                     if (end !in 1 until t.length || !t[end - 1].isLetterOrDigit() || !t[end].isLetterOrDigit()) continue
-                    // An id of 14 or more characters (a model name, a job id) is not a word and may break anywhere.
+                    // An id of 14 or more characters (a model name, a job id) is not a word and may break anywhere in
+                    // running text. A heading never holds an id, and a name made of parts has hyphens to break at:
+                    // any word cut in those is a fault.
                     val word = Regex("""\S+""").findAll(t).first { end in it.range }.value
-                    if (word.length < 14) out += "word split across lines: \"$t\""
+                    if (word.length < 14 || '-' in word || n.config.contains(SemanticsProperties.Heading)) out += "word split across lines: \"$t\""
                 }
             }
         }
+        // A screen's scrolling area must be tall enough to use: when the fixed parts around it (header, title, pinned
+        // buttons, tab rows) leave under a quarter of the screen, rows are there but cannot be seen or reached.
+        for (n in allNodes(root)) {
+            val range = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: continue
+            if (range.maxValue() <= 0.5f) continue
+            val high = n.size.height / density
+            if (high < screen.height * 0.25f) out += "scroll area only ${high.toInt()} dp high on a ${screen.height.toInt()} dp screen"
+        }
         out += a11yProblems(rule, density)
+        out += contrastProblems(rule)
         return out.distinct()
     }
 
@@ -136,6 +158,65 @@ object CaptureKit {
     }
 
     /** True inside a row that scrolls sideways, where a control may run past the edge on purpose. */
+    /**
+     * Drawn text stands out from what is behind it, measured on the pixels (WCAG 2.2 1.4.3): 4.5 to 1 or more, 3 to 1
+     * for large text (24 sp, or 18.66 sp bold). The ground is the commonest colour in the text's box; the ink is the
+     * colour there that stands out most. Not measured: a control that is off, a text cut by a scroll edge, and the
+     * screen behind an open sheet. A palette test cannot catch a text drawn in a colour no pair lists.
+     */
+    fun contrastProblems(rule: ComposeContentTestRule): List<String> {
+        // The test phone draws no end to a press shade (a real screen does), so every press shade is ended first and
+        // the colours at rest are measured.
+        repeat(10) {
+            rule.mainClock.advanceTimeBy(100)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+            rule.waitForIdle()
+        }
+        val view = (rule.onRoot().fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        rule.runOnUiThread { endShades(view.rootView) }
+        rule.waitForIdle()
+        val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val picture = rule.onRoot().captureToImage().asAndroidBitmap()
+        fun all(n: SemanticsNode): List<SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+        val nodes = all(root)
+        val sheet = nodes.lastOrNull { it.config.getOrNull(SemanticsProperties.TestTag)?.endsWith("-sheet") == true }
+        fun off(n: SemanticsNode): Boolean = n.config.contains(SemanticsProperties.Disabled) || n.parent?.let { off(it) } == true
+        val out = mutableListOf<String>()
+        for (n in if (sheet != null) all(sheet) else nodes) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val layout = layouts.firstOrNull() ?: continue
+            val words = layout.layoutInput.text.text
+            if (words.isBlank() || off(n)) continue
+            val box = n.boundsInRoot
+            if (box.height + 1 < n.size.height || box.width + 1 < n.size.width) continue
+            val x0 = box.left.toInt().coerceAtLeast(0)
+            val x1 = box.right.toInt().coerceAtMost(picture.width)
+            val y0 = box.top.toInt().coerceAtLeast(0)
+            val y1 = box.bottom.toInt().coerceAtMost(picture.height)
+            if (x1 - x0 < 4 || y1 - y0 < 4) continue
+            val seen = HashMap<Int, Int>()
+            for (y in y0 until y1) for (x in x0 until x1) picture.getPixel(x, y).let { seen[it] = (seen[it] ?: 0) + 1 }
+            val ground = seen.maxByOrNull { it.value }!!.key
+            // A one letter text ("!") at a low test density is all edge pixels, none seen 3 times: then every colour
+            // counts. Text drawn in the ground's own colour leaves only the ground, and reads 1 to 1.
+            val others = seen.filterKeys { it != ground }
+            val inks = others.filterValues { it >= 3 }.keys.ifEmpty { others.keys }
+            val best = inks.maxOfOrNull { com.midknightltd.hybridkit.a11y.Contrast.ratio(it, ground) } ?: 1.0
+            val style = layout.layoutInput.style
+            val size = if (style.fontSize.isSp) style.fontSize.value else 14f
+            val large = size >= 24f || (size >= 18.66f && (style.fontWeight?.weight ?: 400) >= 700)
+            val needs = if (large) 3.0 else 4.5
+            if (best < needs) out += "\"${words.take(40)}\": ${"%.2f".format(best)} to 1 (needs $needs)"
+        }
+        return out
+    }
+
+    private fun endShades(v: android.view.View) {
+        v.jumpDrawablesToCurrentState()
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) endShades(v.getChildAt(i))
+    }
+
     private fun inSideScroll(n: SemanticsNode): Boolean {
         var p = n.parent
         while (p != null) {

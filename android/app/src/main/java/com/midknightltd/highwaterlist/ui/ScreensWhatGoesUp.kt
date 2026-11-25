@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import com.midknightltd.highwaterlist.logic.bytesText
  * S21 What goes up, read only: what this install sent to the cloud (the kit's payload log, last 50) with byte totals,
  * and what list sync sends. [ask] opens the two cloud questions first (from More, Cloud help).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScreensWhatGoesUp(
     core: Core,
@@ -61,8 +63,9 @@ fun ScreensWhatGoesUp(
                 log.forEach { e ->
                     CardBox {
                         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                                Text(text = featureWords(e.feature), style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                            // The size sits beside the feature's name, or under it when both do not fit on one line.
+                            androidx.compose.foundation.layout.FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(text = featureWords(e.feature), style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
                                 Text(text = bytesText(e.bytes.toLong()), style = AppType.money, color = AppTheme.pal.secondText)
                             }
                             Text(text = Format.clock(e.at), style = AppType.small, color = AppTheme.pal.secondText)

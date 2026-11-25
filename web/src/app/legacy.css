@@ -95,7 +95,7 @@
 .room-block .amount { font-size: 18px; flex: 0 0 auto; }
 .room-block .name { font-size: 18px; font-weight: 700; }
 .model-names { overflow-x: auto; }
-.model-names > span, .model-id { white-space: nowrap; }
+/* A model name wraps after its hyphens (WholeWords); each piece stays whole. */
 /* S4 item rows: photo square left, name and one meta line, the value right. */
 .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--gap); padding: 4px 4px 0; }
 .section-head .count { font-weight: 700; }

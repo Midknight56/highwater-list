@@ -4,7 +4,7 @@ import { ScreenHead } from '../ui/frame';
 import { useEffect, useState } from 'preact/hooks';
 import type { LedgerEntry } from '@kit';
 import { bytesText } from '@shared/logic/bytes';
-import { t, Button, Sheet, Seg } from '../ui/parts';
+import { t, Select, Button, Sheet, Seg, WholeWords } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, type AskRequest } from '../app/core';
 import { go, parse } from '../app/route';
 import { time } from '../app/format';
@@ -25,11 +25,11 @@ function Questions({ onDone }: { onDone: () => void }) {
         <Seg label={t('up.adult')} options={[['yes', t('common.yes')], ['no', t('common.no')]]} value={adult} onChange={setAdult} />
       </div>
       <div class="field"><label for="up-country">{t('up.country')}</label>
-        <select id="up-country" class="input" value={country} onChange={(e) => setCountry(e.currentTarget.value)}>
+        <Select id="up-country" value={country} onChange={(e) => setCountry(e.currentTarget.value)}>
           <option value="">{t('up.pick_country')}</option>
           {REGION_CODES.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
           {OTHER.map((c) => <option key={c} value={c}>{countryName(c)}</option>)}
-        </select>
+        </Select>
       </div>
       <Button kind="main" disabled={!adult || !country} onClick={async () => { await saveConsent({ adult: adult!, current_country: country, cloud_help_on: true }); onDone(); }}>{t('up.continue')}</Button>
     </div>
@@ -68,7 +68,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
         <div class="stack" data-preview>
           <table class="table"><tbody>
             <tr><th>{t('up.feature')}</th><td>{t(feat.label)}</td></tr>
-            <tr><th>{t('up.model')}</th><td class="mono">{d.modelName ?? ''}</td></tr>
+            <tr><th>{t('up.model')}</th><td class="mono"><WholeWords text={d.modelName ?? ''} /></td></tr>
             <tr><th>{t('up.size')}</th><td class="mono" data-bytes={d.bytes}>{bytesText(d.bytes)}</td></tr>
           </tbody></table>
           {req.image && <img class="crop-preview" src={req.image.url} alt="" width={req.image.width} height={req.image.height} />}
@@ -78,7 +78,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
           <p class="small">{t('up.free_line')}</p>
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
           {kind === 'pdf' && <p class="small">{t('booklet.check_every')}</p>}
-          {isText && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
+          {isText && d.canRemember !== false && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
           <div class="row-btns">
             <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t('up.send')}</Button>
             <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>
@@ -111,7 +111,7 @@ export function UpLog() {
           <div class="tablewrap">
             <table class="table" data-up-log>
               <thead><tr><th>{t('ledger.title')}</th><th>{t('up.feature')}</th><th>{t('up.model')}</th><th class="num">{t('up.size')}</th></tr></thead>
-              <tbody>{rows.map((r) => <tr key={r.id}><td>{time(r.at)}</td><td>{FEATURE[r.feature] ? t(FEATURE[r.feature]!.label) : r.feature}</td><td class="mono model-id">{r.modelName ?? ''}</td><td class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
+              <tbody>{rows.map((r) => <tr key={r.id}><td data-label={t('ledger.title')}>{time(r.at)}</td><td data-label={t('up.feature')}>{FEATURE[r.feature] ? t(FEATURE[r.feature]!.label) : r.feature}</td><td data-label={t('up.model')} class="mono model-id"><WholeWords text={r.modelName ?? ''} /></td><td data-label={t('up.size')} class="num mono">{bytesText(r.bytesUp)}</td></tr>)}</tbody>
             </table>
           </div>
         </div>

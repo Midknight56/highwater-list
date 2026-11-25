@@ -69,105 +69,104 @@ fun ScreensPolicy(
     val dates = cards.filter { it.kind == "deadline" }
     val others = cards.filter { it.kind in listOf("deductible", "valuation", "duty") }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // S11, as web S11Policy.tsx: page, booklet, limits (each with its own scope, never added together), dates,
-        // other rules. Rules not in use wait in their own list with "Use this rule".
-        Text(text = S("tab.policy"), style = AppType.title, color = AppTheme.pal.text)
+    PageScroll(Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // S11, as web S11Policy.tsx: page, booklet, limits (each with its own scope, never added together), dates,
+            // other rules. Rules not in use wait in their own list with "Use this rule".
+            Text(text = S("tab.policy"), style = AppType.title, color = AppTheme.pal.text)
 
-        CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenPage() }) {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text = S("policy.page"), style = AppType.title, color = AppTheme.pal.text)
-                Text(
-                    text = page?.let { "${it.insuredName} ${it.policyNumber}".trim().ifEmpty { S("policy.page") } } ?: S("policy.add_page"),
-                    style = AppType.body,
-                    color = AppTheme.pal.text,
-                )
-                ChipView(text = S("policy.stays"), kind = ChipKind.Device)
-            }
-        }
-
-        CardBox {
-            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text = S("policy.booklet"), style = AppType.title, color = AppTheme.pal.text)
-                BookletStateLine(core)
-                SandbagButton(text = S("policy.add_booklet"), primary = true, onClick = onOpenBooklet)
-                if (cards.any { it.origin == "cloud" }) {
-                    Text(text = S("policy.review_booklet"), style = AppType.small, color = AppTheme.pal.secondText)
+            CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenPage() }) {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = S("policy.page"), style = AppType.title, color = AppTheme.pal.text)
+                    Text(
+                        text = page?.let { "${it.insuredName} ${it.policyNumber}".trim().ifEmpty { S("policy.page") } } ?: S("policy.add_page"),
+                        style = AppType.body,
+                        color = AppTheme.pal.text,
+                    )
+                    ChipView(text = S("policy.stays"), kind = ChipKind.Device)
                 }
             }
-        }
 
-        if (page == null && cards.isEmpty()) {
-            Text(text = S("policy.empty"), style = AppType.body, color = AppTheme.pal.secondText)
-        }
-
-        val waiting = cards.filter { !it.inUse && (it.kind == "sub_limit" || it.kind == "deadline") }
-        waiting.forEach { card ->
-            CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
-                    Text(text = S("card.use"), style = AppType.small, color = AppTheme.pal.secondText)
+            CardBox {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(text = S("policy.booklet"), style = AppType.title, color = AppTheme.pal.text)
+                    BookletStateLine(core)
+                    SandbagButton(text = S("policy.add_booklet"), primary = true, onClick = onOpenBooklet)
+                    if (cards.any { it.origin == "cloud" }) {
+                        Text(text = S("policy.review_booklet"), style = AppType.small, color = AppTheme.pal.secondText)
+                    }
                 }
             }
-        }
 
-        SectionTitle(S("policy.limits"))
-        limitRows(core, page?.contentsLimitMinor, limits.filter { it.inUse }).forEach { row ->
-            CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { row.id?.let(onOpenCard) ?: onOpenPage() }) {
-                Text(
-                    text = row.text,
-                    style = AppType.body,
-                    color = when (row.tone) {
-                        "over" -> AppTheme.pal.error
-                        "under" -> AppTheme.pal.successText
-                        "at" -> AppTheme.pal.warningText
-                        "nothing" -> AppTheme.pal.secondText
-                        else -> AppTheme.pal.text
-                    },
-                )
+            if (page == null && cards.isEmpty()) {
+                Text(text = S("policy.empty"), style = AppType.body, color = AppTheme.pal.secondText)
             }
-        }
-        SandbagButton(
-            text = S("policy.add_limit"),
-            primary = false,
-            modifier = Modifier.fillMaxWidth().testTag("policy-add-limit"),
-            onClick = onAddLimit,
-        )
 
-        SectionTitle(S("policy.dates"))
-        val loss = ws.claim?.lossDate
-        dates.filter { it.inUse }.forEach { card ->
-            CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
-                // A FlowRow: at the largest text the word "Typed" goes under the date instead of squeezing it until it breaks.
-                androidx.compose.foundation.layout.FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(text = if (loss != null) dateRow(card, loss) else card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
-                    if (card.origin == "typed") Text(text = S("policy.typed"), style = AppType.small, color = AppTheme.pal.secondText)
-                }
-            }
-        }
-        SandbagButton(
-            text = S("policy.add_date"),
-            primary = false,
-            modifier = Modifier.fillMaxWidth().testTag("policy-add-date"),
-            onClick = onAddDate,
-        )
-
-        if (others.isNotEmpty()) {
-            SectionTitle(S("policy.other"))
-            others.forEach { card ->
+            val waiting = cards.filter { !it.inUse && (it.kind == "sub_limit" || it.kind == "deadline") }
+            waiting.forEach { card ->
                 CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
-                    Text(text = card.title, style = AppType.body, color = AppTheme.pal.text)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                        Text(text = S("card.use"), style = AppType.small, color = AppTheme.pal.secondText)
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            SectionTitle(S("policy.limits"))
+            limitRows(core, page?.contentsLimitMinor, limits.filter { it.inUse }).forEach { row ->
+                CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { row.id?.let(onOpenCard) ?: onOpenPage() }) {
+                    Text(
+                        text = row.text,
+                        style = AppType.body,
+                        color = when (row.tone) {
+                            "over" -> AppTheme.pal.error
+                            "under" -> AppTheme.pal.successText
+                            "at" -> AppTheme.pal.warningText
+                            "nothing" -> AppTheme.pal.secondText
+                            else -> AppTheme.pal.text
+                        },
+                    )
+                }
+            }
+            SandbagButton(
+                text = S("policy.add_limit"),
+                primary = false,
+                modifier = Modifier.fillMaxWidth().testTag("policy-add-limit"),
+                onClick = onAddLimit,
+            )
+
+            SectionTitle(S("policy.dates"))
+            val loss = ws.claim?.lossDate
+            dates.filter { it.inUse }.forEach { card ->
+                CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
+                    // A FlowRow: at the largest text the word "Typed" goes under the date instead of squeezing it until it breaks.
+                    androidx.compose.foundation.layout.FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(text = if (loss != null) dateRow(card, loss) else card.title, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.padding(end = Tokens.gap))
+                        if (card.origin == "typed") Text(text = S("policy.typed"), style = AppType.small, color = AppTheme.pal.secondText)
+                    }
+                }
+            }
+            SandbagButton(
+                text = S("policy.add_date"),
+                primary = false,
+                modifier = Modifier.fillMaxWidth().testTag("policy-add-date"),
+                onClick = onAddDate,
+            )
+
+            if (others.isNotEmpty()) {
+                SectionTitle(S("policy.other"))
+                others.forEach { card ->
+                    CardBox(modifier = Modifier.heightIn(min = 48.dp).clickable { onOpenCard(card.id) }) {
+                        Text(text = card.title, style = AppType.body, color = AppTheme.pal.text)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 

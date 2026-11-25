@@ -1,14 +1,13 @@
 {
   "base": "https://highwater-list.web.app",
   "colors": {
-    "bg": "rgb(11, 34, 51)",
-    "text": "rgb(243, 250, 255)",
-    "accent": "#ffb020"
+    "bg": "rgb(243, 247, 249)",
+    "text": "rgb(11, 34, 51)",
+    "accent": "#8A5600"
   },
   "thumbnail": [
     "hw2-step-4.png",
-    "hw2-step-5-rows.png",
-    "hw2-step-8.png"
+    "hw2-step-5-rows.png"
   ],
   "gallery": [
     {
@@ -23,7 +22,7 @@
     },
     {
       "file": "gallery-03.png",
-      "from": "hw2-step-5.png",
+      "from": "hw2-step-5-rows.png",
       "title": "Each row says who read it"
     },
     {

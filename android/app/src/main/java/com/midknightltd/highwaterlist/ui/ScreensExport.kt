@@ -191,7 +191,7 @@ fun ScreensExport(
                     CardBox(modifier = Modifier.testTag("export-done")) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = S("export.ready"), style = AppType.title, color = AppTheme.pal.success)
+                                Text(text = S("export.ready"), style = AppType.title, color = AppTheme.pal.successText)
                             }
                             for (m in made) {
                                 SandbagButton(

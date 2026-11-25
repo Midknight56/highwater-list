@@ -11,6 +11,7 @@ import { sha256Hex } from '../data/journal';
 import { blankCard, type Card } from '../data/repo';
 import { jobDoc } from '../data/jobDoc';
 import { pricePrompt } from './features';
+import { plainName } from './modelWords';
 import { t } from '../ui/parts';
 
 export interface BookletPart { base64: string; bytes: number; map: number[] }
@@ -91,14 +92,15 @@ export async function checkCards(p: BookletPayload, result: { parts: Array<{ i: 
   for (const part of result.parts) {
     for (const c of part.cards ?? []) {
       const q = findQuote(p.pages, c.quote);
+      const title = plainName(c.title).slice(0, 80);
       const amountOk = !c.amount_text || amountInQuote(c.amount_text, c.quote);
       const timingOk = !c.timing_text || norm(c.quote).includes(norm(c.timing_text));
-      if (!q.found || !amountOk || !timingOk) { left.push({ kind: c.kind, title: c.title.slice(0, 80), quote: c.quote, why: !q.found ? 'quote' : !amountOk ? 'amount' : 'timing' }); continue; }
+      if (!q.found || !amountOk || !timingOk) { left.push({ kind: c.kind, title, quote: c.quote, why: !q.found ? 'quote' : !amountOk ? 'amount' : 'timing' }); continue; }
       const key = `${c.kind}|${q.page}|${norm(c.quote)}`;
       if (seen.has(key)) continue;
       seen.add(key);
       const card = blankCard(now, crypto.randomUUID(), c.kind);
-      card.title = c.title.slice(0, 80);
+      card.title = title;
       card.quote = c.quote;
       card.page = q.page ?? null;
       card.end_page = q.endPage && q.endPage !== q.page ? q.endPage : null;
@@ -115,7 +117,7 @@ export async function checkCards(p: BookletPayload, result: { parts: Array<{ i: 
         card.date_mode = td.date_mode;
         card.days = td.days;
         card.counts_from = 'loss_date';
-        card.deadline_task = /proof of loss/i.test(c.quote) ? 'proof_of_loss' : /inventory|list/i.test(c.title) ? 'inventory' : 'other';
+        card.deadline_task = /proof of loss/i.test(c.quote) ? 'proof_of_loss' : /inventory|list/i.test(title) ? 'inventory' : 'other';
       }
       kept.push(card);
     }

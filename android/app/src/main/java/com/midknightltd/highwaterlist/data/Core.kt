@@ -267,6 +267,9 @@ class Core(val env: Env) {
     )
 
     init {
+        // "Do not ask again" for typed text only (typed lines, notes, reminders, prices, the letter), never for a photo
+        // or a PDF: the app's design.
+        whatGoesUp.canRememberFor = { it in setOf(FeatureIds.F2, FeatureIds.F3, FeatureIds.F6, FeatureIds.F7, FeatureIds.F8) }
         // F2, F3, F6 and F7 start device only (spec A "Consent before the instance"): PREFER_ON_DEVICE falls back to the
         // cloud inside the SDK, so it is set only for a call that has the text yes (Features.kt textCall).
         val light = { config.models("cloud_models_light") }

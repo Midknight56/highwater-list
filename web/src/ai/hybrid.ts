@@ -5,6 +5,7 @@ import {
   type PayloadDescription, type PreviewDecision, type RemoteSource, type SignalWatcher, type Job, type JobStore, type JobHandler,
   type QueuePolicy, type Router, type ModelGate, type Preview, type Ledger, type LedgerRow, type CloudQueue, type KitConfig,
 } from '@kit';
+import { canRemember } from './consent';
 import allow from '@shared/tables/model-allowlist.json';
 import template from '../../../firebase/remoteconfig.template.json';
 
@@ -119,7 +120,7 @@ export function createHybrid(o: {
   const log: string[] = [];
   const config = createKitConfig({ defaults: defaults(), allowList: allow as string[], modelListKeys: ['cloud_models_light', 'cloud_models_heavy'], source: o.source, log: (l) => log.push(l) });
   const guard = createSchemaGuard(schemas());
-  const preview = createPreview({ store: o.kv, ask: o.ask });
+  const preview = createPreview({ store: o.kv, ask: o.ask, canRemember });
   const kitLedger = createLedger({ store: createKvLedgerStore(o.kv), now: o.now });
   const ledger: Ledger = { ...kitLedger, record: async (row) => { const e = await kitLedger.record(row); o.onRecord?.(row); return e; } };
   let router: Router;

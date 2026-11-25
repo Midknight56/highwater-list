@@ -471,6 +471,7 @@ fun EmptyStateView(
 fun FieldBox(
     label: String,
     modifier: Modifier = Modifier,
+    boxModifier: Modifier = Modifier,
     error: String? = null,
     content: @Composable () -> Unit
 ) {
@@ -490,6 +491,7 @@ fun FieldBox(
                     color = if (error == null) Tokens.p.line else Tokens.p.error,
                     shape = RoundedCornerShape(10.dp)
                 )
+                .then(boxModifier)
                 .padding(horizontal = Tokens.gap),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -532,7 +534,7 @@ fun HintField(
     error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    FieldBox(label = label, error = error, modifier = modifier) {
+    FieldBox(label = label, error = error, modifier = modifier, boxModifier = Modifier.testTag("hint-field-border")) {
         BasicTextField(
             value = text,
             onValueChange = onValueChange,
@@ -549,7 +551,7 @@ fun HintField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = Tokens.touch)
-                        .padding(horizontal = Tokens.inner),
+                        .padding(horizontal = Tokens.inner, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (text.isEmpty()) {
@@ -871,22 +873,6 @@ fun AppMark(
 }
 
 @Composable
-fun PhoneOverRoom(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
-        val midX = size.width / 2f
-        val midY = size.height / 2f
-        drawCircle(color = Tokens.p.surface, radius = 50.dp.toPx(), center = Offset(midX, midY))
-        drawRoundRect(
-            color = Tokens.p.main,
-            topLeft = Offset(midX - 25.dp.toPx(), midY - 40.dp.toPx()),
-            size = Size(50.dp.toPx(), 80.dp.toPx()),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
-            style = Stroke(width = 2.dp.toPx())
-        )
-    }
-}
-
-@Composable
 fun PhotoWithRows(modifier: Modifier = Modifier, chip: Boolean = false) {
     Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
         val midX = size.width / 2f
@@ -898,36 +884,6 @@ fun PhotoWithRows(modifier: Modifier = Modifier, chip: Boolean = false) {
             size = Size(70.dp.toPx(), 50.dp.toPx()),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
             style = Stroke(width = 2.dp.toPx())
-        )
-    }
-}
-
-@Composable
-fun RowsAndPhotos(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
-        val midX = size.width / 2f
-        val midY = size.height / 2f
-        drawCircle(color = Tokens.p.surface, radius = 50.dp.toPx(), center = Offset(midX, midY))
-        drawLine(
-            color = Tokens.p.text,
-            start = Offset(midX - 30.dp.toPx(), midY - 15.dp.toPx()),
-            end = Offset(midX + 30.dp.toPx(), midY - 15.dp.toPx()),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Tokens.p.secondText,
-            start = Offset(midX - 30.dp.toPx(), midY),
-            end = Offset(midX + 15.dp.toPx(), midY),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Tokens.p.main,
-            start = Offset(midX - 30.dp.toPx(), midY + 15.dp.toPx()),
-            end = Offset(midX + 25.dp.toPx(), midY + 15.dp.toPx()),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
         )
     }
 }

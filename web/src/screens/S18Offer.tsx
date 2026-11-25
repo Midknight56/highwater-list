@@ -20,7 +20,7 @@ function PaidRow({ item, cut }: { item: Item; cut?: { pct: string; cut: number }
   };
   return (
     <div role="listitem" class="card" data-offer-row={item.name}>
-      <div class="row-line"><strong class="grow">{item.name}</strong><span class="mono">{money(item.qty * (item.unit_price_minor ?? 0))}</span></div>
+      <div class="row-line wrap"><strong class="grow">{item.name}</strong><span class="mono">{money(item.qty * (item.unit_price_minor ?? 0))}</span></div>
       <label class="small" for={`paid-${item.id}`}>{t('offer.paid_row')}</label>
       <input id={`paid-${item.id}`} class="input mono" inputMode="decimal" value={text} aria-invalid={err ? 'true' : 'false'} onInput={(e) => setText(e.currentTarget.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
       {cut && cut.cut > 0 && <span data-cut>{t('offer.less', { pct: cut.pct })}. {t('offer.diff', { amount: money(cut.cut) })}</span>}

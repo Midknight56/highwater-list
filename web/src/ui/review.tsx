@@ -1,6 +1,6 @@
 // The review form for proposed rows (S5 step 3, S6): name in place, a quantity stepper, category, Keep and Drop.
 import labels from '@shared/tables/labels.json';
-import { t, Button, Sheet, SourceChip, type ChipSource } from './parts';
+import { t, Select, Button, Sheet, SourceChip, type ChipSource } from './parts';
 
 export interface Proposal { key: string; name: string; qty: number; cat: string; age_years?: number | null; room_id?: string | null; original_words?: string; side: ChipSource; state: 'open' | 'kept' | 'dropped' }
 
@@ -12,8 +12,8 @@ export function ReviewRows({ rows, onChange, onKeep, onDrop, withAge }: {
     <div class="list" role="list">
       {rows.filter((r) => r.state === 'open').map((r) => (
         <div key={r.key} role="listitem" class="card proposal" data-proposal={r.name}>
-          <div class="row-line">
-            <input class="input grow" aria-label={t('item.name')} maxLength={80} value={r.name} onInput={(e) => onChange(r.key, { name: e.currentTarget.value })} />
+          <div class="row-line wrap">
+            <input class="input grow name-cell" aria-label={t('item.name')} maxLength={80} value={r.name} onInput={(e) => onChange(r.key, { name: e.currentTarget.value })} />
             <SourceChip source={r.side} />
           </div>
           <div class="row-line wrap">
@@ -22,9 +22,9 @@ export function ReviewRows({ rows, onChange, onKeep, onDrop, withAge }: {
               <span class="mono" aria-live="polite">{r.qty}</span>
               <Button small aria-label="+1" disabled={r.qty >= 999} onClick={() => onChange(r.key, { qty: Math.min(999, r.qty + 1) })}>+</Button>
             </div>
-            <select class="input grow" aria-label={t('item.category')} value={r.cat} onChange={(e) => onChange(r.key, { cat: e.currentTarget.value })}>
+            <div class="grow list-cell"><Select aria-label={t('item.category')} value={r.cat} onChange={(e) => onChange(r.key, { cat: e.currentTarget.value })}>
               {Object.entries(labels.category).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </Select></div>
             {withAge && (
               <input class="input age" type="number" inputMode="numeric" min={0} max={99} aria-label={t('line.age')} placeholder={t('line.age')} value={r.age_years ?? ''}
                 onInput={(e) => { const v = e.currentTarget.value; onChange(r.key, { age_years: v === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(v)))) }); }} />

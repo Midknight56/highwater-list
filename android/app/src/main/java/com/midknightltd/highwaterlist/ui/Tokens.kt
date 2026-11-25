@@ -134,7 +134,6 @@ object AppTheme {
 
 typealias AppType = Type
 
-val Palette.success: Color get() = deviceChip
 val Palette.warning: Color get() = waiting
 /** Words in the good and the warning colour, drawn on surface and background (the fills above are for chips, not for words). */
 val Palette.successText: Color get() = ok

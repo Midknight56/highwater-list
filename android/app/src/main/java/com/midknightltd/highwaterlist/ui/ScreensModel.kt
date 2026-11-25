@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import com.midknightltd.hybridkit.gate.GateState
 import kotlinx.coroutines.launch
 
 /** S20 On device model: the real gate state, Get the model, and a one sentence test on the device or the cloud. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScreensModel(
     core: Core,
@@ -115,9 +118,11 @@ fun ScreensModel(
                 is TryOut.Answer -> CardBox(raised = true) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                         Text(text = o.text, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.testTag("try-answer"))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                        // The time line never breaks inside: it stays on one line and moves under the chip when both do not fit.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
                             SourceChip(side = if (o.side == Side.CLOUD) "cloud" else "device")
-                            Text(text = S("gate.took", "ms" to String.format(java.util.Locale.US, "%.1f s", o.ms / 1000.0)), style = AppType.small, color = AppTheme.pal.secondText)
+                            Text(text = S("gate.took", "ms" to String.format(java.util.Locale.US, "%.1f s", o.ms / 1000.0)).replace(' ', '\u00A0'), style = AppType.small, color = AppTheme.pal.secondText,
+                                maxLines = 1, softWrap = false, modifier = Modifier.align(Alignment.CenterVertically))
                         }
                     }
                 }

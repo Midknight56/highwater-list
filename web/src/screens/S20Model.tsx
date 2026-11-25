@@ -68,7 +68,8 @@ export function ModelScreen() {
       {out && ('error' in out ? <p class="err" role="alert">{t(out.error === 'no_answer' ? 'gate.no_answer' : 'err.cloud_refused')}</p> : (
         <div class="card" data-try>
           <p class="pre-line">{plainAnswer(out.text)}</p>
-          <div class="row-line"><SourceChip source={out.side} /><span class="small">{t('gate.took', { ms: `${(out.ms / 1000).toFixed(1)} s` })}</span></div>
+          {/* The time line never breaks inside: it stays on one line and moves under the chip when both do not fit. */}
+          <div class="row-line wrap"><SourceChip source={out.side} /><span class="small nowrap">{t('gate.took', { ms: `${(out.ms / 1000).toFixed(1)} s` }).replace(/ /g, '\u00a0')}</span></div>
         </div>
       ))}
       {help && (

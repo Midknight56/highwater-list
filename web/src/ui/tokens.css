@@ -177,6 +177,7 @@ body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: aut
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25em), 1fr)); gap: var(--gap); }
 .row-line { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
 .row-line.wrap { flex-wrap: wrap; }
+.nowrap { white-space: nowrap; }
 .row-line .grow, .grow { flex: 1; min-width: 0; }
 /* A list or a name box in a row takes its own line when the row is too narrow for its words. */
 .row-line.wrap > :is(.list-cell, .name-cell) { flex: 1 1 12em; }

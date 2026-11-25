@@ -4,6 +4,7 @@ package com.midknightltd.highwaterlist.ui
 // app name with the chips, then the screen's large title), the tab bar with icons, the pinned bar of a task screen,
 // and list rows. Words come from strings; nothing here changes what a screen does, only where things sit.
 import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.Image
@@ -135,7 +136,8 @@ fun BackButton(onClick: () -> Unit, close: Boolean = false, modifier: Modifier =
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AppIcon(if (close) "close" else if (label != null) "check" else "arrow_back", tint = Tokens.p.text)
-        Text(label ?: S(if (close) "common.close" else "common.back"), style = Type.bodyBold, color = Tokens.p.text)
+        val words = label ?: S(if (close) "common.close" else "common.back")
+        Text(shown(words), style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.asWritten(words))
     }
 }
 
@@ -359,14 +361,34 @@ fun ScreenFrame(
 @Composable
 private fun FitTitle(title: String) {
     val style = titleStyle
+    val drawn = shown(title)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
-        val longest = title.split(' ').maxByOrNull { it.length }.orEmpty()
-        val wide = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
         val room = constraints.maxWidth
-        val scale = if (wide > room && wide > 0) room.toFloat() / wide * 0.98f else 1f
-        val fitted = if (scale < 1f) style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale) else style
-        Text(text = title, style = fitted, color = Tokens.p.text, modifier = Modifier.semantics { heading() })
+        // Measure every word as drawn (capitals included) and shrink again until the widest fits: a phone's font scale
+        // is not linear, so one step is not always enough.
+        val start = remember(drawn, room, style) {
+            val words = drawn.split(' ').filter { it.isNotEmpty() }
+            var fit = style
+            for (i in 0 until 6) {
+                val wide = words.maxOfOrNull { measurer.measure(it, fit, softWrap = false, maxLines = 1).size.width } ?: 0
+                if (wide <= room || wide == 0) break
+                val scale = room.toFloat() / wide * 0.98f
+                fit = fit.copy(fontSize = fit.fontSize * scale, lineHeight = fit.lineHeight * scale)
+            }
+            fit
+        }
+        // A font that lays out a little wider than it measures: step down until no line ends inside a word.
+        var step by remember(drawn, room, style) { mutableFloatStateOf(1f) }
+        val fitted = if (step < 1f) start.copy(fontSize = start.fontSize * step, lineHeight = start.lineHeight * step) else start
+        Text(text = drawn, style = fitted, color = Tokens.p.text, modifier = Modifier.asWritten(title, asHeading = true), onTextLayout = { layout ->
+            val text = layout.layoutInput.text.text
+            val broken = (0 until layout.lineCount - 1).any { line ->
+                val end = layout.getLineEnd(line, visibleEnd = false)
+                end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace()
+            }
+            if (broken && step > 0.3f) step *= 0.95f
+        })
     }
 }
 

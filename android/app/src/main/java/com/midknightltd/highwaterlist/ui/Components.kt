@@ -204,10 +204,11 @@ fun SandbagButton(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) AppIcon(icon, tint = ink)
             Text(
-                text = text,
+                text = shown(text),
                 style = Type.button,
                 color = ink,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.asWritten(text),
             )
         }
     }

@@ -2,7 +2,7 @@
 // through S21 first.
 import { ScreenHead } from '../ui/frame';
 import { Fragment } from 'preact';
-import { plainAnswer } from '../logic/plainAnswer';
+import { plainAnswer } from '@kit';
 import { useEffect, useState } from 'preact/hooks';
 import { t, Button, Sheet, SourceChip, Reading } from '../ui/parts';
 import { app, useApp, askUp, cloudOpen } from '../app/core';

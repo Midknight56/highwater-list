@@ -211,10 +211,11 @@ fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String
     for (part in done) {
         for (c in part.cards) {
             val q = findQuote(pages, c.quote)
+            val title = plainName(c.title).take(80)
             val amountOk = c.amountText.isNullOrEmpty() || amountInQuote(c.amountText, c.quote)
             val timingOk = c.timingText.isNullOrEmpty() || norm(c.quote).contains(norm(c.timingText))
             if (!q.found || !amountOk || !timingOk) {
-                left += LeftCard(c.kind, c.title.take(80), c.quote, if (!q.found) "quote" else if (!amountOk) "amount" else "timing")
+                left += LeftCard(c.kind, title, c.quote, if (!q.found) "quote" else if (!amountOk) "amount" else "timing")
                 continue
             }
             val key = "${c.kind}|${q.page}|${norm(c.quote)}"
@@ -223,7 +224,7 @@ fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String
             kept += RuleCard(
                 id = newId(),
                 kind = c.kind,
-                title = c.title.take(80),
+                title = title,
                 quote = c.quote,
                 page = q.page,
                 endPage = q.endPage?.takeIf { it != q.page },
@@ -239,7 +240,7 @@ fun checkCards(p: BookletPayload, done: List<PartDone>, places: Int, now: String
                 countsFrom = td?.let { "loss_date" },
                 deadlineTask = if (c.kind != "deadline") null else when {
                     Regex("proof of loss", RegexOption.IGNORE_CASE).containsMatchIn(c.quote) -> "proof_of_loss"
-                    Regex("inventory|list", RegexOption.IGNORE_CASE).containsMatchIn(c.title) -> "inventory"
+                    Regex("inventory|list", RegexOption.IGNORE_CASE).containsMatchIn(title) -> "inventory"
                     else -> "other"
                 },
                 model = part.model,

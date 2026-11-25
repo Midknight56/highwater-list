@@ -1,6 +1,6 @@
 // S2 Claim setup: date of loss, cause, money, home. Makes the claim and six rooms, then signs in quietly.
 import { useState } from 'preact/hooks';
-import { t, Button, Field, Seg } from '../ui/parts';
+import { t, Select, Button, Field, Seg } from '../ui/parts';
 import labels from '@shared/tables/labels.json';
 import currencies from '@shared/tables/currencies.json';
 import { app, useApp, kickSync, guarded } from '../app/core';
@@ -59,15 +59,15 @@ export function Setup() {
         <input id="loss" class="input" type="date" max={todayIso()} value={date} aria-invalid={dateErr ? 'true' : 'false'} onInput={(e) => setDate(e.currentTarget.value)} />
       </Field>
       <Field id="cause" label={t('setup.cause')}>
-        <select id="cause" class="input" value={cause} onChange={(e) => setCause(e.currentTarget.value as Cause)}>
+        <Select id="cause" value={cause} onChange={(e) => setCause(e.currentTarget.value as Cause)}>
           {Object.entries(labels.cause).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        </Select>
       </Field>
       <Field id="cur" label={t('setup.money')} hint={example ? t('setup.example', { amount: example }) : undefined}>
-        <select id="cur" class="input" value={cur} onChange={(e) => setCur(e.currentTarget.value)}>
+        <Select id="cur" value={cur} onChange={(e) => setCur(e.currentTarget.value)}>
           {currencies.listed.map((c) => <option key={c} value={c}>{c}</option>)}
           <option value="other">{labels.cause.other}</option>
-        </select>
+        </Select>
       </Field>
       {cur === 'other' && (
         <div class="two">
@@ -75,9 +75,9 @@ export function Setup() {
             <input id="code" class="input" maxLength={3} autoCapitalize="characters" value={other} aria-invalid={codeErr ? 'true' : 'false'} onInput={(e) => setOther(e.currentTarget.value)} />
           </Field>
           <Field id="places" label={t('setup.places')}>
-            <select id="places" class="input" value={places} onChange={(e) => setPlaces(Number(e.currentTarget.value))}>
+            <Select id="places" value={places} onChange={(e) => setPlaces(Number(e.currentTarget.value))}>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </Select>
           </Field>
         </div>
       )}

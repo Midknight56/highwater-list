@@ -3,7 +3,7 @@ import { ScreenHead } from '../ui/frame';
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import labels from '@shared/tables/labels.json';
-import { t, Button, Sheet, Field, WholeWords } from '../ui/parts';
+import { t, Select, Button, Sheet, Field, WholeWords } from '../ui/parts';
 import { app, useApp, saveConsent, closedReason, kickSync, guarded, toast } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
@@ -34,8 +34,8 @@ function ClaimSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title={t('more.claim')} onClose={onClose}>
       <Field id="m-loss" label={t('setup.date')} error={err}><input id="m-loss" class="input" type="date" max={todayIso()} value={date} onInput={(e) => { setDate(e.currentTarget.value); setConfirm(false); }} /></Field>
-      <Field id="m-cause" label={t('setup.cause')}><select id="m-cause" class="input" value={cause} onChange={(e) => setCause(e.currentTarget.value as Cause)}>{Object.entries(labels.cause).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-      <Field id="m-home" label={t('setup.home')}><select id="m-home" class="input" value={home} onChange={(e) => setHome(e.currentTarget.value as HomeKind)}>{Object.entries(labels.home_kind).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+      <Field id="m-cause" label={t('setup.cause')}><Select id="m-cause" value={cause} onChange={(e) => setCause(e.currentTarget.value as Cause)}>{Object.entries(labels.cause).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+      <Field id="m-home" label={t('setup.home')}><Select id="m-home" value={home} onChange={(e) => setHome(e.currentTarget.value as HomeKind)}>{Object.entries(labels.home_kind).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
       {before && after && before.due !== after.due && !confirm ? (
         <div class="card"><span>{t('more.loss_change', { a: dateText(before.due), b: dateText(after.due) })}</span><Button kind="main" onClick={() => setConfirm(true)}>{t('more.confirm')}</Button></div>
       ) : <Button kind="main" wide disabled={!!err} onClick={save}>{t('common.save')}</Button>}

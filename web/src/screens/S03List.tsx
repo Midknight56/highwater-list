@@ -1,6 +1,6 @@
 // S3 List (home): the hero number, bytes line, due line, the rooms, and the ways to add.
 import { useEffect, useState } from 'preact/hooks';
-import { t, Button, Sheet, Field, Empty } from '../ui/parts';
+import { t, Select, Button, Sheet, Field, Empty } from '../ui/parts';
 import { EmptyRoom } from '../ui/art';
 import { Icon, ListCard } from '../ui/frame';
 import labels from '@shared/tables/labels.json';
@@ -67,9 +67,9 @@ function AddRoom({ onClose }: { onClose: () => void }) {
         <input id="rname" class="input" maxLength={40} value={name} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
       </Field>
       <Field id="rkind" label={t('list.room_kind')}>
-        <select id="rkind" class="input" value={kind} onChange={(e) => setKind(e.currentTarget.value)}>
+        <Select id="rkind" value={kind} onChange={(e) => setKind(e.currentTarget.value)}>
           {Object.entries(labels.room_kind).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+        </Select>
       </Field>
       <Button kind="main" wide disabled={!ok} onClick={add}>{t('list.add_room')}</Button>
     </Sheet>

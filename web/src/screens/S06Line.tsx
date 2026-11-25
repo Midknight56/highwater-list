@@ -67,8 +67,8 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
 
   return (
     <Sheet title={t('line.title')} onClose={onClose} screen="S6">
-      <div class="row-line">
-        <input ref={field} class="input grow" aria-label={t('line.title')} placeholder={t('line.hint')} maxLength={300} value={text}
+      <div class="row-line wrap">
+        <input ref={field} class="input grow name-cell" aria-label={t('line.title')} placeholder={t('line.hint')} maxLength={300} value={text}
           onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
         <Button kind="main" disabled={!text.trim() || busy} onClick={add}>{t('line.add')}</Button>
       </div>

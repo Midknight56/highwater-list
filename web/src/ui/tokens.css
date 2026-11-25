@@ -177,6 +177,8 @@ body:has(.scrim) .toast { top: calc(8px + env(safe-area-inset-top)); bottom: aut
 .row-line { display: flex; align-items: center; gap: var(--gap); min-width: 0; }
 .row-line.wrap { flex-wrap: wrap; }
 .row-line .grow, .grow { flex: 1; min-width: 0; }
+/* A list or a name box in a row takes its own line when the row is too narrow for its words. */
+.row-line.wrap > :is(.list-cell, .name-cell) { flex: 1 1 12em; }
 .row-btns.tight { flex-wrap: nowrap; }
 .row-btns.tight > .btn { flex: 0 0 auto; }
 .linkline { background: none; border: 0; padding: 8px; min-height: 44px; color: var(--text2); text-decoration: underline; text-align: left; cursor: pointer; font: inherit; }
@@ -236,9 +238,11 @@ a { color: var(--text); }
 /* An icon is 11 + 11 x the text size: it carries its own 22 px text size, so a phone's larger text grows it by half as much as words (22, then 33 at 200%). */
 .icon { display: inline-block; font-size: 22px; width: calc(11px + 0.5em); height: calc(11px + 0.5em); flex: 0 0 auto; vertical-align: middle; }
 /* A select draws the kit's down arrow in place of the browser's. */
-.select-wrap { position: relative; display: block; }
-.select-wrap > select { appearance: none; padding-right: 48px; }
-.select-wrap > .icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.select-wrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.select-wrap > select { appearance: none; padding-right: 48px; grid-area: 1 / 1; }
+.select-wrap > .icon { grid-area: 1 / 1 / 2 / 2; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+/* The whole of a choice too long for its box. */
+.select-whole[data-select-whole] { grid-area: 2 / 1; overflow-wrap: anywhere; }
 .chip-hit { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; }
 button.chip-hit { cursor: pointer; }
 button.chip-hit:focus-visible { outline: 0; }

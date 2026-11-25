@@ -4,6 +4,7 @@ import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Env
 import com.midknightltd.highwaterlist.data.LocalOnlyAccount
 import com.midknightltd.highwaterlist.data.MemoryStore
+import com.midknightltd.hybridkit.ai.ModelEngine
 import com.midknightltd.hybridkit.base.SignInState
 import com.midknightltd.hybridkit.core.Clock
 import com.midknightltd.hybridkit.core.DeviceOption
@@ -57,6 +58,8 @@ class DebugWorld(
     shareDir: java.io.File? = null,
     /** Tests only: stands in for the App Check token refresh, so a test can count it. */
     refreshAppCheck: (suspend () -> Unit)? = null,
+    /** Tests only: wraps the fake engine, to answer as a phone model does. */
+    wrapEngine: (ModelEngine) -> ModelEngine = { it },
 ) {
     val engine = FakeEngine(world, answers)
     val signal = FixedSignal(online)
@@ -68,7 +71,7 @@ class DebugWorld(
         localCache = localCache,
         refreshAppCheck = refreshAppCheck,
         account = account,
-        engine = engine,
+        engine = wrapEngine(engine),
         deviceControl = device,
         prefs = MemoryKeyValueStore(),
         signal = signal,

@@ -39,6 +39,8 @@ import com.midknightltd.hybridkit.preview.Attachment
 import com.midknightltd.hybridkit.preview.Payload
 import com.midknightltd.hybridkit.preview.PersonalDataLeak
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -237,7 +239,7 @@ private suspend fun <T : Any> Core.objCall(
     val got: Got<T?> = textCall(
         feature, promptText, scanText,
         call = { p, side -> router.obj(feature, p, schema, side).also { lastText = if (it is RunResult.Ok) it.reply.text else "" }.schemaMissAsNull(side) },
-        check = { v -> if (v == null) Reject("schema", SCHEMA_RULE) else schemaRule(schema.guardFile!!, lastText)?.let { Reject("schema", it) } ?: check(v) },
+        check = { v -> if (v == null) Reject("schema", SCHEMA_RULE) else typedRule(schema, lastText, v)?.let { Reject("schema", it) } ?: check(v) },
     )
     @Suppress("UNCHECKED_CAST")
     return got as Got<T>
@@ -263,9 +265,27 @@ internal fun reasonCode(reason: String?): String = when (reason) {
 /** The retry line for an answer that does not fit the schema at all. */
 internal const val SCHEMA_RULE = "answer in the exact JSON shape asked for, every field of every item filled"
 
+/** The typed answer written out as the schema names it: every field, an absent one as null. */
+private val answerJson = Json { encodeDefaults = true; explicitNulls = true }
+
+/**
+ * The full shared schema check of a typed answer. A cloud answer is JSON text, and the text is checked as sent. The
+ * phone model's typed answer is an object with no text (Pixel, 25 Nov 2026: the empty text was refused and every typed
+ * read failed), so the object itself is written out and checked.
+ */
+internal fun <T : Any> Core.typedRule(schema: KitSchema<T>, text: String, value: T?): String? {
+    val file = schema.guardFile!!
+    if (value == null || runCatching { Json.parseToJsonElement(text) }.getOrNull() is JsonObject) return schemaRule(file, text)
+    return firstError(file, answerJson.encodeToJsonElement(schema.serializer, value))
+}
+
 /** The first schema error as a rule line, or null when the answer passes the full shared schema. */
 internal fun Core.schemaRule(file: String, text: String): String? {
     val element = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return "the answer must be JSON"
+    return firstError(file, element)
+}
+
+private fun Core.firstError(file: String, element: JsonElement): String? {
     val e = guard.check(file, element).errors.firstOrNull() ?: return null
     return "${e.path.ifEmpty { "/" }} ${e.message}"
 }
@@ -311,7 +331,7 @@ private val lenientJson = Json { ignoreUnknownKeys = true }
  */
 internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? = null): LineCheck {
     val text = line.trim().take(300)
-    schemaRule(lineSchema.guardFile!!, raw)?.let { return LineCheck(false, "", it) }
+    typedRule(lineSchema, raw, value)?.let { return LineCheck(false, "", it) }
     val v = value ?: runCatching { lenientJson.decodeFromString(LineAnswer.serializer(), raw) }.getOrNull()
         ?: return LineCheck(false, "", "the answer did not decode")
     val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
@@ -576,7 +596,7 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
     var cut = false
     var lastText = ""
     val check: (PhotoAnswer) -> Reject? = { v ->
-        schemaRule(photoSchema.guardFile!!, lastText)?.let { Reject("schema", it) } ?: run {
+        typedRule(photoSchema, lastText, v)?.let { Reject("schema", it) } ?: run {
             cut = v.items.size > max
             rows = checkF1(v.items.map { PhotoRow(plainName(it.name), it.qty.toLong(), it.cat) }, stop, max)
             null
@@ -612,7 +632,7 @@ private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
     var lastText = ""
     val r = checkedInFront(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
-        check = { schemaRule(pageSchema.guardFile!!, lastText)?.let { Reject("schema", it) } })
+        check = { v -> typedRule(pageSchema, lastText, v)?.let { Reject("schema", it) } })
     val v = r.value ?: return null
     fun plain(s: String?) = s?.let(::plainName)
     return checkF5(PageAnswer(plain(v.insured_name), plain(v.address), plain(v.policy_number), plain(v.contents_limit_text),

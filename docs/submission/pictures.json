@@ -7,8 +7,7 @@
     "sub": "Every item, its room and its price, ready for the insurer.",
     "screens": [
       "hw2-step-4.png",
-      "hw2-step-5-rows.png",
-      "hw2-step-8.png"
+      "hw2-step-5-rows.png"
     ]
   },
   "gallery": [
@@ -23,7 +22,7 @@
       "detail": "$4,678.00 documented, room by room."
     },
     {
-      "screen": "hw2-step-5.png",
+      "screen": "hw2-step-5-rows.png",
       "title": "Each row says who read it",
       "detail": "This TV row was read In the cloud."
     },

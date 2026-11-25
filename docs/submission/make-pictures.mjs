@@ -1,8 +1,8 @@
 // Cover picture (3:2) and gallery pictures, made from the live app.
 // 1. Walks the live site with the app's own judge walk at phone size (PHONE=1), pictures into a fresh folder.
 // 2. Opens the live site again and reads its own colours and fonts from the page, so the pictures use today's look.
-// 3. Builds, inside that page, a 1800 x 1200 thumbnail (app name, the answer as large type, three phone screens)
-//    and one 1800 x 1200 gallery picture per chosen step (caption beside the phone screen), in judge walk order.
+// 3. Builds, inside that page, a 1800 x 1200 thumbnail (app name, the answer as large type, two phone screens)
+//    and one 1800 x 1200 gallery picture per chosen step (caption beside a phone 900 px wide), in judge walk order.
 // Redo after a redesign: from the repo root, `node docs/submission/make-pictures.mjs`
 // (SHOTS=<folder> reuses the pictures of an earlier walk instead of walking again).
 import { spawnSync } from 'node:child_process';
@@ -54,11 +54,40 @@ if (cfg.colors) Object.assign(look, cfg.colors);
 console.log('look read from the live page:', JSON.stringify(look));
 
 // Crop each walk picture to the phone screen the person saw (the walk saves the whole page).
-async function phoneShot(file) {
+async function screenShot(file) {
   const meta = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return { w: i.naturalWidth, h: i.naturalHeight }; }, screen(file));
-  const scale = meta.w / 390;
-  return { src: screen(file), w: meta.w, h: Math.min(meta.h, Math.round(VIEW_H * scale)) };
+  return { src: screen(file), w: meta.w, h: Math.min(meta.h, Math.round(VIEW_H * meta.w / 390)) };
 }
+async function phoneShot(file) {
+  // The phone screen the person saw, cut just below its last content (a short screen does not leave a tall empty phone).
+  const meta = await page.evaluate(async ({ src, viewH }) => {
+    const i = new Image(); i.src = src; await i.decode();
+    const w = i.naturalWidth; const full = Math.min(i.naturalHeight, Math.round(viewH * w / 390));
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: full });
+    const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+    const px = g.getImageData(0, 0, w, full).data;
+    const at = (x, y) => (y * w + x) * 4;
+    const base = [px[at(2, full - 2)], px[at(2, full - 2) + 1], px[at(2, full - 2) + 2]];
+    let last = 0;
+    for (let y = full - 1; y >= 0 && !last; y--) {
+      for (let x = 0; x < w; x += 2) {
+        const k = at(x, y);
+        if (Math.abs(px[k] - base[0]) + Math.abs(px[k + 1] - base[1]) + Math.abs(px[k + 2] - base[2]) > 24) { last = y; break; }
+      }
+    }
+    return { w, h: Math.min(full, last + Math.round(28 * w / 390)) };
+  }, { src: screen(file), viewH: VIEW_H });
+  return { src: screen(file), w: meta.w, h: meta.h };
+}
+/**
+ * A gallery phone drawn [maxW] wide and at most [maxH] tall, so its words read at thumbnail size. A screen taller than
+ * that shows its top part (where each step's point is), with a fade at the cut so it does not end in a hard edge.
+ */
+const bigPhone = (s, maxH, maxW) => {
+  const h = Math.min(maxH, Math.round(maxW * s.h / s.w));
+  const cut = Math.round(maxW * s.h / s.w) > maxH;
+  return `<div class="phone big${cut ? ' cut' : ''}" style="width:${maxW}px;height:${h}px"><img src="${s.src}" style="width:${maxW}px"></div>`;
+};
 const phone = (s, height) => {
   const w = Math.round(s.w * height / s.h);
   return `<div class="phone" style="width:${w}px;height:${height}px"><img src="${s.src}" style="width:${w}px"></div>`;
@@ -66,18 +95,21 @@ const phone = (s, height) => {
 const css = `
   * { box-sizing: border-box; margin: 0; }
   html, body { margin: 0 !important; padding: 0 !important; max-width: none !important; width: 1800px; height: 1200px; overflow: hidden; background: ${look.bg}; color: ${look.text}; font-family: ${look.font}; }
-  .wrap { position: absolute; inset: 0; padding: 64px 80px; }
-  h1 { font-family: ${look.titleFont}; font-size: 92px; line-height: 1; font-weight: 700; }
-  .answer { font-family: ${look.titleFont}; font-size: 54px; font-weight: 700; margin-top: 22px; color: ${look.accent ?? look.text}; }
-  .sub { font-size: 34px; margin-top: 14px; opacity: .85; }
-  .phones { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 64px; align-items: flex-start; }
+  .wrap { position: absolute; inset: 0; display: flex; align-items: center; gap: 44px; padding: 24px 40px 24px 64px; }
+  .words { flex: 1; min-width: 0; }
+  h1 { font-family: ${look.titleFont}; font-size: 100px; line-height: 1.02; font-weight: 700; }
+  .answer { font-family: ${look.titleFont}; font-size: 76px; line-height: 1.12; font-weight: 700; margin-top: 44px; color: ${look.accent ?? look.text}; }
+  .sub { font-size: 40px; line-height: 1.35; margin-top: 36px; opacity: .88; }
+  .phones { display: flex; gap: 36px; }
   .phone { overflow: hidden; border-radius: 40px; border: 8px solid ${look.accent ?? look.text}; background: ${look.bg}; flex: none; }
   .phone img { display: block; }
-  .g { display: flex; align-items: center; gap: 90px; height: 100%; }
-  .g .cap { flex: 1; }
+  .phone.big { position: relative; }
+  .phone.cut::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(to bottom, transparent, ${look.bg}); }
+  .g { display: flex; align-items: center; gap: 70px; height: 100%; padding: 50px 70px; }
+  .g .cap { flex: 1; min-width: 0; }
   .g .n { font-family: ${look.titleFont}; font-size: 40px; font-weight: 700; color: ${look.accent ?? look.text}; }
-  .g .t { font-family: ${look.titleFont}; font-size: 72px; line-height: 1.08; font-weight: 700; margin-top: 18px; }
-  .g .d { font-size: 36px; line-height: 1.35; margin-top: 26px; opacity: .88; }
+  .g .t { font-family: ${look.titleFont}; font-size: 76px; line-height: 1.08; font-weight: 700; margin-top: 18px; }
+  .g .d { font-size: 40px; line-height: 1.35; margin-top: 26px; opacity: .88; }
   .g .app { font-family: ${look.titleFont}; font-size: 34px; font-weight: 700; margin-bottom: 40px; opacity: .8; }
 `;
 async function render(html, out) {
@@ -98,19 +130,18 @@ async function render(html, out) {
 const outDir = join(ROOT, cfg.out ?? 'docs/submission');
 mkdirSync(outDir, { recursive: true });
 const thumbs = [];
-for (const f of cfg.thumbnail.screens) thumbs.push(await phoneShot(f));
-const thumbTop = cfg.thumbnail.sub ? 330 : 270;
-await render(`<div class="wrap"><h1>${esc(cfg.app)}</h1><div class="answer">${esc(cfg.thumbnail.answer)}</div>`
+for (const f of cfg.thumbnail.screens) thumbs.push(await screenShot(f));
+// The words at the left, large; the phones fill the picture's height.
+await render(`<div class="wrap"><div class="words"><h1>${esc(cfg.app)}</h1><div class="answer">${esc(cfg.thumbnail.answer)}</div>`
   + (cfg.thumbnail.sub ? `<div class="sub">${esc(cfg.thumbnail.sub)}</div>` : '')
-  // Each phone shows its whole screen down to the tab bar: nothing ends in a half cut panel.
-  + `</div><div class="phones" style="top:${thumbTop}px">${thumbs.map((s) => phone(s, 1200 - thumbTop - 28)).join('')}</div>`, join(outDir, 'thumbnail-3x2.png'));
+  + `</div><div class="phones">${thumbs.map((s) => phone(s, 1152)).join('')}</div></div>`, join(outDir, 'thumbnail-3x2.png'));
 
 const list = [];
 for (const [i, g] of cfg.gallery.entries()) {
   const s = await phoneShot(g.screen);
   const name = `gallery-${String(i + 1).padStart(2, '0')}.png`;
-  await render(`<div class="wrap"><div class="g"><div class="cap"><div class="app">${esc(cfg.app)}</div><div class="n">${i + 1} of ${cfg.gallery.length}</div>`
-    + `<div class="t">${esc(g.title)}</div>${g.detail ? `<div class="d">${esc(g.detail)}</div>` : ''}</div>${phone(s, 1072)}</div></div>`, join(outDir, name));
+  await render(`<div class="g"><div class="cap"><div class="app">${esc(cfg.app)}</div><div class="n">${i + 1} of ${cfg.gallery.length}</div>`
+    + `<div class="t">${esc(g.title)}</div>${g.detail ? `<div class="d">${esc(g.detail)}</div>` : ''}</div>${bigPhone(s, 1100, 900)}</div>`, join(outDir, name));
   list.push({ file: name, from: g.screen, title: g.title });
 }
 writeFileSync(join(outDir, 'pictures.made.json'), JSON.stringify({ base: cfg.base, colors: { bg: look.bg, text: look.text, accent: look.accent }, thumbnail: cfg.thumbnail.screens, gallery: list }, null, 2) + '\n');

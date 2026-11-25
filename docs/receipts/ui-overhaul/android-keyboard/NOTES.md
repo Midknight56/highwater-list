@@ -10,3 +10,4 @@ on the PC, not a real phone. Test: `android/app/src/test/.../ui/KeyboardRoomTest
 
 Change: above 1.3 times text size the tabs hide while the keyboard is up, and a pinned bar that would leave the page
 under a quarter of the screen scrolls with the page.
+Pictures: `before-*.png` (red) and `after-*.png`. The empty lower part of each picture is where the keyboard sits.

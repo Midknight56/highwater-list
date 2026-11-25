@@ -39,7 +39,7 @@ struct QtyStepper: View {
   private func stepButton(_ icon: String, _ action: @escaping () -> Void) -> some View {
     let shape = RoundedRectangle(cornerRadius: T.radius.input)
     return Button(action: action) {
-      SymbolIcon(icon).foregroundStyle(T.p.text).frame(width: T.size.field, height: T.size.field)
+      IconButtonFace(icon: icon, minSide: T.size.field).foregroundStyle(T.p.text)
         .background(shape.fill(T.p.surface))
         .overlay(shape.strokeBorder(T.p.line, lineWidth: T.stroke.edge))
     }

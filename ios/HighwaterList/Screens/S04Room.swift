@@ -175,7 +175,7 @@ struct RoomScreen: View {
 
   private var backButton: some View {
     Button { nav.listPath = [] } label: {
-      SymbolIcon(T.icon.back).foregroundStyle(T.p.text).frame(width: T.size.touch, height: T.size.touch)
+      IconButtonFace(icon: T.icon.back).foregroundStyle(T.p.text)
         .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.raised))
     }
     .buttonStyle(.plain).accessibilityLabel(S.t("common.back"))

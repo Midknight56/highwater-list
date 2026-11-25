@@ -1,16 +1,14 @@
 # Testing Highwater List
 
-DRAFT, 17 Nov 2026. Lines marked **OWED** are not true yet. Every other line was read from the code on `main`.
-
 Highwater List helps you list what a storm took from your home, room by room, even with no signal. A photo or a
 typed line becomes rows you review. Code checks every row against your own words. You export a contents list.
 
 ## Open it
 
-- Web: `https://highwater-list.web.app` in Chrome on a computer or a phone. **OWED: the site is not live yet.**
+- Web: `https://highwater-list.web.app` in Chrome on a computer or a phone.
 - The Android file `highwater-list.apk` is uploaded with the entry. It needs Android 8 or newer. See **Install on Android** below.
-- iPhone: **OWED: the TestFlight link.** A TestFlight install may ask for an Apple account. That is TestFlight, not
-  this app. The app needs iOS 26.
+- iPhone: there is no TestFlight link. Build the app from this repo on a Mac with Xcode, as **iPhone** in
+  `README.md` says. It needs iOS 26. Model answers need your own Firebase config file in the build.
 
 ## Logins
 
@@ -93,6 +91,6 @@ prices and photo crops (`shared/logic/freeTier.ts`, limits read 17 Nov 2026).
 ## Android and iPhone
 
 - Android: on a phone on Google's Gemini Nano list, press **Get the model** on the model screen (**More**, **On device model**); typed lines are then read on the phone, with no signal too. On any other phone that screen says "No on device model here." and lines are read in the cloud with your yes.
-- iPhone: **OWED: the TestFlight link.** With Apple Intelligence on, typed lines run on the iPhone. A photo is read
-  in the cloud only, one reviewed crop at a time, with your yes. Without Apple Intelligence, typed lines use the
-  cloud with your yes.
+- iPhone: build it from this repo (**iPhone** in `README.md`). With Apple Intelligence on, typed lines run on the
+  iPhone. A photo is read in the cloud only, one reviewed crop at a time, with your yes. Without Apple Intelligence,
+  typed lines use the cloud with your yes.

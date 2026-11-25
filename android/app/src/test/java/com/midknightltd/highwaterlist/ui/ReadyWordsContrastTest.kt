@@ -1,18 +1,13 @@
 package com.midknightltd.highwaterlist.ui
 
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.text.TextLayoutResult
 import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.ready
 import com.midknightltd.highwaterlist.data.saveItem
 import com.midknightltd.highwaterlist.data.startClaim
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.logic.TestShared
-import com.midknightltd.hybridkit.a11y.Contrast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +20,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import androidx.compose.foundation.background
 
 /**
  * "Ready to send" reads on its light card: the words stand 4.5 to 1 or more on the card (they were drawn in the good
@@ -40,13 +37,6 @@ class ReadyWordsContrastTest {
     @Before fun setUp() = TestShared.install()
     @After fun tearDown() = scope.cancel()
 
-    private fun colour(words: String): Int {
-        val node = rule.onNodeWithText(words, useUnmergedTree = true).fetchSemanticsNode()
-        val layouts = mutableListOf<TextLayoutResult>()
-        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-        return layouts.first().layoutInput.style.color.toArgb()
-    }
-
     @Test fun readyToSendReadsOnItsCard() {
         val w = DebugWorld(scope)
         runBlocking { w.core.start() }
@@ -59,11 +49,9 @@ class ReadyWordsContrastTest {
         assertTrue(w.core.ready.ready, "the list is ready to send: ${w.core.ready}")
         rule.setContent { HighwaterListApp(core = w.core, initialScreen = Screen.Main(MainTab.Send)) }
         rule.waitForIdle()
-        val ink = colour(S("send.ready"))
-        // The ready card is a raised card.
-        val ratio = Contrast.ratio(ink, Tokens.p.raised.toArgb())
         assertTrue(!Tokens.p.dark, "the light palette is under test")
-        assertTrue(ratio >= 4.5, "Ready to send is ${"%.2f".format(ratio)} to 1 on its card")
+        rule.onNodeWithText(S("send.ready"), useUnmergedTree = true).assertExists()
+        assertEquals(emptyList(), CaptureKit.contrastProblems(rule))
     }
 
     @Test fun fileReadyReadsOnItsCard() {
@@ -81,7 +69,20 @@ class ReadyWordsContrastTest {
         rule.onNodeWithTag("export-make", useUnmergedTree = true).performClick()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("export-done"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
-        val ratio = Contrast.ratio(colour(S("export.ready")), Tokens.p.surface.toArgb())
-        assertTrue(ratio >= 4.5, "File ready is ${"%.2f".format(ratio)} to 1 on its card")
+        rule.onNodeWithText(S("export.ready"), useUnmergedTree = true).performScrollTo().assertExists()
+        rule.waitForIdle()
+        assertEquals(emptyList(), CaptureKit.contrastProblems(rule))
+    }
+
+    /** The checker is shown to catch what it is for: pale words on white are named, dark words on white are not. */
+    @Test fun aPlantedPaleTextIsNamed() {
+        rule.setContent {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color.White)) {
+                androidx.compose.material3.Text("Pale words", color = androidx.compose.ui.graphics.Color(0xFFCDEFE6))
+                androidx.compose.material3.Text("Dark words", color = androidx.compose.ui.graphics.Color(0xFF0B2233))
+            }
+        }
+        val named = CaptureKit.contrastProblems(rule)
+        assertTrue(named.size == 1 && "Pale words" in named.single(), "only the pale words are named: $named")
     }
 }

@@ -51,7 +51,7 @@ fun ScreensAbout(
                         Text(
                             text = title,
                             style = AppType.body,
-                            color = AppTheme.pal.main,
+                            color = AppTheme.pal.accentText,
                             modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { uri.openUri(url) }.padding(vertical = 12.dp),
                         )
                     }

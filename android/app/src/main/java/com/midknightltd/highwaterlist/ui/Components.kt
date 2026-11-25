@@ -873,22 +873,6 @@ fun AppMark(
 }
 
 @Composable
-fun PhoneOverRoom(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
-        val midX = size.width / 2f
-        val midY = size.height / 2f
-        drawCircle(color = Tokens.p.surface, radius = 50.dp.toPx(), center = Offset(midX, midY))
-        drawRoundRect(
-            color = Tokens.p.main,
-            topLeft = Offset(midX - 25.dp.toPx(), midY - 40.dp.toPx()),
-            size = Size(50.dp.toPx(), 80.dp.toPx()),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
-            style = Stroke(width = 2.dp.toPx())
-        )
-    }
-}
-
-@Composable
 fun PhotoWithRows(modifier: Modifier = Modifier, chip: Boolean = false) {
     Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
         val midX = size.width / 2f
@@ -900,36 +884,6 @@ fun PhotoWithRows(modifier: Modifier = Modifier, chip: Boolean = false) {
             size = Size(70.dp.toPx(), 50.dp.toPx()),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
             style = Stroke(width = 2.dp.toPx())
-        )
-    }
-}
-
-@Composable
-fun RowsAndPhotos(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.height(140.dp).fillMaxWidth()) {
-        val midX = size.width / 2f
-        val midY = size.height / 2f
-        drawCircle(color = Tokens.p.surface, radius = 50.dp.toPx(), center = Offset(midX, midY))
-        drawLine(
-            color = Tokens.p.text,
-            start = Offset(midX - 30.dp.toPx(), midY - 15.dp.toPx()),
-            end = Offset(midX + 30.dp.toPx(), midY - 15.dp.toPx()),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Tokens.p.secondText,
-            start = Offset(midX - 30.dp.toPx(), midY),
-            end = Offset(midX + 15.dp.toPx(), midY),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = Tokens.p.main,
-            start = Offset(midX - 30.dp.toPx(), midY + 15.dp.toPx()),
-            end = Offset(midX + 25.dp.toPx(), midY + 15.dp.toPx()),
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round
         )
     }
 }

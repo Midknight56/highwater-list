@@ -76,6 +76,7 @@ fun TourScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Tokens.edge),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -83,7 +84,7 @@ fun TourScreen(
         ) {
             when (card) {
                 0 -> {
-                    PhoneOverRoom(modifier = Modifier.padding(bottom = Tokens.gap * 2))
+                    TourWetRoom(modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
                         text = S("tour.1.title"),
                         style = Type.title,
@@ -99,7 +100,7 @@ fun TourScreen(
                     )
                 }
                 1 -> {
-                    PhotoWithRows(chip = deviceModel, modifier = Modifier.padding(bottom = Tokens.gap * 2))
+                    TourPhotoRows(device = deviceModel, modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
                         text = S("tour.2.title"),
                         style = Type.title,
@@ -115,7 +116,7 @@ fun TourScreen(
                     )
                 }
                 else -> {
-                    RowsAndPhotos(modifier = Modifier.padding(bottom = Tokens.gap * 2))
+                    TourTwoBoxes(modifier = Modifier.padding(bottom = Tokens.gap * 2))
                     Text(
                         text = S("tour.3.title"),
                         style = Type.title,

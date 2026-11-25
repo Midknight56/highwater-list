@@ -101,7 +101,7 @@ const css = `
   .answer { font-family: ${look.titleFont}; font-size: 76px; line-height: 1.12; font-weight: 700; margin-top: 44px; color: ${look.accent ?? look.text}; }
   .sub { font-size: 40px; line-height: 1.35; margin-top: 36px; opacity: .88; }
   .phones { display: flex; gap: 36px; }
-  .phone { overflow: hidden; border-radius: 40px; border: 8px solid ${look.accent ?? look.text}; background: ${look.bg}; flex: none; }
+  .phone { box-sizing: content-box; overflow: hidden; border-radius: 40px; border: 8px solid ${look.accent ?? look.text}; background: ${look.bg}; flex: none; }
   .phone img { display: block; }
   .phone.big { position: relative; }
   .phone.cut::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(to bottom, transparent, ${look.bg}); }
@@ -123,6 +123,10 @@ async function render(html, out) {
   await page.evaluate(async () => { for (const f of document.fonts) if (f.status !== 'loaded') await f.load().catch(() => {}); });
   await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
   await page.evaluate(() => document.fonts.ready);
+  // A phone shows its whole width: the screen inside the frame is never trimmed by the frame.
+  const trimmed = await page.evaluate(() => [...document.querySelectorAll('.phone')]
+    .map((p) => p.querySelector('img').getBoundingClientRect().width - p.clientWidth).filter((over) => over > 0.5));
+  if (trimmed.length) throw new Error(`${out}: ${trimmed.length} phone screens trimmed at the right by ${trimmed[0].toFixed(0)} px`);
   await page.screenshot({ path: out, type: 'png' });
   console.log('wrote', out);
 }

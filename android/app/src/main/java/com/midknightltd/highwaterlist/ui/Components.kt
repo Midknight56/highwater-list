@@ -626,19 +626,7 @@ fun QtyStepper(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tokens.gap)
     ) {
-        Box(
-            modifier = Modifier
-                .size(Tokens.touch)
-                .clip(CircleShape)
-                .background(Tokens.p.surface)
-                .border(1.dp, Tokens.p.line, CircleShape)
-                .clickable(enabled = qty > 1) { onChange(qty - 1) }
-                .semantics { role = Role.Button },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("-", style = Type.bodyBold, color = if (qty > 1) Tokens.p.text else Tokens.p.secondText)
-        }
-
+        StepButton("remove", "qty-minus", "${S("item.qty")}: -1", enabled = qty > 1) { onChange(qty - 1) }
         Text(
             text = qty.toString(),
             style = Type.heading,
@@ -646,19 +634,25 @@ fun QtyStepper(
             modifier = Modifier.widthIn(min = 32.dp),
             textAlign = TextAlign.Center
         )
+        StepButton("add", "qty-plus", "${S("item.qty")}: +1", enabled = qty < 999) { onChange(qty + 1) }
+    }
+}
 
-        Box(
-            modifier = Modifier
-                .size(Tokens.touch)
-                .clip(CircleShape)
-                .background(Tokens.p.surface)
-                .border(1.dp, Tokens.p.line, CircleShape)
-                .clickable(enabled = qty < 999) { onChange(qty + 1) }
-                .semantics { role = Role.Button },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("+", style = Type.bodyBold, color = if (qty < 999) Tokens.p.text else Tokens.p.secondText)
-        }
+/** A square button with an icon (the board's stepper): the touch size, the card corner, a hairline edge. */
+@Composable
+private fun StepButton(icon: String, tag: String, name: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(Tokens.touch)
+            .clip(RoundedCornerShape(Tokens.corner))
+            .background(Tokens.p.surface)
+            .border(2.dp, Tokens.p.line, RoundedCornerShape(Tokens.corner))
+            .testTag(tag)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { role = Role.Button; contentDescription = name },
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(icon, tint = if (enabled) Tokens.p.text else Tokens.p.secondText)
     }
 }
 
@@ -1012,7 +1006,7 @@ fun <T> DropdownRow(
 ) {
     var open by remember { mutableStateOf(false) }
     val title = options.firstOrNull { it.first == selected }?.second.orEmpty()
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(text = label, style = Type.smallBold, color = Tokens.p.secondText)
         Box {
             Row(

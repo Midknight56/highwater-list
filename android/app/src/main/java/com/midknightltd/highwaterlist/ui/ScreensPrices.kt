@@ -171,7 +171,7 @@ fun ScreensPrices(
                                 Text(
                                     text = S("item.suggested", "low" to core.money(item.estLowMinor), "high" to core.money(item.estHighMinor)),
                                     style = AppType.small,
-                                    color = AppTheme.pal.warningText,
+                                    color = AppTheme.pal.secondText,
                                 )
                             } else if (item.priceState == "confirmed" && !item.priceChecked) {
                                 Text(

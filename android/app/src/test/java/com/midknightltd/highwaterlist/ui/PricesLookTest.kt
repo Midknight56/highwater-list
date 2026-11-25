@@ -48,4 +48,25 @@ class PricesLookTest {
         val inside = bmp.getPixel(bmp.width / 10, bmp.height / 2)
         assertNotEquals(Tokens.p.main.toArgb(), inside, "Suggest prices is not filled with the main colour")
     }
+
+    // The board draws "Suggested range" in the normal secondary colour; the warning colour stays for real warnings.
+    @Test fun suggestedRangeIsSecondTextNotTheWarningColour() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        val world = DebugWorld(scope)
+        Seed.populated(world.core)
+        val room = world.core.workspace.value.orderedRooms.first().id
+        rule.setContent {
+            CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
+                HighwaterListApp(world.core, initialScreen = Screen.RoomPrices(room))
+            }
+        }
+        rule.waitForIdle()
+        val node = rule.onAllNodes(androidx.compose.ui.test.hasText("Suggested range", substring = true))
+        val bmp = node[0].captureToImage().asAndroidBitmap()
+        val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+        val second = Tokens.p.secondText.toArgb()
+        val warning = Tokens.p.warningText.toArgb()
+        kotlin.test.assertTrue(px.any { it == second }, "the range words use the secondary text colour")
+        kotlin.test.assertTrue(px.none { it == warning }, "and not the warning colour")
+    }
 }

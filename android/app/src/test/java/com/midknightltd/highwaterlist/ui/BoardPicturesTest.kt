@@ -82,6 +82,39 @@ class BoardPicturesTest(private val mode: String, private val w: Int, private va
         shoot("05-export", Screen.ExportScreen)
     }
 
+    /** The screens the HW README does not draw: the app's own pictures, to judge them against the same rules. */
+    @Test fun otherScreens() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
+        val world = DebugWorld(scope)
+        Seed.populated(world.core)
+        val ws = world.core.workspace.value
+        val room = ws.orderedRooms.first().id
+        val screen = mutableStateOf<Screen?>(null)
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
+                key(screen.value) { HighwaterListApp(world.core, initialScreen = screen.value) }
+            }
+        }
+        rule.waitForIdle()
+        fun shoot(name: String, to: Screen) {
+            screen.value = to
+            rule.waitForIdle()
+            saveCropped("other/$name--$mode")
+        }
+        shoot("policy", Screen.Main(MainTab.Policy))
+        shoot("send", Screen.Main(MainTab.Send))
+        shoot("more", Screen.Main(MainTab.More))
+        shoot("doubles", Screen.Doubles)
+        shoot("page", Screen.PersonalPageScreen)
+        shoot("booklet", Screen.Booklet)
+        shoot("letter", Screen.LetterScreen)
+        shoot("offer", Screen.OfferCheckScreen)
+        shoot("whatgoesup", Screen.WhatGoesUpScreen())
+        shoot("ledger", Screen.LedgerScreen)
+        shoot("about", Screen.AboutScreen)
+        shoot("whatelse", Screen.WhatElse(room))
+    }
+
     /**
      * Saves the whole screen, but cuts the empty space between the content and the bar fixed at the bottom (the 200%
      * pictures are made on a tall screen so nothing scrolls out of view).

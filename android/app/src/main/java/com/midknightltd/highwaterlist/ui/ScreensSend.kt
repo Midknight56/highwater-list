@@ -209,10 +209,6 @@ private fun FixRow(
             color = AppTheme.pal.text,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = ">",
-            style = AppType.title,
-            color = AppTheme.pal.main,
-        )
+        AppIcon("chevron_right", tint = AppTheme.pal.secondText)
     }
 }

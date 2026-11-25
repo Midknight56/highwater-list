@@ -33,6 +33,12 @@ class ThemeContrastTest {
         pair("cloudChipText on cloudChip", p.cloudChipText, p.cloudChip),
         pair("waitingText on waiting", p.waitingText, p.waiting),
         pair("error on background", p.error, p.background),
+        // Words drawn in the good and the warning colour (Policy limits, Offer check, Prices notes).
+        pair("successText on surface", p.successText, p.surface),
+        pair("successText on background", p.successText, p.background),
+        pair("warningText on surface", p.warningText, p.surface),
+        pair("warningText on background", p.warningText, p.background),
+        pair("warningText on raised", p.warningText, p.raised),
         pair("error on surface", p.error, p.surface),
         pair("errorOnRaised on raised", p.errorOnRaised, p.raised),
         // The amber is words on the dark palettes; on the light High Water the words are the link brown (accentText).

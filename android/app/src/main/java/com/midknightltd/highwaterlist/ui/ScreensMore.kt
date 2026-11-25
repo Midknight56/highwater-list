@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -439,7 +440,7 @@ private fun DeleteCard(core: Core, onOpenExport: () -> Unit, onDone: () -> Unit)
 private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: String? = null) {
     CardBox(modifier = Modifier.clickable { onClick() }.then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = Tokens.touch),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -448,7 +449,7 @@ private fun MoreLink(title: String, subtitle: String, onClick: () -> Unit, tag: 
                 Text(text = title, style = AppType.title.copy(fontSize = 18.sp, lineHeight = 24.sp), color = AppTheme.pal.text)
                 if (subtitle.isNotEmpty()) Text(text = subtitle, style = AppType.small, color = AppTheme.pal.secondText)
             }
-            Text(text = ">", style = AppType.title, color = AppTheme.pal.secondText)
+            AppIcon("chevron_right", tint = AppTheme.pal.secondText)
         }
     }
 }

@@ -125,8 +125,8 @@ fun ScreensPolicy(
                     style = AppType.body,
                     color = when (row.tone) {
                         "over" -> AppTheme.pal.error
-                        "under" -> AppTheme.pal.success
-                        "at" -> AppTheme.pal.warning
+                        "under" -> AppTheme.pal.successText
+                        "at" -> AppTheme.pal.warningText
                         "nothing" -> AppTheme.pal.secondText
                         else -> AppTheme.pal.text
                     },
@@ -256,7 +256,7 @@ fun BookletStateLine(core: Core) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text = text, style = AppType.small, color = color, modifier = Modifier.weight(1f))
-            Text(text = ">", style = AppType.title, color = AppTheme.pal.main)
+            AppIcon("chevron_right", tint = AppTheme.pal.secondText)
         }
     }
     if (showLeft) {

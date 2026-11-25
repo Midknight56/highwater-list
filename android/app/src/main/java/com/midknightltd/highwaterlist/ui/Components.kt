@@ -1,5 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -138,7 +141,8 @@ fun ReadingMark(
 // Buttons
 // ==========================================
 
-enum class SandbagKind { Main, Second, Danger }
+/** Dashed: the board's outlined action for work that is offered, not required (Suggest prices): no raised edge, a dashed line. */
+enum class SandbagKind { Main, Second, Danger, Dashed }
 
 @Composable
 fun SandbagButton(
@@ -172,16 +176,19 @@ fun SandbagButton(
         SandbagKind.Main -> Tokens.p.main
         SandbagKind.Second -> Tokens.p.surface
         SandbagKind.Danger -> Tokens.p.surface
+        SandbagKind.Dashed -> Tokens.p.surface
     }
     val ink = when (kind) {
         SandbagKind.Main -> Tokens.p.mainText
         SandbagKind.Second -> Tokens.p.text
         SandbagKind.Danger -> Tokens.p.error
+        SandbagKind.Dashed -> Tokens.p.text
     }
     val edge = when (kind) {
         SandbagKind.Main -> Tokens.p.main.copy(alpha = 0.55f)
         SandbagKind.Second -> Tokens.p.line
         SandbagKind.Danger -> Tokens.p.error.copy(alpha = 0.7f)
+        SandbagKind.Dashed -> Tokens.p.line
     }
 
     Box(
@@ -191,11 +198,19 @@ fun SandbagButton(
             .padding(bottom = 2.dp)
             .semantics { role = Role.Button }
             .clip(RoundedCornerShape(Tokens.corner))
-            .background(if (kind == SandbagKind.Main) Color.Black.copy(alpha = 0.35f) else edge)
-            .padding(bottom = 2.dp) // creates the raised / set down 2pt edge effect
+            .background(if (kind == SandbagKind.Main) Color.Black.copy(alpha = 0.35f) else if (kind == SandbagKind.Dashed) Color.Transparent else edge)
+            .padding(bottom = if (kind == SandbagKind.Dashed) 0.dp else 2.dp) // creates the raised / set down 2pt edge effect
             .clip(RoundedCornerShape(Tokens.corner))
             .background(fill)
-            .border(1.dp, edge, RoundedCornerShape(Tokens.corner))
+            .then(
+                if (kind == SandbagKind.Dashed) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = edge,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(Tokens.corner.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()))),
+                    )
+                } else Modifier.border(1.dp, edge, RoundedCornerShape(Tokens.corner))
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = Tokens.inner * 2, vertical = Tokens.inner),
         contentAlignment = Alignment.Center
@@ -204,10 +219,11 @@ fun SandbagButton(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (icon != null) AppIcon(icon, tint = ink)
             Text(
-                text = text,
+                text = shown(text),
                 style = Type.button,
                 color = ink,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.asWritten(text),
             )
         }
     }
@@ -232,7 +248,7 @@ fun QuietButton(
         Text(
             text = text,
             style = Type.bodyBold,
-            color = if (enabled) Tokens.p.main else Tokens.p.main.copy(alpha = 0.45f),
+            color = if (enabled) Tokens.p.accentText else Tokens.p.accentText.copy(alpha = 0.45f),
             textAlign = TextAlign.Center
         )
     }
@@ -980,4 +996,42 @@ fun Modifier.dashedEdge(color: Color, corner: Dp): Modifier = drawBehind {
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
         style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
     )
+}
+
+/**
+ * A choice made from a list that opens under the box (the board draws Room and Category this way): the label, the chosen
+ * words with the down arrow, and the same options as the chips had.
+ */
+@Composable
+fun <T> DropdownRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val title = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = label, style = Type.smallBold, color = Tokens.p.secondText)
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Tokens.touch)
+                    .clip(RoundedCornerShape(Tokens.corner))
+                    .background(Tokens.p.surface)
+                    .border(2.dp, Tokens.p.line, RoundedCornerShape(Tokens.corner))
+                    .semantics(mergeDescendants = true) { role = Role.DropdownList }
+                    .clickable { open = true }
+                    .padding(horizontal = 12.dp, vertical = Tokens.inner),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            ) {
+                Text(text = title, style = Type.body, color = Tokens.p.text, modifier = Modifier.weight(1f))
+                AppIcon("keyboard_arrow_down", tint = Tokens.p.text)
+            }
+            ThemedDropdown(expanded = open, onDismissRequest = { open = false }, options = options, onSelect = { onSelect(it); open = false })
+        }
+    }
 }

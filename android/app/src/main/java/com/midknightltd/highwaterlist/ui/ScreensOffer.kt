@@ -69,11 +69,11 @@ fun ScreensOffer(
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(text = S("offer.held_back", "amount" to core.money(summary.heldBack)), style = AppType.money, color = AppTheme.pal.text)
                         if (summary.flat) {
-                            Text(text = S("offer.flat"), style = AppType.bodyBold, color = AppTheme.pal.warning)
+                            Text(text = S("offer.flat"), style = AppType.bodyBold, color = AppTheme.pal.warningText)
                             Text(text = summary.flatRows.joinToString(", ") { name(it) }, style = AppType.small, color = AppTheme.pal.secondText)
                         }
                         if (summary.notCut.isNotEmpty()) {
-                            Text(text = S("offer.not_cut", "n" to summary.notCut.size), style = AppType.bodyBold, color = AppTheme.pal.warning)
+                            Text(text = S("offer.not_cut", "n" to summary.notCut.size), style = AppType.bodyBold, color = AppTheme.pal.warningText)
                             Text(text = summary.notCut.joinToString(", ") { name(it) }, style = AppType.small, color = AppTheme.pal.secondText)
                         }
                         if (onOpenAbout != null) QuietButton(text = S("about.sources"), onClick = onOpenAbout)
@@ -126,7 +126,7 @@ private fun PaidRow(core: Core, item: Item, cut: OfferRowDetail?) {
                 Text(
                     text = "${S("offer.less", "pct" to "${cut.cutPctText}%")}. ${S("offer.diff", "amount" to core.money(cut.cut))}",
                     style = AppType.small,
-                    color = AppTheme.pal.warning,
+                    color = AppTheme.pal.warningText,
                 )
             }
         }

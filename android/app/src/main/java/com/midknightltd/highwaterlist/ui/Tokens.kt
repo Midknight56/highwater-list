@@ -32,6 +32,8 @@ data class Palette(
     val hair: Color = line,
     val ok: Color = text,
     val accentText: Color = text,
+    /** Words in the warning colour (palette A sets them; the other palettes keep plain text, which always passes). */
+    val warningWords: Color = text,
 ) {
     companion object {
         val highWater = Palette(
@@ -43,7 +45,8 @@ data class Palette(
             cloudChip = Color(0xFF7CC4FF), cloudChipText = Color(0xFF0B2233),
             waiting = Color(0xFFF2D9A0), waitingText = Color(0xFF0B2233),
             error = Color(0xFFFF9A8F), errorOnRaised = Color(0xFFFF9A8F), heroFill = Color(0xFF2C6480),
-            hair = Color(0xFF2C6480), ok = Color(0xFF5FE0C0), accentText = Color(0xFFFFB020)
+            hair = Color(0xFF2C6480), ok = Color(0xFF5FE0C0), accentText = Color(0xFFFFB020),
+            warningWords = Color(0xFFF2D9A0)
         )
 
         /** The board's light palette (24 Nov 2026): foam, navy words, the same signal amber. */
@@ -56,7 +59,8 @@ data class Palette(
             cloudChip = Color(0xFFD3E8FA), cloudChipText = Color(0xFF0E3F6B),
             waiting = Color(0xFFF6E3B5), waitingText = Color(0xFF5A3B00),
             error = Color(0xFFB3261E), errorOnRaised = Color(0xFFB3261E), heroFill = Color(0xFFCFE3EC),
-            hair = Color(0xFFC3D5DF), ok = Color(0xFF0B6B5A), accentText = Color(0xFF8A5600)
+            hair = Color(0xFFC3D5DF), ok = Color(0xFF0B6B5A), accentText = Color(0xFF8A5600),
+            warningWords = Color(0xFF5A3B00)
         )
 
         val dryLand = Palette(
@@ -118,6 +122,10 @@ object Tokens {
     /** True when the app's boards draw its status chips with no fill of their own and a line edge. */
     val plainChipEdged = false
     val photoMax = 320.dp
+    /** True when the app's boards set titles, buttons and Back in capitals (only the drawn letters change). */
+    val capitals = false
+    /** False when the app's boards draw buttons flat, with no raised bottom edge. */
+    val raisedButtons = true
 }
 
 object AppTheme {
@@ -128,3 +136,6 @@ typealias AppType = Type
 
 val Palette.success: Color get() = deviceChip
 val Palette.warning: Color get() = waiting
+/** Words in the good and the warning colour, drawn on surface and background (the fills above are for chips, not for words). */
+val Palette.successText: Color get() = ok
+val Palette.warningText: Color get() = warningWords

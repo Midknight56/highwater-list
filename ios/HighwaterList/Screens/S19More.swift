@@ -38,6 +38,7 @@ struct MoreScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
   @Environment(\.openURL) private var openURL
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var askEligibility = false
   @State private var askSync = false
   @State private var confirmDelete = false
@@ -83,6 +84,7 @@ struct MoreScreen: View {
       .padding(.horizontal, T.edge)
       .padding(.bottom, T.edge)
     }
+    .accessibilityIdentifier("more.scroll")
     .background(T.p.background)
     .sheet(isPresented: $askEligibility) { EligibilitySheet { askEligibility = false }.environment(app) }
     .sheet(isPresented: $askSync) { SyncSheet { askSync = false }.environment(app) }
@@ -118,20 +120,42 @@ struct MoreScreen: View {
 
   private func link(_ title: String, _ sub: String, icon: String, _ action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      HStack(spacing: T.gap) {
-        SymbolIcon(icon).font(T.glyph.rowIcon).foregroundStyle(T.p.link).frame(width: T.size.iconColumn)
-        VStack(alignment: .leading, spacing: T.space.hair) {
-          Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
-          if !sub.isEmpty { Text(sub).font(T.small).foregroundStyle(T.p.secondText) }
+      let mark = SymbolIcon(icon).font(T.glyph.rowIcon).foregroundStyle(T.p.link)
+      let arrow = SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link)
+      // Allow one line per word so a long word can shrink enough to stay whole.
+      let words = VStack(alignment: .leading, spacing: T.space.hair) {
+        Text(title).font(T.bodyBold).foregroundStyle(T.p.text)
+          .lineLimit(title.split(whereSeparator: \.isWhitespace).count).minimumScaleFactor(T.wholeWordScale)
+        if !sub.isEmpty {
+          Text(sub).font(T.small).foregroundStyle(T.p.secondText)
+            .lineLimit(sub.split(whereSeparator: \.isWhitespace).count).minimumScaleFactor(T.wholeWordScale)
         }
-        Spacer()
-        SymbolIcon(T.icon.chevronRight).foregroundStyle(T.p.link)
+      }
+      Group {
+        if textSize.isAccessibilitySize {
+          VStack(alignment: .leading, spacing: T.space.hair) {
+            HStack {
+              mark
+              Spacer()
+              arrow
+            }
+            words.frame(maxWidth: .infinity, alignment: .leading)
+          }
+        } else {
+          HStack(spacing: T.gap) {
+            mark.frame(width: T.size.iconColumn)
+            words
+            Spacer()
+            arrow
+          }
+        }
       }
       .padding(T.gap).frame(minHeight: T.size.listRow)
       .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
     }
     .buttonStyle(.plain)
+    .accessibilityIdentifier("more.link.\(icon)")
   }
 }
 

@@ -27,7 +27,7 @@ struct HighwaterListApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView()
+      Launcher.root
         .environment(app)
         .environment(nav)
         .tint(T.p.link)

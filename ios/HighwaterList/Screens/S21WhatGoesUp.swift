@@ -33,7 +33,7 @@ struct SendSheet: View {
   var body: some View {
     ScreenFrame(title: S.t("up.title"), close: { app.log("consent_end", consentParams.merging(["result": .word("not_now")]) { $1 }); onNotNow() }, closeLabel: S.t("up.not_now")) {
       Text(request.title).font(T.bodyBold).foregroundStyle(T.p.text)
-      HStack(spacing: T.gap) {
+      FlowLayout(spacing: T.gap) {
         ChipView(text: request.modelName, kind: .cloud, icon: T.icon.cloud)
         ChipView(text: Bytes.text(request.payload.bytes), kind: .plain)
       }

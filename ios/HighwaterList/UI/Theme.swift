@@ -230,6 +230,7 @@ extension T {
 
   /// How long a field a greyed button points to keeps its outline, in seconds.
   static let pointSeconds: Double = 6
+  static let wholeWordScale: CGFloat = 0.6
 
   /// Opacity of pressed, off and soft states.
   enum fade {

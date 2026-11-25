@@ -4,9 +4,11 @@ import XCTest
 /// 2, the room has no app name bar, the Export button is pinned at the bottom and the tabs have icon names to find them.
 @MainActor
 final class RedesignLayoutTests: XCTestCase {
-  private func launch(_ screen: String) -> XCUIApplication {
+  private static let largestText = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+  private func launch(_ screen: String, _ flags: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-fresh", "-seed", "-fakeModel", "-offline", "-screen", screen]
+    app.launchArguments = ["-fresh", "-seed", "-fakeModel", "-offline", "-screen", screen] + flags
     app.launch()
     return app
   }
@@ -49,6 +51,116 @@ final class RedesignLayoutTests: XCTestCase {
     XCTAssertTrue(list.waitForExistence(timeout: 10))
     XCTAssertTrue(list.isSelected)
     for id in ["tab.policy", "tab.send", "tab.more"] { XCTAssertTrue(app.buttons[id].exists, id) }
+  }
+
+  func testMoreRowTitlesStayWholeAt320PointsWithTheLargestText() throws {
+    continueAfterFailure = false
+    let app = launch("S19", Self.largestText + ["-width", "320"])
+    let scroll = app.scrollViews["more.scroll"]
+    XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+    XCTAssertEqual(scroll.frame.width, 320, accuracy: 1)
+    let rows = [
+      ("memory", "On device model"), ("receipt_long", "Ledger"), ("home", "Claim details"),
+      ("account_circle", "Account"), ("save", "Save a copy"), ("folder_open", "Open a saved copy"),
+      ("history", "Older lists"), ("back_hand", "Privacy"), ("info", "About"),
+    ]
+    for (icon, title) in rows {
+      let row = scroll.buttons["more.link.\(icon)"]
+      XCTAssertTrue(row.exists, title)
+      try assertWholeWords(title, in: row, scrolling: scroll, app: app)
+    }
+  }
+
+  func testTheSendSheetChipsKeepTheirWordsAtTheLargestText() throws {
+    continueAfterFailure = false
+    let modelName = "Harbor Model for Detailed Room Records"
+    let sizeText = "23 bytes"
+    let app = launch("S21send", Self.largestText + ["-cloudConsent", "-sendModel", modelName])
+    let scroll = app.scrollViews.containing(NSPredicate(format: "label == %@", modelName)).firstMatch
+    XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+    let chips = scroll.descendants(matching: .any)
+    let model = chips.matching(NSPredicate(format: "label == %@", modelName)).firstMatch
+    let size = chips.matching(NSPredicate(format: "label == %@", sizeText)).firstMatch
+    XCTAssertTrue(model.exists)
+    XCTAssertTrue(size.exists)
+    let shown = scroll.frame.intersection(app.frame)
+    reveal(model, scrolling: scroll, within: shown)
+    XCTAssertGreaterThanOrEqual(size.frame.minY, model.frame.maxY - 1, "The size chip flows below the model chip")
+    try assertWholeWords(modelName, in: model, scrolling: scroll, app: app)
+    reveal(size, scrolling: scroll, within: shown)
+    try assertWholeWords(sizeText, in: size, scrolling: scroll, app: app)
+  }
+
+  func testTheClashCardFitsInOrderAt320PointsWithTheLargestText() {
+    continueAfterFailure = false
+    let app = launch("S19clash", Self.largestText + ["-AppleLocale", "en_US"])
+    let scroll = app.scrollViews["clash.viewport"]
+    XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+    XCTAssertEqual(scroll.frame.width, 320, accuracy: 1)
+    XCTAssertEqual(scroll.frame.height, 568, accuracy: 1)
+    XCTAssertTrue(app.frame.insetBy(dx: -1, dy: -1).contains(scroll.frame))
+    let shown = scroll.frame.intersection(app.frame)
+    let expected = [
+      ("This Google account already has a list.", XCUIElement.ElementType.staticText),
+      ("This device", .staticText), ("120 items, saved Nov 20, 2026", .staticText),
+      ("Your account", .staticText), ("4321 items, saved Nov 18, 2026", .staticText),
+      ("Use account list", .button), ("This device's list is saved in Older lists. Then the account list opens.", .staticText),
+      ("Keep this list", .button), ("Nothing changes. This device keeps its own list.", .staticText),
+    ]
+    var previous: XCUIElement?
+    for (name, type) in expected {
+      let row = scroll.descendants(matching: type).matching(NSPredicate(format: "label == %@", name)).firstMatch
+      XCTAssertTrue(row.exists, name)
+      if let previous {
+        XCTAssertGreaterThanOrEqual(row.frame.minY, previous.frame.maxY - 1, "\(name) follows \(previous.label)")
+      }
+      reveal(row, scrolling: scroll, within: shown)
+      previous = row
+    }
+  }
+
+  private func reveal(_ element: XCUIElement, scrolling scroll: XCUIElement, within shown: CGRect,
+                      file: StaticString = #filePath, line: UInt = #line) {
+    let bounds = shown.insetBy(dx: -1, dy: -1)
+    for _ in 0..<16 {
+      let frame = element.frame
+      guard !frame.isEmpty, !bounds.contains(frame) else { break }
+      let up = frame.maxY > bounds.maxY
+      let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: up ? 0.65 : 0.45))
+      let to = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: up ? 0.45 : 0.65))
+      from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+      if element.frame == frame { break }
+    }
+    let frame = element.frame
+    XCTAssertFalse(frame.isEmpty, element.label, file: file, line: line)
+    XCTAssertTrue(bounds.contains(frame), "\(element.label) has frame \(frame) outside \(shown)", file: file, line: line)
+  }
+
+  private func assertWholeWords(_ text: String, in element: XCUIElement, scrolling scroll: XCUIElement,
+                                app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) throws {
+    let shown = scroll.frame.intersection(app.frame)
+    XCTAssertGreaterThanOrEqual(element.frame.minX, shown.minX - 1, file: file, line: line)
+    XCTAssertLessThanOrEqual(element.frame.maxX, shown.maxX + 1, file: file, line: line)
+    for _ in 0..<24 where element.frame.minY > shown.midY && element.frame.maxY > shown.maxY {
+      let top = element.frame.minY
+      dragUp(scroll)
+      if element.frame.minY == top { break }
+    }
+    var lines = try readLines(element, in: app, within: shown)
+    for _ in 0..<16 where element.frame.maxY > shown.maxY {
+      dragUp(scroll)
+      lines += try readLines(element, in: app, within: shown)
+    }
+    let words = Set(lines.flatMap { $0.lowercased().split { !$0.isLetter && !$0.isNumber } })
+    for word in text.lowercased().split(separator: " ") {
+      XCTAssertTrue(words.contains(word), "\(word) is missing from \(lines)", file: file, line: line)
+    }
+  }
+
+  private func dragUp(_ scroll: XCUIElement) {
+    let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.65))
+    let to = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.45))
+    from.press(forDuration: 0.05, thenDragTo: to)
   }
 
   /// At the accessibility text sizes on a 320 point phone the chrome (header, tabs) is tall. The add tiles then scroll

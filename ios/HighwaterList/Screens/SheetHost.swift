@@ -35,16 +35,43 @@ struct SheetHost: View {
     case .restore: RestoreScreen()
     case .older: OlderListsScreen()
     case .sendDemo:
-      SendSheet(request: app.sendRequest(feature: "F2_line", text: S.t("line.hint")), onSend: { nav.close() }, onNotNow: { nav.close() })
+      SendSheet(request: sendDemoRequest, onSend: { nav.close() }, onNotNow: { nav.close() })
     #if DEBUG
     case .damageDemo: DamageChoiceSheet { _ in nav.close() }
     #endif
     }
   }
+
+  private var sendDemoRequest: AppModel.SendRequest {
+    var request = app.sendRequest(feature: "F2_line", text: S.t("line.hint"))
+    if let model = Launch.value("-sendModel") { request.modelName = model }
+    return request
+  }
 }
 
 /// `-screen <id>` opens a screen directly, for pictures and tests.
 enum Launcher {
+  @MainActor @ViewBuilder static var root: some View {
+    #if DEBUG
+    if Launch.screen == "S19clash" {
+      ScrollView {
+        ClashCard(mine: 120, mineSaved: "2026-11-20T09:00:00.000Z", theirs: 4_321, theirSaved: "2026-11-18T14:05:00.000Z",
+                  busy: false, use: {}, keep: {})
+          .padding(.horizontal, T.edge)
+      }
+      .accessibilityIdentifier("clash.viewport")
+      .frame(width: 320, height: 568)
+      .clipped()
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(T.p.background.ignoresSafeArea())
+    } else {
+      RootView()
+    }
+    #else
+    RootView()
+    #endif
+  }
+
   @MainActor static func apply(app: AppModel, nav: Nav) {
     guard let id = Launch.screen else { return }
     let room = app.rooms.first { !app.items(in: $0.id).isEmpty } ?? app.rooms.first

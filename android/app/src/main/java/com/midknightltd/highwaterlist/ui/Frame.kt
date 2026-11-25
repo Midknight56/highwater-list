@@ -3,6 +3,8 @@ package com.midknightltd.highwaterlist.ui
 // The frame shared by every app (redesign of 24 Nov 2026): icons, the status chips, the two-row header (Back or the
 // app name with the chips, then the screen's large title), the tab bar with icons, the pinned bar of a task screen,
 // and list rows. Words come from strings; nothing here changes what a screen does, only where things sit.
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.mutableFloatStateOf
@@ -363,28 +365,38 @@ fun ScreenFrame(
     DisposableEffect(me) {
         onDispose { if (head.owner === me) { head.owner = null; head.back = null; head.close = false; head.label = null; head.hasBottom = false } }
     }
-    Column(
+    // With the keyboard up a tall pinned bar can leave the page almost nothing: when less than a quarter of the
+    // screen would stay for the page, the bar is the end of the page and scrolls with it.
+    val quarter = (LocalConfiguration.current.screenHeightDp / 4).dp
+    val density = LocalDensity.current
+    var barHeight by remember { mutableStateOf(0.dp) }
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        PageScroll(Modifier.weight(1f).fillMaxWidth()) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(bottom = Tokens.edge),
-                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
-            ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    itemVerticalAlignment = Alignment.CenterVertically,
+        val barInPage = bottom != null && barHeight > 0.dp && maxHeight - barHeight < quarter
+        val measured = Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+        Column(modifier = Modifier.fillMaxSize()) {
+            PageScroll(Modifier.weight(1f).fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(bottom = Tokens.edge),
+                    verticalArrangement = Arrangement.spacedBy(Tokens.gap),
                 ) {
-                    FitTitle(title)
-                    if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FitTitle(title)
+                        if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                    }
+                    content()
                 }
-                content()
+                if (bottom != null && barInPage) BottomAction(modifier = measured, content = bottom)
             }
+            if (bottom != null && !barInPage) BottomAction(modifier = measured, content = bottom)
         }
-        if (bottom != null) BottomAction(content = bottom)
     }
 }
 

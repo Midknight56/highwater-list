@@ -55,7 +55,7 @@ struct GateScreen: View {
               if let ms { Text("\(ms) ms").font(T.moneyNote).foregroundStyle(T.p.secondText) }
               if let model { Text(model).font(T.moneyNote).foregroundStyle(T.p.secondText).accessibilityIdentifier("gate.result_model") }
             }
-            Text(result).font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("gate.result")
+            Text(plainAnswer(result)).font(T.body).foregroundStyle(T.p.text).accessibilityIdentifier("gate.result")
           }
         }
       }

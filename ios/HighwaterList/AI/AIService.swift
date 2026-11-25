@@ -359,7 +359,8 @@ final class AIService {
   func tryDevice() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
     let spec = FeatureSpec(id: "F7_room", mode: .onlyOnDevice)
     #if DEBUG
-    script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .onDevice)])
+    let answer = Launch.markedAnswer ? "1. **Circle**" : "A kettle, a toaster and a set of plates are three things people keep in a kitchen."
+    script([.answer(answer, source: .onDevice)])
     #endif
     let out = await router.run(spec, prompt: S.t("gate.test_prompt"))
     switch out {

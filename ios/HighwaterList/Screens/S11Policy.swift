@@ -129,7 +129,7 @@ struct PolicyScreen: View {
         Button { nav.policyPath = [d.card.id] } label: {
           CardBox {
             VStack(alignment: .leading, spacing: T.space.hair) {
-              Text(d.card.title).font(T.bodyBold).foregroundStyle(T.p.text)
+              Text(d.card.displayTitle).font(T.bodyBold).foregroundStyle(T.p.text)
               Text(d.due.due.map { "\(Dates.medium($0)), \(d.due.words.lowercased())" } ?? d.due.words).font(T.small)
                 .foregroundStyle(d.due.left.map { DueDates.tone($0) == .flare ? T.p.error : (DueDates.tone($0) == .amber ? T.p.waiting : T.p.text) } ?? T.p.text)
             }
@@ -159,7 +159,7 @@ struct PolicyScreen: View {
       CardBox {
         HStack {
           VStack(alignment: .leading, spacing: T.space.hair) {
-            Text(c.title).font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(c.displayTitle).font(T.bodyBold).foregroundStyle(T.p.text)
             Text(c.origin == "typed" ? S.t("policy.typed") : S.t("card.use")).font(T.small).foregroundStyle(T.p.secondText)
           }
           Spacer()
@@ -225,12 +225,12 @@ struct RuleCardScreen: View {
 
   private func content(_ c: RuleCard) -> some View {
     VStack(alignment: .leading, spacing: T.gap) {
-      Text(c.title).font(T.title).foregroundStyle(T.p.text)
+      Text(c.displayTitle).font(T.title).foregroundStyle(T.p.text)
       HStack(spacing: T.gap) {
         ChipView(text: c.kind.replacingOccurrences(of: "_", with: " "), kind: .plain)
         if c.origin == "cloud" { ChipView(text: S.t("chip.cloud"), kind: .cloud, icon: T.icon.cloud) } else { ChipView(text: S.t("policy.typed"), kind: .plain) }
       }
-      HintField(label: S.t("card.title_field"), hint: c.title, text: Binding(get: { c.title }, set: { t in
+      HintField(label: S.t("card.title_field"), hint: c.displayTitle, text: Binding(get: { c.displayTitle }, set: { t in
         let v = String(t.prefix(80))
         if !v.trimmingCharacters(in: .whitespaces).isEmpty { var x = c; x.title = v; app.saveCard(x) }
       }))
@@ -346,7 +346,7 @@ struct RuleCardScreen: View {
         } label: {
           HStack {
             SymbolIcon(on ? T.icon.ready : T.icon.radioOff).foregroundStyle(T.p.link)
-            Text(i.name).font(T.body).foregroundStyle(T.p.text)
+            Text(i.displayName).font(T.body).foregroundStyle(T.p.text)
             Spacer()
             Text(app.priceWords(i)).font(T.moneyNote).foregroundStyle(T.p.secondText)
           }

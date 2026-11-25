@@ -1,3 +1,4 @@
+import HybridKit
 import SwiftUI
 
 // MARK: Signature: the high water line
@@ -267,7 +268,7 @@ struct MergeUndoLine: View {
   var body: some View {
     if let undo = app.lastMerge, undo.expires > Date() {
       HStack {
-        Text("\(S.t("list.merged")) \(undo.deleted.name)").font(T.small).foregroundStyle(T.p.text)
+        Text("\(S.t("list.merged")) \(undo.deleted.displayName)").font(T.small).foregroundStyle(T.p.text)
         Spacer()
         Button(S.t("common.undo")) { app.undoMerge() }.buttonStyle(QuietButtonStyle())
       }
@@ -296,7 +297,7 @@ struct LeftOutSheet: View {
       ForEach(entries) { e in
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
-            Text(e.title).font(T.bodyBold).foregroundStyle(T.p.text)
+            Text(plainAnswer(e.title)).font(T.bodyBold).foregroundStyle(T.p.text)
             Text(e.reason).font(T.small).foregroundStyle(T.p.text)
             if let q = e.quote { Text(q).font(T.small).italic().foregroundStyle(T.p.secondText) }
           }

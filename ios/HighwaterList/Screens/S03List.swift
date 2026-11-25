@@ -47,7 +47,7 @@ struct ListScreen: View {
     let tone = DueDates.tone(d.due.left ?? 99)
     let (bg, fg): (Color, Color) = tone == .flare ? (T.p.raised, T.p.error) : (tone == .amber ? (T.p.waiting, T.p.waitingText) : (T.p.raised, T.p.text))
     return Label {
-      Text(d.card.deadlineTask == "proof_of_loss" ? S.t("list.due", ["words": "\(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))"]) : "\(d.card.title) \(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))").font(T.smallBold)
+      Text(d.card.deadlineTask == "proof_of_loss" ? S.t("list.due", ["words": "\(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))"]) : "\(d.card.displayTitle) \(d.due.words.lowercased()) (\(Dates.medium(d.due.due ?? "")))").font(T.smallBold)
     } icon: { SymbolIcon(T.icon.calendar) }
       .foregroundStyle(fg)
       .padding(.horizontal, T.space.choice).padding(.vertical, T.space.menu)

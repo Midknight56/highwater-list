@@ -2,6 +2,12 @@ import Foundation
 import HighwaterLogic
 import HybridKit
 
+extension LetterRec {
+  static func displayBody(_ body: String, origin: String) -> String {
+    origin == "device" || origin == "cloud" ? plainAnswer(body) : body
+  }
+}
+
 /// The cover letter (S16): slots filled by code, never by a model.
 extension AppModel {
   var letterTemplate: String {

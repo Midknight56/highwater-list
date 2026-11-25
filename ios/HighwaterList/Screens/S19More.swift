@@ -172,7 +172,7 @@ struct SyncSheet: View {
       CardBox {
         VStack(alignment: .leading, spacing: T.space.tight) {
           Text(S.t("up.sync_what", ["rooms": app.rooms.count, "items": app.items.count, "cards": app.cards.count])).font(T.small).foregroundStyle(T.p.text)
-          ForEach(app.items.prefix(3)) { i in Text("\(i.name), x\(i.qty)").font(T.moneyNote).foregroundStyle(T.p.secondText) }
+          ForEach(app.items.prefix(3)) { i in Text("\(i.displayName), x\(i.qty)").font(T.moneyNote).foregroundStyle(T.p.secondText) }
         }
       }
       Button(S.t("more.enable_sync")) { app.setSync(true); done() }.buttonStyle(.sandbag)

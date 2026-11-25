@@ -436,10 +436,14 @@ extension AppModel {
 
   /// A sub limit row: "Jewelry, 3 items: $2,400 listed, limit $1,500, over by $900". A rule with no amount shows its title.
   func limitWords(_ l: LimitLine) -> String {
-    guard let r = l.result, let amount = l.card.amountMinor else { return l.card.title }
-    let text = limitWords(label: S.t("policy.limit_label", ["label": l.card.title, "n": r.covered]), status: r.status, listed: r.listed, limit: amount)
+    guard let r = l.result, let amount = l.card.amountMinor else { return l.card.displayTitle }
+    let text = limitWords(label: S.t("policy.limit_label", ["label": l.card.displayTitle, "n": r.covered]), status: r.status, listed: r.listed, limit: amount)
     return r.missing > 0 ? "\(text) \(S.t("policy.missing", ["n": r.missing]))" : text
   }
+}
+
+extension RuleCard {
+  var displayTitle: String { origin == "cloud" ? plainAnswer(title) : title }
 }
 
 struct BookletOutcome: Equatable {

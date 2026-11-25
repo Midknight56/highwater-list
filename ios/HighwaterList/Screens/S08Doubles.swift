@@ -1,4 +1,5 @@
 import HighwaterLogic
+import HybridKit
 import SwiftUI
 
 /// S8 Check doubles: one pair per card, "Same item" or "Two items". When the two rows hold different prices or notes
@@ -50,7 +51,7 @@ struct DoublesScreen: View {
         ChoiceRow(label: S.t("doubles.pick_price"), options: [(a.id, app.priceWords(a)), (b.id, app.priceWords(b))], selection: Binding(get: { priceFrom }, set: { priceFrom = $0 })).pointTarget("doubles.price")
       }
       if noteDiffers {
-        ChoiceRow(label: S.t("doubles.pick_note"), options: [(a.id, a.damageNote), (b.id, b.damageNote)], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 })).pointTarget("doubles.note")
+        ChoiceRow(label: S.t("doubles.pick_note"), options: [(a.id, plainAnswer(a.damageNote)), (b.id, plainAnswer(b.damageNote))], selection: Binding(get: { noteFrom }, set: { noteFrom = $0 })).pointTarget("doubles.note")
       }
       if photoUnion.count > 12 { photoPicker(photoUnion).pointTarget("doubles.photos") }
       let missing: (words: String, target: String)? = priceDiffers && priceFrom == nil ? (S.t("doubles.pick_price"), "doubles.price")

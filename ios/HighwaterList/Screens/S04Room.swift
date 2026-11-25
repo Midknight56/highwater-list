@@ -1,5 +1,12 @@
 import HighwaterLogic
+import HybridKit
 import SwiftUI
+
+extension Item {
+  var displayName: String {
+    source == "device" || source == "cloud" ? plainAnswer(name) : name
+  }
+}
 
 extension AppModel {
   /// "$450.00", "No price", or "About $450.00" for an estimate.
@@ -36,7 +43,7 @@ struct ItemRow: View {
 
   private var name: some View {
     HStack(spacing: T.space.snug) {
-      Text(item.name).font(T.row).foregroundStyle(T.p.text).lineLimit(2).multilineTextAlignment(.leading)
+      Text(item.displayName).font(T.row).foregroundStyle(T.p.text).lineLimit(2).multilineTextAlignment(.leading)
       if item.qty > 1 { Text("x\(item.qty)").font(T.moneySmall).foregroundStyle(T.p.secondText) }
     }
   }
@@ -138,7 +145,7 @@ struct RoomScreen: View {
       Button(S.t("common.save")) { if let room { app.renameRoom(room, to: newName) } }
       Button(S.t("common.cancel"), role: .cancel) {}
     }
-    .alert(S.t("room.delete_item", ["name": confirmDelete?.name ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
+    .alert(S.t("room.delete_item", ["name": confirmDelete?.displayName ?? ""]), isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } })) {
       Button(S.t("common.delete"), role: .destructive) { if let i = confirmDelete { app.deleteItem(i) } }
       Button(S.t("common.cancel"), role: .cancel) {}
     }

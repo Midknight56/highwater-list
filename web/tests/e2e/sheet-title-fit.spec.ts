@@ -17,7 +17,8 @@ test('a sheet title never splits a word at 320 px and 200% text', async ({ page 
     });
   });
 
-  const splitWords = await title.evaluate((el) => {
+  // The fit runs when the box resizes, a frame after the text grows: ask again until it has run.
+  await expect.poll(() => title.evaluate((el) => {
     const node = el.firstChild!;
     const text = node.textContent ?? '';
     const split: string[] = [];
@@ -28,7 +29,5 @@ test('a sheet title never splits a word at 320 px and 200% text', async ({ page 
       if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) split.push(match[0]);
     }
     return split;
-  });
-
-  expect(splitWords).toEqual([]);
+  })).toEqual([]);
 });

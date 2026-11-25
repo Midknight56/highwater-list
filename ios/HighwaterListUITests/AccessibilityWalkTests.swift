@@ -88,6 +88,8 @@ final class AccessibilityWalkTests: XCTestCase {
         faults.append("\(screen): \(c.elementType) \(c.identifier) has no name")
       }
     }
+    // One device pixel in points (1 / display scale), for `inside` below.
+    let pixel = app.frame.width / CGFloat(XCUIScreen.main.screenshot().image.cgImage?.width ?? Int(app.frame.width))
     // Words a person can see, above the tab bar: text that scrolls under the bar is not over it.
     let texts = app.staticTexts.allElementsBoundByIndex.filter { $0.exists && !$0.label.isEmpty && hit($0) }
       .map { ($0.label, $0.frame) }.filter { $0.1.maxY <= barTop + 1 && !underPin($0.1) }
@@ -95,7 +97,8 @@ final class AccessibilityWalkTests: XCTestCase {
       for j in texts.indices where j > i {
         let (a, fa) = texts[i], (b, fb) = texts[j]
         let cross = fa.intersection(fb)
-        guard !cross.isNull, cross.width > 2, cross.height > 2, !fa.contains(fb), !fb.contains(fa) else { continue }
+        guard !cross.isNull, cross.width > 2, cross.height > 2,
+              !Self.inside(fb, fa, pixel: pixel), !Self.inside(fa, fb, pixel: pixel) else { continue }
         faults.append("\(screen): '\(a.prefix(30))' is over '\(b.prefix(30))'")
       }
     }
@@ -153,6 +156,26 @@ final class AccessibilityWalkTests: XCTestCase {
 
 
   /// The kit tab bar's `tab.` buttons, the system tab bar's, or a row of buttons at the bottom with one selected.
+  /// `inner` lies inside `outer`, give or take less than one device pixel on each side. The lead's pick (25 Nov): the
+  /// back arrow on Account stood 0.167 pt out of its Back button (the screen landed on a half pixel), and sub-pixel
+  /// rounding cannot be seen; the owner's world-object check allows a small tolerance too. One pixel or more still fails.
+  static func inside(_ inner: CGRect, _ outer: CGRect, pixel: CGFloat) -> Bool {
+    let slack = pixel * 0.999
+    return outer.insetBy(dx: -slack, dy: -slack).contains(inner)
+  }
+
+  /// The tolerance above: half a pixel out is inside; a full point (3 pixels at 3x) and 3 points are over.
+  func testABoxOutByLessThanOnePixelCountsAsInside() {
+    let back = CGRect(x: 16, y: 74, width: 153, height: 62.667)
+    let arrow = { (x: CGFloat) in CGRect(x: x, y: 80, width: 42, height: 50.667) }
+    XCTAssertTrue(Self.inside(arrow(16 - 0.167), back, pixel: 1.0 / 3))
+    XCTAssertTrue(Self.inside(arrow(16 - 0.4), back, pixel: 1.0 / 2))
+    XCTAssertFalse(Self.inside(arrow(16 - 1.0 / 3), back, pixel: 1.0 / 3))
+    XCTAssertFalse(Self.inside(arrow(16 - 1), back, pixel: 1.0 / 3))
+    XCTAssertFalse(Self.inside(arrow(16 - 1), back, pixel: 1.0 / 2))
+    XCTAssertFalse(Self.inside(arrow(16 - 3), back, pixel: 1.0 / 3))
+  }
+
   private func tabNames() -> [String] {
     let kit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tab.'")).allElementsBoundByIndex.map(\.identifier)
     if !kit.isEmpty { return kit }

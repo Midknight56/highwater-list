@@ -51,6 +51,14 @@ const look = await page.evaluate((accentText) => {
   return { bg: body.backgroundColor, text: body.color, font: body.fontFamily, titleFont: title.fontFamily, accent };
 }, cfg.accentButton ?? null);
 if (cfg.colors) Object.assign(look, cfg.colors);
+// The cover line and step numbers are text: they need 4.5 to 1 on the background (frames are decoration).
+const light = (c) => {
+  const v = c.startsWith('#') ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3).map(Number);
+  const [r, g, b] = v.map((x) => { const y = x / 255; return y <= 0.03928 ? y / 12.92 : ((y + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (Math.max(light(look.accent), light(look.bg)) + 0.05) / (Math.min(light(look.accent), light(look.bg)) + 0.05);
+if (ratio < 4.5) throw new Error(`accent ${look.accent} is ${ratio.toFixed(2)} to 1 on ${look.bg} (needs 4.5): set colors.accent in pictures.json`);
 console.log('look read from the live page:', JSON.stringify(look));
 
 // Crop each walk picture to the phone screen the person saw (the walk saves the whole page).
@@ -101,7 +109,7 @@ const css = `
   .answer { font-family: ${look.titleFont}; font-size: 76px; line-height: 1.12; font-weight: 700; margin-top: 44px; color: ${look.accent ?? look.text}; }
   .sub { font-size: 40px; line-height: 1.35; margin-top: 36px; opacity: .88; }
   .phones { display: flex; gap: 36px; }
-  .phone { box-sizing: content-box; overflow: hidden; border-radius: 40px; border: 8px solid ${look.accent ?? look.text}; background: ${look.bg}; flex: none; }
+  .phone { box-sizing: content-box; overflow: hidden; border-radius: 40px; border: 8px solid ${look.frame ?? look.accent ?? look.text}; background: ${look.bg}; flex: none; }
   .phone img { display: block; }
   .phone.big { position: relative; }
   .phone.cut::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; background: linear-gradient(to bottom, transparent, ${look.bg}); }

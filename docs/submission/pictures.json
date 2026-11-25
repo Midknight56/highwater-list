@@ -38,6 +38,7 @@
     }
   ],
   "colors": {
-    "accent": "#ffb020"
+    "accent": "#8A5600",
+    "frame": "#ffb020"
   }
 }

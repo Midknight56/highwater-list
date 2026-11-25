@@ -2,6 +2,11 @@
 import regions from '@shared/rules/cloud-regions.json';
 
 export type TextFeature = 'F2_line' | 'F3_note' | 'F6_letter' | 'F7_room' | 'F8_price';
+
+const TEXT_FEATURES: readonly string[] = ['F2_line', 'F3_note', 'F6_letter', 'F7_room', 'F8_price'];
+
+/** May a yes be kept ("Do not ask again")? For typed text only, never for a photo or a PDF: the app's design. */
+export const canRemember = (feature: string): boolean => TEXT_FEATURES.includes(feature);
 export interface Consent {
   schema_version: 1;
   owner_key: string;

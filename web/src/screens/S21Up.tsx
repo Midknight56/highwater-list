@@ -78,7 +78,7 @@ export function WhatGoesUp({ req }: { req: AskRequest }) {
           <p class="small">{t('up.free_line')}</p>
           {kind === 'photo' && <label class="check"><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.currentTarget.checked)} /> {t('up.image_tick')}</label>}
           {kind === 'pdf' && <p class="small">{t('booklet.check_every')}</p>}
-          {isText && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
+          {isText && d.canRemember !== false && <label class="check"><input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.currentTarget.checked)} /> {t('up.dont_ask')}</label>}
           <div class="row-btns">
             <Button kind="main" disabled={kind === 'photo' && !ticked} onClick={() => answer('send')}>{t('up.send')}</Button>
             <Button onClick={() => answer('not_now')}>{t('up.not_now')}</Button>

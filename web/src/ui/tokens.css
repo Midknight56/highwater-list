@@ -134,7 +134,7 @@ textarea.input { min-height: 96px; resize: vertical; }
   padding-bottom: calc(var(--edge) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: var(--gap); }
 @media (min-width: 900px) { .scrim { align-items: center; } .sheet { border-radius: 20px; } }
 .sheet-head { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
-.sheet-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--gap); }
+.sheet-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: var(--gap); row-gap: 12px; }
 /* 4 px inside, 4 px back out: focus rings are not cut off by the scroll box. */
 .sheet-body { display: flex; flex-direction: column; gap: var(--gap); overflow: auto; min-height: 0; padding: 4px; margin: -4px -4px 0; }
 .sheet-head .title { min-width: 0; }
@@ -226,7 +226,7 @@ input[type='file'] { display: none; }
 .tour .card { padding-block: calc(var(--edge) * 2); }
 a { color: var(--text); }
 .tour { display: flex; flex-direction: column; gap: var(--gap); }
-.payload { max-height: 40dvh; overflow: auto; font-size: 0.875rem; font-family: var(--mono); }
+.payload { max-height: 40dvh; overflow: auto; overflow-wrap: anywhere; font-size: 0.875rem; font-family: var(--mono); }
 .crop-preview { max-width: 100%; height: auto; border-radius: var(--radius); }
 .steps { margin: 0; padding-inline-start: calc(var(--edge) * 1.5); }
 .dlbar.err { background: var(--error); color: var(--surface); }

@@ -125,12 +125,13 @@ fun UpSheetHost(core: Core) {
     val isPhoto = p.attachments.any { it.kind == "image" }
     val isPdf = p.attachments.any { it.kind == "pdf" }
     val isText = !isPhoto && !isPdf
+    val canRemember = isText && core.whatGoesUp.canRemember(p.feature)
     var ticked by remember(r) { mutableStateOf(false) }
     var dontAsk by remember(r) { mutableStateOf(false) }
     val model = core.config.models(core.modelKeyOf(p.feature)).firstOrNull() ?: ""
 
     fun answer(d: Decision) {
-        if (d == Decision.SEND && dontAsk && isText) core.grantText(p.feature)
+        if (d == Decision.SEND && dontAsk && canRemember) core.grantText(p.feature)
         r.answer.complete(d)
     }
 
@@ -180,7 +181,7 @@ fun UpSheetHost(core: Core) {
                     Text(text = S("up.free_line"), style = AppType.small, color = AppTheme.pal.secondText)
                     if (isPhoto) TickLine(S("up.image_tick"), ticked, "up-tick") { ticked = it }
                     if (isPdf) Text(text = S("booklet.check_every"), style = AppType.small, color = AppTheme.pal.secondText)
-                    if (isText) TickLine(S("up.dont_ask"), dontAsk, "up-dont-ask") { dontAsk = it }
+                    if (canRemember) TickLine(S("up.dont_ask"), dontAsk, "up-dont-ask") { dontAsk = it }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
                         SandbagButton(text = S("up.send"), primary = true, enabled = !isPhoto || ticked, modifier = Modifier.weight(1f).testTag("up-send"), onClick = { answer(Decision.SEND) })
                         SandbagButton(text = S("up.not_now"), primary = false, modifier = Modifier.weight(1f).testTag("up-not-now"), onClick = { answer(Decision.NOT_NOW) })

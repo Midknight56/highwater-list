@@ -471,6 +471,7 @@ fun EmptyStateView(
 fun FieldBox(
     label: String,
     modifier: Modifier = Modifier,
+    boxModifier: Modifier = Modifier,
     error: String? = null,
     content: @Composable () -> Unit
 ) {
@@ -490,6 +491,7 @@ fun FieldBox(
                     color = if (error == null) Tokens.p.line else Tokens.p.error,
                     shape = RoundedCornerShape(10.dp)
                 )
+                .then(boxModifier)
                 .padding(horizontal = Tokens.gap),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -532,7 +534,7 @@ fun HintField(
     error: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    FieldBox(label = label, error = error, modifier = modifier) {
+    FieldBox(label = label, error = error, modifier = modifier, boxModifier = Modifier.testTag("hint-field-border")) {
         BasicTextField(
             value = text,
             onValueChange = onValueChange,
@@ -549,7 +551,7 @@ fun HintField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = Tokens.touch)
-                        .padding(horizontal = Tokens.inner),
+                        .padding(horizontal = Tokens.inner, vertical = 12.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (text.isEmpty()) {

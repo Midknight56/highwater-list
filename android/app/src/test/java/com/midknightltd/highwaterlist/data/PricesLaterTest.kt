@@ -76,6 +76,19 @@ class PricesLaterTest {
         }
     }
 
+    /** The press must never do nothing: with the cloud closed (Cloud help off) it opens S21, which says why. */
+    @Test fun withTheCloudClosedThePressOpensTheSheetThatSaysWhy() = runTest {
+        var asked = 0
+        world { w, sofa ->
+            w.core.savePrivate { it.copy(consent = it.consent!!.copy(cloudHelpOn = false)) }
+            assertTrue(!w.core.cloudOpen(), "Cloud help is off")
+            w.core.whatGoesUp.presenter = PreviewPresenter { asked++; Decision.NOT_NOW }
+            assertEquals(SendOut.NotSent, w.core.sendPricesLater(listOf(sofa)))
+            assertEquals(1, asked, "the sheet was shown")
+            assertEquals(emptyList(), w.env.jobStore.all())
+        }
+    }
+
     @Test fun aRowChangedBeforeTheJobRanKeepsWhatThePersonDid() = runTest {
         world { w, sofa ->
             w.core.sendPricesLater(listOf(sofa))

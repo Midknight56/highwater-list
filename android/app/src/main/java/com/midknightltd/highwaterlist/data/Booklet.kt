@@ -366,7 +366,8 @@ fun Core.pricesLater(): Boolean = !online && !gate.isReady
 suspend fun Core.sendPricesLater(rows: List<Item>): SendOut {
     val batch = rows.filter { it.priceState == "none" }.take(20)
     if (batch.isEmpty()) return SendOut.NotSent
-    if (!cloudOpen()) return SendOut.Closed
+    // As web S10 sendLater: the sheet opens even with the cloud closed, as it says why and offers Cloud help. Returning
+    // here left the button doing nothing at all.
     val cl = claim
     val payload = PricesPayload(newId(), batch.map { PriceJobRow(it.id, it.name, it.category, rowHash(it)) }, cl?.country, cl?.currency ?: "USD")
     val prompt = pricePrompt(payload.rows.map { it.name to it.category }, payload.country, payload.currency)

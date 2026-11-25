@@ -1,6 +1,6 @@
 // Shared UI parts: words, buttons, chips, sheets, fields, the accent line.
 import type { ComponentChildren, JSX, ButtonHTMLAttributes, SelectHTMLAttributes } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { createPortal } from 'preact/compat';
 import { t } from '../app/strings';
 import { BackButton, Icon, StatusChips } from './frame';
@@ -138,9 +138,38 @@ export function Empty({ art, line, children }: { art: JSX.Element; line: string;
 
 export function Toast({ text, action, onAction, onDone, ms = 10000 }: { text: string; action?: string; onAction?: () => void; onDone: () => void; ms?: number }) {
   useEffect(() => { const h = setTimeout(onDone, ms); return () => clearTimeout(h); }, [text]);
+  // A message belongs to the screen it speaks on: another screen takes it away, so it never sits over that screen's
+  // controls. A message made on the way to a screen is first drawn there, so it stays.
+  useEffect(() => {
+    const screen = () => location.hash.split('?')[0];
+    const shownOn = screen();
+    const check = () => { if (screen() !== shownOn) onDone(); };
+    window.addEventListener('hashchange', check);
+    return () => window.removeEventListener('hashchange', check);
+  }, [text]);
+  // On a phone it sits above whatever is pinned at the bottom (the tabs, the add bar, a pinned step), never on it.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = box.current;
+      if (!el) return;
+      el.style.removeProperty('--toast-bottom');
+      const tops = [...document.querySelectorAll('.tabbar, .addbar, .bottom-action')]
+        .map((bar) => bar.getBoundingClientRect())
+        .filter((r) => r.height > 0 && r.top < window.innerHeight && r.bottom >= window.innerHeight - 2)
+        .map((r) => r.top);
+      // A variable, not the bottom itself: with a sheet open, or on a wide screen, the style sheet puts it at the top.
+      if (tops.length) el.style.setProperty('--toast-bottom', `${Math.ceil(window.innerHeight - Math.min(...tops)) + 8}px`);
+    };
+    place();
+    const next = requestAnimationFrame(place);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, { passive: true });
+    return () => { cancelAnimationFrame(next); window.removeEventListener('resize', place); window.removeEventListener('scroll', place); };
+  });
   // Outside the shell, so its button still works while a sheet makes the shell inert; above an open sheet it moves to the top.
   return createPortal(
-    <div class="toast" role="status">
+    <div class="toast" role="status" ref={box}>
       <span class="grow">{text}</span>
       {action && <Button small onClick={() => { onAction?.(); onDone(); }}>{action}</Button>}
     </div>,

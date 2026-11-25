@@ -1,5 +1,6 @@
 package com.midknightltd.highwaterlist.data
 
+import com.midknightltd.hybridkit.guard.AnswerJson
 import com.midknightltd.hybridkit.core.Mode
 import com.midknightltd.hybridkit.telemetry.buckets
 import android.graphics.Bitmap
@@ -275,13 +276,14 @@ private val answerJson = Json { encodeDefaults = true; explicitNulls = true }
  */
 internal fun <T : Any> Core.typedRule(schema: KitSchema<T>, text: String, value: T?): String? {
     val file = schema.guardFile!!
-    if (value == null || runCatching { Json.parseToJsonElement(text) }.getOrNull() is JsonObject) return schemaRule(file, text)
+    if (value == null || guard.shape(file, text) is JsonObject) return schemaRule(file, text)
     return firstError(file, answerJson.encodeToJsonElement(schema.serializer, value))
 }
 
 /** The first schema error as a rule line, or null when the answer passes the full shared schema. */
 internal fun Core.schemaRule(file: String, text: String): String? {
-    val element = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return "the answer must be JSON"
+    // A fence anywhere and a bare list for a one list shape are read (SchemaGuard.shape); the check still runs.
+    val element = guard.shape(file, text) ?: return "the answer must be JSON"
     return firstError(file, element)
 }
 
@@ -323,8 +325,6 @@ internal fun Core.linePrompt(text: String): String = fill(prompt("f2_line"), map
 /** One F2 answer through the app's own checks: [parseOk] when it passes them, [fields] the kept rows, [why] the first refusal. */
 data class LineCheck(val parseOk: Boolean, val fields: String, val why: String)
 
-private val lenientJson = Json { ignoreUnknownKeys = true }
-
 /**
  * The same checks readLine runs on an answer: the full shared schema on the raw text, then checkF2 on the items.
  * [value] is the engine's typed answer when it has one; otherwise the raw text is decoded here.
@@ -332,7 +332,7 @@ private val lenientJson = Json { ignoreUnknownKeys = true }
 internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? = null): LineCheck {
     val text = line.trim().take(300)
     typedRule(lineSchema, raw, value)?.let { return LineCheck(false, "", it) }
-    val v = value ?: runCatching { lenientJson.decodeFromString(LineAnswer.serializer(), raw) }.getOrNull()
+    val v = value ?: AnswerJson.decode(raw, LineAnswer.serializer())
         ?: return LineCheck(false, "", "the answer did not decode")
     val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
     if (!c.ok) return LineCheck(false, "", c.reason ?: "check_failed")

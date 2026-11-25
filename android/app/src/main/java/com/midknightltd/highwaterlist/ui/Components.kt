@@ -236,7 +236,7 @@ fun QuietButton(
         Text(
             text = text,
             style = Type.bodyBold,
-            color = if (enabled) Tokens.p.main else Tokens.p.main.copy(alpha = 0.45f),
+            color = if (enabled) Tokens.p.accentText else Tokens.p.accentText.copy(alpha = 0.45f),
             textAlign = TextAlign.Center
         )
     }

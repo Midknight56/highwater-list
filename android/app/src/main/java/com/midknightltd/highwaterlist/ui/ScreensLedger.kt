@@ -75,12 +75,15 @@ fun ScreensLedger(
                 CardBox(modifier = Modifier.testTag("ledger-$id")) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(text = name, style = AppType.title, color = AppTheme.pal.text)
-                        // A FlowRow: at the largest font the four counts take two rows instead of breaking words.
-                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CountCell(count = c?.onDevice ?: 0, label = S("ledger.device"), tag = "ledger-$id-device")
-                            CountCell(count = c?.inCloud ?: 0, label = S("ledger.cloud"), tag = "ledger-$id-cloud")
-                            CountCell(count = c?.waiting ?: 0, label = S("ledger.waiting"), tag = "ledger-$id-waiting")
-                            CountCell(count = c?.rejected ?: 0, label = S("ledger.rejected"), tag = "ledger-$id-rejected")
+                        // Two rows of two equal cells, left aligned, as the web card: a label and its number, and the words
+                        // wrap inside their cell at the largest font.
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            CountCell(count = c?.onDevice ?: 0, label = S("ledger.device"), tag = "ledger-$id-device", modifier = Modifier.weight(1f))
+                            CountCell(count = c?.inCloud ?: 0, label = S("ledger.cloud"), tag = "ledger-$id-cloud", modifier = Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+                            CountCell(count = c?.waiting ?: 0, label = S("ledger.waiting"), tag = "ledger-$id-waiting", modifier = Modifier.weight(1f))
+                            CountCell(count = c?.rejected ?: 0, label = S("ledger.rejected"), tag = "ledger-$id-rejected", modifier = Modifier.weight(1f))
                         }
                     }
                 }
@@ -136,10 +139,9 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
 }
 
 @Composable
-private fun CountCell(count: Int, label: String, tag: String) {
-    // The end gap keeps two labels apart when the counts wrap at a large font.
-    Column(modifier = Modifier.padding(end = Tokens.inner), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = count.toString(), style = AppType.money, color = AppTheme.pal.text, modifier = Modifier.testTag(tag))
+private fun CountCell(count: Int, label: String, tag: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(text = label, style = AppType.small, color = AppTheme.pal.secondText)
+        Text(text = count.toString(), style = AppType.money, color = AppTheme.pal.text, modifier = Modifier.testTag(tag))
     }
 }

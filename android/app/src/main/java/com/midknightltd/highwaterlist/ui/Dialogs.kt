@@ -1,6 +1,9 @@
 package com.midknightltd.highwaterlist.ui
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
@@ -30,4 +33,25 @@ fun ThemedDialog(
         textContentColor = Tokens.p.text,
         iconContentColor = Tokens.p.text,
     )
+}
+
+/**
+ * The one dropdown list of the app. Material's DropdownMenu has the same default cream box as AlertDialog, so the box
+ * and the words take the palette here, and DialogContrastTest fails on a direct DropdownMenu call anywhere else in ui/.
+ */
+@Composable
+fun <T> ThemedDropdown(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    options: List<Pair<T, String>>,
+    onSelect: (T) -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, containerColor = Tokens.p.surface) {
+        options.forEach { (value, name) ->
+            DropdownMenuItem(
+                text = { Text(text = name, style = Type.body, color = Tokens.p.text) },
+                onClick = { onSelect(value) },
+            )
+        }
+    }
 }

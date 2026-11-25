@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -141,6 +143,20 @@ class ItemParityTest {
         open(w, sofa.id)
         assertTrue(has(S("item.room")), "S7 has a Room field")
         assertTrue(has(S("item.line_total", "amount" to w.core.money(170000L))), "the line total is under the price")
+    }
+
+    // Room and Category are lists that open under the box, as the board draws them (24 Nov 2026), with the same choices.
+    @Test fun roomAndCategoryAreDropdowns() {
+        val w = world()
+        val sofa = item(w, "Sofa")
+        open(w, sofa.id)
+        val lists = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.DropdownList), useUnmergedTree = true)
+        assertEquals(2, lists.fetchSemanticsNodes().size, "Room and Category are two dropdowns")
+        val other = w.core.workspace.value.orderedRooms.first { it.id != sofa.roomId }
+        lists[0].performClick(); rule.waitForIdle()
+        rule.onAllNodesWithText(other.name).onFirst().performClick(); rule.waitForIdle()
+        rule.onNode(hasText(S("common.save")) and androidx.compose.ui.test.hasTestTag("item-save")).scrollToIfScrolls().performClick(); rule.waitForIdle()
+        assertEquals(other.id, w.core.workspace.value.item(sofa.id)!!.roomId, "the room chosen from the list is saved")
     }
 
     @Test fun anEstimateOffersUseAndTypeMyOwn() {

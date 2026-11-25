@@ -1,5 +1,8 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -981,4 +984,42 @@ fun Modifier.dashedEdge(color: Color, corner: Dp): Modifier = drawBehind {
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx()),
         style = Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
     )
+}
+
+/**
+ * A choice made from a list that opens under the box (the board draws Room and Category this way): the label, the chosen
+ * words with the down arrow, and the same options as the chips had.
+ */
+@Composable
+fun <T> DropdownRow(
+    label: String,
+    options: List<Pair<T, String>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val title = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(text = label, style = Type.smallBold, color = Tokens.p.secondText)
+        Box {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Tokens.touch)
+                    .clip(RoundedCornerShape(Tokens.corner))
+                    .background(Tokens.p.surface)
+                    .border(2.dp, Tokens.p.line, RoundedCornerShape(Tokens.corner))
+                    .semantics(mergeDescendants = true) { role = Role.DropdownList }
+                    .clickable { open = true }
+                    .padding(horizontal = 12.dp, vertical = Tokens.inner),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Tokens.gap),
+            ) {
+                Text(text = title, style = Type.body, color = Tokens.p.text, modifier = Modifier.weight(1f))
+                AppIcon("keyboard_arrow_down", tint = Tokens.p.text)
+            }
+            ThemedDropdown(expanded = open, onDismissRequest = { open = false }, options = options, onSelect = { onSelect(it); open = false })
+        }
+    }
 }

@@ -213,15 +213,15 @@ fun ItemScreen(
             }
         }
 
-        ChoiceRow(
+        DropdownRow(
             label = S("item.room"),
             options = ws.orderedRooms.map { it.id to it.name },
-            selection = selectedRoomId,
+            selected = selectedRoomId,
             onSelect = { selectedRoomId = it }
         )
 
         // Category selection
-        ChoiceRow(
+        DropdownRow(
             label = S("item.category"),
             options = listOf(
                 "furniture" to S("category.furniture"),
@@ -231,7 +231,7 @@ fun ItemScreen(
                 "clothing_shoes" to S("category.clothing_shoes"),
                 "other" to S("category.other")
             ),
-            selection = category,
+            selected = category,
             onSelect = { category = it }
         )
 

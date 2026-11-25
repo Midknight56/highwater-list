@@ -3,6 +3,7 @@ package com.midknightltd.highwaterlist.ui
 // The frame shared by every app (redesign of 24 Nov 2026): icons, the status chips, the two-row header (Back or the
 // app name with the chips, then the screen's large title), the tab bar with icons, the pinned bar of a task screen,
 // and list rows. Words come from strings; nothing here changes what a screen does, only where things sit.
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -284,6 +285,21 @@ fun BottomBar(
 
 // ---------- Screens ----------
 
+/**
+ * The app's header when it belongs to the page: at a large text size it scrolls with the page. Pinned over two rows of
+ * tabs it left a 320 x 568 phone almost no page. Null: the header is pinned above the page.
+ */
+val LocalPageHead = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** A page that scrolls, with the header at its top when the header belongs to the page. */
+@Composable
+fun PageScroll(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+        LocalPageHead.current?.invoke()
+        content()
+    }
+}
+
 // The app's Type.title sets the size (Highwater List's board: 28).
 private val titleStyle @Composable get() = Type.title
 
@@ -352,24 +368,21 @@ fun ScreenFrame(
             .fillMaxSize()
             .background(Tokens.p.background)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Tokens.edge)
-                .padding(bottom = Tokens.edge),
-            verticalArrangement = Arrangement.spacedBy(Tokens.gap)
-        ) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                itemVerticalAlignment = Alignment.CenterVertically,
+        PageScroll(Modifier.weight(1f).fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Tokens.edge).padding(bottom = Tokens.edge),
+                verticalArrangement = Arrangement.spacedBy(Tokens.gap),
             ) {
-                FitTitle(title)
-                if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FitTitle(title)
+                    if (actionText != null && onAction != null) QuietButton(text = actionText, onClick = onAction)
+                }
+                content()
             }
-            content()
         }
         if (bottom != null) BottomAction(content = bottom)
     }

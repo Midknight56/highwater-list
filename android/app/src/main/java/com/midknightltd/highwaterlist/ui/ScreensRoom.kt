@@ -82,8 +82,9 @@ fun RoomScreen(
     var askDeleteRoom by remember { mutableStateOf(false) }
     var askingItem by remember { mutableStateOf<Item?>(null) }
 
-    // Add Bar (Photo, Type, What else?, By hand): pinned at the bottom. Above 1.3 times text it scrolls with the room
-    // instead: with the tabs in two rows there is no height for both, and the pinned buttons were squeezed and cut.
+    // Add Bar (Photo, Type, What else?, By hand): pinned at the bottom. Above 1.3 times text the whole room scrolls,
+    // header and title too, with the add bar at its end: with the tabs in two rows the fixed parts left the rows a strip
+    // 15 dp high on a 320 x 568 phone, and the pinned buttons were squeezed and cut.
     val looseBar = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     val AddBar: @androidx.compose.runtime.Composable (Modifier) -> Unit = { modifier ->
         Column(
@@ -129,8 +130,10 @@ fun RoomScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Tokens.p.background)
+            .then(if (looseBar) Modifier.verticalScroll(rememberScrollState()) else Modifier)
     ) {
         // Room Header: Back is in the shared header; the title is a button with the picker chevron, the Prices pill wraps under it.
+        LocalPageHead.current?.invoke()
         HeaderBack(onBack = { nav.back() })
         FlowRow(
             modifier = Modifier
@@ -265,9 +268,7 @@ fun RoomScreen(
 
         // Room content: Items list or Empty state
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+            modifier = (if (looseBar) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState()))
                 .padding(horizontal = Tokens.edge)
                 .padding(top = Tokens.inner),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)

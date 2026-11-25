@@ -60,10 +60,10 @@ fun ConflictSheetHost(core: Core) {
         ) {
             SectionTitle(S("conflict.line"))
             if (name.isNotBlank()) Text(text = name, style = AppType.bodyBold, color = AppTheme.pal.text, modifier = Modifier.testTag("conflict-name"))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                SandbagButton(text = S("conflict.mine"), primary = true, modifier = Modifier.weight(1f).testTag("conflict-mine"),
+            ButtonPair {
+                SandbagButton(text = S("conflict.mine"), primary = true, modifier = Modifier.testTag("conflict-mine"),
                     onClick = { scope.launch { core.keepMine(key); core.syncNow() } })
-                SandbagButton(text = S("conflict.theirs"), primary = false, modifier = Modifier.weight(1f).testTag("conflict-theirs"),
+                SandbagButton(text = S("conflict.theirs"), primary = false, modifier = Modifier.testTag("conflict-theirs"),
                     onClick = { scope.launch { core.takeCloud(key) } })
             }
         }

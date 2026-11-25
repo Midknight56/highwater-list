@@ -24,6 +24,8 @@ val PHONES = listOf(
     Phone("small-360x640-font200", 360, 640, 2f),
     // The smallest phone of the redesign brief: 320 dp wide at the largest text.
     Phone("small-320x640-font200", 320, 640, 2f),
+    // The shortest phone of the brief (320 x 568), where the fixed parts leave the least room.
+    Phone("small-320x568-font200", 320, 568, 2f),
 )
 
 object CaptureKit {
@@ -116,6 +118,14 @@ object CaptureKit {
                     if (word.length < 14 || '-' in word || n.config.contains(SemanticsProperties.Heading)) out += "word split across lines: \"$t\""
                 }
             }
+        }
+        // A screen's scrolling area must be tall enough to use: when the fixed parts around it (header, title, pinned
+        // buttons, tab rows) leave under a quarter of the screen, rows are there but cannot be seen or reached.
+        for (n in allNodes(root)) {
+            val range = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: continue
+            if (range.maxValue() <= 0.5f) continue
+            val high = n.size.height / density
+            if (high < screen.height * 0.25f) out += "scroll area only ${high.toInt()} dp high on a ${screen.height.toInt()} dp screen"
         }
         out += a11yProblems(rule, density)
         return out.distinct()

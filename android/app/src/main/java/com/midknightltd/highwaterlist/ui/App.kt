@@ -1,5 +1,7 @@
 package com.midknightltd.highwaterlist.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,20 +64,25 @@ fun HighwaterListApp(
     ) {
         val isFirstRun = currentScreen is Screen.Tour || currentScreen is Screen.Setup
 
-        if (!isFirstRun) {
-            TopBar(
-                online = online,
-                syncWords = com.midknightltd.highwaterlist.data.syncChipWords(
-                    privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
-                ),
-                syncIcon = syncChipIcon(
-                    privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
-                ),
-                onOpenLedger = { nav.to(Screen.LedgerScreen) },
-            )
-            val gateNow by core.gate.state.collectAsState()
-            ModelBar(gateNow)
+        // At a large text size the header scrolls with the page (LocalPageHead); at normal text it is pinned here.
+        val header: @Composable () -> Unit = {
+            Column {
+                TopBar(
+                    online = online,
+                    syncWords = com.midknightltd.highwaterlist.data.syncChipWords(
+                        privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
+                    ),
+                    syncIcon = syncChipIcon(
+                        privateData.consent?.syncOn == true, account is com.midknightltd.hybridkit.base.SignInState.SignedIn, ws.unsynced.size,
+                    ),
+                    onOpenLedger = { nav.to(Screen.LedgerScreen) },
+                )
+                val gateNow by core.gate.state.collectAsState()
+                ModelBar(gateNow)
+            }
         }
+        val headInPage = !isFirstRun && LocalDensity.current.fontScale > 1.3f
+        if (!isFirstRun && !headInPage) header()
 
         Box(
             modifier = Modifier
@@ -83,6 +90,7 @@ fun HighwaterListApp(
                 .fillMaxWidth()
                 .padding(bottom = if (currentScreen.tab() != null) Tokens.gap else 0.dp),
         ) {
+            CompositionLocalProvider(LocalPageHead provides if (headInPage) header else null) {
             when (currentScreen) {
                 is Screen.Tour -> TourScreen(core = core, nav = nav)
                 is Screen.Setup -> SetupScreen(core = core, nav = nav)
@@ -139,6 +147,7 @@ fun HighwaterListApp(
                 is Screen.LedgerScreen -> ScreensLedger(core = core, onBack = { nav.back() })
                 is Screen.AboutScreen -> ScreensAbout(onBack = { nav.back() })
                 is Screen.PhotoScreen -> ScreensPhotoView(core = core, photoId = currentScreen.photoId, onBack = { nav.back() })
+            }
             }
         }
 

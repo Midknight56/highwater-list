@@ -97,12 +97,23 @@ object CaptureKit {
                 if (cut) out += "cut text: \"${r.layoutInput.text}\""
                 // A word broken in two across lines ("Trou / sers") is as bad as a cut one.
                 val t = r.layoutInput.text.text
+                // Text that scrolls sideways on its own, although every part of it (split at spaces and after
+                // hyphens) fits its box, reads as cut off: it should wrap. A single part wider than the box may scroll.
+                val slide = n.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.maxValue?.invoke() ?: 0f
+                if (slide > 0.5f) {
+                    val fits = Regex("""[^\s-]+-?""").findAll(t).all { part ->
+                        r.getBoundingBox(part.range.last).right - r.getBoundingBox(part.range.first).left <= n.size.width + 0.5f
+                    }
+                    if (fits) out += "scrolls sideways but could wrap: \"$t\""
+                }
                 for (line in 0 until r.lineCount - 1) {
                     val end = r.getLineEnd(line)
                     if (end !in 1 until t.length || !t[end - 1].isLetterOrDigit() || !t[end].isLetterOrDigit()) continue
-                    // An id of 14 or more characters (a model name, a job id) is not a word and may break anywhere.
+                    // An id of 14 or more characters (a model name, a job id) is not a word and may break anywhere in
+                    // running text. A heading never holds an id, and a name made of parts has hyphens to break at:
+                    // any word cut in those is a fault.
                     val word = Regex("""\S+""").findAll(t).first { end in it.range }.value
-                    if (word.length < 14) out += "word split across lines: \"$t\""
+                    if (word.length < 14 || '-' in word || n.config.contains(SemanticsProperties.Heading)) out += "word split across lines: \"$t\""
                 }
             }
         }

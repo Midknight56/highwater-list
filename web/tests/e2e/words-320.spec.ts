@@ -131,7 +131,7 @@ test('no word is cut in two: the sent log with a call in it', async ({ page }) =
   });
   await page.waitForSelector('[data-up-log] td');
   await doubled(page);
-  await page.screenshot({ path: '../docs/receipts/ui-overhaul/web-words-320-S21-log-row.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/words-320-sent-log-row.png', fullPage: true });
   expect(await page.evaluate(smallWords)).toEqual([]);
   expect(await page.evaluate(cutWords, SCREEN)).toEqual([]);
 });

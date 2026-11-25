@@ -196,7 +196,8 @@ fun UpSheetHost(core: Core) {
 private fun UpRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
         Text(text = label, style = AppType.bodyBold, color = AppTheme.pal.text)
-        Text(text = value, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+        // A model name breaks after its hyphens (a zero width break point in the drawn words only).
+        Text(text = value.replace("-", "-\u200B"), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f).asWritten(value))
     }
 }
 

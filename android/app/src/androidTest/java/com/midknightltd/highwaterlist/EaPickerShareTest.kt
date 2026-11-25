@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -87,7 +88,8 @@ class EaPickerShareTest {
             w.core.saveItem(w.core.workspace.value.items.getValue(tv.id).copy(confirmed = true, damageState = "destroyed", qty = 1))
         }
         rule.setContent { HighwaterListApp(core = w.core, initialScreen = Screen.ExportScreen) }
-        rule.onNodeWithTag("export-make", useUnmergedTree = true).performScrollTo().performClick()
+        // The button sits in the pinned bar at the bottom (the board screens), so there is nothing to scroll to it.
+        rule.onNodeWithTag("export-make", useUnmergedTree = true).assertIsDisplayed().performClick()
         val tag = androidx.compose.ui.test.hasTestTag("export-done") or androidx.compose.ui.test.hasTestTag("export-retry")
         rule.waitUntil(30_000) { rule.onAllNodes(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("the files were made", 1, rule.onAllNodes(androidx.compose.ui.test.hasTestTag("export-done"), useUnmergedTree = true).fetchSemanticsNodes().size)

@@ -7,6 +7,14 @@ const ROOM = '/?fake=1&seed=walkthrough#/room/00000000-0000-4000-8000-0000000001
 /** Swipes the first row left and deletes it: the screen shows the "Delete" message. */
 async function deleteRow(page: Page) {
   await page.goto(ROOM);
+  await swipe(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.locator('.toast')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Swipes the first row left: the screen asks whether to delete it, in a sheet. */
+async function swipe(page: Page) {
   const row = page.locator('[data-item]').first();
   await row.waitFor();
   // Each touch event gets its own frame, so the row has drawn the swipe before the finger lifts.
@@ -18,9 +26,6 @@ async function deleteRow(page: Page) {
     }, { type, x });
     await page.waitForTimeout(100);
   }
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.locator('.toast')).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 /** The pinned controls the message lies on: a button of the tabs, the add bar or a pinned step under its box. */
@@ -64,4 +69,16 @@ test('a message made on the way to a screen shows there', async ({ page }, info)
   await expect(page.locator('[data-screen="S3"]')).toBeVisible();
   await page.waitForTimeout(600);
   await expect(page.locator('.toast')).toBeVisible();
+});
+
+test('a message moves to the top, at its own height, when a sheet opens', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone');
+  await deleteRow(page);
+  const before = (await page.locator('.toast').boundingBox())!;
+  // This sheet opens without the screen being drawn again from the top, as the booklet's list does.
+  await swipe(page);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const after = (await page.locator('.toast').boundingBox())!;
+  expect(after.height, JSON.stringify({ before, after })).toBeLessThanOrEqual(before.height + 1);
+  expect(after.y, JSON.stringify({ before, after })).toBeLessThan(40);
 });

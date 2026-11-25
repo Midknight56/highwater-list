@@ -153,13 +153,13 @@ export function Toast({ text, action, onAction, onDone, ms = 10000 }: { text: st
     const place = () => {
       const el = box.current;
       if (!el) return;
-      el.style.removeProperty('bottom');
-      if (window.matchMedia('(min-width: 900px)').matches || document.querySelector('.scrim')) return;
+      el.style.removeProperty('--toast-bottom');
       const tops = [...document.querySelectorAll('.tabbar, .addbar, .bottom-action')]
         .map((bar) => bar.getBoundingClientRect())
         .filter((r) => r.height > 0 && r.top < window.innerHeight && r.bottom >= window.innerHeight - 2)
         .map((r) => r.top);
-      if (tops.length) el.style.bottom = `${Math.ceil(window.innerHeight - Math.min(...tops)) + 8}px`;
+      // A variable, not the bottom itself: with a sheet open, or on a wide screen, the style sheet puts it at the top.
+      if (tops.length) el.style.setProperty('--toast-bottom', `${Math.ceil(window.innerHeight - Math.min(...tops)) + 8}px`);
     };
     place();
     const next = requestAnimationFrame(place);

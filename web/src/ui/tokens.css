@@ -162,7 +162,7 @@ textarea.input { min-height: 96px; resize: vertical; }
 .table-record dt { font-weight: 700; }
 .table-record dd { margin: 0; }
 .quote { border-left: 4px solid var(--main); padding: 8px 12px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; }
-.toast { position: fixed; left: var(--edge); right: var(--edge); bottom: calc(var(--tab-h) + var(--edge)); z-index: 50; display: flex; align-items: center; gap: var(--gap);
+.toast { position: fixed; left: var(--edge); right: var(--edge); bottom: var(--toast-bottom, calc(var(--tab-h) + var(--edge))); z-index: 50; display: flex; align-items: center; gap: var(--gap);
   padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); max-width: 640px; margin: 0 auto; }
 .toast .grow { flex: 1; }
 .toast { pointer-events: none; }

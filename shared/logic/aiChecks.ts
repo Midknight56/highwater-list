@@ -1,6 +1,6 @@
 // The plain code checks on model answers (spec 5c), run after the schema guard. Same rules on every platform.
 import { normal } from './names';
-import { numbersIn } from './quoteCheck';
+import { numbersIn, sizeOrAgeOnly } from './quoteCheck';
 import { parseMoney, majorToMinor, UNIT_MAX } from './money';
 import { isRealDate } from './dueDates';
 
@@ -48,9 +48,12 @@ export type F2Result =
 export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Result {
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
+  const sizes = sizeOrAgeOnly(line);
   const rows: Array<LineRow & { room_id: string | null }> = [];
   const left: LeftRow[] = [];
-  for (const r of items) {
+  for (const read of items) {
+    // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
+    const r = sizes.has(read.qty) ? { ...read, qty: 1 } : read;
     // Every word normal() keeps (it drops a an the of my our old new) must be in the line: short real names like "tv"
     // stay, a short word the line never said ("pc") is invented (R16b, a real device answer of 17 Nov 2026).
     const content = words(r.name);

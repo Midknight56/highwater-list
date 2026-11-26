@@ -25,17 +25,15 @@ import com.midknightltd.hybridkit.queue.CloudJob
 import com.midknightltd.hybridkit.queue.JobStatus
 import kotlinx.coroutines.launch
 
-/** The feature names web S22 shows, in its order. */
-private val NAMES = listOf(
-    FeatureIds.F1 to "F1 Photo",
-    FeatureIds.F2 to "F2 Typed line",
-    FeatureIds.F3 to "F3 Note",
-    FeatureIds.F4 to "F4 Booklet",
-    FeatureIds.F5 to "F5 Your page",
-    FeatureIds.F6 to "F6 Letter",
-    FeatureIds.F7 to "F7 What else",
-    FeatureIds.F8 to "F8 Prices",
-)
+/** The features web S22 shows, in its order. */
+private val LEDGER_FEATURES = listOf(FeatureIds.F1, FeatureIds.F2, FeatureIds.F3, FeatureIds.F4, FeatureIds.F5, FeatureIds.F6,
+    FeatureIds.F7, FeatureIds.F8)
+
+/** The feature's name in words, the same words the What goes up box shows. */
+internal fun ledgerName(feature: String): String = S("up.feature_$feature")
+
+/** Every row's feature and name. */
+internal fun ledgerRows(): List<Pair<String, String>> = LEDGER_FEATURES.map { it to ledgerName(it) }
 
 private fun featureOfKind(kind: String) = if (kind == BOOKLET_JOB) FeatureIds.F4 else FeatureIds.F8
 
@@ -62,7 +60,7 @@ fun ScreensLedger(
     val counts by produceState(emptyList<com.midknightltd.hybridkit.ledger.FeatureCounts>(), qc, jobs) {
         val waiting = jobs.filter { it.status == JobStatus.WAITING || it.status == JobStatus.WAITING_QUOTA || it.status == JobStatus.RUNNING }
             .groupingBy { featureOfKind(it.kind) }.eachCount()
-        value = core.ledger.counts(NAMES.map { it.first }, waiting)
+        value = core.ledger.counts(LEDGER_FEATURES, waiting)
     }
     ScreenFrame(
         title = S("ledger.title"),
@@ -70,7 +68,7 @@ fun ScreensLedger(
         backLabel = S("common.back"),
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-            NAMES.forEach { (id, name) ->
+            ledgerRows().forEach { (id, name) ->
                 val c = counts.firstOrNull { it.feature == id }
                 CardBox(modifier = Modifier.testTag("ledger-$id")) {
                     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -109,7 +107,7 @@ private fun JobCard(core: Core, j: CloudJob, online: Boolean, onTryNow: () -> Un
     CardBox(modifier = Modifier.testTag("job-${j.status.name.lowercase()}")) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.inner), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = NAMES.first { it.first == featureOfKind(j.kind) }.second, style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
+                Text(text = ledgerName(featureOfKind(j.kind)), style = AppType.body, color = AppTheme.pal.text, modifier = Modifier.weight(1f))
                 ChipView(text = S(stateKey(j.status)), kind = ChipKind.Plain)
             }
             if (j.nextTryAt > 0 && j.status != JobStatus.DONE && early) {

@@ -12,12 +12,13 @@ import { time } from '../app/format';
 import { enqueue, type BookletPayload, type PricesPayload, grantFor } from '../ai/jobs';
 
 const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6_letter', 'F7_room', 'F8_price'];
-const NAMES: Record<string, string> = { F1_photo: 'F1 Photo', F2_line: 'F2 Typed line', F3_note: 'F3 Note', F4_booklet: 'F4 Booklet', F5_page: 'F5 Your page', F6_letter: 'F6 Letter', F7_room: 'F7 What else', F8_price: 'F8 Prices' };
+/** The feature's name in words, the same words the What goes up box shows. */
+const nameOf = (feature: string) => t(`up.feature_${feature}`);
 const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked', superseded: 'common.done' }; // never superseded here (no source version)
 
 export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): string {
   const lines = [`Feature\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
-  for (const f of FEATURES) { const c = counts[f] ?? { device: 0, cloud: 0, waiting: 0, rejected: 0, app: 0 }; lines.push(`${NAMES[f]}\t${c.device}\t${c.cloud}\t${c.waiting}\t${c.rejected}`); }
+  for (const f of FEATURES) { const c = counts[f] ?? { device: 0, cloud: 0, waiting: 0, rejected: 0, app: 0 }; lines.push(`${nameOf(f)}\t${c.device}\t${c.cloud}\t${c.waiting}\t${c.rejected}`); }
   lines.push('', t('ledger.jobs'));
   for (const j of jobs) lines.push(`${j.kind}\t${j.status}\t${j.attempts}\t${j.nextTryAt ? time(j.nextTryAt) : ''}\t${j.lastError ?? ''}`);
   return lines.join('\n');
@@ -49,7 +50,7 @@ export function Ledger() {
       <div class="ledger-list" data-ledger role="list">
         {FEATURES.map((f) => { const c = counts[f]; return (
           <div role="listitem" class="card ledger-card" key={f} data-feature={f}>
-            <h2 class="ledger-name">{NAMES[f]}</h2>
+            <h2 class="ledger-name">{nameOf(f)}</h2>
             <dl class="ledger-counts">
               <div><dt>{t('ledger.device')}</dt><dd class="mono">{c?.device ?? 0}</dd></div>
               <div><dt>{t('ledger.cloud')}</dt><dd class="mono">{c?.cloud ?? 0}</dd></div>
@@ -67,7 +68,7 @@ export function Ledger() {
             const early = j.nextTryAt != null && j.nextTryAt > Date.now();
             return (
               <div key={j.id} role="listitem" class="card" data-job={j.status}>
-                <div class="row-line"><strong class="grow">{NAMES[j.feature] ?? j.kind}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
+                <div class="row-line"><strong class="grow">{FEATURES.includes(j.feature) ? nameOf(j.feature) : j.kind}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
                 {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused')}</span>}
                 {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}

@@ -155,27 +155,56 @@ fun numberFromWords(s: String): Int? {
     return r.value
 }
 
-fun numbersIn(text: String): List<Int> {
-    val out = mutableListOf<Int>()
-    val cleaned = text.replace(Regex("""[^\p{L}\p{N}\s-]"""), " ")
-    val t = tokens(cleaned)
+/** Each number in the words, with the place of the word that follows it. */
+private fun numberSpans(t: List<String>): List<Pair<Int, Int>> {
+    val out = mutableListOf<Pair<Int, Int>>()
     var i = 0
     while (i < t.size) {
         if (Regex("""^\d+$""").matches(t[i])) {
-            t[i].toIntOrNull()?.let { out.add(it) }
+            val value = t[i].toIntOrNull()
             i++
+            if (value != null) out.add(value to i)
             continue
         }
-        val sub = t.subList(i, t.size)
-        val r = readNumber(sub)
+        val r = readNumber(t.subList(i, t.size))
         if (r != null && r.used > 0 && !t[i][0].isDigit()) {
-            out.add(r.value)
             i += r.used
+            out.add(r.value to i)
         } else {
             i++
         }
     }
     return out
+}
+
+private fun plainWords(text: String): List<String> = tokens(text.replace(Regex("""[^\p{L}\p{N}\s-]"""), " "))
+
+/** Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine"). */
+fun numbersIn(text: String): List<Int> = numberSpans(plainWords(text)).map { it.first }
+
+/** A number before one of these is a size or an age, never a count of things. */
+private val MEASURES = setOf("inch", "inches", "ft", "foot", "feet", "cm", "mm", "l", "litre", "litres", "liter", "liters",
+    "kg", "lb", "lbs", "w", "watt", "watts", "volt", "volts", "year", "years", "yr", "yrs", "month", "months", "seater")
+
+/** "55 in tv" is a size; "12 in the garage" counts things. */
+private val AFTER_PLACE_IN = setOf("the", "a", "an", "my", "our", "each")
+
+/** The numbers a text gives only as a size or an age: 55 in "55 inch tv", 3 in "3 years old". */
+fun sizeOrAgeOnly(text: String): Set<Int> {
+    // 55" and 65in are written without a space.
+    val t = plainWords(
+        text.replace(Regex("""(\d)\s*(?:"|”|″|'')"""), "$1 inch ")
+            .replace(Regex("""(\d)in\b""", RegexOption.IGNORE_CASE), "$1 inch")
+            .replace(Regex("""(\d)(?=\p{L})"""), "$1 "),
+    )
+    val sizes = mutableSetOf<Int>()
+    val counts = mutableSetOf<Int>()
+    for ((value, next) in numberSpans(t)) {
+        val word = t.getOrNull(next)
+        val measured = word in MEASURES || (word == "in" && value >= 10 && t.getOrNull(next + 1) !in AFTER_PLACE_IN)
+        (if (measured) sizes else counts).add(value)
+    }
+    return sizes - counts
 }
 
 fun timingDays(text: String): TimingDaysResult {

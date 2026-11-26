@@ -63,6 +63,24 @@ describe('F2', () => {
     const r = checkF2('sofa', answer('t11_input_is_data').items, rooms);
     expect(r).toEqual({ ok: false, reason: 'empty', dropped: 1, left: [{ name: 'gold watch', qty: 1, age_years: null, why: 'name' }] });
   });
+  it('a size or an age read as the count is one thing, and the row is kept', () => {
+    const tv = { name: 'tv', cat: 'electronics', room: null };
+    for (const [line, read] of [['55 inch tv, 3 years old', 55], ['55 inch tv, 3 years old', 3], ['55" tv', 55], ['65in tv', 65],
+      ['55 in. tv', 55], ['fifty five inch tv', 55]] as const) {
+      const r = checkF2(line, [{ ...tv, qty: read, age_years: null }], rooms);
+      expect([line, read, r.ok && r.rows.map((x) => x.qty)]).toEqual([line, read, [1]]);
+    }
+    const sofa = checkF2('3 seater sofa', [{ name: 'sofa', cat: 'furniture', room: null, qty: 3, age_years: null }], rooms);
+    expect(sofa.ok && sofa.rows.map((x) => x.qty)).toEqual([1]);
+  });
+  it('a stated count stays, beside a size, an age or a room', () => {
+    const row = (name: string, qty: number) => ({ name, qty, cat: 'other', room: null, age_years: null });
+    for (const [line, name, qty] of [['2 55 inch tvs', 'tvs', 2], ['3 chairs, 3 years old', 'chairs', 3],
+      ['2 in the loft: boxes', 'boxes', 2], ['12 in my garage: tyres', 'tyres', 12], ['four chairs', 'chairs', 4]] as const) {
+      const r = checkF2(line, [row(name, qty)], rooms);
+      expect([line, r.ok && r.rows.map((x) => x.qty)]).toEqual([line, [qty]]);
+    }
+  });
   it('R16 invented qty 99 or age 40 rejected', () => {
     const row = { name: 'sofa', cat: 'furniture', room: null };
     expect(checkF2('sofa', [{ ...row, qty: 99, age_years: null }], rooms).ok).toBe(false);

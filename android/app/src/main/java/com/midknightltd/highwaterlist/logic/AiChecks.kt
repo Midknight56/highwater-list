@@ -157,9 +157,12 @@ fun normalizeF2(obj: JsonObject): JsonObject {
 fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result {
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
+    val sizes = sizeOrAgeOnly(line).map { it.toLong() }.toSet()
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
-    for (r in items) {
+    for (read in items) {
+        // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
+        val r = if (read.qty in sizes) read.copy(qty = 1) else read
         // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
         val content = aiWords(r.name)
         val invented = content.isEmpty() || content.any { !lineWords.contains(it) }

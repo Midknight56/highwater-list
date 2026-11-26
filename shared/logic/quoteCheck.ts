@@ -132,23 +132,48 @@ export function numberFromWords(s: string): number | null {
   return r.value;
 }
 
-/** Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine"). */
-export function numbersIn(text: string): number[] {
-  const out: number[] = [];
-  const t = tokens(text.replace(/[^\p{L}\p{N}\s-]/gu, ' '));
+/** Each number in the words, with the place of the word that follows it. */
+function numberSpans(t: string[]): Array<{ value: number; next: number }> {
+  const out: Array<{ value: number; next: number }> = [];
   for (let i = 0; i < t.length; ) {
     if (/^\d+$/.test(t[i])) {
-      out.push(Number(t[i]));
-      i++;
+      out.push({ value: Number(t[i]), next: ++i });
       continue;
     }
     const r = readNumber(t.slice(i));
     if (r && r.used > 0 && !/^\d/.test(t[i])) {
-      out.push(r.value);
       i += r.used;
+      out.push({ value: r.value, next: i });
     } else i++;
   }
   return out;
+}
+
+const plainWords = (text: string) => tokens(text.replace(/[^\p{L}\p{N}\s-]/gu, ' '));
+
+/** Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine"). */
+export function numbersIn(text: string): number[] {
+  return numberSpans(plainWords(text)).map((n) => n.value);
+}
+
+/** A number before one of these is a size or an age, never a count of things. */
+const MEASURES = new Set(['inch', 'inches', 'ft', 'foot', 'feet', 'cm', 'mm', 'l', 'litre', 'litres', 'liter', 'liters',
+  'kg', 'lb', 'lbs', 'w', 'watt', 'watts', 'volt', 'volts', 'year', 'years', 'yr', 'yrs', 'month', 'months', 'seater']);
+/** "55 in tv" is a size; "12 in the garage" counts things. */
+const AFTER_PLACE_IN = new Set(['the', 'a', 'an', 'my', 'our', 'each']);
+
+/** The numbers a text gives only as a size or an age: 55 in "55 inch tv", 3 in "3 years old". */
+export function sizeOrAgeOnly(text: string): Set<number> {
+  // 55" and 65in are written without a space.
+  const t = plainWords(text.replace(/(\d)\s*(?:"|”|″|'')/g, '$1 inch ').replace(/(\d)in/gi, '$1 inch')
+    .replace(/(\d)(?=\p{L})/gu, '$1 '));
+  const sizes = new Set<number>();
+  const counts = new Set<number>();
+  for (const { value, next } of numberSpans(t)) {
+    const measured = MEASURES.has(t[next]) || (t[next] === 'in' && value >= 10 && !AFTER_PLACE_IN.has(t[next + 1]));
+    (measured ? sizes : counts).add(value);
+  }
+  return new Set([...sizes].filter((n) => !counts.has(n)));
 }
 
 /** Days only for a plain count of calendar days. Business days, months and years stay quote only. */

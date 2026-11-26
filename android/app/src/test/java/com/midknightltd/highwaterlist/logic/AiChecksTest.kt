@@ -119,6 +119,28 @@ class AiChecksTest {
     }
 
     @Test
+    fun aSizeOrAnAgeReadAsTheCountIsOneThing() {
+        fun qtys(line: String, name: String, read: Long) =
+            checkF2(line, listOf(LineRow(name, read, "other", null, null)), sampleRooms).rows.map { it.qty }
+        for ((line, read) in listOf("55 inch tv, 3 years old" to 55L, "55 inch tv, 3 years old" to 3L, "55\" tv" to 55L,
+            "65in tv" to 65L, "55 in. tv" to 55L, "fifty five inch tv" to 55L)) {
+            assertEquals("$line read $read", listOf(1L), qtys(line, "tv", read))
+        }
+        assertEquals(listOf(1L), qtys("3 seater sofa", "sofa", 3))
+    }
+
+    @Test
+    fun aStatedCountStays() {
+        fun qtys(line: String, name: String, read: Long) =
+            checkF2(line, listOf(LineRow(name, read, "other", null, null)), sampleRooms).rows.map { it.qty }
+        assertEquals(listOf(2L), qtys("2 55 inch tvs", "tvs", 2))
+        assertEquals(listOf(3L), qtys("3 chairs, 3 years old", "chairs", 3))
+        assertEquals(listOf(2L), qtys("2 in the loft: boxes", "boxes", 2))
+        assertEquals(listOf(12L), qtys("12 in my garage: tyres", "tyres", 12))
+        assertEquals(listOf(4L), qtys("four chairs", "chairs", 4))
+    }
+
+    @Test
     fun testF2() {
         // happy path
         val f2Good = ai("f2_good")

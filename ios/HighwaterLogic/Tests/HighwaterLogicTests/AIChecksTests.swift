@@ -116,6 +116,40 @@ struct AIChecksTests {
     ], rooms: rooms, emptyName: pattern) == .empty(dropped: 1, left: [.init(name: phone.name, qty: 1, why: .name)]))
   }
 
+  @Test func f2DropsNonItemWordsAndKeepsNamesWithAnItem() throws {
+    let nonItems = [
+      "was", "is", "are", "were", "in", "on", "at", "the", "a", "an", "my", "of",
+      "damaged", "broken", "ruined", "wet", "flooded", "nothing", "none", "no", "not", "and",
+      "garage", "basement", "kitchen", "bedroom", "bathroom", "living room",
+      "attic", "yard", "porch", "hall", "room", "Was damaged in MY garage!",
+    ]
+    let names = ["garage door", "Nothing Phone 2", "kitchen table", "living wall", "living room chair", "hall tree"]
+    let items = (nonItems + names).map { AIChecks.LineRow(name: $0, qty: 1, cat: "other") }
+    let line = (nonItems + names).joined(separator: "; ")
+    let result = AIChecks.checkF2(line: line, items: items, rooms: rooms)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("Expected item rows"); return }
+    #expect(rows.map(\.row.name) == names)
+    #expect(dropped == 0 && left.isEmpty)
+  }
+
+  @Test(arguments: ["nothing", "no", "none", "not", "never"])
+  func f2OnlyNonItemsWithNegationReturnAnEmptySuccess(_ negation: String) {
+    let result = AIChecks.checkF2(line: "\(negation.uppercased()), damaged in the kitchen", items: [
+      .init(name: "damaged", qty: 1, cat: "other"), .init(name: "kitchen", qty: 1, cat: "other"),
+    ], rooms: rooms)
+    #expect(result == .ok(rows: [], dropped: 0, left: []))
+  }
+
+  @Test(arguments: ["damaged in the garage", "notebook", "nozzle", "nevertheless"])
+  func f2OnlyNonItemsWithoutNegationReturnNoRead(_ line: String) throws {
+    let pattern = try #require(AIChecks.emptyNamePattern(shared: sharedURL))
+    let result = AIChecks.checkF2(line: line, items: [
+      .init(name: "damaged", qty: 1, cat: "other"), .init(name: "garage", qty: 1, cat: "other"),
+      .init(name: "none", qty: 1, cat: "other"),
+    ], rooms: rooms, emptyName: pattern)
+    #expect(result == .empty(dropped: 0, left: []))
+  }
+
   @Test func f2RecordedQuantityPrefixesKeepBothRows() {
     let items: [AIChecks.LineRow] = [
       .init(name: "lamps", qty: 3, cat: "other"),

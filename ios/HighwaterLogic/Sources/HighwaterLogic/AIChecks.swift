@@ -173,6 +173,25 @@ public enum AIChecks {
     " " + Names.normal(name.replacingOccurrences(of: "×", with: " x ")) + " "
   }
 
+  private static let lineNonItemWords: Set<Substring> = [
+    "was", "is", "are", "were", "in", "on", "at", "the", "a", "an", "my", "of",
+    "damaged", "broken", "ruined", "wet", "flooded", "nothing", "none", "no", "not", "and",
+    "garage", "basement", "kitchen", "bedroom", "bathroom", "attic", "yard", "porch", "hall", "room",
+  ]
+  private static let lineNegations: Set<Substring> = ["nothing", "no", "none", "not", "never"]
+
+  private static func lineTokens(_ text: String) -> [Substring] {
+    text.lowercased().split { !$0.isLetter && !$0.isNumber }
+  }
+
+  private static func isNonItemLineName(_ name: String) -> Bool {
+    let tokens = lineTokens(name)
+    return !tokens.isEmpty && tokens.enumerated().allSatisfy { index, word in
+      lineNonItemWords.contains(word)
+        || (word == "living" && tokens.dropFirst(index + 1).first == "room")
+    }
+  }
+
   public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef],
                              measurement: NSRegularExpression? = nil, emptyName: NSRegularExpression? = nil) -> F2Result {
     let lineWords = Set(words(line))
@@ -187,7 +206,7 @@ public enum AIChecks {
     var nonItems = 0
     for var r in items {
       r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
-      if emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
+      if isNonItemLineName(r.name) || emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
         nonItems += 1
         continue
       }
@@ -209,7 +228,10 @@ public enum AIChecks {
       rows.append(CheckedLine(row: r, roomId: room?.id))
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
-    if rows.isEmpty, items.isEmpty || nonItems != items.count {
+    if rows.isEmpty {
+      if nonItems > 0, nonItems == items.count, lineTokens(line).contains(where: lineNegations.contains) {
+        return .ok(rows: [], dropped: 0, left: [])
+      }
       return .empty(dropped: left.count, left: left)
     }
     return .ok(rows: rows, dropped: left.count, left: left)

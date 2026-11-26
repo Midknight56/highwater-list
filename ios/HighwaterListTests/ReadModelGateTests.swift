@@ -91,6 +91,54 @@ struct ReadModelGateTests {
 
 @MainActor
 struct LineAndNoteCarryTests {
+  @Test func recordedGarageAnswerWithFourRows() async throws {
+    try await expectNoGarageDamage([
+      "was", "damaged", "in", "garage",
+    ])
+  }
+
+  @Test func recordedGarageAnswerWithTwoRows() async throws {
+    try await expectNoGarageDamage(["damaged", "garage"])
+  }
+
+  private func expectNoGarageDamage(_ names: [String]) async throws {
+    let answer = Self.lineAnswer(names)
+    let r = Rig(steps: [.answer("done", source: .onDevice), .answer(answer, source: .onDevice)])
+    guard case let .added(rows, _, note, left) = await r.app.submitLine("nothing was damaged in the garage", roomId: r.living.id) else {
+      Issue.record("Expected a completed read")
+      return
+    }
+    #expect(note == S.t("line.none"))
+    #expect(rows.isEmpty && r.app.proposals.isEmpty)
+    #expect(left.isEmpty)
+    #expect(r.fake.requests.count == 2)
+  }
+
+  @Test(arguments: [true, false])
+  func garageAnswerWithoutNegationUsesTheNoReadPath(_ tool: Bool) async {
+    let line = "damaged in the garage"
+    let answer = FakeBackend.Step.answer(Self.lineAnswer(["damaged", "garage"]), source: .onDevice)
+    let first: FakeBackend.Step = tool
+      ? .callTools(Rig.json(Self.lineRow("garage")), then: "done", source: .onDevice)
+      : .answer("done", source: .onDevice)
+    let r = Rig(steps: [first, answer, answer])
+    guard case let .added(rows, _, note, left) = await r.app.submitLine(line, roomId: r.living.id) else {
+      Issue.record("Expected the no read fallback")
+      return
+    }
+    #expect(note == S.t("line.error"))
+    #expect(rows.map(\.name) == [line] && rows.map(\.originalWords) == [line])
+    #expect(left.isEmpty)
+  }
+
+  private static func lineRow(_ name: String) -> [String: Any] {
+    ["name": name, "qty": 1, "cat": "other", "age_years": NSNull(), "room": NSNull()]
+  }
+
+  private static func lineAnswer(_ names: [String]) -> String {
+    Rig.json(["items": names.map(lineRow)])
+  }
+
   @Test(arguments: [true, false])
   func onlyNonItemAnswersKeepTheLineWithoutAProposal(_ tool: Bool) async throws {
     let row: [String: Any] = ["name": "nothing", "qty": 1, "cat": "other", "age_years": NSNull(), "room": NSNull()]

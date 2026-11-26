@@ -312,11 +312,11 @@ struct ModelBanner: View {
       .padding(.horizontal, T.gap).frame(minHeight: T.size.touch)
       .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
       .padding(.horizontal, T.edge)
-    case let .missing(reason):
+    case .missing, .checking, .checkFailed:
       CardBox(raised: true) {
         VStack(alignment: .leading, spacing: T.pad) {
           Text(S.t("gate.missing")).font(T.bodyBold).foregroundStyle(T.p.text)
-          Text(ModelGate.defaultSentence(.missing(reason))).font(T.small).foregroundStyle(T.p.secondText)
+          Text(ModelGate.defaultSentence(app.gateState)).font(T.small).foregroundStyle(T.p.secondText)
           HStack(spacing: T.gap) {
             if let openType { Button(S.t("gate.type_it"), action: openType).buttonStyle(.sandbag) }
             if app.online, app.cloudBlock(text: "") == nil { Button(S.t("gate.use_cloud")) { nav.sheet = .preview }.buttonStyle(.sandbagSecond) }

@@ -16,6 +16,7 @@ import type { DemoBackend, DeviceState } from '../ai/demoBackend';
 import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/consent';
 import { jobHandlers, onJobFinished, applyUnfinished } from '../ai/jobs';
 import { logJobChanges, logReject } from './events';
+import { syncLoop } from './syncLoop';
 
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; last_room_id: string | null; shown_prompts: Record<string, string[]>;
@@ -173,8 +174,6 @@ export function askUp(desc: PayloadDescription, image?: AskRequest['image']): Pr
 
 // ---------- sync ----------
 
-let syncing = false;
-let syncAgain = false;
 export function canSync() {
   return app.state.consent.sync_on && app.state.online && app.state.account !== 'none';
 }
@@ -189,21 +188,14 @@ export async function refreshWaiting() {
   set({ waiting: n + open, conflicts, jobs });
 }
 
-export async function kickSync() {
-  if (syncing) { syncAgain = true; return; }
-  syncing = true;
-  try {
-    do {
-      syncAgain = false;
-      if (app.state.consent.sync_on && app.state.online && app.state.account === 'none') await signIn();
-      if (canSync()) await replay(app.store, app.remote, { canSync });
-    } while (syncAgain);
-  } catch { /* stays waiting; the next write or signal change tries again */ }
-  finally {
-    syncing = false;
-    await refreshWaiting();
-  }
-}
+// One round: replay the waiting writes. A round that throws leaves its writes waiting (syncLoop).
+export const kickSync = syncLoop(async () => {
+  if (app.state.consent.sync_on && app.state.online && app.state.account === 'none') await signIn();
+  if (canSync()) await replay(app.store, app.remote, { canSync });
+  return true;
+}, async () => {
+  await refreshWaiting();
+});
 
 export async function adoptAccount(uid: string, opts: { copyLocal?: boolean } = {}) {
   const target = `accounts/${uid}`;

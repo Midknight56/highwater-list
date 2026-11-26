@@ -80,7 +80,7 @@ public enum AIChecks {
 
   /// A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen).
   public struct LeftRow: Sendable, Equatable {
-    public enum Why: String, Sendable, Equatable { case name, qty, age }
+    public enum Why: String, Sendable, Equatable { case name, qty, age, measurement }
     public var name: String
     public var qty: Int
     public var ageYears: Int?
@@ -113,7 +113,60 @@ public enum AIChecks {
     return r
   }
 
-  public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef]) -> F2Result {
+  private struct MeasurementRule: Decodable {
+    let pattern: String
+  }
+
+  public static func measurementPattern(shared: URL) -> NSRegularExpression? {
+    guard let data = try? Data(contentsOf: shared.appending(path: "rules/line-measurements.json")),
+          let rule = try? JSONDecoder().decode(MeasurementRule.self, from: data) else { return nil }
+    return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern))\\z", options: .caseInsensitive)
+  }
+
+  /// Match a size to the item named after it in the typed line, regardless of the order the model used.
+  public static func joinMeasurements(line: String, rows: [CheckedLine], left: inout [LeftRow],
+                                      matching pattern: NSRegularExpression) -> [CheckedLine] {
+    var sizes: [LineRow] = []
+    var items: [CheckedLine] = []
+    for row in rows {
+      let name = row.row.name
+      if pattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil {
+        sizes.append(row.row)
+      } else {
+        items.append(row)
+      }
+    }
+    guard !sizes.isEmpty, !items.isEmpty else { return rows }
+
+    let separators = CharacterSet(charactersIn: ",;\r\n")
+    let segments = line.components(separatedBy: separators).map(boundedName)
+    let names = items.map { boundedName($0.row.name) }
+    for size in sizes {
+      let key = boundedName(size.name)
+      let matches = items.indices.filter { i in
+        var following = names[i]
+        if let range = following.range(of: key) { following.replaceSubrange(range, with: " ") }
+        following = following.trimmingCharacters(in: .whitespaces)
+        let fits = names[i].contains(key) || size.name.utf16.count + 1 + items[i].row.name.utf16.count <= 80
+        return fits && segments.contains { $0.contains(key + following + " ") }
+      }
+      guard matches.count == 1, let index = matches.first else {
+        left.append(LeftRow(name: size.name, qty: size.qty, ageYears: size.ageYears, why: .measurement))
+        continue
+      }
+      if !boundedName(items[index].row.name).contains(key) {
+        items[index].row.name = size.name + " " + items[index].row.name
+      }
+    }
+    return items
+  }
+
+  private static func boundedName(_ name: String) -> String {
+    " " + Names.normal(name.replacingOccurrences(of: "×", with: " x ")) + " "
+  }
+
+  public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef],
+                             measurement: NSRegularExpression? = nil) -> F2Result {
     let lineWords = Set(words(line))
     let stated = Set(QuoteCheck.numbersIn(line))
     let sizes = QuoteCheck.sizeOrAgeOnly(line)
@@ -139,6 +192,7 @@ public enum AIChecks {
       kept.room = room?.name
       rows.append(CheckedLine(row: kept, roomId: room?.id))
     }
+    if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
     return rows.isEmpty ? .empty(dropped: left.count, left: left) : .ok(rows: rows, dropped: left.count, left: left)
   }
 

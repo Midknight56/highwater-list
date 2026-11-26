@@ -90,6 +90,7 @@ final class AIService {
   let ledger: Ledger
   let prompts: Prompts
   let bounds: AnswerBounds
+  private let lineMeasurement: NSRegularExpression?
   let counter = ToolCallCounter()
   let stop: [String]
   let builtinReminders: [String: [AIChecks.BuiltinReminder]]
@@ -116,6 +117,7 @@ final class AIService {
     self.ledger = ledger
     prompts = Prompts(shared: shared)
     bounds = AnswerBounds(guards: Schemas.load(shared: shared))
+    lineMeasurement = AIChecks.measurementPattern(shared: shared)
     router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter,
                           credentialClock: credentialClock, onCredentialWait: { _ in
                             await CredentialWaitStatus.current?.show(signedIn: currentUid() != nil)
@@ -184,18 +186,21 @@ final class AIService {
     var left = await sink.left
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
+    let measurement = lineMeasurement
     // Too many rows in all breaks a limit too: the whole tool answer is refused and the guided ask below runs.
     if case .fail = bounds.check(json: ProposalSink.json(await sink.taken), "f2_line_items.schema.json") {
       rows = []
       left = []
       failure = .badOutput
+    } else if let measurement {
+      rows = AIChecks.joinMeasurements(line: line, rows: rows, left: &left, matching: measurement)
     }
     if rows.isEmpty, failure == nil || failure == .badOutput {
       // No row accepted: ask once more with guided generation (5c F2).
       let bounds = bounds
       let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
         bounds.check(answer, "f2_line_items.schema.json").then({
-          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms) {
+          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms, measurement: measurement) {
           case .ok: CheckResult.pass
           case .empty: CheckResult.fail(rule: "use only words, counts and ages the line states")
           }
@@ -204,7 +209,7 @@ final class AIService {
       CredentialWaitStatus.current?.clear()
       switch second {
       case let .answer(a):
-        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms)
+        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms, measurement: measurement)
         if case let .ok(good, _, _) = checked { rows = good }
         // What the tool pass refused stays listed beside what the guided answer left out.
         for r in checked.left where !left.contains(r) { left.append(r) }
@@ -246,19 +251,22 @@ final class AIService {
 
   // MARK: F6 cover letter
 
-  func writeLetter(cause: String, asks: [Letter.Ask], estimates: Bool, overLimit: Bool, template: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
+  func writeLetterOpening(cause: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
     if !gate.isReady && !cloudText { return .failure(.missing) }
-    let askWords = asks.map(\.words)
+    guard let rules = prompts.openingRules, let prompt = prompts.f6(cause: cause) else { return .failure(.badOutput) }
     #if DEBUG
-    script(DemoScript.f6(template: template, estimates: estimates, asks: asks))
+    script(DemoScript.f6(prompt: prompt))
     #endif
-    let prompt = prompts.f6(cause: cause, asks: askWords.isEmpty ? "none" : askWords.joined(separator: ", "), estimates: estimates, overLimit: overLimit)
     let out = await router.run(textSpec("F6_letter", cloudText: cloudText), prompt: prompt) { text in
-      if let rule = Letter.checkDraft(text, estimates: estimates) { return .fail(rule: "the letter broke the \(rule) rule") }
-      return .pass
+      switch rules.checkLetterOpening(text, cause: cause) {
+      case .ok: .pass
+      case let .rejected(reason): .reject(reason: reason, rule: "return only the requested opening sentence")
+      }
     }
     switch out {
-    case let .answer(a): return .success(Sourced(value: a.value.trimmingCharacters(in: .whitespacesAndNewlines), source: a.source, model: a.modelName, reported: a.sourceReported))
+    case let .answer(a):
+      return .success(Sourced(value: a.value.trimmingCharacters(in: .whitespacesAndNewlines),
+                              source: a.source, model: a.modelName, reported: a.sourceReported))
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }
   }

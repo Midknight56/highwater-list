@@ -41,7 +41,8 @@ struct LineScreen: View {
         WaitCard(title: note)
       }
       if !left.isEmpty {
-        LeftOutLine(text: AppModel.leftOutWords(left.count), id: "line.left_out") { showLeft = true }
+        let words = AppModel.leftOutWords(left.count, includesMeasurement: left.contains { $0.why == .measurement })
+        LeftOutLine(text: words, id: "line.left_out") { showLeft = true }
       }
       if let putIn {
         HStack {

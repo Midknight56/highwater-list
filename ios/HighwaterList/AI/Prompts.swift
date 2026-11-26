@@ -1,9 +1,16 @@
 import Foundation
+import HighwaterLogic
 
 /// The prompt files of `shared/prompts/`, filled by plain code. One string: the instruction text, a blank line, then
 /// the input block. The same string goes to the device and to the cloud.
 struct Prompts {
   let shared: URL
+  let openingRules: Letter.OpeningRules?
+
+  init(shared: URL) {
+    self.shared = shared
+    openingRules = Letter.OpeningRules.load(shared: shared)
+  }
 
   func text(_ name: String) -> String {
     (try? String(contentsOf: shared.appending(path: "prompts/\(name).txt"), encoding: .utf8)) ?? ""
@@ -34,10 +41,8 @@ struct Prompts {
 
   func f3(name: String, state: String, words: String) -> String { fill("f3_note", ["name": name, "damage_state": state, "words": words]) }
 
-  func f6(cause: String, asks: String, estimates: Bool, overLimit: Bool) -> String {
-    fill("f6_letter", ["cause": cause, "asks": asks, "yes_or_no": "{yes_or_no}"])
-      .replacingOccurrences(of: "Estimates: {yes_or_no}", with: "Estimates: \(estimates ? "yes" : "no")")
-      .replacingOccurrences(of: "Some classes are over the policy limit: {yes_or_no}", with: "Some classes are over the policy limit: \(overLimit ? "yes" : "no")")
+  func f6(cause: String) -> String? {
+    openingRules.map { fill("f6_letter", ["cause": $0.causeWord(cause)]) }
   }
 
   func f7(roomKind: String, names: [String]) -> String { fill("f7_room", ["room_kind": roomKind, "names": names.joined(separator: ", ")]) }

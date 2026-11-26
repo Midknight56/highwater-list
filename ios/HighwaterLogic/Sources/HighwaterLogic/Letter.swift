@@ -1,6 +1,6 @@
 import Foundation
 
-/// Spec 6l and the F6 plain code check. Every number in a letter is put in by code, never by a model.
+/// The app writes the letter body and fills every slot. F6 can supply a checked opening sentence.
 public enum Letter {
   public static let slots = ["LOSS_DATE", "ITEM_COUNT", "ROOM_COUNT", "TOTAL_CONFIRMED", "TOTAL_ESTIMATED", "POLICY_NUMBER", "PROOF_DUE_DATE"]
 
@@ -9,7 +9,7 @@ public enum Letter {
     case adjusterVisit = "adjuster_visit"
     case moreTime = "more_time"
 
-    /// How the model prompt names the request (the web's `ASK_WORDS`).
+    /// The request name used by the original letter draft format.
     public var words: String {
       switch self {
       case .advance: "an advance payment"
@@ -87,22 +87,44 @@ public enum Letter {
     return paragraphs(kept).joined(separator: "\n\n")
   }
 
-  /// F6 plain code check on a model draft, before it is ever shown. nil when it passes, else the reason.
-  public static func checkDraft(_ text: String, estimates: Bool) -> String? {
-    let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    if t.count < 200 || t.count > 1400 { return "length" }
-    if paragraphs(t).count > 4 { return "paragraphs" }
-    if t.split(whereSeparator: \.isWhitespace).count > 180 { return "words" }
-    let ns = t as NSString
-    let matches = slotRe.matches(in: t, range: NSRange(location: 0, length: ns.length))
-    let used = matches.map { ns.substring(with: $0.range(at: 1)) }
-    if used.contains(where: { !slots.contains($0) }) { return "unknown_slot" }
-    let bare = slotRe.stringByReplacingMatches(in: t, range: NSRange(location: 0, length: ns.length), withTemplate: "")
-    if bare.contains(where: \.isASCIIDigit) || bare.unicodeScalars.contains(where: { $0.properties.numericType == .decimal }) { return "digit" }
-    if bare.contains("{") || bare.contains("}") || bare.contains("@") || bare.lowercased().contains("http") { return "forbidden" }
-    if !used.contains("ITEM_COUNT") || !used.contains("TOTAL_CONFIRMED") { return "missing_slot" }
-    if !estimates, used.contains("TOTAL_ESTIMATED") { return "estimate_slot" }
-    return nil
+  public struct OpeningRules: Decodable, Sendable {
+    private let prefix: String
+    private let maxWords: Int
+    private let words: [String]
+    private let causes: [String]
+
+    public static func load(shared: URL) -> Self? {
+      guard let data = try? Data(contentsOf: shared.appending(path: "rules/writing-words.json")) else { return nil }
+      return try? JSONDecoder().decode(Self.self, from: data)
+    }
+
+    public func causeWord(_ cause: String) -> String {
+      let word = cause.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        .replacingOccurrences(of: #"^(an?|the) "#, with: "", options: .regularExpression)
+      return causes.contains(word) ? word : "loss"
+    }
+
+    public enum Check: Equatable, Sendable {
+      case ok(String)
+      case rejected(String)
+    }
+
+    /// Validate the raw answer before it is shown or saved.
+    public func checkLetterOpening(_ answer: String, cause: String) -> Check {
+      let text = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+      if text.unicodeScalars.contains(where: { $0.properties.numericType == .decimal }) { return .rejected("digits") }
+      guard text.hasPrefix(prefix + " "),
+            text.range(of: #"\A[A-Za-z]+(?: +[A-Za-z]+)*\.\z"#, options: .regularExpression) != nil else {
+        return .rejected("schema")
+      }
+      let found = text.dropLast().lowercased().split(separator: " ").map(String.init)
+      if found.count > maxWords { return .rejected("words") }
+      let expected = causeWord(cause)
+      guard found.contains(expected), found.allSatisfy({ $0 == expected || words.contains($0) }) else {
+        return .rejected("schema")
+      }
+      return .ok(text)
+    }
   }
 
   /// Parts of the filled text, so a screen can underline the app's numbers. A missing value stays a slot part.

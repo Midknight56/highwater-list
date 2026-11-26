@@ -53,33 +53,36 @@ struct AIChecksTests {
     #expect(rows[0].row.room == "Living room" && rows[0].roomId == "r1")
   }
 
-  @Test func f2ARecordedSizeRowJoinsTheItemItNames() {
+  @Test func f2ARecordedSizeRowJoinsTheItemItNames() throws {
+    let pattern = try #require(AIChecks.measurementPattern(shared: sharedURL))
     let result = AIChecks.checkF2(line: "55 inch tv, 3 years old", items: [
       .init(name: "tv", qty: 1, cat: "electronics", ageYears: 3),
       .init(name: "55 inch", qty: 1, cat: "electronics"),
-    ], rooms: rooms)
+    ], rooms: rooms, measurement: pattern)
     guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
     #expect(rows.map(\.row) == [.init(name: "55 inch tv", qty: 1, cat: "electronics", ageYears: 3)])
     #expect(dropped == 0 && left.isEmpty)
   }
 
-  @Test func f2AnUnmatchedMeasurementIsListedInLeftOut() {
+  @Test func f2AnUnmatchedMeasurementIsListedInLeftOut() throws {
+    let pattern = try #require(AIChecks.measurementPattern(shared: sharedURL))
     let result = AIChecks.checkF2(line: "55 inch, lamp", items: [
       .init(name: "55 inch", qty: 1, cat: "other"),
       .init(name: "lamp", qty: 1, cat: "other"),
-    ], rooms: rooms)
+    ], rooms: rooms, measurement: pattern)
     guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
     #expect(rows.map(\.row.name) == ["lamp"])
     #expect(dropped == 1 && left.map(\.name) == ["55 inch"] && left.map(\.why.rawValue) == ["measurement"])
   }
 
   @Test(arguments: ["1.5 litre", "12 kg", "4 ft", "20 cm", "3 gallons", "20 × 30 cm"])
-  func f2MeasurementVariantsJoinInTypedOrder(_ size: String) {
+  func f2MeasurementVariantsJoinInTypedOrder(_ size: String) throws {
+    let pattern = try #require(AIChecks.measurementPattern(shared: sharedURL))
     let kept = AIChecks.checkF2(line: "lamp, \(size) tray", items: [
       .init(name: "lamp", qty: 1, cat: "other"),
       .init(name: "tray", qty: 1, cat: "other"),
       .init(name: size, qty: 1, cat: "other"),
-    ], rooms: rooms)
+    ], rooms: rooms, measurement: pattern)
     guard case let .ok(rows, _, left) = kept else { Issue.record("no rows"); return }
     #expect(rows.map(\.row.name) == ["lamp", "\(size) tray"] && left.isEmpty)
   }
@@ -179,11 +182,11 @@ struct AIChecksTests {
     #expect(AIChecks.checkF3("The sofa got wet and is worth $400 less.", notes: "wet", itemName: "sofa") == .failed("currency"))
   }
 
-  @Test func f6LetterDigitsRejected() {
-    let bad = (ai("t23_letter_digits")["answers"] as! [[String: Any]])[0]["text"] as! String
-    #expect(Letter.checkDraft(bad, estimates: false) != nil)
-    let good = (ai("f6_good")["answers"] as! [[String: Any]])[0]["text"] as! String
-    #expect(Letter.checkDraft(good, estimates: false) == nil)
+  @Test(arguments: ["3", "٣"])
+  func f6LetterDigitsRejected(_ digits: String) throws {
+    let rules = try #require(Letter.OpeningRules.load(shared: sharedURL))
+    let answer = "Please help me with my claim after the flood \(digits)."
+    #expect(rules.checkLetterOpening(answer, cause: "flood") == .rejected("digits"))
   }
 
   @Test func f7NoRepeatsAndTopUp() {

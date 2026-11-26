@@ -90,12 +90,22 @@ struct QuoteLetterTests {
     #expect(!body.contains(".A further"))
   }
 
-  @Test func letterDraftCheckGolden() {
-    for c in cases("letter_check") {
-      let i = c.input as! [String: Any]
-      let r = Letter.checkDraft(i["text"] as! String, estimates: i["estimates"] as! Bool)
-      #expect((r ?? "ok") == c.expect as! String, "\(c.name)")
+  @Test func letterDraftCheckGolden() throws {
+    let rules = try #require(Letter.OpeningRules.load(shared: sharedURL))
+    let prefix = "Please help me with my claim"
+    let allowed = prefix + " after this recent home contents damage loss flood."
+    #expect(rules.checkLetterOpening(allowed, cause: "flood") == .ok(allowed))
+    #expect(rules.checkLetterOpening("Help me with my claim after the flood.", cause: "flood") == .rejected("schema"))
+
+    for suffix in [
+      "after the flood", "after the fire.", "after the flood and fire.", "after the flood fire.",
+      "after the flood. Please help.", "after the flood!", "after the {{ITEM_COUNT}} flood.",
+      "after the [flood].", "after the **flood**.", "after the flood\nhome.",
+    ] {
+      #expect(rules.checkLetterOpening(prefix + " " + suffix, cause: "flood") == .rejected("schema"), "\(suffix)")
     }
+    let long = prefix + " after this recent home contents damage loss flood for me."
+    #expect(rules.checkLetterOpening(long, cause: "flood") == .rejected("words"))
   }
 
   @Test func slotsFillAndAMissingPolicyNumberShowsABracket() throws {

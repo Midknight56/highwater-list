@@ -61,30 +61,28 @@ extension AppModel {
     case needsSend(SendRequest)
   }
 
-  /// "Write it": F6 on the device first. With no device model the cloud may write it, only when allowed and the
-  /// person said yes to text sends; else the built in letter. The text is held until its checks pass.
+  /// "Write it": request an opening on the device first, with cloud available after consent.
+  /// The checked opening goes above the app's complete letter.
   func writeLetterDraft(asks: [Letter.Ask], grantSend: Bool = false) async -> DraftResult {
     let canCloud = cloudBlock(text: "") == nil && online
     if grantSend, canCloud { grantText("F6_letter") }
     let cloudText = canCloud && consent.textFeatures.contains("F6_letter")
     let started = Date()
-    let overLimit = limits.contains { $0.result?.status.kind == .over }
-    let cause = claim.flatMap { labels.cause[$0.cause]?.lowercased() }.map { "a \($0)" } ?? "a storm"
-    if !ai.gate.isReady, !cloudText, canCloud {
-      // The text the person is shown is the prompt that goes, built from the same file and the same ask words as the web.
-      let prompt = ai.prompts.f6(cause: cause, asks: asks.isEmpty ? "none" : asks.map(\.words).joined(separator: ", "), estimates: totals.estimates > 0, overLimit: overLimit)
+    let cause = claim?.cause ?? ""
+    if !ai.gate.isReady, !cloudText, canCloud, let prompt = ai.prompts.f6(cause: cause) {
       return .needsSend(sendRequest(feature: "F6_letter", text: prompt))
     }
-    let r = await ai.writeLetter(cause: cause, asks: asks, estimates: totals.estimates > 0, overLimit: overLimit, template: letterTemplate, cloudText: cloudText)
+    let body = builtinLetterBody(asks: asks)
+    let r = await ai.writeLetterOpening(cause: cause, cloudText: cloudText)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
     switch r {
     case let .success(s):
       log("letter_end", ["source": .word(Self.sourceWord(s.source)), "ms": .word(Self.msWord(ms)), "ok": .word("1")])
-      return .draft(body: s.value, side: Self.side(s.source, reported: s.reported) ?? .device, model: s.model)
+      return .draft(body: s.value + "\n\n" + body, side: Self.side(s.source, reported: s.reported) ?? .device, model: s.model)
     case .failure:
       log("letter_end", ["source": .word("builtin"), "ms": .word(Self.msWord(ms)), "ok": .word("0")])
-      return .builtin(builtinLetterBody(asks: asks))
+      return .builtin(body)
     }
   }
 }

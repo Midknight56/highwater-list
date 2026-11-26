@@ -24,6 +24,22 @@ final class LeftOutTests: XCTestCase {
     checkNoSlots(app, "S6 left out sheet")
   }
 
+  func testAnUnmatchedSizeShowsTheRowCountAndMeasurementReason() {
+    let app = launch(["-fresh", "-screen", "S6"])
+    let field = app.textFields.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 15))
+    field.tap()
+    field.typeText("55 inch, lamp")
+    app.buttons["line.add"].tap()
+
+    let line = app.buttons["line.left_out"]
+    XCTAssertTrue(line.waitForExistence(timeout: 15))
+    XCTAssertEqual(line.label, "1 row left out.")
+    line.tap()
+    XCTAssertTrue(app.staticTexts["55 inch"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.staticTexts["This size could not be matched to an item."].exists)
+  }
+
   func testTheBookletResultOpensTheRulesLeftOut() {
     let app = launch(["-demoLeftRules", "-screen", "S11"])
     let line = app.buttons["booklet.left_out"]

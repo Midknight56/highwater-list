@@ -75,8 +75,10 @@ enum DemoScript {
     return [.answer("The \(name.lowercased()) is \(state.lowercased()): \(tidy).", source: .onDevice)]
   }
 
-  static func f6(template: String, estimates: Bool, asks: [Letter.Ask]) -> [FakeBackend.Step] {
-    [.answer(Letter.builtinBody(template, estimates: estimates, asks: asks), source: .onDevice)]
+  static func f6(prompt: String) -> [FakeBackend.Step] {
+    let instruction = prompt.components(separatedBy: .newlines).first ?? ""
+    let opening = instruction.range(of: ": ").map { String(instruction[$0.upperBound...]) } ?? ""
+    return [.answer(opening, source: .onDevice)]
   }
 
   static func f7(builtin: [AIChecks.BuiltinReminder], onList: [String], shown: [String]) -> [FakeBackend.Step] {

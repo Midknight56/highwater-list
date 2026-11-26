@@ -69,7 +69,7 @@ export function Reading({ word = 'common.reading', onStop }: { word?: string; on
 }
 
 let open = 0;
-export function Sheet({ title, onClose, children, label, screen }: { title: string; onClose?: () => void; children: ComponentChildren; label?: string; screen?: string }) {
+export function Sheet({ title, onClose, children, footer, label, screen }: { title: string; onClose?: () => void; children: ComponentChildren; footer?: ComponentChildren; label?: string; screen?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const fitTitle = useFitWord<HTMLHeadingElement>();
   useEffect(() => {
@@ -100,6 +100,7 @@ export function Sheet({ title, onClose, children, label, screen }: { title: stri
         </div>
         {/* Only the body scrolls, so the sheet's own padding stays clear at the bottom edge. */}
         <div class="sheet-body">{children}</div>
+        {footer && <div class="sheet-footer">{footer}</div>}
       </div>
     </div>
   , document.body);

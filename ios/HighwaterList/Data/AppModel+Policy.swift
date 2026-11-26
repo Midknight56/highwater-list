@@ -165,9 +165,9 @@ extension AppModel {
   func registerHandlers() async {
     if handlersReady { return }
     handlersReady = true
-    await queue.register(kind: "booklet") { [weak self] job, _ in
+    await queue.register(kind: "booklet") { [weak self] job, model in
       guard let self else { throw HybridError(.other) }
-      return try await self.runBookletJob(job)
+      return try await self.runBookletJob(job, model: model)
     }
     await queue.register(kind: "prices") { [weak self] job, _ in
       guard let self else { throw HybridError(.other) }
@@ -175,7 +175,7 @@ extension AppModel {
     }
   }
 
-  private func runBookletJob(_ job: CloudJob) async throws -> String {
+  private func runBookletJob(_ job: CloudJob, model: String) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let pages = (info["pages"] as? [Int]) ?? []
     // The selected pages' text, saved when the job was queued; each part goes up as its own PDF (web jobs.ts parts).
@@ -190,7 +190,7 @@ extension AppModel {
       let pairs = file.pageMap.enumerated().map { ["file_page": $0.offset + 1, "original_page": $0.element] }
       let map = (try? String(data: JSONSerialization.data(withJSONObject: pairs), encoding: .utf8)) ?? "[]"
       try mayDispatch(job.payload)
-      switch await ai.readBookletPart(pageMap: map, pdf: file.data) {
+      switch await ai.readBookletPart(pageMap: map, pdf: file.data, model: model) {
       case let .success(r):
         for c in r.cards {
           let page = file.pageMap.indices.contains(c.page - 1) ? file.pageMap[c.page - 1] : c.page
@@ -198,11 +198,19 @@ extension AppModel {
                       "timing_text": c.timing_text as Any? ?? NSNull(), "model": r.model as Any? ?? NSNull()])
         }
       case let .failure(f):
-        if all.isEmpty { throw f.asError }
+        if all.isEmpty { throw await queueError(f, for: job) }
         unreadable += 1
       }
     }
     return String(data: try JSONSerialization.data(withJSONObject: ["cards": all, "unreadable_parts": unreadable]), encoding: .utf8)!
+  }
+
+  private func queueError(_ failure: AIFailure, for job: CloudJob) async -> HybridError {
+    let error = failure.asError
+    if failure.isWaitingForCloud, let delay = FailureClassifier.retryAfter(error), delay.isFinite {
+      await jobStore.rememberQuotaDelay(delay, for: job)
+    }
+    return error
   }
 
   private func runPricesJob(_ job: CloudJob) async throws -> String {

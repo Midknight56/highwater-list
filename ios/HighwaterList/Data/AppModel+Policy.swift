@@ -189,7 +189,7 @@ extension AppModel {
       // The model gives the page in the sent file; the map turns it back into the booklet's own page number.
       let pairs = file.pageMap.enumerated().map { ["file_page": $0.offset + 1, "original_page": $0.element] }
       let map = (try? String(data: JSONSerialization.data(withJSONObject: pairs), encoding: .utf8)) ?? "[]"
-      try mayDispatch(job.payload)
+      try confirm(sendFor: job.payload)
       switch await ai.readBookletPart(pageMap: map, pdf: file.data, model: model) {
       case let .success(r):
         for c in r.cards {
@@ -216,9 +216,9 @@ extension AppModel {
   private func runPricesJob(_ job: CloudJob, model: String) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let rows = ((info["rows"] as? [[String: Any]]) ?? []).enumerated().map { (n: $0.offset + 1, name: $0.element["name"] as? String ?? "", category: $0.element["category"] as? String ?? "other") }
-    try mayDispatch(job.payload)
-    let result = await ai.prices(rows: rows, country: claim?.country.map(Self.countryName), currency: currency, places: places,
-                                 cloud: true, queuedModel: model)
+    try confirm(sendFor: job.payload)
+    let result = await ai.priceRanges(rows: rows, country: claim?.country.map(Self.countryName), currency: currency, places: places,
+                                      cloud: true, queuedModel: model)
     switch result {
     case let .success(p):
       let ranges = p.ranges.map { ["n": $0.key, "low": $0.value[0], "high": $0.value[1]] }

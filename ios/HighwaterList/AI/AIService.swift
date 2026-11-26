@@ -276,8 +276,8 @@ final class AIService {
   }
 
   /// `rows` are `n|name|category` lines with `n` from 1. A cloud batch is up to 20 rows, a device batch 5.
-  func prices(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int,
-              cloud: Bool, queuedModel: String? = nil) async -> Result<PriceRows, AIFailure> {
+  func priceRanges(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int,
+                   cloud: Bool, queuedModel: String? = nil) async -> Result<PriceRows, AIFailure> {
     let spec: FeatureSpec
     if let queuedModel {
       // Each queued attempt uses the model selected by the queue so it can count 429s for that model.

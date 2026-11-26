@@ -42,6 +42,18 @@ public final class FirebaseBackend: ModelBackend {
     return RawAnswer(text: response.content, modelVersion: response.rawResponse.modelVersion)
   }
 
+  public func respond(_ request: ModelRequest, acceptingDeviceSnapshot: @escaping @Sendable (RawAnswer) -> RawAnswer?) async throws
+    -> RawAnswer {
+    guard request.route.startsOnDevice, request.files.isEmpty else { return try await respond(request) }
+    let stream = session(request).streamResponse(to: request.prompt, options: options(request))
+    for try await snapshot in stream {
+      let raw = RawAnswer(text: snapshot.content, modelVersion: snapshot.rawResponse.modelVersion)
+      if let accepted = acceptingDeviceSnapshot(raw) { return accepted }
+    }
+    let response = try await stream.collect()
+    return RawAnswer(text: response.content, modelVersion: response.rawResponse.modelVersion)
+  }
+
   public func respond<T: Generable>(_ request: ModelRequest, generating type: T.Type) async throws -> (T, RawAnswer) {
     let response = try await session(request).respond(to: parts(request), generating: type, options: options(request))
     let raw = RawAnswer(text: response.content.generatedContent.jsonString, modelVersion: response.rawResponse.modelVersion)

@@ -2,6 +2,7 @@ import Foundation
 import FoundationModels
 import HighwaterLogic
 import HybridKit
+import Observation
 #if DEBUG
 import HybridKitTesting
 #endif
@@ -59,6 +60,25 @@ struct AIFailure: Error, Equatable {
   var asError: HybridError { HybridError(kind, detail) }
 }
 
+/// The busy line for one operation. Task-local scope keeps overlapping calls on their own lines.
+@MainActor @Observable
+final class CredentialWaitStatus {
+  @TaskLocal static var current: CredentialWaitStatus?
+  private(set) var words: String?
+
+  func show(signedIn: Bool) {
+    guard !Task.isCancelled else { return }
+    words = signedIn ? S.t("wait.credentials_cloud") : S.t("wait.credentials_sign_in")
+  }
+
+  func clear() { words = nil }
+
+  func run<T>(_ operation: () async throws -> T) async rethrows -> T {
+    defer { clear() }
+    return try await Self.$current.withValue(self) { try await operation() }
+  }
+}
+
 /// Every model call of the app, through the kit's hybrid router and nothing else (contest FAQ). Each call builds a
 /// `FeatureSpec` with its mode, runs the router, and applies the plain code check before any answer is shown.
 @MainActor
@@ -88,14 +108,18 @@ final class AIService {
   #endif
   var photoRowsMax = 8
 
-  init(backend: any ModelBackend, flags: AIFlags, config: KitConfig, shared: URL, ledger: Ledger = Ledger(), clock: any HybridKit.Clock = SystemClock()) {
+  init(backend: any ModelBackend, flags: AIFlags, config: KitConfig, shared: URL, ledger: Ledger = Ledger(), clock: any HybridKit.Clock = SystemClock(),
+       credentialClock: any HybridKit.Clock = SystemClock(), currentUid: @escaping @MainActor @Sendable () -> String? = { nil }) {
     self.backend = backend
     self.flags = flags
     self.config = config
     self.ledger = ledger
     prompts = Prompts(shared: shared)
     bounds = AnswerBounds(guards: Schemas.load(shared: shared))
-    router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter)
+    router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter,
+                          credentialClock: credentialClock, onCredentialWait: { _ in
+                            await CredentialWaitStatus.current?.show(signedIn: currentUid() != nil)
+                          })
     let stopFile = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "tables/stop_words.json")))) as? [String: Any]
     stop = (stopFile?["photo_stop"] as? [String]) ?? []
     let reminders = (try? JSONSerialization.jsonObject(with: Data(contentsOf: shared.appending(path: "tables/room_reminders.json")))) as? [String: Any]
@@ -153,6 +177,7 @@ final class AIService {
     #endif
     // The proven iPhone route: the device model calls add_item once for each item.
     let first = await router.run(spec, prompt: prompts.f2Tool(line: line, rooms: rooms.map(\.name)), tools: [tool])
+    CredentialWaitStatus.current?.clear()
     var source = first.answer?.source ?? .byApp
     var model = first.answer?.modelName
     var rows = await sink.rows
@@ -176,6 +201,7 @@ final class AIService {
           }
         }())
       }
+      CredentialWaitStatus.current?.clear()
       switch second {
       case let .answer(a):
         let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms)
@@ -306,6 +332,7 @@ final class AIService {
         if case .ids = AIChecks.checkF8(sent: sent, estimates: entries, places: places) { return .fail(rule: "give one entry for each item, with the same n") }
         return .pass
       }
+      CredentialWaitStatus.current?.clear()
       switch out {
       case let .answer(a):
         let entries = a.value.estimates.map { AIChecks.PriceEntry(n: $0.n, low: $0.low, high: $0.high) }
@@ -360,6 +387,7 @@ final class AIService {
                                generating: RuleCardsAnswer.self) {
       bounds.check($0, "f4_rule_cards.schema.json")
     }
+    CredentialWaitStatus.current?.clear()
     switch out {
     case let .answer(a): return .success(BookletRead(cards: a.value.cards, moreMayRemain: a.value.more_possible, model: a.modelName))
     case let .failed(kind, detail): return .failure(AIFailure(kind, detail: detail))

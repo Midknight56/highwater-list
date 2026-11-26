@@ -11,11 +11,14 @@ struct BookletScreen: View {
   @State private var request: AppModel.SendRequest?
   @State private var reviewing: AppModel.BookletPage?
   @State private var busy = false
+  @State private var jobId: String?
   @State private var sent = false
 
   var body: some View {
     ScreenFrame(title: S.t("booklet.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      if busy { ReadingMark(word: S.t("common.reading")) }
+      if busy {
+        ReadingMark(word: jobId.flatMap { app.jobCredentialWaits[$0]?.words } ?? S.t("common.reading"))
+      }
       if let error { ErrorLine(text: error.words) }
       if sent {
         CardBox { Text(S.t(app.online ? "booklet.saved_cloud" : "booklet.saved_signal")).font(T.body).foregroundStyle(T.p.text) }
@@ -114,9 +117,10 @@ struct BookletScreen: View {
 
   private func send(_ req: AppModel.SendRequest) {
     guard let d = draft else { return }
+    jobId = nil
     busy = true
     Task {
-      await app.sendBooklet(d, request: req)
+      await app.sendBooklet(d, request: req) { jobId = $0 }
       busy = false
       sent = true
     }

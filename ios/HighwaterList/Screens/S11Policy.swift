@@ -91,7 +91,8 @@ struct PolicyScreen: View {
             Button(S.t("ledger.try_now")) { Task { await app.tryNow(job.id) } }.buttonStyle(.sandbag)
               .accessibilityIdentifier("booklet.try_now")
           } else {
-            WaitCard(title: job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.nextTry(job.nextTryAt)]) : app.jobState(job))
+            let words = app.jobCredentialWaits[job.id]?.words
+            WaitCard(title: words ?? (job.status == .waitingQuota ? S.t("wait.cloud_saved", ["time": Dates.nextTry(job.nextTryAt)]) : app.jobState(job)))
           }
         } else if let o = app.lastBooklet {
           // A count of rules left out opens the list of each one and why.

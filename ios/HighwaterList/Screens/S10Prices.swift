@@ -8,6 +8,7 @@ struct PricesScreen: View {
   @Environment(Nav.self) private var nav
   let roomId: String?
   @State private var texts: [String: String] = [:]
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = false
   @State private var message: String?
   @State private var wait: String?
@@ -29,7 +30,7 @@ struct PricesScreen: View {
         let needing = rows.filter { $0.priceState == .none }
         MainButton(title: app.online || app.ai.gate.isReady ? S.t("prices.suggest") : S.t("prices.when_connected"), id: "prices.suggest",
                    why: needing.isEmpty ? "Every row has a price. Check each one." : nil,  // words-ok: no key
-                   fix: rows.first.map { .point("prices.row.\($0.id)") }, busy: busy ? S.t("common.reading") : nil, icon: T.icon.cloud) { suggest(needing.map(\.id), grant: false) }
+                   fix: rows.first.map { .point("prices.row.\($0.id)") }, busy: busy ? credentialWait.words ?? S.t("common.reading") : nil, icon: T.icon.cloud) { suggest(needing.map(\.id), grant: false) }
         ForEach(rows) { item in row(item).pointTarget("prices.row.\(item.id)") }
       }
     }
@@ -97,8 +98,10 @@ struct PricesScreen: View {
     busy = true
     message = nil
     wait = nil
+    let status = CredentialWaitStatus()
+    credentialWait = status
     Task {
-      let r = await app.suggestPrices(itemIds: ids, grantSend: grant)
+      let r = await status.run { await app.suggestPrices(itemIds: ids, grantSend: grant) }
       busy = false
       switch r {
       case let .applied(kept, none, changed, s):

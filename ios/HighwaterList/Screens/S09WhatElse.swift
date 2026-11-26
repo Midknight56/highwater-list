@@ -10,6 +10,7 @@ struct WhatElseScreen: View {
   @State private var pills: [AIChecks.Pill] = []
   @State private var side: SourceChip.Side?
   @State private var added: [String: String] = [:]
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = true
   @State private var request: AppModel.SendRequest?
   @State private var asked = 0
@@ -17,7 +18,7 @@ struct WhatElseScreen: View {
   var body: some View {
     ScreenFrame(title: S.t("else.title"), close: { finish() }, closeLabel: S.t("common.done")) {
       if busy {
-        ReadingMark()
+        ReadingMark(word: credentialWait.words ?? S.t("common.reading"))
       } else {
         if let side { SourceChip(side: side) }
         FlowLayout(spacing: T.gap) {
@@ -51,8 +52,10 @@ struct WhatElseScreen: View {
   private func load(grant: Bool = false, deviceOnly: Bool = false) {
     asked += 1
     busy = true
+    let status = CredentialWaitStatus()
+    credentialWait = status
     Task {
-      let s = await app.suggest(roomId: roomId, grantSend: grant)
+      let s = await status.run { await app.suggest(roomId: roomId, grantSend: grant) }
       if let req = s.needsSend, !deviceOnly { busy = false; request = req; return }
       pills = s.pills.filter { added[$0.name] == nil } + pills.filter { added[$0.name] != nil }
       pills = Array(Dictionary(grouping: pills, by: \.name).compactMap { $0.value.first }.sorted { $0.name < $1.name })

@@ -21,6 +21,7 @@ struct ItemScreen: View {
   @State private var noteWords = ""
   @State private var editingOwnNote = false
   @State private var noteSide: SourceChip.Side?
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var noteBusy = false
   @State private var request: AppModel.SendRequest?
   @State private var typingOwn = false
@@ -168,15 +169,17 @@ struct ItemScreen: View {
       if let e = errors["note"] { ErrorLine(text: e) }
       let noteEmpty = draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty
       MainButton(title: S.t("item.write_it"), id: "item.write_it", why: noteEmpty ? "Type a few words first." : nil,  // words-ok: no key
-                 fix: .point("item.note"), busy: noteBusy ? S.t("common.writing") : nil, kind: .second) { noteWords = draft.damageNote; runNote(grant: false) }
+                 fix: .point("item.note"), busy: noteBusy ? credentialWait.words ?? S.t("common.writing") : nil, kind: .second) { noteWords = draft.damageNote; runNote(grant: false) }
     }
   }
 
   private func runNote(grant: Bool) {
     noteBusy = true
     let words = noteWords
+    let status = CredentialWaitStatus()
+    credentialWait = status
     Task {
-      let r = await app.writeNote(item: draft, words: words, grantSend: grant)
+      let r = await status.run { await app.writeNote(item: draft, words: words, grantSend: grant) }
       noteBusy = false
       switch r {
       case let .note(text, side): draft.damageNote = text; editingOwnNote = false; noteSide = side

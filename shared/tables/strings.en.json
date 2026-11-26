@@ -159,6 +159,8 @@
   "prices.changed": "Some items changed. Review the remaining prices.",
   "wait.cloud": "Waiting for the cloud. Next try {time}.",
   "wait.cloud_saved": "Waiting for the cloud. Saved. Next try {time}.",
+  "wait.credentials_cloud": "Waiting for the cloud.",
+  "wait.credentials_sign_in": "Still waiting for sign in.",
   "wait.signal": "Waiting for signal",
   "wait.sign_in": "Still waiting for sign in.",
   "wait.cloud_pending": "Waiting to send.",

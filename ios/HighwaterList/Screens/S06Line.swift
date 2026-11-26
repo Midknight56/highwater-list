@@ -6,6 +6,7 @@ struct LineScreen: View {
   @Environment(Nav.self) private var nav
   let roomId: String
   @State private var text = ""
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = false
   @State private var ids: [String] = []
   @State private var movedRows: [Item] = []
@@ -29,7 +30,7 @@ struct LineScreen: View {
       .pointTarget("line.field")
       Text(S.t("line.count", ["n": text.count, "max": 300])).font(T.moneyFine).foregroundStyle(T.p.secondText)
       if busy {
-        ReadingMark()
+        ReadingMark(word: credentialWait.words ?? S.t("common.reading"))
         Button(S.t("common.stop")) { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
       } else {
         MainButton(title: S.t("line.add"), id: "line.add",
@@ -70,8 +71,11 @@ struct LineScreen: View {
   private func submit(grant: Bool) {
     busy = true
     error = nil
+    let status = CredentialWaitStatus()
+    credentialWait = status
     task = Task {
-      let r = await app.submitLine(text, roomId: roomId, grantSend: grant)
+      let r = await status.run { await app.submitLine(text, roomId: roomId, grantSend: grant) }
+      guard !Task.isCancelled else { return }
       busy = false
       switch r {
       case let .added(rows, moved, n, out):

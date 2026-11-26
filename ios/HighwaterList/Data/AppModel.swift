@@ -99,6 +99,7 @@ final class AppModel {
 
   // Jobs (S22) and the last merge (S8).
   var jobs: [CloudJob] = []
+  var jobCredentialWaits: [String: CredentialWaitStatus] = [:]
   var ledgerCounts: [String: LedgerCounts] = [:]
   var bytesUp = 0
   var lastMerge: MergeUndo?
@@ -165,7 +166,8 @@ final class AppModel {
     }
     let kit = KitConfig(defaults: remoteDefaults, allowList: Set(ModelLists.allow(shared: sharedURL)), source: source, store: UserDefaultsStore(defaults))
     config = kit
-    ai = AIService(backend: chosen, flags: flags, config: kit, shared: sharedURL, clock: clock)
+    ai = AIService(backend: chosen, flags: flags, config: kit, shared: sharedURL, clock: clock,
+                   currentUid: { firebase ? FirebaseBase.uid : nil })
     #if DEBUG
     ai.autoScript = scripted
     ai.demoBookletQuota = quotaDemo?.step

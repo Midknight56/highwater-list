@@ -85,7 +85,7 @@ extension AppModel {
       return true
     }
     log("sync_switch", ["on": .word(on ? "1" : "0")])
-    if on { Task { await syncAccount() } }
+    if on { enqueueAccountSync() }
   }
 
   func answerEligibility(adult: Bool, country: String?) {

@@ -116,10 +116,21 @@ extension AppModel {
   }
 
   /// `approved`: the person pressed Send for this content, so its grant is recorded with the job.
-  func enqueue(kind: String, feature: String, target: String?, payload: String, payloadRef: String? = nil, approved: Bool = false) async {
+  @discardableResult
+  func enqueue(kind: String, feature: String, target: String?, payload: String, payloadRef: String? = nil, approved: Bool = false) async -> CloudJob? {
     if approved { grantJob(payload) }
-    _ = try? await queue.enqueue(kind: kind, feature: feature, target: target, payload: payload, payloadRef: payloadRef, approved: approved)
+    let job = try? await queue.enqueue(kind: kind, feature: feature, target: target, payload: payload, payloadRef: payloadRef, approved: approved)
     await refreshJobs()
+    return job
+  }
+
+  func withJobCredentialWait<T>(_ job: CloudJob, operation: () async throws -> T) async rethrows -> T {
+    let status = CredentialWaitStatus()
+    jobCredentialWaits[job.id] = status
+    defer {
+      if jobCredentialWaits[job.id] === status { jobCredentialWaits[job.id] = nil }
+    }
+    return try await status.run(operation)
   }
 
   func runQueue() async {
@@ -163,6 +174,7 @@ extension AppModel {
 
   func jobState(_ j: CloudJob) -> String {
     if j.deviceId != prefs.deviceId { return S.t("ledger.on_phone") }
+    if j.isLive, let words = jobCredentialWaits[j.id]?.words { return words }
     return switch j.status {
     case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
     case .running: S.t("common.reading")

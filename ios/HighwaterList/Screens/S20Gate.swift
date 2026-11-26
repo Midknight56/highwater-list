@@ -10,6 +10,7 @@ struct GateScreen: View {
   @State private var ms: Int?
   @State private var model: String?
   @State private var side: SourceChip.Side?
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = false
   @State private var request: AppModel.SendRequest?
   @State private var error: String?
@@ -44,7 +45,7 @@ struct GateScreen: View {
       }
       SectionTitle(S.t("gate.try"))
       MainButton(title: S.t("gate.try"), id: "gate.try", why: app.gateState == .ready ? nil : ModelGate.defaultSentence(app.gateState),
-                 busy: busy ? S.t("common.reading") : nil) { tryIt(cloud: false) }
+                 busy: busy ? credentialWait.words ?? S.t("common.reading") : nil) { tryIt(cloud: false) }
       MainButton(title: S.t("gate.try_cloud"), id: "gate.try_cloud", why: cloudWhy, fix: cloudFix, held: busy, kind: .second) {
         request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt"))
       }
@@ -82,8 +83,10 @@ struct GateScreen: View {
   private func tryIt(cloud: Bool) {
     busy = true
     error = nil
+    let status = CredentialWaitStatus()
+    credentialWait = status
     Task {
-      let r = cloud ? await app.ai.tryCloud() : await app.ai.tryDevice()
+      let r = await status.run { cloud ? await app.ai.tryCloud() : await app.ai.tryDevice() }
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = AppModel.side(v.source, reported: v.reported); model = v.model

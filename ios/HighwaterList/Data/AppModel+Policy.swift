@@ -138,7 +138,7 @@ extension AppModel {
   }
 
   /// "Send": a job with its own folder. The job holds small JSON; the page texts stay in `work/<id>/pages.json`.
-  func sendBooklet(_ draft: BookletDraft, request: SendRequest) async {
+  func sendBooklet(_ draft: BookletDraft, request: SendRequest, onQueued: (String?) -> Void = { _ in }) async {
     recordSend(request)
     let sourceId = Dates.newId()
     let source = PolicySource(id: sourceId, sourceSha256: draft.sha, file: "policies/\(sourceId)/source.pdf", originalPages: draft.pages.count,
@@ -154,7 +154,8 @@ extension AppModel {
     try? JSONSerialization.data(withJSONObject: sent).write(to: work.appending(path: "pages.json"), options: .atomic)
     let payload = try! String(data: JSONSerialization.data(withJSONObject: ["source_id": sourceId, "pages": draft.selected.map(\.number), "work": jobId, "left_out": draft.leftOut, "unreadable": draft.noText]), encoding: .utf8)!
     await registerHandlers()
-    await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)", approved: true)
+    let job = await enqueue(kind: "booklet", feature: "F4_booklet", target: sourceId, payload: payload, payloadRef: "work/\(jobId)", approved: true)
+    onQueued(job?.id)
     log("booklet_start", ["pages": .number(draft.selected.count), "kept": .number(0), "dropped": .number(0), "state": .word("waiting_quota")]) // theme-ok: a log count, not a design value
     await runQueue()
     await applyFinishedJobs()
@@ -167,11 +168,11 @@ extension AppModel {
     handlersReady = true
     await queue.register(kind: "booklet") { [weak self] job, model in
       guard let self else { throw HybridError(.other) }
-      return try await self.runBookletJob(job, model: model)
+      return try await self.withJobCredentialWait(job) { try await self.runBookletJob(job, model: model) }
     }
     await queue.register(kind: "prices") { [weak self] job, model in
       guard let self else { throw HybridError(.other) }
-      return try await self.runPricesJob(job, model: model)
+      return try await self.withJobCredentialWait(job) { try await self.runPricesJob(job, model: model) }
     }
   }
 

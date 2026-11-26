@@ -92,6 +92,7 @@ struct LetterScreen: View {
   @State private var body_ = ""
   @State private var origin = "builtin"
   @State private var side: SourceChip.Side?
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = false
   @State private var draft: String?
   @State private var draftSide: SourceChip.Side?
@@ -115,7 +116,7 @@ struct LetterScreen: View {
         .buttonStyle(.plain).accessibilityAddTraits(asks.contains(a) ? .isSelected : [])
       }
       if busy {
-        ReadingMark(word: S.t("common.writing"))
+        ReadingMark(word: credentialWait.words ?? S.t("common.writing"))
         Button(S.t("common.stop")) { task?.cancel(); busy = false }.buttonStyle(.sandbagSecond)
       } else {
         Button(S.t("letter.write")) { write(grant: false) }.buttonStyle(.sandbag)
@@ -211,8 +212,11 @@ struct LetterScreen: View {
     busy = true
     note = nil
     app.log("letter_start", ["source": .word("device"), "ms": .word("lt1s"), "ok": .word("1")])
+    let status = CredentialWaitStatus()
+    credentialWait = status
     task = Task {
-      let r = await app.writeLetterDraft(asks: Array(asks), grantSend: grant)
+      let r = await status.run { await app.writeLetterDraft(asks: Array(asks), grantSend: grant) }
+      guard !Task.isCancelled else { return }
       busy = false
       switch r {
       case let .draft(b, s, _): apply(b, side: s, builtin: false)

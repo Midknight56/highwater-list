@@ -9,6 +9,46 @@ import Testing
 struct AITests {
   static func lines(_ items: [[String: Any]]) -> String { Rig.json(["items": items]) }
 
+  @Test func credentialWaitShowsSignInUntilTheAnswer() async throws {
+    let result = await checkCredentialWait(uid: nil, words: "Still waiting for sign in.",
+                                           retry: .answer("A kettle.", source: .inCloud))
+    let answer = try result.get()
+    #expect(answer.text == "A kettle.")
+  }
+
+  @Test func credentialWaitShowsCloudUntilTheFailure() async {
+    let result = await checkCredentialWait(uid: "u1", words: "Waiting for the cloud.", retry: .fail(.appCheck))
+    guard case let .failure(error) = result else { Issue.record("Expected the retry to fail"); return }
+    #expect(error.kind == .appCheck)
+  }
+
+  private func checkCredentialWait(uid: String?, words: String, retry: FakeBackend.Step) async
+    -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
+    let rig = Rig(claim: false)
+    let (release, resume) = AsyncStream<Void>.makeStream()
+    let backend = FakeBackend([.fail(.appCheck), retry], refresh: {
+      for await _ in release {}
+    })
+    let clock = FakeClock()
+    let ai = AIService(backend: backend, flags: AIFlags(cloudOn: true), config: rig.app.config,
+                       shared: Rig.sharedURL, credentialClock: clock, currentUid: { uid })
+    let status = CredentialWaitStatus()
+    let call = Task { await status.run { await ai.tryCloud() } }
+
+    let deadline = ContinuousClock.now + .seconds(1)
+    while status.words == nil && ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(status.words == words)
+    resume.finish()
+    let result = await call.value
+    #expect(status.words == nil)
+    #expect(clock.sleeps == [.seconds(8)])
+    #expect(backend.refreshCount == 1)
+    #expect(backend.requests.count == 2)
+    return result
+  }
+
   /// More names each cloud model once, light first (the two lists share names; the screen showed each twice).
   @Test func theModelListNamesEachModelOnce() {
     let r = Rig()

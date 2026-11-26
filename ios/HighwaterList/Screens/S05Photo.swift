@@ -45,6 +45,7 @@ struct PhotoScreen: View {
   @State private var request: AppModel.SendRequest?
   @State private var proposalIds: [String] = []
   @State private var message: String?
+  @State private var credentialWait = CredentialWaitStatus()
   @State private var task: Task<Void, Never>?
 
   var body: some View {
@@ -59,7 +60,7 @@ struct PhotoScreen: View {
       case .saved: savedView
       case .crop: cropView
       case .reading:
-        ReadingMark()
+        ReadingMark(word: credentialWait.words ?? S.t("common.reading"))
         Button(S.t("common.stop")) { task?.cancel(); step = .saved }.buttonStyle(.sandbagSecond)
       case .review:
         Text(S.t("line.check_rows")).font(T.bodyBold).foregroundStyle(T.p.text)
@@ -158,8 +159,11 @@ struct PhotoScreen: View {
     app.log("crop_review_end", ["result": .word("send")])
     step = .reading
     guard let photoId, let cropFile else { return }
+    let status = CredentialWaitStatus()
+    credentialWait = status
     task = Task {
-      let r = await app.readCrop(photoId: photoId, roomId: roomId, crop: cropFile)
+      let r = await status.run { await app.readCrop(photoId: photoId, roomId: roomId, crop: cropFile) }
+      guard !Task.isCancelled else { return }
       switch r {
       case let .added(rows, _, note, _):
         proposalIds = rows.map(\.id)

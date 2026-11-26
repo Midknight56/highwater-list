@@ -79,6 +79,8 @@ targets:
     platform: iOS
     sources:
       - path: HighwaterListTests
+      - path: ../android/kit/src/test/resources/device-salvage/phone-answers.json
+        buildPhase: resources
     dependencies:
       - target: HighwaterList
       - package: HybridKit

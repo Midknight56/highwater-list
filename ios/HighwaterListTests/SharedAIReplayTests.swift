@@ -64,6 +64,7 @@ struct AIReplayFixture: Sendable {
 @MainActor
 struct SharedAIReplayTests {
   static let sweepPath = "sweep/highwater-raw.json"
+  private final class FixtureBundle {}
 
   @Test(arguments: AIReplayFixture.File.allCases)
   func replay(_ file: AIReplayFixture.File) async throws {
@@ -84,10 +85,22 @@ struct SharedAIReplayTests {
     }
   }
 
+  @Test func phoneRepairRecordingsHaveNoHighwaterReads() throws {
+    struct Recording: Decodable {
+      let name: String
+      let schema: String
+    }
+    let url = try #require(Bundle(for: FixtureBundle.self).url(forResource: "phone-answers", withExtension: "json"))
+    let recordings = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: url))
+    try #require(!recordings.isEmpty)
+    let highwater = recordings.filter { $0.schema.hasPrefix("highwater-list/") }
+    #expect(highwater.isEmpty, "Review Highwater List phone answers before enabling repair: \(highwater.map(\.name))")
+  }
+
   private struct SweepFixture: Decodable {
     struct Note: Decodable {
       let id: String
-      let item: String
+      let item: String?
       let words: String
       let raw: String?
       let refused: Bool?
@@ -98,6 +111,7 @@ struct SharedAIReplayTests {
       let raw: String
     }
     let notes: [Note]
+    let noteRules: [Note]
     let letters: [Opening]
 
     @MainActor static func load() throws -> Self {
@@ -108,10 +122,10 @@ struct SharedAIReplayTests {
 
   @Test func recordedDamageNotes() async throws {
     let fixture = try SweepFixture.load()
-    for note in fixture.notes {
+    for note in fixture.notes + fixture.noteRules {
       let steps: [FakeBackend.Step] = note.raw.map { [.answer($0, source: .onDevice)] } ?? []
       let r = Rig(steps: steps)
-      let result = await r.app.writeNote(item: r.add(note.item), words: note.words)
+      let result = await r.app.writeNote(item: r.add(note.item ?? "Item"), words: note.words)
       switch result {
       case let .own(words):
         #expect(note.raw == nil || note.refused == true, "\(note.id)")

@@ -3,7 +3,7 @@ import FoundationModels
 import Synchronization
 
 /// Picks the device or the cloud for each call, steps down the cloud model list, retries once on a failed check,
-/// and writes one ledger entry per call. The SDK's own `HybridModel` does the device to cloud fallback inside a call.
+/// and writes one ledger entry per call. The backend handles fallback within a combined route.
 public final class HybridRouter: Sendable {
   public let backend: any ModelBackend
   public let gate: ModelGate
@@ -232,7 +232,7 @@ public final class HybridRouter: Sendable {
           milliseconds: ms, at: clock.now()
         ))
         // A retry that cannot run still leaves only the answer that broke a rule, which is never shown.
-        if let rule = lastRule { return .failed(.badOutput, detail: rule) }
+        if error.kind != .guardrail, let rule = lastRule { return .failed(.badOutput, detail: rule) }
         return .failed(error.kind, detail: error.detail)
 
       case let .success((value, raw)):
@@ -399,10 +399,12 @@ public final class HybridRouter: Sendable {
       do {
         return .success(try await Self.withTimeout(limit) { try await call(request) })
       } catch {
+        let failure = FailureClassifier.routingError(error)
+        if failure.kind == .guardrail { return .failure(failure) }
         var kind = FailureClassifier.tooBigForQuota(
-          FailureClassifier.classify(error), limit: FailureClassifier.inputTokenLimit(error),
+          failure.kind, limit: FailureClassifier.inputTokenLimit(error),
           bytes: route.cloudModel != nil ? request.bytesUp : 0)
-        let detail = String(describing: error)
+        let detail = failure.detail
 
         if kind == .serverBusy {
           if busyTries < Self.serverBusyWaits.count {

@@ -7,7 +7,7 @@ public enum Route: Sendable, Equatable {
   case device
   /// One cloud model only.
   case cloud(String)
-  /// The SDK's hybrid model: the device first, then this cloud model.
+  /// The device first, with this cloud model available as a fallback.
   case deviceThenCloud(String)
 
   public var startsOnDevice: Bool {

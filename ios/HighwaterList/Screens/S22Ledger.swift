@@ -7,14 +7,14 @@ struct LedgerScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
 
-  private static let features: [(String, String)] = [
-    ("F1_photo", "F1 Photo"), ("F2_line", "F2 Line"), ("F3_note", "F3 Note"), ("F4_booklet", "F4 Booklet"), ("F5_page", "F5 Page"),
-    ("F6_letter", "F6 Letter"), ("F7_room", "F7 Room"), ("F8_price", "F8 Price"),
+  private static let features = [
+    "F1_photo", "F2_line", "F3_note", "F4_booklet", "F5_page", "F6_letter", "F7_room", "F8_price",
   ]
 
   var body: some View {
     ScreenFrame(title: S.t("ledger.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      ForEach(Self.features, id: \.0) { id, name in
+      ForEach(Self.features, id: \.self) { id in
+        let name = S.t("up.feature_\(id)")
         let c = app.ledgerCounts[id] ?? LedgerCounts()
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {

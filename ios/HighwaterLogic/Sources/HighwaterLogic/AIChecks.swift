@@ -116,10 +116,12 @@ public enum AIChecks {
   public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef]) -> F2Result {
     let lineWords = Set(words(line))
     let stated = Set(QuoteCheck.numbersIn(line))
+    let sizes = QuoteCheck.sizeOrAgeOnly(line)
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
-    for r in items {
-      let content = words(r.name).filter { $0.count >= 3 || $0.allSatisfy(\.isASCIIDigit) }
+    for var r in items {
+      if sizes.contains(r.qty) { r.qty = 1 }
+      let content = words(r.name)
       let invented = content.isEmpty || content.contains { !lineWords.contains($0) }
       let badQty = r.qty != 1 && !stated.contains(r.qty)
       let badAge = r.ageYears.map { !stated.contains($0) } ?? false

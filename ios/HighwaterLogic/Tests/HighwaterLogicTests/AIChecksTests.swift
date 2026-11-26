@@ -58,6 +58,30 @@ struct AIChecksTests {
     #expect(r == .empty(dropped: 1, left: [.init(name: "gold watch", qty: 1, ageYears: nil, why: .name)]))
   }
 
+  @Test func f2ASizeOrAnAgeReadAsTheCountIsOneThing() {
+    for (line, read) in [("55 inch tv, 3 years old", 55), ("55 inch tv, 3 years old", 3), ("55\" tv", 55),
+                         ("65in tv", 65), ("55 in. tv", 55), ("fifty five inch tv", 55)] {
+      let qtys = f2Quantities(line, name: "tv", read: read, cat: "electronics")
+      #expect(qtys == [1], "\(line) read \(read)")
+    }
+    let qtys = f2Quantities("3 seater sofa", name: "sofa", read: 3, cat: "furniture")
+    #expect(qtys == [1], "3 seater sofa read 3")
+  }
+
+  @Test func f2AStatedCountStays() {
+    for (line, name, qty) in [("2 55 inch tvs", "tvs", 2), ("3 chairs, 3 years old", "chairs", 3),
+                              ("2 in the loft: boxes", "boxes", 2), ("12 in my garage: tyres", "tyres", 12),
+                              ("four chairs", "chairs", 4)] {
+      #expect(f2Quantities(line, name: name, read: qty, cat: "other") == [qty], "\(line)")
+    }
+  }
+
+  private func f2Quantities(_ line: String, name: String, read: Int, cat: String) -> [Int] {
+    let result = AIChecks.checkF2(line: line, items: [.init(name: name, qty: read, cat: cat)], rooms: rooms)
+    guard case let .ok(rows, _, _) = result else { return [] }
+    return rows.map(\.row.qty)
+  }
+
   @Test func f2InventedCountOrAgeIsRejected() {
     let base = AIChecks.LineRow(name: "sofa", qty: 1, cat: "furniture")
     var big = base; big.qty = 99

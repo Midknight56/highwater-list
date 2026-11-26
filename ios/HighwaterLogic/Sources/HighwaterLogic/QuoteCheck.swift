@@ -165,27 +165,58 @@ public enum QuoteCheck {
     return r.value
   }
 
-  /// Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine").
-  public static func numbersIn(_ text: String) -> [Int] {
-    var cleaned = ""
-    for ch in text { cleaned.append(ch.isLetter || ch.isNumber || ch.isWhitespace || ch == "-" ? ch : " ") }
-    let t = tokens(cleaned)
-    var out: [Int] = []
+  /// Each number and the index of the word that follows it.
+  private static func numberSpans(_ t: [String]) -> [(value: Int, next: Int)] {
+    var out: [(Int, Int)] = []
     var i = 0
     while i < t.count {
       if t[i].allSatisfy(\.isASCIIDigit) {
-        out.append(Int(t[i]) ?? 0)
+        if let value = Int(t[i]) { out.append((value, i + 1)) }
         i += 1
         continue
       }
       if let r = readNumber(Array(t[i...])), r.used > 0 {
-        out.append(r.value)
         i += r.used
+        out.append((r.value, i))
       } else {
         i += 1
       }
     }
     return out
+  }
+
+  private static func plainWords(_ text: String) -> [String] {
+    tokens(text.replacingOccurrences(of: #"[^\p{L}\p{N}\s-]"#, with: " ", options: .regularExpression))
+  }
+
+  /// Every count a text states: digit runs, and number words read by the 6g reader ("two", "ninety nine").
+  public static func numbersIn(_ text: String) -> [Int] {
+    numberSpans(plainWords(text)).map(\.value)
+  }
+
+  private static let measures: Set<String> = [
+    "inch", "inches", "ft", "foot", "feet", "cm", "mm", "l", "litre", "litres", "liter", "liters",
+    "kg", "lb", "lbs", "w", "watt", "watts", "volt", "volts", "year", "years", "yr", "yrs", "month", "months", "seater",
+  ]
+  private static let afterPlaceIn: Set<String> = ["the", "a", "an", "my", "our", "each"]
+
+  /// The numbers a text gives only as a size or an age.
+  static func sizeOrAgeOnly(_ text: String) -> Set<Int> {
+    let expanded = text
+      .replacingOccurrences(of: #"([0-9])\s*(?:"|”|″|'')"#, with: "$1 inch ", options: .regularExpression)
+      .replacingOccurrences(of: #"([0-9])in(?![a-zA-Z0-9_])"#, with: "$1 inch", options: [.regularExpression, .caseInsensitive])
+      .replacingOccurrences(of: #"([0-9])(?=\p{L})"#, with: "$1 ", options: .regularExpression)
+    let t = plainWords(expanded)
+    var sizes: Set<Int> = []
+    var counts: Set<Int> = []
+    for (value, next) in numberSpans(t) {
+      let word = t.dropFirst(next).first ?? ""
+      // "55 in tv" gives a size. "12 in the garage" gives a count.
+      let measured = measures.contains(word)
+        || (word == "in" && value >= 10 && !afterPlaceIn.contains(t.dropFirst(next + 1).first ?? ""))
+      if measured { sizes.insert(value) } else { counts.insert(value) }
+    }
+    return sizes.subtracting(counts)
   }
 
   /// Days only for a plain count of calendar days. Business days, months and years stay quote only.

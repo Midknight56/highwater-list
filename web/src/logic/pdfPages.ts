@@ -11,38 +11,54 @@ export const PDF_MAX_PAGES = 1000;
 export interface PageInfo { page: number; text: string; readable: boolean; personal: boolean }
 export type ReadResult = { ok: true; pages: PageInfo[]; scan: boolean } | { ok: false; reason: 'too_big' | 'locked' | 'broken' };
 
-let pdfjsP: Promise<typeof import('pdfjs-dist')> | null = null;
-async function pdfjs() {
-  return (pdfjsP ??= (async () => {
-    const lib = await import('pdfjs-dist');
-    const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-    lib.GlobalWorkerOptions.workerSrc = worker;
-    return lib;
-  })());
+type PdfReader = typeof import('pdfjs-dist');
+let readerCache: Promise<PdfReader> | null = null;
+
+async function loadPdfReader(): Promise<PdfReader> {
+  const lib = await import('pdfjs-dist');
+  lib.GlobalWorkerOptions.workerSrc = await loadWorkerUrl();
+  return lib;
+}
+
+async function loadWorkerUrl(): Promise<string> {
+  if (import.meta.env.SSR) return (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+
+  // Keep the worker script in memory so each booklet can open while offline.
+  const { default: script } = await import('pdfjs-dist/build/pdf.worker.min.mjs?raw');
+  return URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
+}
+
+export function preparePdfReader(): Promise<PdfReader> {
+  if (!readerCache) {
+    readerCache = loadPdfReader();
+    readerCache.catch(() => { readerCache = null; });
+  }
+  return readerCache;
 }
 
 export async function readBooklet(bytes: Uint8Array, values: PersonalValues): Promise<ReadResult> {
   if (bytes.length > PDF_MAX_BYTES) return { ok: false, reason: 'too_big' };
-  const lib = await pdfjs();
-  let doc;
-  const task = lib.getDocument({ data: bytes.slice() });
+  let task: ReturnType<PdfReader['getDocument']> | undefined;
   try {
-    doc = await task.promise;
+    const lib = await preparePdfReader();
+    task = lib.getDocument({ data: bytes.slice() });
+    const doc = await task.promise;
+    if (doc.numPages > PDF_MAX_PAGES) return { ok: false, reason: 'too_big' };
+    const pages: PageInfo[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const p = await doc.getPage(n);
+      const tc = await p.getTextContent();
+      let text = '';
+      for (const it of tc.items as Array<{ str?: string; hasEOL?: boolean }>) text += (it.str ?? '') + (it.hasEOL ? '\n' : ' ');
+      text = text.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
+      pages.push({ page: n, text, readable: pageReadable(text), personal: personalHit(text, values, 'page') });
+    }
+    return { ok: true, pages, scan: isScan(pages.map((p) => p.text)) };
   } catch (e) {
     return { ok: false, reason: (e as { name?: string }).name === 'PasswordException' ? 'locked' : 'broken' };
+  } finally {
+    await task?.destroy();
   }
-  if (doc.numPages > PDF_MAX_PAGES) return { ok: false, reason: 'too_big' };
-  const pages: PageInfo[] = [];
-  for (let n = 1; n <= doc.numPages; n++) {
-    const p = await doc.getPage(n);
-    const tc = await p.getTextContent();
-    let text = '';
-    for (const it of tc.items as Array<{ str?: string; hasEOL?: boolean }>) text += (it.str ?? '') + (it.hasEOL ? '\n' : ' ');
-    text = text.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim();
-    pages.push({ page: n, text, readable: pageReadable(text), personal: personalHit(text, values, 'page') });
-  }
-  await task.destroy();
-  return { ok: true, pages, scan: isScan(pages.map((p) => p.text)) };
 }
 
 /** Characters the standard PDF font can draw; anything else becomes a close plain letter or "?". */

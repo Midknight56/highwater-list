@@ -55,6 +55,10 @@ function loadFonts(): Promise<Record<FaceName, Uint8Array>> {
   return fontCache;
 }
 
+export function preparePdfExport() {
+  return Promise.all([import('@pdf-lib/fontkit'), loadFonts()]);
+}
+
 /** One embedded font and the letters it has. */
 interface Face { pdf: PDFFont; has(cp: number): boolean }
 
@@ -67,13 +71,11 @@ class Writer {
   readonly m = 40;
   constructor(size: [number, number]) { this.size = size; }
   async init() {
+    const [{ default: fontkit }, bytes] = await preparePdfExport();
     this.doc = await PDFDocument.create();
-    // Loaded only when a PDF is made: fontkit is large and the first screen must stay small (T31).
-    const fontkit = (await import('@pdf-lib/fontkit')).default;
     this.doc.registerFontkit(fontkit);
     const fixed = new Date('2026-01-01T00:00:00Z');
     this.doc.setTitle(''); this.doc.setAuthor(''); this.doc.setCreator(''); this.doc.setProducer(''); this.doc.setCreationDate(fixed); this.doc.setModificationDate(fixed);
-    const bytes = await loadFonts();
     const faces = {} as Record<FaceName, Face>;
     for (const k of Object.keys(FONT_URLS) as FaceName[]) {
       const pdf = await this.doc.embedFont(bytes[k], { subset: true });

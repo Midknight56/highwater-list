@@ -10,7 +10,7 @@ import { parseAmount, plain } from '../app/format';
 import { jpegCopy, blobBase64 } from '../data/photos';
 import { readPage } from '../ai/features';
 import { CLAIM_MAX } from '@shared/logic/money';
-import { ModelMissing, useImageModelGate } from '../ui/modelCard';
+import { ReadModelCard, useImageModelGate } from '../ui/modelCard';
 
 type Key = 'insured_name' | 'address' | 'policy_number' | 'claim_number' | 'contents_limit' | 'deductible' | 'period_start' | 'period_end';
 const LABEL: Record<Key, string> = { insured_name: 'page.name', address: 'page.address', policy_number: 'page.policy_number', claim_number: 'page.claim_number', contents_limit: 'page.contents_limit', deductible: 'page.deductible', period_start: 'page.start', period_end: 'page.end' };
@@ -32,7 +32,7 @@ export function PageScreen() {
   const [leaving, setLeaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const device = model.gate.kind === 'available';
+  const device = s.gate.kind === 'available';
 
   const edit = (k: Key, v: string) => { setF((x) => ({ ...x, [k]: v })); setMarks((m) => { const n = new Set(m); n.delete(k); return n; }); setDirty(true); };
   const money = (k: 'contents_limit' | 'deductible') => (f[k].trim() ? parseAmount(f[k], CLAIM_MAX) : null);
@@ -41,21 +41,15 @@ export function PageScreen() {
   const blocked = marks.size > 0 ? t('page.marks_left') : moneyErr('contents_limit') ?? moneyErr('deductible') ?? dateErr;
 
   const read = async (file: File) => {
-    if (busy) return;
     setBusy(true); setErr(null);
-    if ((await model.check()).kind !== 'available') { setBusy(false); setForm(true); return; }
     app.telemetry.log('page_read_start');
     const t0 = Date.now();
     const copy = await jpegCopy(file, 1024, 0.8);
-    let unavailable = false;
-    const out = await readPage(await blobBase64(copy.blob), copy.blob.size, s.snap.claim?.currency_places ?? 2, (gate) => {
-      unavailable = true;
-      model.update(gate);
-    });
+    const out = await readPage(await blobBase64(copy.blob), copy.blob.size, s.snap.claim?.currency_places ?? 2);
     setBusy(false);
     app.telemetry.log('page_read_end', { ms: msBucket(Date.now() - t0), ok: out ? '1' : '0' });
     setForm(true);
-    if (!out) { if (!unavailable && app.state.gate.kind === 'available') setErr(t('page.error')); return; }
+    if (!out) { await model.check(); setErr(t('page.error')); return; }
     const filled: Record<string, string> = {
       insured_name: out.form.insured_name, address: out.form.address, policy_number: out.form.policy_number,
       contents_limit: plain(out.form.contents_limit_minor), deductible: plain(out.form.deductible_minor), period_start: out.form.period_start ?? '', period_end: out.form.period_end ?? '',
@@ -86,12 +80,12 @@ export function PageScreen() {
       <p class="card raised small" data-never>&#128274; {t('page.never')}</p>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png" capture="environment" class="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => { const x = e.currentTarget.files?.[0]; if (x) read(x); }} />
       <div class="row-btns">
-        {device && <Button disabled={busy} kind={form ? 'second' : 'main'} onClick={() => fileRef.current?.click()}>{t('page.read_photo')}</Button>}
-        {device && !form && <Button onClick={() => setForm(true)}>{t('page.type_it')}</Button>}
+        {device && <Button kind={form ? 'second' : 'main'} onClick={() => fileRef.current?.click()}>{t('page.read_photo')}</Button>}
+        {!form && <Button kind={device ? 'second' : 'main'} onClick={() => setForm(true)}>{t('page.type_it')}</Button>}
       </div>
-      <ModelMissing gate={model.gate} onType={() => { if (form) nameRef.current?.focus(); else setForm(true); }} />
+      <ReadModelCard deviceOnly gate={model.gate} onType={() => { if (form) nameRef.current?.focus(); else setForm(true); }} />
       {busy && <Reading />}
-      {err && device && <p class="err" role="alert">{err}</p>}
+      {err && model.gate.kind === 'available' && <p class="err" role="alert">{err}</p>}
       {form && !busy && (
         <div class="stack">
           {(Object.keys(LABEL) as Key[]).map((k) => (

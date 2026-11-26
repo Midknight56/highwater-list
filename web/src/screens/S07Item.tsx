@@ -16,7 +16,7 @@ import { blankItem, type Item } from '../data/repo';
 import { savePhoto } from '../data/photos';
 import { writeNote } from '../ai/features';
 import { logWhy } from '../app/events';
-import { ModelMissing } from '../ui/modelCard';
+import { ReadModelCard } from '../ui/modelCard';
 
 interface Draft { item: Item; priceText: string; ageText: string; qtyText: string; paidText: string; noteSide: ChipSource; noteRead: boolean }
 
@@ -209,11 +209,10 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
       {noting ? <Reading word="common.writing" onStop={() => stop.current?.abort()} /> : (
         <div class="row-line">
           <input class="input grow" aria-label={t('item.note_words')} placeholder={t('item.note_words')} maxLength={200} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
-          {s.gate.kind === 'available' && <Button disabled={!words.trim()} onClick={note}>{t('item.write_it')}</Button>}
+          <Button disabled={!words.trim()} onClick={note}>{t('item.write_it')}</Button>
         </div>
       )}
-      {/* The form opened to type a new item by hand says nothing about the model until there are words to write from. */}
-      {(!isNew || !!words.trim()) && <ModelMissing onType={() => noteField.current?.focus()} onCloud={note} cloudDisabled={!words.trim() || noting} />}
+      {(!isNew || !!words.trim()) && <ReadModelCard onType={() => noteField.current?.focus()} />}
 
       <Field id="ipaid" label={t('item.paid')} error={paidErr}>
         <input id="ipaid" class="input mono" inputMode="decimal" value={d.paidText} onInput={(e) => { setD((x) => ({ ...x, paidText: e.currentTarget.value })); setDirty(true); }} />

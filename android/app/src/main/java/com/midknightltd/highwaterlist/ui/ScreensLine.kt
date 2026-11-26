@@ -30,6 +30,7 @@ import com.midknightltd.highwaterlist.data.keep
 import com.midknightltd.highwaterlist.data.readLine
 import com.midknightltd.highwaterlist.logic.LeftRow
 import com.midknightltd.highwaterlist.logic.LineRow
+import com.midknightltd.hybridkit.gate.GateState
 import com.midknightltd.hybridkit.core.Side
 import kotlinx.coroutines.launch
 
@@ -44,6 +45,8 @@ fun LineScreen(
 ) {
     val ws by core.workspace.collectAsState()
     val scope = rememberCoroutineScope()
+    val gate by core.gate.state.collectAsState()
+    val cloud = canReadInCloud(core)
     val field = remember { FocusRequester() }
     var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var text by remember { mutableStateOf("") }
@@ -58,19 +61,19 @@ fun LineScreen(
     // A line that names another room puts the row there and says so, with Undo (spec S6).
     var putIn by remember { mutableStateOf<String?>(null) }
 
-    fun submit(localOnly: Boolean = !core.gate.isReady) {
+    fun submit() {
         val line = text.trim()
         if (line.isEmpty() || busy) return
         busy = true
         note = null
         readJob = scope.launch {
-            val out = core.readLine(line, localOnly)
+            val out = core.readLine(line)
             note = when {
                 out.why == Why.PERSONAL -> S("line.personal")
                 out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
-                out.plain && out.why == Why.CHECKS && core.gate.isReady -> S("line.error")
+                out.plain && out.why == Why.CHECKS -> S("line.error")
                 else -> null
-            } ?: core.deviceNote.value.takeUnless { localOnly } // spec A 11: the phone model's words after busy or its battery share
+            } ?: core.deviceNote.value // spec A 11: the phone model's words after busy or its battery share
             val source = when (out.side) {
                 Side.DEVICE -> "device"
                 Side.CLOUD -> "cloud"
@@ -119,9 +122,9 @@ fun LineScreen(
                 onClick = { submit() }
             )
         }
-        ReadModelCard(core, onType = { field.requestFocus() }, onCloud = { submit(false) }, cloudEnabled = text.isNotBlank() && !busy)
+        ReadModelCard(core, onType = { field.requestFocus() })
 
-        note?.let { Text(text = it, style = Type.small, color = Tokens.p.secondText, modifier = Modifier.testTag("line-note")) }
+        note?.takeUnless { it == S("line.error") && gate !is GateState.Ready && !cloud }?.let { Text(text = it, style = Type.small, color = Tokens.p.secondText, modifier = Modifier.testTag("line-note")) }
 
         putIn?.let { id -> ws.item(id) }?.takeIf { it.roomId != roomId }?.let { moved ->
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {

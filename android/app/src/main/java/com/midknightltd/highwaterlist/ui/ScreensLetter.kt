@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import com.midknightltd.highwaterlist.data.Core
+import com.midknightltd.highwaterlist.data.builtinLetterBody
 import com.midknightltd.highwaterlist.data.LetterIn
 import com.midknightltd.highwaterlist.data.LetterOut
 import com.midknightltd.highwaterlist.data.Why
@@ -72,7 +73,7 @@ fun ScreensLetter(
     var copied by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
 
-    fun write(localOnly: Boolean = !core.gate.isReady, editAfter: Boolean = false) {
+    fun write() {
         val claim = core.claim ?: return
         busy = true
         note = null
@@ -85,7 +86,7 @@ fun ScreensLetter(
                 hasEstimates = t.estimates > 0,
                 hasOverLimit = limit != null && t.documented + t.estimated > limit,
             )
-            val out = core.writeLetter(input, localOnly)
+            val out = core.writeLetter(input)
             busy = false
             if (out.why == Why.STOPPED) return@launch
             if (out.builtin && out.why == Why.CHECKS) note = S("letter.standard")
@@ -94,7 +95,6 @@ fun ScreensLetter(
                 note = S("letter.new_draft")
             } else {
                 core.saveLetter(out.body, input.asks, origin = originOf(out), model = out.model)
-                if (editAfter) { editText = out.body; edit = true }
             }
         }
     }
@@ -125,15 +125,16 @@ fun ScreensLetter(
                 }
             }
 
-            ReadModelCard(
-                core,
-                onType = {
-                    if (letter != null) { both = false; editText = letter.body; edit = true }
-                    else if (!busy) write(localOnly = true, editAfter = true)
-                },
-                onCloud = { write(localOnly = false) },
-                cloudEnabled = !busy,
-            )
+            ReadModelCard(core, onType = {
+                if (!busy) {
+                    val body = letter?.body ?: core.builtinLetterBody(asks.toList())
+                    if (letter != null || core.saveLetter(body, asks.toList(), origin = "builtin")) {
+                        both = false
+                        editText = body
+                        edit = true
+                    }
+                }
+            })
             if (busy) {
                 ReadingMark(word = S("common.writing"), onStop = { readJob?.cancel(); busy = false })
             } else {

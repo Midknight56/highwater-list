@@ -43,7 +43,6 @@ fun ScreensPage(
 ) {
     val priv by core.privateData.collectAsState()
     val gate by core.gate.state.collectAsState()
-    var missingWhileReady by remember(gate) { mutableStateOf(false) }
     val nameField = remember { FocusRequester() }
     val initialPage = priv.page ?: PersonalPage(updatedAt = core.now())
 
@@ -68,16 +67,14 @@ fun ScreensPage(
     val places = core.claim?.currencyPlaces ?: 2
     fun mark(key: String) = if (marks[key] == true) S("page.check_me") else null
     val actions = rememberPhotoActions { p ->
-        if (p == null || !core.gate.isReady) return@rememberPhotoActions
+        if (p == null) return@rememberPhotoActions
         reading = true
         readNote = null
         scope.launch {
-            var unavailable = false
-            val r = core.readPage(p.bitmap, p.jpeg.size) { unavailable = true }
+            val r = core.readPage(p.bitmap, p.jpeg.size)
             reading = false
             if (r == null) {
-                if (unavailable) missingWhileReady = true
-                else if (core.gate.isReady) readNote = S("page.error")
+                if (core.gate.isReady) readNote = S("page.error")
                 return@launch
             }
             val f = r.form
@@ -107,11 +104,11 @@ fun ScreensPage(
                 kind = ChipKind.Device,
             )
 
-            if (gate is GateState.Ready && !missingWhileReady) {
+            if (gate is GateState.Ready) {
                 if (reading) ReadingMark(word = S("common.reading"))
                 else SandbagButton(text = S("page.read_photo"), primary = false, onClick = actions.pick, modifier = Modifier.testTag("page-read"))
             }
-            ReadModelCard(core, onType = { nameField.requestFocus() }, missingWhileReady = missingWhileReady)
+            ReadModelCard(core, onType = { nameField.requestFocus() }, deviceOnly = true)
             if (gate is GateState.Ready) readNote?.let { ErrorLine(text = it) }
             if (marks.values.any { it }) {
                 SandbagButton(text = S("page.looks_right"), primary = false, onClick = { marks.clear() }, modifier = Modifier.testTag("page-looks-right"))

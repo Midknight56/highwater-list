@@ -42,7 +42,6 @@ import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.data.writeNote
 import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.hybridkit.core.Side
-import com.midknightltd.hybridkit.gate.GateState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.midknightltd.highwaterlist.data.Money
@@ -62,7 +61,6 @@ fun ItemScreen(
     modifier: Modifier = Modifier
 ) {
     val ws by core.workspace.collectAsState()
-    val gate by core.gate.state.collectAsState()
     val noteField = remember { FocusRequester() }
     val isNew = itemId.startsWith("new:")
     val targetRoomId = if (isNew) itemId.removePrefix("new:") else null
@@ -108,21 +106,6 @@ fun ItemScreen(
         if (p == null) return@rememberPhotoActions
         val rec = core.addPhoto(p.jpeg, selectedRoomId, "image/jpeg", p.bitmap.width, p.bitmap.height)
         if (photoIds.size < 12) photoIds = photoIds + rec.id
-    }
-
-    fun writeNote() {
-        if (noting || noteWords.isBlank()) return
-        noteTimedOut = false
-        noting = true
-        readJob = scope.launch {
-            val state = if (statePicked) damageState else item.damageState
-            val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = state), noteWords.trim())
-            damageNote = out.text
-            noteSide = out.side
-            noteRead = out.side == null
-            noteTimedOut = out.why == Why.DEVICE_TIMEOUT
-            noting = false
-        }
     }
 
     val priceTyped = priceText != startPrice
@@ -366,18 +349,29 @@ fun ItemScreen(
         )
         if (noting) {
             ReadingMark(word = S("common.writing"), onStop = { readJob?.cancel(); noting = false })
-        } else if (gate is GateState.Ready) {
+        } else {
             SandbagButton(
                 text = S("item.write_it"),
                 kind = SandbagKind.Second,
                 modifier = Modifier.testTag("note-write"),
                 enabled = noteWords.isNotBlank(),
-                onClick = { writeNote() }
+                onClick = {
+                    noteTimedOut = false
+                    noting = true
+                    readJob = scope.launch {
+                        val state = if (statePicked) damageState else item.damageState
+                        val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = state), noteWords.trim())
+                        damageNote = out.text
+                        noteSide = out.side
+                        noteRead = out.side == null
+                        noteTimedOut = out.why == Why.DEVICE_TIMEOUT
+                        noting = false
+                    }
+                }
             )
         }
-        // The form opened to type a new item by hand says nothing about the model until there are words to write from.
         if (!isNew || noteWords.isNotBlank()) {
-            ReadModelCard(core, onType = { noteField.requestFocus() }, onCloud = { writeNote() }, cloudEnabled = noteWords.isNotBlank() && !noting)
+            ReadModelCard(core, onType = { noteField.requestFocus() })
         }
 
         Text(text = S("item.photos"), style = Type.small, color = Tokens.p.secondText)

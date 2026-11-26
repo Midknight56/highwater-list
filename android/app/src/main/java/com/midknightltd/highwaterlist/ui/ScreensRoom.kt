@@ -274,8 +274,12 @@ fun RoomScreen(
             verticalArrangement = Arrangement.spacedBy(Tokens.gap)
         ) {
             // Spec A 3a line 129, as iPhone S04Room.swift:85: the card scrolls with the room, above its rows.
-            ReadModelCard(
-                core = core,
+            val gateNow by core.gate.state.collectAsState()
+            // Read the saved consent as state, so the card follows the cloud setting while the room is open.
+            val privNow by core.privateData.collectAsState()
+            ModelMissingCard(
+                gate = gateNow,
+                cloud = privNow.let { core.online && core.cloudOpen() },
                 onType = { nav.to(Screen.ItemDetail("new:$roomId")) },
                 onCloud = { nav.to(Screen.LineScreen(roomId)) },
             )

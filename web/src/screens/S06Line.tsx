@@ -4,8 +4,8 @@ import { msBucket, capCount } from '@kit';
 import { t, Button, Sheet, Reading } from '../ui/parts';
 import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
 import type { Item } from '../data/repo';
-import { ModelMissing, WaitCard } from '../ui/modelCard';
-import { app, useApp, guarded, toast } from '../app/core';
+import { ReadModelCard, WaitCard } from '../ui/modelCard';
+import { app, useApp, guarded, toast, cloudOpen } from '../app/core';
 import { act } from '../app/act';
 import { parse } from '../app/route';
 import { readLine } from '../ai/features';
@@ -35,20 +35,20 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const [showLeft, setShowLeft] = useState(false);
   const roomName = (id: string | null | undefined) => s.snap.rooms.find((r) => r.id === id)?.name ?? '';
 
-  const add = async (localOnly = app.state.gate.kind !== 'available') => {
+  const add = async () => {
     const line = text.trim();
     if (!line || busy) return;
     setBusy(true); setNote(null);
     stop.current = new AbortController();
     app.telemetry.log('line_read_start');
     const t0 = Date.now();
-    const out = await readLine(line, s.snap.rooms, stop.current.signal, localOnly);
+    const out = await readLine(line, s.snap.rooms, stop.current.signal);
     setBusy(false);
     logWhy('f2', (out as { why?: string }).why);
     app.telemetry.log('line_read_end', { source: out.plain ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.plain ? '0' : '1' });
     if (out.why === 'personal') setNote('personal');
     else if (out.why === 'quota') { setNote('wait'); setNext(out.nextTry); }
-    else if (out.plain && out.why === 'checks' && app.state.gate.kind === 'available') setNote('error');
+    else if (out.plain && out.why === 'checks') setNote('error');
     const made: Proposal[] = out.rows.map((r, i) => ({ key: `${t0}-${i}`, name: r.name, qty: r.qty, cat: r.cat, age_years: r.age_years, room_id: r.room_id, original_words: r.original_words, side: out.plain ? null : out.side, state: 'open' }));
     setRows((old) => [...made, ...old]);
     setLeft(out.left);
@@ -78,12 +78,12 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
       <div class="row-line wrap">
         <input ref={field} class="input grow name-cell" aria-label={t('line.title')} placeholder={t('line.hint')} maxLength={300} value={text}
           onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
-        <Button kind="main" disabled={!text.trim() || busy} onClick={() => add()}>{t('line.add')}</Button>
+        <Button kind="main" disabled={!text.trim() || busy} onClick={add}>{t('line.add')}</Button>
       </div>
-      <ModelMissing onType={() => field.current?.focus()} onCloud={() => add(false)} cloudDisabled={!text.trim() || busy} />
+      <ReadModelCard onType={() => field.current?.focus()} />
       {busy && <Reading onStop={() => stop.current?.abort()} />}
       {note === 'personal' && <p class="small" role="status">{t('line.personal')}</p>}
-      {note === 'error' && <p class="err" role="alert">{t('line.error')}</p>}
+      {note === 'error' && (s.gate.kind === 'available' || (s.online && cloudOpen())) && <p class="err" role="alert">{t('line.error')}</p>}
       {note === 'none' && <p class="small" role="status">{t('line.none')}</p>}
       {note === 'wait' && <WaitCard next={next} />}
       {left.length > 0 && <button class="rowlink" data-left aria-haspopup="dialog" onClick={() => setShowLeft(true)}><span class="grow">{t(left.some((r) => r.why === 'measurement') ? 'line.left_count' : 'line.left_out', { n: left.length })}</span></button>}

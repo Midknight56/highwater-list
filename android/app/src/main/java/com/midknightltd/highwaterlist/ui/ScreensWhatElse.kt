@@ -30,8 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -39,6 +37,8 @@ import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.addProposals
 import com.midknightltd.highwaterlist.data.drop
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.rememberCoroutineScope
 import com.midknightltd.highwaterlist.data.Prefs
 import com.midknightltd.highwaterlist.data.whatElse
@@ -47,7 +47,6 @@ import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.logic.Pill
 import com.midknightltd.hybridkit.core.Side
-import com.midknightltd.hybridkit.gate.GateState
 import kotlinx.coroutines.launch
 
 /** S9 What else was here? Up to 8 pills (F7, then the built in reminders); a tap adds an unconfirmed row, a second tap takes it away. */
@@ -59,8 +58,6 @@ fun ScreensWhatElse(
     onDone: () -> Unit,
 ) {
     val ws by core.workspace.collectAsState()
-    val gate by core.gate.state.collectAsState()
-    val customField = remember { FocusRequester() }
     val room = ws.rooms[roomId]
     val scope = rememberCoroutineScope()
     var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -70,14 +67,17 @@ fun ScreensWhatElse(
     var busy by remember { mutableStateOf(false) }
     var timedOut by remember(roomId) { mutableStateOf(false) }
     var customName by remember(roomId) { mutableStateOf("") }
+    var typing by remember(roomId) { mutableStateOf(false) }
+    val customField = remember { FocusRequester() }
+    LaunchedEffect(typing) { if (typing) customField.requestFocus() }
 
-    fun ask(localOnly: Boolean = !core.gate.isReady) {
+    fun ask() {
         val r = room ?: return
         busy = true
         readJob = scope.launch {
             val onList = ws.itemsIn(roomId).map { it.name }
             val shown = core.prefs.shownPrompts[roomId].orEmpty()
-            val out = core.whatElse(r, onList, shown, localOnly)
+            val out = core.whatElse(r, onList, shown)
             pills = out.pills
             side = out.side
             timedOut = out.why == Why.DEVICE_TIMEOUT
@@ -99,7 +99,7 @@ fun ScreensWhatElse(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Tokens.gap),
         ) {
-            ReadModelCard(core, onType = { customField.requestFocus() }, onCloud = { ask(false) }, cloudEnabled = !busy)
+            ReadModelCard(core, onType = { if (typing) customField.requestFocus() else typing = true })
             if (busy) {
                 ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); busy = false })
             } else {
@@ -147,8 +147,10 @@ fun ScreensWhatElse(
                 }
             }
 
-            if (gate !is GateState.Ready || customName.isNotEmpty() || (!busy && timedOut)) {
-                if (timedOut) Text(S("err.device_timeout"), style = AppType.small, color = AppTheme.pal.error)
+            if (!busy && timedOut) {
+                Text(S("err.device_timeout"), style = AppType.small, color = AppTheme.pal.error)
+            }
+            if (typing || (!busy && timedOut)) {
                 HintField(
                     label = S("item.name"),
                     hint = S("item.name"),

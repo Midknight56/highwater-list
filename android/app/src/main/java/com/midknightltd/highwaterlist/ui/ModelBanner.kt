@@ -41,59 +41,55 @@ fun ModelBar(gate: GateState) {
     )
 }
 
+/**
+ * Spec A 3a, line 129: with no on device model, a card on the capture surface with the reason and the two ways on,
+ * "Type it in" and, when online and allowed, "Use the cloud". Not while checking, downloading (the bar) or ready.
+ */
 @Composable
-fun ModelMissingCard(
-    gate: GateState,
-    cloud: Boolean,
-    onType: () -> Unit,
-    onCloud: () -> Unit,
-    onGet: (() -> Unit)? = null,
-    cloudEnabled: Boolean = true,
-    photoActions: Boolean = false,
-) {
-    if (gate is GateState.Ready || gate is GateState.Checking) return
+fun ModelMissingCard(gate: GateState, cloud: Boolean, onType: () -> Unit, onCloud: () -> Unit) {
+    if (gate is GateState.Ready || gate is GateState.Checking || gate is GateState.Downloading) return
     CardBox(modifier = Modifier.fillMaxWidth().testTag("model-missing")) {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
             Text(text = S("gate.missing"), style = Type.bodyBold, color = Tokens.p.text)
             Text(text = gateLine(gate), style = Type.small, color = Tokens.p.secondText)
             // Stacked: a button fills its row, so two on one row left Use the cloud with no width.
-            SandbagButton(text = S(if (photoActions) "photo.type_them" else "gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag(if (photoActions) "photo-type" else "model-type"))
-            if (cloud) SandbagButton(text = S(if (photoActions) "photo.review" else "gate.use_cloud"), enabled = cloudEnabled, kind = SandbagKind.Second, onClick = onCloud, modifier = Modifier.fillMaxWidth().testTag(if (photoActions) "photo-review" else "model-cloud"))
-            if (gate is GateState.CanDownload && onGet != null) {
-                SandbagButton(text = S("gate.get"), kind = SandbagKind.Second, onClick = onGet, modifier = Modifier.testTag("model-get"))
-            }
+            SandbagButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag("model-type"))
+            if (cloud) SandbagButton(text = S("gate.use_cloud"), kind = SandbagKind.Second, onClick = onCloud, modifier = Modifier.fillMaxWidth().testTag("model-cloud"))
         }
     }
 }
 
-internal fun Core.getDeviceModel() {
-    env.scope.launch {
-        if (gate.state.value !is GateState.CanDownload) return@launch
-        telemetry.log("model_get_start", mapOf("platform" to "android"))
-        val result = gate.download()
-        telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (result is GateState.Ready) "1" else "0"))
-    }
+@Composable
+internal fun canReadInCloud(core: Core): Boolean {
+    val online by core.env.signal.online.collectAsState()
+    val priv by core.privateData.collectAsState()
+    return online && priv.let { core.cloudOpen() }
 }
 
 @Composable
 internal fun ReadModelCard(
     core: Core,
     onType: () -> Unit,
-    onCloud: (() -> Unit)? = null,
-    cloudEnabled: Boolean = true,
-    photoActions: Boolean = false,
-    missingWhileReady: Boolean = false,
+    deviceOnly: Boolean = false,
+    deviceMissing: Boolean = false,
 ) {
     val gate by core.gate.state.collectAsState()
-    val online by core.env.signal.online.collectAsState()
-    val priv by core.privateData.collectAsState()
-    ModelMissingCard(
-        gate = if (missingWhileReady && gate is GateState.Ready) GateState.Missing else gate,
-        cloud = onCloud != null && online && priv.let { core.cloudOpen() },
-        onType = onType,
-        onCloud = { onCloud?.invoke() },
-        onGet = { core.getDeviceModel() },
-        cloudEnabled = cloudEnabled,
-        photoActions = photoActions,
-    )
+    val cloud = canReadInCloud(core)
+    if ((!deviceOnly && cloud) || gate is GateState.Checking || (gate is GateState.Ready && !deviceMissing)) return
+    CardBox(modifier = Modifier.fillMaxWidth().testTag("model-missing")) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.gap)) {
+            Text(text = gateLine(if (gate is GateState.Ready) GateState.Missing else gate), style = Type.bodyBold, color = Tokens.p.text)
+            SandbagButton(text = S("gate.type_it"), onClick = onType, modifier = Modifier.fillMaxWidth().testTag("model-type"))
+            if (gate is GateState.CanDownload) {
+                SandbagButton(text = S("gate.get"), kind = SandbagKind.Second, modifier = Modifier.testTag("model-get"), onClick = {
+                    core.env.scope.launch {
+                        if (core.gate.state.value !is GateState.CanDownload) return@launch
+                        core.telemetry.log("model_get_start", mapOf("platform" to "android"))
+                        val result = core.gate.download()
+                        core.telemetry.log("model_get_end", mapOf("platform" to "android", "ok" to if (result is GateState.Ready) "1" else "0"))
+                    }
+                })
+            }
+        }
+    }
 }

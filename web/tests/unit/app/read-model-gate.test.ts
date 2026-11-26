@@ -12,7 +12,7 @@ import { LetterScreen } from '../../../src/screens/S16Letter';
 import { t } from '../../../src/ui/parts';
 import { openGate } from './boot';
 
-const { app, set, start } = core;
+const { app, start } = core;
 
 let root: HTMLElement;
 let roomId: string;
@@ -41,96 +41,105 @@ const screens = {
   'room suggestions': () => h(ElseSheet, { roomId, onClose: () => {} }),
 };
 
-it.each(Object.entries(screens))('%s explains a downloadable model and offers manual entry', async (_name, screen) => {
-  const get = vi.spyOn(app.hybrid.gate, 'get').mockResolvedValue(app.state.gate);
-  await act(() => render(screen(), root));
-  const card = document.querySelector('[data-state="model-missing"]');
-  expect(card?.textContent ?? '').toContain(t('gate.downloadable'));
-  expect(card?.textContent).toContain(t('gate.type_it'));
-  const download = [...card!.querySelectorAll('button')].find((b) => b.textContent === t('gate.get'));
-  expect(download).toBeDefined();
-  expect(get).not.toHaveBeenCalled();
-  expect(app.demo!.calls).toEqual([]);
-  await act(() => download!.click());
-  expect(get).toHaveBeenCalledTimes(1);
-});
+const card = () => document.querySelector('[data-state="model-missing"]');
+const button = (word: string, within: ParentNode = document) =>
+  [...within.querySelectorAll('button')].find((b) => b.textContent?.trim() === t(word));
 
-it.each(['item photo', 'policy page'] as const)('%s uses image readiness when text is available', async (name) => {
-  set({ gate: { kind: 'available' } });
-  const check = vi.spyOn(app.hybrid.gate, 'check').mockResolvedValue({ kind: 'unavailable' });
-  await act(() => render(screens[name](), root));
-  expect(check).toHaveBeenCalledWith(['text', 'image']);
-  await vi.waitFor(() => expect(document.querySelector('[data-state="model-missing"]')?.textContent ?? '').toContain(t('gate.unavailable')));
-  expect(root.textContent).not.toContain(t('page.read_photo'));
-});
-
-function button(word: string) {
-  return [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === t(word));
+async function enter(selector: string, value: string) {
+  const field = document.querySelector<HTMLInputElement>(selector)!;
+  await act(() => {
+    field.value = value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 }
 
-it('allows manual policy entry in every unavailable state and keeps it private', async () => {
-  await openGate(core);
-  await act(() => render(screens['policy page'](), root));
-  expect(button('gate.use_cloud')).toBeUndefined();
-  await act(() => button('gate.type_it')!.click());
-  expect(root.querySelector('#p-insured_name')).not.toBeNull();
-  for (const [gate, reason] of [
-    [{ kind: 'downloading', progress: 0.5 }, t('gate.downloading', { pct: 50 })],
-    [{ kind: 'unavailable' }, t('gate.unavailable')],
-    [{ kind: 'error', message: 'Download failed' }, t('gate.error')],
-  ] as const) {
-    await act(() => set({ gate }));
-    expect(root.textContent).toContain(reason);
-    expect(button('gate.get')).toBeUndefined();
-    expect(button('gate.use_cloud')).toBeUndefined();
-    expect(root.querySelector('#p-insured_name')).not.toBeNull();
-  }
-});
+async function click(word: string, within: ParentNode = document) {
+  const control = button(word, within);
+  expect(control?.disabled).toBe(false);
+  await act(() => { control!.click(); });
+}
 
-it('opens the standard letter for editing without calling a model', async () => {
-  await act(() => render(screens.letter(), root));
-  await act(() => button('gate.type_it')!.click());
-  await vi.waitFor(() => expect(root.querySelector('textarea.letter-edit')).not.toBeNull());
-  expect(app.demo!.calls).toEqual([]);
-});
-
-it('saves a picked photo and offers a crop only when cloud help is on', async () => {
+async function pickPhoto() {
   vi.stubGlobal('createImageBitmap', async () => ({ width: 64, height: 48 }));
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test-photo');
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((finish) => finish(new Blob(['jpeg'], { type: 'image/jpeg' })));
-  await act(() => render(screens['item photo'](), root));
   const picker = root.querySelector('input[type="file"]')!;
-  const file = new File(['photo'], 'garage.jpg', { type: 'image/jpeg' });
-  Object.defineProperty(picker, 'files', { value: [file] });
+  Object.defineProperty(picker, 'files', { value: [new File(['photo'], 'garage.jpg', { type: 'image/jpeg' })] });
   await act(() => { picker.dispatchEvent(new Event('change', { bubbles: true })); });
-  await vi.waitFor(() => expect(root.querySelector('[data-step="saved"]')).not.toBeNull());
-  await vi.waitFor(() => expect(root.querySelector('.photo-top')).not.toBeNull());
-  expect(button('photo.type_them')).toBeDefined();
-  expect(button('photo.review')).toBeUndefined();
-  expect(root.textContent).not.toContain(t('photo.error'));
+}
+
+const controls = {
+  'item photo': 'photo.pick',
+  'typed line': 'line.add',
+  'damage note': 'item.write_it',
+  letter: 'letter.write',
+  'policy page': 'page.type_it',
+  'room suggestions': 'else.more',
+} as const;
+
+async function fillReadWords(name: keyof typeof screens) {
+  if (name === 'typed line') await enter('input[maxlength="300"]', '55 inch tv, 3 years old');
+  if (name === 'damage note') await enter('input[maxlength="200"]', 'water reached it');
+}
+
+it.each(Object.keys(screens) as Array<keyof typeof screens>)('%s keeps the normal controls when neither route can read', async (name) => {
+  if (name === 'policy page') await openGate(core);
+  const get = vi.spyOn(app.hybrid.gate, 'get').mockResolvedValue(app.state.gate);
+  await act(() => render(screens[name](), root));
+  await fillReadWords(name);
+  if (name === 'item photo') {
+    expect(button('photo.pick')?.disabled).toBe(false);
+    await pickPhoto();
+    await vi.waitFor(() => expect(root.querySelector('[data-step="saved"]')).not.toBeNull());
+    expect(button('photo.type_them', root.querySelector('[data-step="saved"] > .row-btns') ?? document.createElement('div'))?.disabled).toBe(false);
+    expect(button('photo.review')).toBeUndefined();
+  } else {
+    await vi.waitFor(() => expect(button(controls[name])?.disabled).toBe(false));
+    if (name === 'typed line' || name === 'damage note') await click(controls[name]);
+    if (name === 'policy page') {
+      expect(card()?.contains(button('page.type_it') ?? null)).toBe(false);
+      await click('page.type_it');
+      expect(root.querySelector('#p-insured_name')).not.toBeNull();
+    }
+  }
+  expect(card()?.textContent).toContain(t('gate.downloadable'));
+  expect(button('gate.type_it', card()!) ?? button('photo.type_them', card()!)).toBeDefined();
+  expect(button('gate.use_cloud')).toBeUndefined();
+  for (const word of ['photo.error', 'line.error', 'page.error']) expect(document.body.textContent).not.toContain(t(word));
+  expect(app.state.ask).toBeNull();
   expect(app.demo!.calls).toEqual([]);
-  await act(() => openGate(core));
-  expect(button('photo.review')).toBeDefined();
-  expect(app.demo!.calls).toEqual([]);
+  expect(get).not.toHaveBeenCalled();
+  await click('gate.get', card()!);
+  expect(get).toHaveBeenCalledTimes(1);
 });
 
-it('the form for typing a new item shows no model card until there are note words', async () => {
-  await act(() => render(h(ItemScreen, { id: 'new', roomId }), root));
-  expect(document.querySelector('[data-state="model-missing"]')).toBeNull();
-});
+const cloudReads = [
+  ['typed line', 'F2_line', '{"items":[{"name":"tv","qty":1,"cat":"electronics","age_years":3,"room":null}]}'],
+  ['damage note', 'F3_note', 'Water reached it.'],
+  ['letter', 'F6_letter', null],
+  ['room suggestions', 'F7_room', '{"suggestions":["spare lamp"]}'],
+  ['item photo', 'F1_photo', '{"items":[{"name":"lamp","qty":1,"cat":"other"}]}'],
+] as const;
 
-it('adds a typed line by hand when cloud help is on until the person chooses cloud', async () => {
+it.each(cloudReads)('%s uses the normal cloud action and waits for Send', async (name, feature, answer) => {
   await openGate(core);
-  await act(() => render(screens['typed line'](), root));
-  const field = document.querySelector<HTMLInputElement>('input[maxlength="300"]')!;
-  await act(() => {
-    field.value = '2 lamps';
-    field.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  expect(button('gate.use_cloud')?.disabled).toBe(false);
-  await act(() => button('line.add')!.click());
-  await vi.waitFor(() => expect(document.querySelector('[data-proposal="2 lamps"]')).not.toBeNull());
-  expect(document.body.textContent).not.toContain(t('line.error'));
+  if (answer) app.demo!.scripts.unshift({ match: feature, steps: [{ text: answer, source: 'cloud' }] });
+  await act(() => render(screens[name](), root));
+  await fillReadWords(name);
+  expect(card()).toBeNull();
+  if (name === 'item photo') {
+    await pickPhoto();
+    await vi.waitFor(() => expect(root.querySelector('[data-step="saved"]')).not.toBeNull());
+    await click('photo.review');
+    await click('common.next');
+  } else if (name !== 'room suggestions') {
+    await click(controls[name]);
+  }
+  await vi.waitFor(() => expect(app.state.ask?.desc.feature).toBe(feature));
   expect(app.demo!.calls).toEqual([]);
+  await act(() => { app.state.ask!.resolve('send'); });
+  await vi.waitFor(() => expect(app.demo!.calls.some((call) => call.feature === feature && call.source === 'cloud')).toBe(true));
+  await vi.waitFor(() => expect(document.body.textContent).toContain('In the cloud'));
+  expect(card()).toBeNull();
 });

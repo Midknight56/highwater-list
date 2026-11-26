@@ -313,10 +313,10 @@ data class LineOut(
     val left: List<LeftRow> = emptyList(),
 )
 
-suspend fun Core.readLine(line: String, localOnly: Boolean = false): LineOut {
+suspend fun Core.readLine(line: String): LineOut {
     val t0 = env.clock.nowMs()
     telemetry.log("line_read_start")
-    return readLineInner(line, localOnly).also { out ->
+    return readLineInner(line).also { out ->
         logWhy("f2", out.why)
         telemetry.log("line_read_end", mapOf(
             "source" to if (out.plain) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
@@ -350,13 +350,8 @@ internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? 
     return LineCheck(true, fields, "")
 }
 
-private suspend fun Core.readLineInner(line: String, localOnly: Boolean): LineOut {
+private suspend fun Core.readLineInner(line: String): LineOut {
     val text = line.trim().take(300)
-    fun plain(why: Why? = null, nextTryMs: Long? = null): LineOut {
-        val r = plainRow(text)
-        return LineOut(listOf(F2Row(r.name, r.qty, r.cat, r.age_years, null, null)), null, plain = true, why = why, nextTryMs = nextTryMs)
-    }
-    if (localOnly) return plain()
     val names = rooms.map { it.name }
     val p = linePrompt(text)
     val refs = rooms.map { RoomRef(it.id, it.name, it.kind) }
@@ -372,7 +367,8 @@ private suspend fun Core.readLineInner(line: String, localOnly: Boolean): LineOu
     }
     if (got is Got.Ok) return LineOut(kept, got.side, plain = false, left = left)
     got as Got.Fallback
-    return plain(got.why, got.nextTryMs)
+    val r = plainRow(text)
+    return LineOut(listOf(F2Row(r.name, r.qty, r.cat, r.age_years, null, null)), null, plain = true, why = got.why, nextTryMs = got.nextTryMs)
 }
 
 // ---------- F3 damage note ----------
@@ -423,9 +419,9 @@ fun Core.roomReminders(kind: String): List<BuiltinReminder> {
     }
 }
 
-suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>, localOnly: Boolean = false): PillsOut {
+suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut {
     telemetry.log("room_prompt_start")
-    return whatElseInner(room, onList, shown, localOnly).also { out ->
+    return whatElseInner(room, onList, shown).also { out ->
         val first = out.pills.firstOrNull()
         val src = if (first != null && first.source == "model") when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "unknown" } else "builtin"
         logWhy("f7", out.why)
@@ -433,9 +429,8 @@ suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>,
     }
 }
 
-private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>, localOnly: Boolean): PillsOut {
+private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>): PillsOut {
     val builtin = roomReminders(room.kind)
-    if (localOnly) return PillsOut(checkF7(emptyList(), onList, shown, builtin))
     val names = onList.take(40).map { it.take(30) }
     val p = fill(prompt("f7_room"), mapOf(
         "room_kind" to labelOf("room_kind", room.kind),
@@ -457,10 +452,10 @@ data class LetterOut(val body: String, val side: Side?, val builtin: Boolean, va
 fun letterPrompt(i: LetterIn): String =
     fill(prompt("f6_letter"), mapOf("cause" to letterCauseWord(i.cause)))
 
-suspend fun Core.writeLetter(i: LetterIn, localOnly: Boolean = false): LetterOut {
+suspend fun Core.writeLetter(i: LetterIn): LetterOut {
     val t0 = env.clock.nowMs()
     telemetry.log("letter_start")
-    return writeLetterInner(i, localOnly).also { out ->
+    return writeLetterInner(i).also { out ->
         logWhy("f6", out.why)
         telemetry.log("letter_end", mapOf(
             "source" to if (out.builtin) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
@@ -469,9 +464,8 @@ suspend fun Core.writeLetter(i: LetterIn, localOnly: Boolean = false): LetterOut
     }
 }
 
-private suspend fun Core.writeLetterInner(i: LetterIn, localOnly: Boolean): LetterOut {
+private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
     val body = builtinBody(Shared.text("tables/letter_builtin.txt"), i.hasEstimates, i.asks)
-    if (localOnly) return LetterOut(body, null, builtin = true)
     var opening = ""
     val got = textCall(FeatureIds.F6, letterPrompt(i), "",
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
@@ -627,28 +621,22 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
 
 // ---------- F5 personal page (device only, never anything else) ----------
 
-suspend fun Core.readPage(image: Bitmap, bytes: Int, onUnavailable: () -> Unit = {}): F5Result? {
+suspend fun Core.readPage(image: Bitmap, bytes: Int): F5Result? {
     val t0 = env.clock.nowMs()
     telemetry.log("page_read_start")
-    return readPageInner(image, bytes, onUnavailable).also { out ->
+    return readPageInner(image, bytes).also { out ->
         telemetry.log("page_read_end", mapOf("ms" to msSince(t0), "ok" to if (out != null) "1" else "0"))
     }
 }
 
-private suspend fun Core.readPageInner(image: Bitmap, bytes: Int, onUnavailable: () -> Unit): F5Result? {
-    if (!gate.isReady) {
-        onUnavailable()
-        return null
-    }
+private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
+    if (!gate.isReady) return null
     val places = claim?.currencyPlaces ?: 2
     var lastText = ""
     val r = checkedInFront(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = { v -> typedRule(pageSchema, lastText, v)?.let { Reject("schema", it) } })
-    val v = r.value ?: run {
-        if (r.failure?.kind == FailureKind.DEVICE_MISSING) onUnavailable()
-        return null
-    }
+    val v = r.value ?: return null
     fun plain(s: String?) = s?.let(::plainName)
     return checkF5(PageAnswer(plain(v.insured_name), plain(v.address), plain(v.policy_number), plain(v.contents_limit_text),
         plain(v.deductible_text), plain(v.period_start), plain(v.period_end)), places)

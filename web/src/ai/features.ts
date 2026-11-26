@@ -1,5 +1,5 @@
 // The eight calls (5c): prompt fill, the mode decision of 16.A2, the router call, the plain code check, fallbacks.
-import { nextHourTop, type CheckResult, type CheckedResult, type Attachment, type GateState } from '@kit';
+import { nextHourTop, type CheckResult, type CheckedResult, type Attachment } from '@kit';
 import f1 from '@shared/prompts/f1_photo.txt?raw';
 import f2 from '@shared/prompts/f2_line.txt?raw';
 import f3 from '@shared/prompts/f3_note.txt?raw';
@@ -113,10 +113,8 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
 // ---------- F2 typed line ----------
 export interface LineOut { rows: Array<LineRow & { room_id: string | null; original_words?: string }>; side: Side | null; plain: boolean; why?: Fallback['why']; nextTry?: number; left: LeftRow[] }
 
-export async function readLine(line: string, rooms: Room[], signal?: AbortSignal, localOnly = false): Promise<LineOut> {
+export async function readLine(line: string, rooms: Room[], signal?: AbortSignal): Promise<LineOut> {
   const text = line.trim().slice(0, 300);
-  const plain = { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, left: [] };
-  if (localOnly) return plain;
   const prompt = fill(f2, { line: text, line_json_string: JSON.stringify(text), room_names_json: JSON.stringify(rooms.map((r) => r.name)) });
   const refs = rooms.map((r) => ({ id: r.id, name: r.name, kind: r.kind }));
   let lastRows: LineOut['rows'] = [];
@@ -129,7 +127,7 @@ export async function readLine(line: string, rooms: Room[], signal?: AbortSignal
     return { ok: true };
   }, { signal });
   if (got.kind === 'ok') return { rows: lastRows, side: got.side, plain: false, left: lastLeft };
-  return { ...plain, why: got.why, nextTry: got.nextTry };
+  return { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, why: got.why, nextTry: got.nextTry, left: [] };
 }
 
 // ---------- F3 damage note ----------
@@ -152,9 +150,8 @@ export async function writeNote(item: Item, words: string, signal?: AbortSignal)
 }
 
 // ---------- F7 what else ----------
-export async function whatElse(room: Room, onList: string[], shown: string[], signal?: AbortSignal, localOnly = false): Promise<{ pills: Pill[]; why?: Fallback['why'] }> {
+export async function whatElse(room: Room, onList: string[], shown: string[], signal?: AbortSignal): Promise<{ pills: Pill[]; why?: Fallback['why'] }> {
   const builtin = (reminders as { rooms: Record<string, Array<{ name: string; category: string }>> }).rooms[room.kind] ?? [];
-  if (localOnly) return { pills: checkF7([], onList, shown, builtin) };
   const names = onList.slice(0, 40).map((n) => n.slice(0, 30));
   const prompt = fill(f7, { room_kind: (labels.room_kind as Record<string, string>)[room.kind] ?? room.kind, names: names.join(', ') || 'nothing yet' });
   let pills: Pill[] = [];
@@ -172,9 +169,12 @@ export function letterPrompt(i: LetterIn): string {
   return fill(f6, { cause: letterCauseWord(i.cause) });
 }
 
-export async function writeLetter(i: LetterIn, signal?: AbortSignal, localOnly = false): Promise<{ body: string; side: Side | null; builtin: boolean; why?: Fallback['why'] }> {
-  const body = builtinBody(letterBuiltin, { estimates: i.has_estimates, asks: i.asks });
-  if (localOnly) return { body, side: null, builtin: true };
+export function standardLetter(estimates: boolean, asks: Ask[]): string {
+  return builtinBody(letterBuiltin, { estimates, asks });
+}
+
+export async function writeLetter(i: LetterIn, signal?: AbortSignal): Promise<{ body: string; side: Side | null; builtin: boolean; why?: Fallback['why'] }> {
+  const body = standardLetter(i.has_estimates, i.asks);
   let opening = '';
   const got = await textCall<string>('F6_letter', letterPrompt(i), '', (_v, text) => {
     const c = checkLetterOpening(text, i.cause);
@@ -248,15 +248,10 @@ export async function readPhoto(jpegBase64: string, bytes: number, roomKind: str
 }
 
 // ---------- F5 personal page (device only, never anything else) ----------
-export async function readPage(jpegBase64: string, bytes: number, places: number, onUnavailable?: (gate: GateState) => void): Promise<{ form: ReturnType<typeof checkF5>['form']; marks: string[] } | null> {
-  const gate = await app.hybrid.gate.check(['text', 'image']);
-  if (gate.kind !== 'available') { onUnavailable?.(gate); return null; }
+export async function readPage(jpegBase64: string, bytes: number, places: number): Promise<{ form: ReturnType<typeof checkF5>['form']; marks: string[] } | null> {
+  if (!(await deviceReady(['text', 'image']))) return null;
   const r = await app.hybrid.router.runChecked<PageAnswer>('F5_page', { prompt: f5.trimEnd(), attachments: [{ mimeType: 'image/jpeg', base64: jpegBase64, bytes }] }, { opts: { mode: 'ONLY_ON_DEVICE' } });
-  if (!r.ok) {
-    if (r.reason === 'device_missing') onUnavailable?.({ kind: 'unavailable' });
-    return null;
-  }
-  if (!r.value) return null;
+  if (!r.ok || !r.value) return null;
   return checkF5(plainFields(r.value), places);
 }
 

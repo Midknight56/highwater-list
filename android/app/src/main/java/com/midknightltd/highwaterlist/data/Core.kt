@@ -257,7 +257,8 @@ class Core(val env: Env) {
         policy = ExponentialBackoff(failAfterTries = 20),
         // R10: a run that lapsed with no saved answer may have reached the cloud: held as uncertain until Try now.
         holdLapsed = true,
-        models = { config.models("cloud_models_heavy") },
+        // Each job kind steps down its own feature's list: prices the light one, the booklet the heavy one.
+        models = { kind -> config.models(if (kind == PRICES_JOB) "cloud_models_light" else "cloud_models_heavy") },
         deviceId = env.deviceId,
         clock = env.clock,
         // 16.A2: the booklet asks every time (alwaysAsk), so no saved yes covers a booklet job; only its Send does.

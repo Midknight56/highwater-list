@@ -161,7 +161,26 @@ internal fun Core.mayDispatch(p: BookletPayload): Boolean {
 
 /** The job handler: one request per part not yet done; progress is kept so a retry never repeats a finished part. */
 fun Core.registerBookletJob() {
-    queue.register(BOOKLET_JOB) { job, _ -> runBooklet(job) }
+    queue.register(BOOKLET_JOB) { job, model -> startingAt(FeatureIds.F4, model) { runBooklet(job) } }
+}
+
+/**
+ * The job's calls start at the model the queue picked for this try (web jobs.ts: modelIndex) and still step down the
+ * rest of the feature's own list, as Android has no queue timer to come back by itself. The whole list is put back
+ * after, on whatever the feature is by then (a price call may have changed its mode meanwhile).
+ */
+private suspend fun <T> Core.startingAt(featureId: String, model: String, run: suspend () -> T): T {
+    val whole = router.feature(featureId).cloudModels
+    router.register(router.feature(featureId).copy(cloudModels = {
+        val list = whole()
+        val at = list.indexOf(model).coerceAtLeast(0)
+        list.drop(at) + list.take(at)
+    }))
+    try {
+        return run()
+    } finally {
+        router.register(router.feature(featureId).copy(cloudModels = whole))
+    }
 }
 
 /** The kinds web's kit queue fails at once (FAIL_AT_ONCE in web/kit/queue.ts) that Android's FailureKind has. */
@@ -390,7 +409,7 @@ suspend fun Core.sendPricesLater(rows: List<Item>): SendOut {
 }
 
 fun Core.registerPricesJob() {
-    queue.register(PRICES_JOB) { job, _ -> runPrices(job) }
+    queue.register(PRICES_JOB) { job, model -> startingAt(FeatureIds.F8, model) { runPrices(job) } }
 }
 
 internal suspend fun Core.runPrices(job: CloudJob): HandlerResult {

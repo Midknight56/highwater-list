@@ -9,7 +9,8 @@ import { act } from '../app/act';
 import { go } from '../app/route';
 import { matches } from '../ui/theme';
 import { time } from '../app/format';
-import { enqueue, type BookletPayload, type PricesPayload, grantFor } from '../ai/jobs';
+import { enqueue, type BookletPayload, type PricesPayload, grantFor, type PriceTimeoutJob } from '../ai/jobs';
+import { useWaitMessage } from '../ui/waitMessage';
 
 const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6_letter', 'F7_room', 'F8_price'];
 /** The feature's name in words, the same words the What goes up box shows. */
@@ -26,6 +27,7 @@ export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): s
 
 export function Ledger() {
   const s = useApp();
+  const wait = useWaitMessage(s);
   const [counts, setCounts] = useState<Record<string, LedgerCounts>>({});
   const [copied, setCopied] = useState(false);
   const jobs = [...s.jobs].sort((a, b) => b.createdAt - a.createdAt);
@@ -66,13 +68,17 @@ export function Ledger() {
           {jobs.map((j) => {
             const here = j.deviceId === s.prefs.device_id;
             const early = j.nextTryAt != null && j.nextTryAt > Date.now();
+            const priceTimeout = j.kind === 'prices' && j.lastError === 'timeout';
+            const timeoutKey = (j as PriceTimeoutJob).deviceTimedOut ? 'err.device_timeout' : 'err.price_timeout';
+            const errorKey = priceTimeout ? timeoutKey : j.lastError === 'rate_limited' ? 'wait.cloud' : j.lastError === 'offline' ? wait : 'err.cloud_refused';
             return (
               <div key={j.id} role="listitem" class="card" data-job={j.status}>
                 <div class="row-line"><strong class="grow">{FEATURES.includes(j.feature) ? nameOf(j.feature) : j.kind}</strong><span class="chip plain">{t(STATE[j.status])}</span></div>
                 {j.nextTryAt && j.status !== 'done' && <span class="small">{t('ledger.next_try', { time: time(j.nextTryAt) })}</span>}
-                {j.lastError && <span class="small err">{j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) }) : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused')}</span>}
+                {j.lastError && <span class="small err">{t(errorKey, errorKey === 'wait.cloud' ? { time: time(j.nextTryAt ?? Date.now()) } : undefined)}</span>}
                 {jobNote(j) && <span class="small" data-job-uncertain>{jobNote(j)}</span>}
                 {!here && j.status !== 'done' && <span class="small">{t('ledger.on_phone')}</span>}
+                {priceTimeout && here && <Button small onClick={() => go('prices')}>{t('gate.type_it')}</Button>}
                 {here && (
                   <div class="row-btns">
                     {(((j.status === 'waiting' || j.status === 'waiting_quota') && !early) || j.status === 'blocked') && s.online && <Button small onClick={async () => { await app.hybrid.queue.runNow(j.id); await refreshWaiting(); }}>{t('ledger.try_now')}</Button>}

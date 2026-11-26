@@ -12,11 +12,13 @@ import { go } from '../app/route';
 import { money, dateText, todayIso, time } from '../app/format';
 import type { Card } from '../data/repo';
 import type { LeftCard } from '../ai/jobs';
+import { useWaitMessage } from '../ui/waitMessage';
 
 interface BookletResult { source_id: string; found: number; dropped: number; left?: LeftCard[]; failedParts: number; failed?: boolean; pages_sent: number; left_out?: number; unreadable?: number }
 
 export function BookletState() {
   const s = useApp();
+  const wait = useWaitMessage(s);
   const [res, setRes] = useState<BookletResult | null>(null);
   const [src, setSrc] = useState<{ source_id: string; left_out: number; unreadable: number; pages: number } | null>(null);
   const [prog, setProg] = useState<{ a: number; b: number } | null>(null);
@@ -38,10 +40,11 @@ export function BookletState() {
     </div>
   );
   if (job && job.status !== 'done' && job.status !== 'removed' && job.status !== 'failed') {
-    if (!s.online) return <span class="chip wait" data-booklet="signal">{t('wait.signal')}</span>;
+    if (!s.online) return <span class="chip wait" data-booklet="signal">{t(wait)}</span>;
     if (job.status === 'waiting_quota') return <span class="chip wait" data-booklet="quota">{t('wait.cloud_saved', { time: time(job.nextTryAt ?? Date.now()) })}</span>;
+    if (job.status === 'waiting' && job.lastError === 'offline') return <span class="chip plain" data-booklet="waiting">{t(wait)}</span>;
     if (prog) return <span class="chip plain" data-booklet="reading">{t('policy.reading_parts', { a: Math.min(prog.a, prog.b), b: prog.b })}</span>;
-    return <span class="chip plain" data-booklet="waiting">{t('wait.signal')}</span>;
+    return <span class="chip plain" data-booklet="waiting">{t(wait)}</span>;
   }
   const left = res?.left ?? [];
   // A count of rules left out opens the list of each one and why.

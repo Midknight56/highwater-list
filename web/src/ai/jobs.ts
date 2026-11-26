@@ -17,6 +17,7 @@ import { t } from '../ui/parts';
 export interface BookletPart { base64: string; bytes: number; map: number[] }
 export interface BookletPayload { work_id: string; source_id: string; source_sha256: string; pages: Array<{ page: number; text: string }>; parts: BookletPart[] }
 export interface PricesPayload { work_id: string; rows: Array<{ id: string; name: string; category: string; hash: string }>; country: string | null; currency: string }
+export type PriceTimeoutJob = Job & { deviceTimedOut?: boolean };
 
 interface RawCard { kind: Card['kind']; title: string; quote: string; page: number; amount_text: string | null; timing_text: string | null }
 
@@ -71,11 +72,26 @@ export function jobHandlers(): Record<string, JobHandler> {
       }
       return { parts: done } as unknown as Json;
     },
-    async prices(_job, ctx) {
+    async prices(job, ctx) {
       const p = ctx.payload as unknown as PricesPayload;
+      const store = app.store;
       await mayDispatch(p);
-      const r = await app.hybrid.router.run<{ estimates: PriceEntry[] }>('F8_price', { prompt: pricePrompt(p.rows, p.country, p.currency) }, { mode: 'PREFER_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
-      return { estimates: r.value?.estimates ?? [], side: r.source } as unknown as Json;
+      try {
+        const r = await app.hybrid.router.run<{ estimates: PriceEntry[] }>('F8_price', { prompt: pricePrompt(p.rows, p.country, p.currency) }, { mode: 'PREFER_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
+        return { estimates: r.value?.estimates ?? [], side: r.source } as unknown as Json;
+      } catch (error) {
+        if (error instanceof HybridError && error.kind === 'timeout' && store === app.store) {
+          // The queue keeps the timeout kind for retries. Save its source on the claimed job for the ledger.
+          await store.tx(['work'], async (tx) => {
+            const key = `job:${job.id}`;
+            const current = await tx.get<PriceTimeoutJob>('work', key);
+            if (current?.status === 'running' && current.claimedBy === job.claimedBy && current.claimUntil === job.claimUntil) {
+              await tx.put('work', key, { ...current, deviceTimedOut: error.source === 'device' });
+            }
+          });
+        }
+        throw error;
+      }
     },
   };
 }

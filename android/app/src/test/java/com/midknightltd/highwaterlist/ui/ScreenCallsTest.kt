@@ -19,6 +19,7 @@ import com.midknightltd.highwaterlist.logic.buildSendPdf
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.data.saveItem
 import com.midknightltd.hybridkit.fake.FakeWorld
+import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.gate.DeviceStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,6 +136,33 @@ class ScreenCallsTest {
         tap("note-write")
         rule.waitUntil(5_000) { calls(w, FeatureIds.F3) > 0 }
         logged(w, "note_write_end")
+    }
+
+    @Test fun f3DeviceTimeoutShowsTheMessageAndKeepsTheTypedNote() {
+        val w = world()
+        w.engine.script(FakeAnswer(FeatureIds.F3, onSide = "ON_DEVICE", error = "timeout"))
+        val item = w.core.workspace.value.items.values.first { it.confirmed }
+        show(w, Screen.ItemDetail(item.id))
+        type("note-words", "wet and swollen")
+        tap("note-write")
+        logged(w, "note_write_end")
+        rule.onNodeWithText("This device could not read it. Try again or type it.").assertExists()
+        val note = androidx.compose.ui.test.hasSetTextAction() and
+            androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("damage-note"))
+        val text = rule.onNode(note, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText]
+        assertEquals("wet and swollen", text.text)
+    }
+
+    @Test fun f7DeviceTimeoutShowsTheMessageAndAllowsATypedItem() {
+        val w = world()
+        w.engine.script(FakeAnswer(FeatureIds.F7, onSide = "ON_DEVICE", error = "timeout"))
+        val roomId = room(w)
+        show(w, Screen.WhatElse(roomId))
+        logged(w, "room_prompt_end")
+        rule.onNodeWithText("This device could not read it. Try again or type it.").assertExists()
+        type("else-custom", "Woven basket")
+        tap("else-add")
+        assertTrue(w.core.workspace.value.itemsIn(roomId).any { it.name == "Woven basket" && it.source == "typed" })
     }
 
     @Test fun f4BuildTheSendFileQueuesTheBookletAndTheJobCallsTheCloud() {

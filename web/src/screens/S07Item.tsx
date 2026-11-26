@@ -36,6 +36,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
   const [asking, setAsking] = useState(false);
   const [words, setWords] = useState('');
   const [noting, setNoting] = useState(false);
+  const [noteTimedOut, setNoteTimedOut] = useState(false);
   const stop = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -102,12 +103,14 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
 
   const note = async () => {
     if (!words.trim()) return;
+    setNoteTimedOut(false);
     setNoting(true);
     stop.current = new AbortController();
     app.telemetry.log('note_write_start');
     const t0 = Date.now();
     const out = await writeNote({ ...it, name: it.name || 'item' }, words, stop.current.signal);
     setNoting(false);
+    setNoteTimedOut(out.why === 'device_timeout');
     logWhy('f3', (out as { why?: string }).why);
     app.telemetry.log('note_write_end', { source: out.side ?? 'builtin', ms: msBucket(Date.now() - t0), ok: out.side ? '1' : '0' });
     set({ damage_note: out.text }, { noteSide: out.side, noteRead: !out.side });
@@ -199,6 +202,7 @@ export function ItemScreen({ id, roomId }: { id: string; roomId: string | null }
       <Field id="inote" label={t('item.note')} hint={!d.noteRead ? t('item.read_note') : undefined}>
         <textarea id="inote" class="input" maxLength={400} value={it.damage_note} onInput={(e) => set({ damage_note: e.currentTarget.value }, { noteRead: true, noteSide: null })} />
       </Field>
+      {noteTimedOut && <p class="err" role="alert">{t('err.device_timeout')}</p>}
       {d.noteSide && <div class="row-line"><SourceChip source={d.noteSide} />{!d.noteRead && <Button small onClick={() => setD((x) => ({ ...x, noteRead: true }))}>{t('page.looks_right')}</Button>}</div>}
       {noting ? <Reading word="common.writing" onStop={() => stop.current?.abort()} /> : (
         <div class="row-line">

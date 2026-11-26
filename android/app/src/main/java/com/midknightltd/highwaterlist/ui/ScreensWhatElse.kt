@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.addProposals
@@ -39,6 +40,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import com.midknightltd.highwaterlist.data.Prefs
 import com.midknightltd.highwaterlist.data.whatElse
+import com.midknightltd.highwaterlist.data.Why
+import com.midknightltd.highwaterlist.data.makeItem
+import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.logic.Pill
 import com.midknightltd.hybridkit.core.Side
 import kotlinx.coroutines.launch
@@ -59,6 +63,8 @@ fun ScreensWhatElse(
     var pills by remember { mutableStateOf<List<Pill>>(emptyList()) }
     var side by remember { mutableStateOf<Side?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var timedOut by remember(roomId) { mutableStateOf(false) }
+    var customName by remember(roomId) { mutableStateOf("") }
 
     fun ask() {
         val r = room ?: return
@@ -69,6 +75,7 @@ fun ScreensWhatElse(
             val out = core.whatElse(r, onList, shown)
             pills = out.pills
             side = out.side
+            timedOut = out.why == Why.DEVICE_TIMEOUT
             core.savePrivate { p ->
                 val pr = p.prefs ?: Prefs(deviceId = core.env.deviceId)
                 p.copy(prefs = pr.copy(shownPrompts = pr.shownPrompts + (roomId to (shown + out.pills.map { it.name }).takeLast(200))))
@@ -132,6 +139,27 @@ fun ScreensWhatElse(
                         }
                     }
                 }
+            }
+
+            if (!busy && timedOut) {
+                Text(S("err.device_timeout"), style = AppType.small, color = AppTheme.pal.error)
+                HintField(
+                    label = S("item.name"),
+                    hint = S("item.name"),
+                    text = customName,
+                    onValueChange = { if (it.length <= 80) customName = it },
+                    modifier = Modifier.testTag("else-custom"),
+                )
+                SandbagButton(
+                    text = S("else.add_item"),
+                    primary = false,
+                    enabled = customName.isNotBlank(),
+                    modifier = Modifier.testTag("else-add"),
+                    onClick = {
+                        val item = core.makeItem(roomId, name = customName.trim(), confirmed = false)
+                        if (core.saveItemLogged(item, isNew = true)) customName = ""
+                    },
+                )
             }
 
             SandbagButton(text = S("else.more"), primary = false, enabled = !busy, onClick = { ask() })

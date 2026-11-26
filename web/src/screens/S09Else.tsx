@@ -1,6 +1,6 @@
 // S9 What else was here? Up to 8 pills; a tap adds an unconfirmed row, a second tap takes it away.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { t, Button, Sheet, Reading, SourceChip, type ChipSource } from '../ui/parts';
+import { t, Button, Field, Sheet, Reading, SourceChip, type ChipSource } from '../ui/parts';
 import { app, useApp, savePrefs, guarded } from '../app/core';
 import { whatElse } from '../ai/features';
 import type { Pill } from '@shared/logic/aiChecks';
@@ -13,6 +13,8 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const room = s.snap.rooms.find((r) => r.id === roomId)!;
   const [pills, setPills] = useState<Shown[]>([]);
   const [busy, setBusy] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
+  const [customName, setCustomName] = useState('');
   const stop = useRef<AbortController | null>(null);
 
   const ask = async () => {
@@ -23,6 +25,7 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     app.telemetry.log('room_prompt_start');
     const out = await whatElse(room, onList, shown, stop.current.signal);
     setBusy(false);
+    setTimedOut(out.why === 'device_timeout');
     const fresh = out.pills as Shown[];
     setPills(fresh);
     await savePrefs({ shown_prompts: { ...app.state.prefs.shown_prompts, [roomId]: [...shown, ...fresh.map((p) => p.name)].slice(-200) } });
@@ -45,6 +48,13 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
     if (item) setPills((ps) => ps.map((x, j) => (j === i ? { ...x, itemId: item.id } : x)));
   };
 
+  const addCustom = async () => {
+    const name = customName.trim();
+    if (!name) return;
+    const item = await guarded(() => app.repo.addItem({ room_id: roomId, name, confirmed: false }));
+    if (item) setCustomName('');
+  };
+
   return (
     <Sheet title={t('else.title')} onClose={onClose} screen="S9">
       {busy ? <Reading onStop={() => stop.current?.abort()} /> : (
@@ -55,6 +65,17 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
             </button>
           ))}
         </div>
+      )}
+      {!busy && timedOut && (
+        <>
+          <p class="err" role="alert">{t('err.device_timeout')}</p>
+          <form class="row-line" onSubmit={(e) => { e.preventDefault(); void addCustom(); }}>
+            <Field id="else-custom" label={t('item.name')}>
+              <input id="else-custom" class="input" maxLength={80} value={customName} onInput={(e) => setCustomName(e.currentTarget.value)} />
+            </Field>
+            <Button type="submit" disabled={!customName.trim()}>{t('else.add_item')}</Button>
+          </form>
+        </>
       )}
       <div class="row-btns">
         <Button disabled={busy} onClick={ask}>{t('else.more')}</Button>

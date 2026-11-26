@@ -38,6 +38,7 @@ import com.midknightltd.highwaterlist.data.makeItem
 import com.midknightltd.highwaterlist.data.saveItem
 import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.data.writeNote
+import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.hybridkit.core.Side
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -82,6 +83,7 @@ fun ItemScreen(
     var noteSide by remember { mutableStateOf<Side?>(null) }
     var noteRead by remember { mutableStateOf(true) }
     var noting by remember { mutableStateOf(false) }
+    var noteTimedOut by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val startPrice = remember { item.unitPriceMinor?.let { Money.plainAmount(it, ws.claim?.currencyPlaces ?: 2) } ?: "" }
@@ -323,8 +325,10 @@ fun ItemScreen(
             hint = S("item.note_words"),
             text = damageNote,
             onValueChange = { if (it.length <= 400) { damageNote = it; noteRead = true; noteSide = null } },
-            error = errors["note"]
+            error = errors["note"],
+            modifier = Modifier.testTag("damage-note"),
         )
+        if (noteTimedOut) Text(S("err.device_timeout"), style = AppType.small, color = AppTheme.pal.error)
         noteSide?.let { side ->
             Row(horizontalArrangement = Arrangement.spacedBy(Tokens.gap), verticalAlignment = Alignment.CenterVertically) {
                 SourceChip(side = if (side == Side.CLOUD) "cloud" else "device")
@@ -347,12 +351,14 @@ fun ItemScreen(
                 modifier = Modifier.testTag("note-write"),
                 enabled = noteWords.isNotBlank(),
                 onClick = {
+                    noteTimedOut = false
                     noting = true
                     readJob = scope.launch {
                         val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = damageState), noteWords.trim())
                         damageNote = out.text
                         noteSide = out.side
                         noteRead = out.side == null
+                        noteTimedOut = out.why == Why.DEVICE_TIMEOUT
                         noting = false
                     }
                 }

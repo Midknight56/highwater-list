@@ -69,7 +69,7 @@ object FeatureIds {
 }
 
 /** Why a feature used its plain code path. */
-enum class Why { NO_MODEL, DECLINED, QUOTA, OFFLINE, CHECKS, CLOSED, PERSONAL, REFUSED, STOPPED }
+enum class Why { NO_MODEL, DECLINED, QUOTA, OFFLINE, CHECKS, CLOSED, PERSONAL, REFUSED, STOPPED, DEVICE_TIMEOUT }
 
 sealed interface Got<out T> {
     data class Ok<T>(val value: T, val side: Side, val model: String?) : Got<T>
@@ -185,9 +185,13 @@ private suspend fun <T> Core.textCall(
     var steppedFromDevice = false
 
     if (gate.isReady) {
+        var failedSide: Side? = null
         val r = checkedInFront(
             feature, kp,
-            call = { p, side -> call(p, side ?: Side.DEVICE) },
+            call = { p, side ->
+                val target = side ?: Side.DEVICE
+                call(p, target).also { if (it is RunResult.Failed) failedSide = target }
+            },
             check = check,
             cloudOnSecondFail = cloudOk() && feature in consent.textFeatures,
         )
@@ -197,6 +201,9 @@ private suspend fun <T> Core.textCall(
         }
         val f = r.failure
         if (f == null) return Got.Fallback(Why.CHECKS)
+        if (f.kind == FailureKind.TIMEOUT && failedSide == Side.DEVICE &&
+            (feature == FeatureIds.F3 || feature == FeatureIds.F7)
+        ) return Got.Fallback(Why.DEVICE_TIMEOUT)
         // Spec A 11: after BUSY at 1, 2 and 4 s, and after the battery quota, the phone says so; then the cloud or plain.
         when (f.kind) {
             FailureKind.DEVICE_BUSY -> deviceNoteFlow.value = com.midknightltd.highwaterlist.ui.S("device.busy")

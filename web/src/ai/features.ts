@@ -21,7 +21,7 @@ import type { TextFeature } from './consent';
 import { plainFields, plainName, plainText } from './modelWords';
 
 export type Side = 'device' | 'cloud' | 'unknown';
-export type Fallback = { kind: 'fallback'; why: 'no_model' | 'declined' | 'quota' | 'offline' | 'checks' | 'closed' | 'personal' | 'refused' | 'stopped'; nextTry?: number };
+export type Fallback = { kind: 'fallback'; why: 'no_model' | 'declined' | 'quota' | 'offline' | 'checks' | 'closed' | 'personal' | 'refused' | 'stopped' | 'device_timeout'; nextTry?: number };
 export type Got<T> = { kind: 'ok'; value: T; side: Side; model: string | null } | Fallback;
 
 const fill = (tpl: string, v: Record<string, string>) => tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k]! : m)).trimEnd();
@@ -68,16 +68,24 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
   const personal = personalHit(scanText, personalValues());
   const cloudOk = () => cloudOpen() && app.state.online && !personal;
   const input = { prompt };
-  const take = (r: CheckedResult<T>): Got<T> | null => (r.ok ? { kind: 'ok', value: (r.value ?? (r.text as unknown)) as T, side: sideOf(r), model: r.modelName } : null);
+  const take = (r: Extract<CheckedResult<T>, { ok: true }>): Got<T> => ({
+    kind: 'ok', value: (r.value ?? (r.text as unknown)) as T, side: sideOf(r), model: r.modelName,
+  });
+  const fallback = (r: Extract<CheckedResult<T>, { ok: false }>): Fallback => {
+    // With three tries the last call was in the cloud, even though the kit reports the first side after a check retry.
+    if ((feature === 'F3_note' || feature === 'F7_room') && r.reason === 'timeout' && r.source === 'device' && r.tries < 3) {
+      return { kind: 'fallback', why: 'device_timeout' };
+    }
+    return failOf(r.reason);
+  };
 
   if (await deviceReady()) {
     const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, {
       check, opts: { mode: 'ONLY_ON_DEVICE', signal: extra.signal, onText: extra.onText ? (s) => extra.onText!(s) : undefined },
       escalateToCloud: () => cloudOk() && app.state.consent.text_features.includes(feature),
     }), extra.signal);
-    const got = take(r);
-    if (got) return got;
-    if (!r.ok && r.reason !== 'device_missing' && r.reason !== 'device_busy' && r.reason !== 'device_quota') return failOf(r.reason);
+    if (r.ok) return take(r);
+    if (r.reason !== 'device_missing' && r.reason !== 'device_busy' && r.reason !== 'device_quota') return fallback(r);
   }
   if (personal) return { kind: 'fallback', why: 'personal' };
   if (!app.state.online) return { kind: 'fallback', why: 'offline' };
@@ -99,7 +107,7 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
   }
   if (!cloudOk()) return { kind: 'fallback', why: 'closed' };
   const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, { check, opts: { mode: AFTER_YES[feature], consentGiven, signal: extra.signal } }), extra.signal);
-  return take(r) ?? failOf(r.ok ? 'checks' : r.reason);
+  return r.ok ? take(r) : fallback(r);
 }
 
 // ---------- F2 typed line ----------

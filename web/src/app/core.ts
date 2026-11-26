@@ -1,7 +1,7 @@
 // The app core: start up, the owner store, the repository, sign in, sync, consent, the kit, and one state object
 // the screens read through useApp().
 import { useEffect, useState } from 'preact/hooks';
-import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type AiBackend, type Kit } from '@kit';
+import { createSignalWatcher, createManualSignal, createTelemetry, createIdbStore, createMemoryStore, type GateState, type PayloadDescription, type PreviewDecision, type Job, type KeyValueStore, type SignalWatcher, type RemoteSource, type Kit } from '@kit';
 import events from '@shared/tables/events.json';
 import { guardCounts, eventLog } from './telemetry';
 import { createIdbOwnerStore, createMemoryOwnerStore, deleteOwnerDb, TABLES, type OwnerStore } from '../data/ownerStore';
@@ -17,6 +17,8 @@ import { defaultConsent, cloudClosed, type Consent, type Closed } from '../ai/co
 import { jobHandlers, onJobFinished, applyUnfinished } from '../ai/jobs';
 import { logJobChanges, logReject } from './events';
 import { syncLoop } from './syncLoop';
+import { deviceReady, signedInFirst } from './signedInFirst';
+import { t } from './strings';
 
 export interface Prefs {
   schema_version: 1; device_id: string; tour_done: boolean; last_room_id: string | null; shown_prompts: Record<string, string[]>;
@@ -275,24 +277,6 @@ async function cancelUnsent() {
   await refreshWaiting();
 }
 
-/** A model call waits for a Firebase user when there is signal: AI Logic refuses a call with no signed in user
- *  (HTTP 401 "missing required authentication credential"). Only the Firebase sign in, not signIn(): the call needs
- *  no account store, and a delete in progress must not get one back. Offline the call goes straight to the device. */
-function signedInFirst(b: AiBackend): AiBackend {
-  const ready = async () => { if (app.fb && !app.fb.kit.currentUser() && app.signal.online()) await quietSignIn(); };
-  return {
-    ...b,
-    initializeDeviceModel: (p) => b.initializeDeviceModel(p),
-    model(params) {
-      const m = b.model(params);
-      return {
-        generate: async (input, signal) => { await ready(); return m.generate(input, signal); },
-        stream: async (input, onChunk, signal) => { await ready(); return m.stream(input, onChunk, signal); },
-      };
-    },
-  };
-}
-
 // ---------- start ----------
 
 const emptyState = (fake: boolean): AppState => ({
@@ -360,7 +344,14 @@ export async function start(): Promise<void> {
   app.hybrid = createHybrid({
     // Dev server, unit tests, e2e and proof builds keep the model trace; the release build (mode production) does not.
     trace: import.meta.env.MODE !== 'production' ? { backend: traceBackend, router: traceRouter } : undefined,
-    backend: signedInFirst(backend!), source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
+    backend: signedInFirst(backend!, {
+      hasUser: () => !app.fb || Boolean(app.fb.kit.currentUser()),
+      isOnline: () => app.signal.online(),
+      // Quiet sign in does not adopt an account store, including during deletion.
+      startSignIn: quietSignIn,
+      deviceReady,
+      waitingMessage: () => t('wait.sign_in'),
+    }), source, kv: kvOf(app), signal: app.signal, deviceId: app.state.prefs.device_id,
     ask: (d) => askUp(d), isCloudOn: () => cloudOpen() && app.state.online,
     // 16.A2: only a text feature grant covers later sends with no ask; F4 asks every time, so it never has one.
     hasStandingYes: (feature) => feature === 'F8_price' && app.state.consent.text_features.includes('F8_price'),

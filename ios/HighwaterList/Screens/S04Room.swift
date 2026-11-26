@@ -356,6 +356,7 @@ struct DamageChoiceSheet: View {
       }
     }
     .padding(T.edge)
+    .modifier(WindowControlClearance(existingTopPadding: T.edge))
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(T.p.background.ignoresSafeArea())
     .presentationDetents([.medium])

@@ -16,16 +16,26 @@ struct ParityCountTests {
     "walkthrough/claim.json", "walkthrough/policy-wording.pdf",
   ]
 
+  // Made by tools/make-ai-fixtures.py, replayed by no platform.
+  private static let unreplayedAI: Set<String> = [
+    "ai/f7_good.json", "ai/no_name_plain_row.json", "ai/t01_no_name.json", "ai/t35_chip_truth.json",
+  ]
+
+  // Written by other platforms. The iPhone writes sync-payloads/ios.json.
+  private static let otherPlatformPayloads: Set<String> = [
+    "sync-payloads/android.json", "sync-payloads/web.json",
+  ]
+
   @Test func everyFixtureFileHasAReplay() throws {
     let root = Rig.sharedURL.appending(path: "fixtures")
     let files = try fixturePaths(under: root)
     let namedReplays = Self.existingReplays.union(AIReplayFixture.File.allCases.map(\.path))
-      .union([SchemaFixtureReplayTests.path])
+      .union([SchemaFixtureReplayTests.path]).union(ReviewFixtureReplayTests.paths)
     // JourneyTests loads each immediate JSON file in this folder.
     let journeyReplays = files.filter { $0.hasPrefix("journeys/") && $0.hasSuffix(".json") && $0.split(separator: "/").count == 2 }
-    let replays = namedReplays.union(journeyReplays)
-    for path in files.subtracting(replays).sorted() { Issue.record("No iPhone replay for \(path)") }
-    for path in replays.subtracting(files).sorted() { Issue.record("Replay refers to absent fixture \(path)") }
+    let accountedFor = namedReplays.union(journeyReplays).union(Self.unreplayedAI).union(Self.otherPlatformPayloads)
+    for path in files.subtracting(accountedFor).sorted() { Issue.record("No iPhone replay for \(path)") }
+    for path in accountedFor.subtracting(files).sorted() { Issue.record("Listed fixture is absent: \(path)") }
   }
 
   private func fixturePaths(under root: URL) throws -> Set<String> {

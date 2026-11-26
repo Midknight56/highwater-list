@@ -130,7 +130,8 @@ enum SharedAIJobReplay {
       #expect(item.estLowMinor.map(Double.init) == estimate["low"]?.numberValue.map { $0 * 100 })
       #expect(item.estHighMinor.map(Double.init) == estimate["high"]?.numberValue.map { $0 * 100 })
     }
-    // The queued job's completion label is what iPhone exposes after applying the result.
-    #expect(r.app.jobState(job) == f.expect["words"]?.stringValue)
+    // Android and iPhone show these words when the direct price screen skips changed rows.
+    let skipped = estimates.count - priced.count
+    #expect(PricesScreen.appliedWords(kept: priced.count, noPrice: 0, changed: skipped) == f.expect["words"]?.stringValue)
   }
 }

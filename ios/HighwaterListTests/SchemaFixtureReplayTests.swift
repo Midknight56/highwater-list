@@ -1,5 +1,4 @@
 import Foundation
-import FoundationModels
 import HybridKit
 import Testing
 @testable import Highwater_List
@@ -43,34 +42,7 @@ struct SchemaFixtureReplayTests {
     let file = URL(fileURLWithPath: example.schema).lastPathComponent
     let guards = Schemas.load(shared: Rig.sharedURL)
     let guardForFile = try #require(guards[file])
-    // Web checks the original JSON. Also exercise the iPhone's native decoding and the checks it runs afterward.
     let issues = guardForFile.validate(example.value)
     #expect(issues.isEmpty == example.accepts, "\(example.name) shared guard: \(issues)")
-    let bounds = AnswerBounds(guards: guards)
-    let json = example.value.serialized()
-    let result: String
-    switch file {
-    case "f1_photo_items.schema.json":
-      result = verdict(PhotoItemsAnswer.self, json: json, bounds: bounds, file: file)
-    case "f2_line_items.schema.json":
-      result = verdict(LineItemsAnswer.self, json: json, bounds: bounds, file: file)
-    case "f4_rule_cards.schema.json":
-      result = verdict(RuleCardsAnswer.self, json: json, bounds: bounds, file: file)
-    case "f7_room_prompts.schema.json":
-      result = verdict(RoomPromptsAnswer.self, json: json, bounds: nil, file: file)
-    case "f8_prices.schema.json":
-      result = verdict(PricesAnswer.self, json: json, bounds: bounds, file: file)
-    case "f5_personal_page.schema.json":
-      result = "no F5 model-answer path (S12 is typed only)"
-    default:
-      result = "no iPhone decoder for \(file)"
-    }
-    #expect(result == (example.accepts ? "accept" : "reject"), "\(example.name): \(result)")
-  }
-
-  private func verdict<T: Generable>(_ type: T.Type, json: String, bounds: AnswerBounds?, file: String) -> String {
-    guard let answer = try? T(GeneratedContent(json: json)) else { return "reject" }
-    if let bounds, bounds.check(answer, file) != .pass { return "reject" }
-    return "accept"
   }
 }

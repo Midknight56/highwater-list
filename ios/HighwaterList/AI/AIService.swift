@@ -41,8 +41,12 @@ struct Sourced<V> {
 /// Why a call gave nothing the screen can use. It keeps the kit's `FailureKind`, so a queue handler can rethrow it.
 struct AIFailure: Error, Equatable {
   var kind: FailureKind
+  var detail: String
 
-  init(_ kind: FailureKind) { self.kind = kind }
+  init(_ kind: FailureKind, detail: String = "") {
+    self.kind = kind
+    self.detail = detail
+  }
 
   static let missing = AIFailure(.deviceMissing)
   static let waitingForCloud = AIFailure(.rateLimited)
@@ -52,7 +56,7 @@ struct AIFailure: Error, Equatable {
 
   var isWaitingForCloud: Bool { kind == .rateLimited }
   var isModelMissing: Bool { kind == .deviceMissing || kind == .modeForbidden }
-  var asError: HybridError { HybridError(kind) }
+  var asError: HybridError { HybridError(kind, detail) }
 }
 
 /// Every model call of the app, through the kit's hybrid router and nothing else (contest FAQ). Each call builds a
@@ -80,6 +84,7 @@ final class AIService {
   #if DEBUG
   /// When on, a scripted answer is pushed before each call (screens and tests run with `-fakeModel`).
   var autoScript = false
+  var demoBookletQuota: FakeBackend.Step?
   #endif
   var photoRowsMax = 8
 
@@ -271,8 +276,16 @@ final class AIService {
   }
 
   /// `rows` are `n|name|category` lines with `n` from 1. A cloud batch is up to 20 rows, a device batch 5.
-  func prices(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int, cloud: Bool) async -> Result<PriceRows, AIFailure> {
-    let spec = FeatureSpec(id: "F8_price", mode: cloud ? .preferInCloud : .onlyOnDevice, allowedModes: [.onlyOnDevice, .preferInCloud], cloudModels: light)
+  func priceRanges(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int,
+                   cloud: Bool, queuedModel: String? = nil) async -> Result<PriceRows, AIFailure> {
+    let spec: FeatureSpec
+    if let queuedModel {
+      // Each queued attempt uses the model selected by the queue so it can count 429s for that model.
+      spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: [queuedModel])
+    } else {
+      spec = FeatureSpec(id: "F8_price", mode: cloud ? .preferInCloud : .onlyOnDevice,
+                         allowedModes: [.onlyOnDevice, .preferInCloud], cloudModels: light)
+    }
     if !cloud && !gate.isReady { return .failure(.missing) }
     let limit = cloud ? 20 : 5
     var ranges: [Int: [Int]] = [:]
@@ -302,7 +315,7 @@ final class AIService {
         }
         last = (a.source, a.modelName)
         reported = reported && a.sourceReported
-      case let .failed(kind, _): return .failure(AIFailure(kind))
+      case let .failed(kind, detail): return .failure(AIFailure(kind, detail: queuedModel == nil ? "" : detail))
       }
     }
     return .success(PriceRows(ranges: ranges, noPrice: noPrice, source: last.0, reported: reported, model: last.1))
@@ -337,10 +350,10 @@ final class AIService {
     var model: String?
   }
 
-  func readBookletPart(pageMap: String, pdf: Data) async -> Result<BookletRead, AIFailure> {
-    let spec = FeatureSpec(id: "F4_booklet", mode: .onlyInCloud, cloudModels: heavy)
+  func readBookletPart(pageMap: String, pdf: Data, model: String) async -> Result<BookletRead, AIFailure> {
+    let spec = FeatureSpec(id: "F4_booklet", mode: .onlyInCloud, cloudModels: [model])
     #if DEBUG
-    script(DemoScript.f4())
+    script(demoBookletQuota.map { [$0] } ?? DemoScript.f4())
     #endif
     let bounds = bounds
     let out = await router.run(spec, prompt: prompts.f4(pageMap: pageMap), files: [FilePart(mimeType: "application/pdf", data: pdf)],
@@ -349,7 +362,7 @@ final class AIService {
     }
     switch out {
     case let .answer(a): return .success(BookletRead(cards: a.value.cards, moreMayRemain: a.value.more_possible, model: a.modelName))
-    case let .failed(kind, _): return .failure(AIFailure(kind))
+    case let .failed(kind, detail): return .failure(AIFailure(kind, detail: detail))
     }
   }
 

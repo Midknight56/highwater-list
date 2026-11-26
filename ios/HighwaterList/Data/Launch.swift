@@ -35,6 +35,8 @@ enum Launch {
   static var demoLeftOut: Bool { args.contains("-demoLeftOut") }
   /// `-demoLeftRules` gives S11 a booklet result with two rules left out, for pictures and tests.
   static var demoLeftRules: Bool { args.contains("-demoLeftRules") }
+  /// `-demoBookletQuota` replays the walkthrough booklet's 429 for the wait screen test.
+  static var demoBookletQuota: Bool { args.contains("-demoBookletQuota") }
   /// `-demoMerge` merges the first pair of doubles when S8 opens, so the undo line can be photographed.
   static var demoMerge: Bool { args.contains("-demoMerge") }
   static let demoUndoSeconds: TimeInterval = 600  // theme-ok: a debug time, not a design value

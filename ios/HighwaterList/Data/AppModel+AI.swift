@@ -262,7 +262,7 @@ extension AppModel {
     }
     log("price_start")
     let started = Date()
-    let result = await ai.prices(rows: numbered, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: cloudText)
+    let result = await ai.priceRanges(rows: numbered, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: cloudText)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
     switch result {

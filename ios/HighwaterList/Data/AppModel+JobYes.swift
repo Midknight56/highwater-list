@@ -56,7 +56,7 @@ extension AppModel {
   }
 
   /// Right before each send: an open cloud and this job's own Send. Else the job fails with nothing sent.
-  func mayDispatch(_ payload: String) throws {
+  func confirm(sendFor payload: String) throws {
     guard flags.isCloudOn, let work = Self.workId(payload), let sha = Self.payloadSha(payload),
           consent.fileGrants.contains(where: { $0.workId == work && $0.payloadSha256 == sha && $0.promptVersion == Self.promptVersion })
     else { throw HybridError(.forbidden) }

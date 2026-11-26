@@ -107,6 +107,15 @@ enum DemoScript {
     return [.answer(json(["items": items]), source: .inCloud, model: "gemini-3.5-flash-lite")]
   }
 
+  static func bookletQuota(shared: URL) -> (models: String, step: FakeBackend.Step)? {
+    let url = shared.appending(path: "fixtures/ai/t22_booklet_429.json")
+    guard let data = try? Data(contentsOf: url), let fixture = try? JSONValue(data: data),
+          let models = fixture["input"]?["list"]?.arrayValue,
+          let error = fixture["answers"]?.arrayValue?.first?["error"],
+          let status = error["status"]?.numberValue, let message = error["message"]?.stringValue else { return nil }
+    return (models.compactMap(\.stringValue).joined(separator: ","), .http(Int(status), message))
+  }
+
   /// The walkthrough booklet's three rule cards (shared/fixtures/ai/f4_good.json).
   static func f4() -> [FakeBackend.Step] {
     let cards: [[String: Any]] = [

@@ -115,7 +115,8 @@ final class AppModel {
   }
 
   init(shared: URL? = nil, folder: URL? = nil, defaults: UserDefaults = .standard, backend: (any ModelBackend)? = nil, online: Bool = true,
-       account: (any AccountRemote)? = nil, now: @escaping () -> String = { Dates.today() }) {
+       account: (any AccountRemote)? = nil, now: @escaping () -> String = { Dates.today() },
+       configSource: (any ConfigSource)? = nil, clock: any HybridKit.Clock = SystemClock()) {
     let sharedURL = shared ?? Bundle.main.url(forResource: "shared", withExtension: nil)!
     self.shared = sharedURL
     let base = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "local")
@@ -135,6 +136,7 @@ final class AppModel {
     var picked = backend
     #if DEBUG
     var scripted = false
+    let quotaDemo = Launch.fakeModel && Launch.demoBookletQuota ? DemoScript.bookletQuota(shared: sharedURL) : nil
     if picked == nil, Launch.fakeModel {
       picked = FakeBackend([], availability: Launch.modelMissing ? .appleIntelligenceNotEnabled : (Launch.modelDownloading ? .modelNotReady : .available))
       scripted = true
@@ -149,12 +151,24 @@ final class AppModel {
     let chosen = picked ?? HybridStart.backend(appCheck: appCheck, remoteDefaults: remoteDefaults)
     let firebase = picked == nil && !(chosen is NoModelBackend)
     usesFirebase = firebase
-    let source: any ConfigSource = firebase ? RemoteConfigSource() : DictionaryConfigSource()
+    let source: any ConfigSource
+    if let configSource {
+      source = configSource
+    } else if firebase {
+      source = RemoteConfigSource()
+    } else {
+      #if DEBUG
+      source = DictionaryConfigSource(quotaDemo.map { [ModelLists.heavyKey: $0.models] } ?? [:])
+      #else
+      source = DictionaryConfigSource()
+      #endif
+    }
     let kit = KitConfig(defaults: remoteDefaults, allowList: Set(ModelLists.allow(shared: sharedURL)), source: source, store: UserDefaultsStore(defaults))
     config = kit
-    ai = AIService(backend: chosen, flags: flags, config: kit, shared: sharedURL)
+    ai = AIService(backend: chosen, flags: flags, config: kit, shared: sharedURL, clock: clock)
     #if DEBUG
     ai.autoScript = scripted
+    ai.demoBookletQuota = quotaDemo?.step
     #endif
     self.online = online
     gateState = ai.gate.state
@@ -168,7 +182,7 @@ final class AppModel {
     prefs = loadedPrefs
     consent = privateStore.get("consent", "self", as: Consent.self) ?? Consent(ownerKey: owner, updatedAt: Dates.stamp())
     _jobStore = FileJobStore(url: base.appending(path: "jobs.json"))
-    queue = CloudQueue(store: _jobStore, policy: Self.queuePolicy, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
+    queue = CloudQueue(store: _jobStore, policy: Self.queuePolicy, clock: clock, signal: flags, cloudSwitch: flags, deviceId: loadedPrefs.deviceId,
                        models: { [kit] feature in kit.modelList(feature == "F4_booklet" ? ModelLists.heavyKey : ModelLists.lightKey) },
                        hasStandingYes: { [standing] in standing.has($0) })
     // Account sync: the test account when one is passed, else Firestore when the app runs on Firebase.

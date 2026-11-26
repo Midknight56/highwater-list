@@ -12,7 +12,10 @@ actor FileJobStore: JobStore {
 
   private let url: URL
   private var jobs: [String: CloudJob] = [:]
+  private var quotaDelays: [String: TimeInterval] = [:]
   private(set) var loadError: String?
+
+  private static let fractionalDate = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
   init(url: URL) {
     self.url = url
@@ -22,13 +25,18 @@ actor FileJobStore: JobStore {
   /// Reads the file again (the Try again button). A damaged file is copied beside itself once and kept as it is.
   func load() {
     (jobs, loadError) = Self.read(url)
+    quotaDelays.removeAll()
   }
 
   private static func read(_ url: URL) -> ([String: CloudJob], String?) {
     guard FileManager.default.fileExists(atPath: url.path) else { return ([:], nil) }
     do {
       let decoder = JSONDecoder()
-      decoder.dateDecodingStrategy = .iso8601
+      decoder.dateDecodingStrategy = .custom { decoder in
+        let value = try decoder.singleValueContainer().decode(String.self)
+        if let date = try? fractionalDate.parse(value) { return date }
+        return try Date.ISO8601FormatStyle().parse(value)
+      }
       let list = try decoder.decode([CloudJob].self, from: Data(contentsOf: url))
       return (Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last }), nil)
     } catch {
@@ -40,8 +48,18 @@ actor FileJobStore: JobStore {
 
   func all() -> [CloudJob] { jobs.values.sorted { $0.createdAt < $1.createdAt } }
 
+  /// Keep the server delay for the current claim. The kit decides when the list is spent and otherwise uses its own backoff.
+  func rememberQuotaDelay(_ delay: TimeInterval, for job: CloudJob) {
+    guard let current = jobs[job.id], current.status == .running, current.claimUntil == job.claimUntil else { return }
+    quotaDelays[job.id] = delay
+  }
+
   func save(_ job: CloudJob) throws {
     if let loadError { throw StoreError.unreadable(loadError) }
+    var job = job
+    if let delay = quotaDelays.removeValue(forKey: job.id), job.status == .waitingQuota {
+      job.nextTryAt = job.updatedAt.addingTimeInterval(delay)
+    }
     jobs[job.id] = job
     try persist()
   }
@@ -52,6 +70,7 @@ actor FileJobStore: JobStore {
     j.status = .running
     j.claimedBy = device
     j.claimUntil = until
+    quotaDelays.removeValue(forKey: id)
     jobs[id] = j
     try persist()
     return true
@@ -60,6 +79,7 @@ actor FileJobStore: JobStore {
   /// Delete my data: the queue and its damaged copy go, even when the file did not read.
   func clearLocal() {
     jobs = [:]
+    quotaDelays.removeAll()
     loadError = nil
     try? FileManager.default.removeItem(at: url)
     try? FileManager.default.removeItem(at: url.appendingPathExtension("damaged"))
@@ -67,7 +87,10 @@ actor FileJobStore: JobStore {
 
   private func persist() throws {
     let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
+    encoder.dateEncodingStrategy = .custom { date, encoder in
+      var container = encoder.singleValueContainer()
+      try container.encode(Self.fractionalDate.format(date))
+    }
     let data = try encoder.encode(Array(jobs.values))
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -143,7 +166,7 @@ extension AppModel {
     return switch j.status {
     case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
     case .running: S.t("common.reading")
-    case .waitingQuota: S.t("wait.cloud", ["time": Dates.clock(j.nextTryAt)])
+    case .waitingQuota: S.t("wait.cloud", ["time": Dates.nextTry(j.nextTryAt)])
     case .done: S.t("common.done")
     case .failed: S.t("ledger.failed")
     case .removed: S.t("ledger.cancelled")

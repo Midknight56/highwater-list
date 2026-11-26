@@ -58,7 +58,7 @@ struct LedgerScreen: View {
   /// Why Try now is greyed: no signal, or the cloud asked for a wait that is not over.
   private func tryNowWhy(_ j: CloudJob) -> String? {
     if !app.online { return AppModel.CloudBlock.offline.words }
-    if j.nextTryAt > Date(), j.status == .waitingQuota { return S.t("ledger.next_try", ["time": Dates.clock(j.nextTryAt)]) }
+    if j.nextTryAt > Date(), j.status == .waitingQuota { return S.t("ledger.next_try", ["time": Dates.nextTry(j.nextTryAt)]) }
     return nil
   }
 

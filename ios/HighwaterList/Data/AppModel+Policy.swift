@@ -165,17 +165,17 @@ extension AppModel {
   func registerHandlers() async {
     if handlersReady { return }
     handlersReady = true
-    await queue.register(kind: "booklet") { [weak self] job, _ in
+    await queue.register(kind: "booklet") { [weak self] job, model in
       guard let self else { throw HybridError(.other) }
-      return try await self.runBookletJob(job)
+      return try await self.runBookletJob(job, model: model)
     }
-    await queue.register(kind: "prices") { [weak self] job, _ in
+    await queue.register(kind: "prices") { [weak self] job, model in
       guard let self else { throw HybridError(.other) }
-      return try await self.runPricesJob(job)
+      return try await self.runPricesJob(job, model: model)
     }
   }
 
-  private func runBookletJob(_ job: CloudJob) async throws -> String {
+  private func runBookletJob(_ job: CloudJob, model: String) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let pages = (info["pages"] as? [Int]) ?? []
     // The selected pages' text, saved when the job was queued; each part goes up as its own PDF (web jobs.ts parts).
@@ -189,8 +189,8 @@ extension AppModel {
       // The model gives the page in the sent file; the map turns it back into the booklet's own page number.
       let pairs = file.pageMap.enumerated().map { ["file_page": $0.offset + 1, "original_page": $0.element] }
       let map = (try? String(data: JSONSerialization.data(withJSONObject: pairs), encoding: .utf8)) ?? "[]"
-      try mayDispatch(job.payload)
-      switch await ai.readBookletPart(pageMap: map, pdf: file.data) {
+      try confirm(sendFor: job.payload)
+      switch await ai.readBookletPart(pageMap: map, pdf: file.data, model: model) {
       case let .success(r):
         for c in r.cards {
           let page = file.pageMap.indices.contains(c.page - 1) ? file.pageMap[c.page - 1] : c.page
@@ -198,23 +198,32 @@ extension AppModel {
                       "timing_text": c.timing_text as Any? ?? NSNull(), "model": r.model as Any? ?? NSNull()])
         }
       case let .failure(f):
-        if all.isEmpty { throw f.asError }
+        if all.isEmpty { throw await queueError(f, for: job) }
         unreadable += 1
       }
     }
     return String(data: try JSONSerialization.data(withJSONObject: ["cards": all, "unreadable_parts": unreadable]), encoding: .utf8)!
   }
 
-  private func runPricesJob(_ job: CloudJob) async throws -> String {
+  private func queueError(_ failure: AIFailure, for job: CloudJob) async -> HybridError {
+    let error = failure.asError
+    if failure.isWaitingForCloud, let delay = FailureClassifier.retryAfter(error), delay.isFinite {
+      await jobStore.rememberQuotaDelay(delay, for: job)
+    }
+    return error
+  }
+
+  private func runPricesJob(_ job: CloudJob, model: String) async throws -> String {
     let info = (try? JSONSerialization.jsonObject(with: Data(job.payload.utf8))) as? [String: Any] ?? [:]
     let rows = ((info["rows"] as? [[String: Any]]) ?? []).enumerated().map { (n: $0.offset + 1, name: $0.element["name"] as? String ?? "", category: $0.element["category"] as? String ?? "other") }
-    try mayDispatch(job.payload)
-    let result = await ai.prices(rows: rows, country: claim?.country.map(Self.countryName), currency: currency, places: places, cloud: true)
+    try confirm(sendFor: job.payload)
+    let result = await ai.priceRanges(rows: rows, country: claim?.country.map(Self.countryName), currency: currency, places: places,
+                                      cloud: true, queuedModel: model)
     switch result {
     case let .success(p):
       let ranges = p.ranges.map { ["n": $0.key, "low": $0.value[0], "high": $0.value[1]] }
       return String(data: try JSONSerialization.data(withJSONObject: ["ranges": ranges, "source": p.source == .inCloud ? "cloud" : "device"]), encoding: .utf8)!
-    case let .failure(f): throw f.asError
+    case let .failure(f): throw await queueError(f, for: job)
     }
   }
 

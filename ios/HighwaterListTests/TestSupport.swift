@@ -13,11 +13,12 @@ struct Rig {
   let fake: FakeBackend
   let app: AppModel
 
-  init(steps: [FakeBackend.Step] = [], availability: DeviceAvailability = .available, online: Bool = true, claim: Bool = true, now: String = "2026-11-17") {
+  init(steps: [FakeBackend.Step] = [], availability: DeviceAvailability = .available, online: Bool = true, claim: Bool = true,
+       now: String = "2026-11-17", configSource: (any ConfigSource)? = nil, clock: any HybridKit.Clock = SystemClock()) {
     let f = FakeBackend(steps, availability: availability)
     fake = f
-    let dir = FileManager.default.temporaryDirectory.appending(path: "hw-tests-\(UUID().uuidString)")
-    app = AppModel(shared: Self.sharedURL, folder: dir, defaults: UserDefaults(suiteName: "hw-tests-\(UUID().uuidString)")!, backend: f, online: online, now: { now })
+    app = AppModel(shared: Self.sharedURL, folder: folder, defaults: defaults, backend: f, online: online, now: { now },
+                   configSource: configSource, clock: clock)
     if claim { #expect(app.startClaim(lossDate: "2026-10-28", cause: "hurricane", currency: "USD", places: 2, home: "house")) }
   }
 

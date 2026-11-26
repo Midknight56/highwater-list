@@ -66,7 +66,7 @@ describe('F2', () => {
   it('a size or an age read as the count is one thing, and the row is kept', () => {
     const tv = { name: 'tv', cat: 'electronics', room: null };
     for (const [line, read] of [['55 inch tv, 3 years old', 55], ['55 inch tv, 3 years old', 3], ['55" tv', 55], ['65in tv', 65],
-      ['55 in. tv', 55], ['fifty five inch tv', 55]] as const) {
+      ['55 in. tv', 55], ['fifty five inch tv', 55], ['65inch tv', 65], ['65inches tv', 65]] as const) {
       const r = checkF2(line, [{ ...tv, qty: read, age_years: null }], rooms);
       expect([line, read, r.ok && r.rows.map((x) => x.qty)]).toEqual([line, read, [1]]);
     }

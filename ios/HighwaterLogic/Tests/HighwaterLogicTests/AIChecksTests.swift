@@ -53,6 +53,37 @@ struct AIChecksTests {
     #expect(rows[0].row.room == "Living room" && rows[0].roomId == "r1")
   }
 
+  @Test func f2ARecordedSizeRowJoinsTheItemItNames() {
+    let result = AIChecks.checkF2(line: "55 inch tv, 3 years old", items: [
+      .init(name: "tv", qty: 1, cat: "electronics", ageYears: 3),
+      .init(name: "55 inch", qty: 1, cat: "electronics"),
+    ], rooms: rooms)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row) == [.init(name: "55 inch tv", qty: 1, cat: "electronics", ageYears: 3)])
+    #expect(dropped == 0 && left.isEmpty)
+  }
+
+  @Test func f2AnUnmatchedMeasurementIsListedInLeftOut() {
+    let result = AIChecks.checkF2(line: "55 inch, lamp", items: [
+      .init(name: "55 inch", qty: 1, cat: "other"),
+      .init(name: "lamp", qty: 1, cat: "other"),
+    ], rooms: rooms)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row.name) == ["lamp"])
+    #expect(dropped == 1 && left.map(\.name) == ["55 inch"] && left.map(\.why.rawValue) == ["measurement"])
+  }
+
+  @Test(arguments: ["1.5 litre", "12 kg", "4 ft", "20 cm", "3 gallons", "20 × 30 cm"])
+  func f2MeasurementVariantsJoinInTypedOrder(_ size: String) {
+    let kept = AIChecks.checkF2(line: "lamp, \(size) tray", items: [
+      .init(name: "lamp", qty: 1, cat: "other"),
+      .init(name: "tray", qty: 1, cat: "other"),
+      .init(name: size, qty: 1, cat: "other"),
+    ], rooms: rooms)
+    guard case let .ok(rows, _, left) = kept else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row.name) == ["lamp", "\(size) tray"] && left.isEmpty)
+  }
+
   @Test func f2InputIsData() {
     let r = AIChecks.checkF2(line: "sofa", items: lines(answer("t11_input_is_data")["items"]!), rooms: rooms)
     #expect(r == .empty(dropped: 1, left: [.init(name: "gold watch", qty: 1, ageYears: nil, why: .name)]))

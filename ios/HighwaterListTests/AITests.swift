@@ -230,13 +230,12 @@ struct AITests {
   }
 
   @Test func aGoodLetterDraftHasItsNumbersPutInByCode() async {
-    let r = Rig()
-    r.add("Sofa", price: 45000)
-    let body = r.app.builtinLetterBody(asks: [])
-    let r2 = Rig(steps: [.answer(body, source: .onDevice)])
+    let opening = "Please help me with my claim after the hurricane."
+    let r2 = Rig(steps: [.answer(opening, source: .onDevice)])
     r2.add("Sofa", price: 45000)
     guard case let .draft(draft, side, _) = await r2.app.writeLetterDraft(asks: []) else { Issue.record("no draft"); return }
     #expect(side == .device)
+    #expect(draft == opening + "\n\n" + r2.app.builtinLetterBody(asks: []))
     let text = r2.app.composedLetter(body: draft)
     #expect(text.contains("The list has 1 items from 1 rooms.") && text.contains("$450.00") && text.contains("Dear Claims Team,"), "\(text)")
     #expect(!text.contains("{{"))

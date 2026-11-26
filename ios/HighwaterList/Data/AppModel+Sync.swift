@@ -73,13 +73,18 @@ extension AppModel {
       }
       for c in changes { try? await accountSync.record(path: c.path, kind: c.kind, after: c.after) }
     }
-    if consent.syncOn { Task { await syncAccount() } }
+    if consent.syncOn { enqueueAccountSync() }
   }
 
-  /// Sends what waits (after a quiet sign in), then reads back the waiting count and the problems. Runs on the same
-  /// chain as the journal writes, so two runs never overlap and a run sees every save made before it.
   func syncAccount() async {
-    guard let accountSync else { return }
+    await enqueueAccountSync()?.value
+  }
+
+  /// Registers the sync before yielding, so account switches also wait for a sync requested by a save.
+  /// Sends what waits after a quiet sign in, then reads back the waiting count and problems.
+  @discardableResult
+  func enqueueAccountSync() -> Task<Void, Never>? {
+    guard let accountSync else { return nil }
     let before = syncChain
     let run = Task {
       await before?.value
@@ -93,7 +98,7 @@ extension AppModel {
       await refreshWaiting()
     }
     syncChain = run
-    await run.value
+    return run
   }
 
   /// A synced list with no signal: the delete card offers only the local copy (`delete.local_only`) and says

@@ -152,8 +152,17 @@ extension AppModel {
   /// kept first as an older list, never deleted. Photos and policy sources stay with the device. Every record is
   /// checked against its schema before any of it lands. False when the switch, the read or a check fails.
   func useAccountList() async -> Bool {
-    // A sync still running finishes under the old sign in before the switch (R26 owner switch).
-    await syncChain?.value
+    // Keep the switch between the old account's syncs and any syncs requested during the switch.
+    let before = syncChain
+    let handoff = Task {
+      await before?.value
+      return await switchToAccountList()
+    }
+    syncChain = Task { _ = await handoff.value }
+    return await handoff.value
+  }
+
+  private func switchToAccountList() async -> Bool {
     guard let linker, let handle = linkHandle, await linker.useAccount(handle) else { return false }
     linkHandle = nil
     guard let tree = await linker.readTree(claimPath: Self.claimPath) else { return false }

@@ -3,6 +3,7 @@ import { normal } from './names';
 import { numbersIn, sizeOrAgeOnly } from './quoteCheck';
 import { parseMoney, majorToMinor, UNIT_MAX } from './money';
 import { isRealDate } from './dueDates';
+import measurements from '../rules/line-measurements.json';
 
 const words = (s: string) => normal(s).split(' ').filter(Boolean);
 
@@ -39,17 +40,46 @@ export function normalizeF2(obj: any): any {
 }
 
 /** A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen). */
-export interface LeftRow { name: string; qty: number; age_years: number | null; why: 'name' | 'qty' | 'age' }
+export interface LeftRow { name: string; qty: number; age_years: number | null; why: 'name' | 'qty' | 'age' | 'measurement' }
+
+type CheckedLineRow = LineRow & { room_id: string | null };
 
 export type F2Result =
-  | { ok: true; rows: Array<LineRow & { room_id: string | null }>; dropped: number; left: LeftRow[] }
+  | { ok: true; rows: CheckedLineRow[]; dropped: number; left: LeftRow[] }
   | { ok: false; reason: 'empty'; dropped: number; left: LeftRow[] };
+
+const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
+const boundedName = (name: string) => ' ' + normal(name.replace(/×/g, ' x ')) + ' ';
+
+/** Match the item named after the size in the typed line. Model row order can differ. */
+function joinMeasurements(line: string, rows: CheckedLineRow[], left: LeftRow[]): CheckedLineRow[] {
+  const sizes = rows.filter((r) => measurementOnly.test(r.name));
+  const items = rows.filter((r) => !measurementOnly.test(r.name));
+  if (!sizes.length || !items.length) return rows;
+  const segments = line.split(/[,;\r\n]+/).map(boundedName);
+  const names = items.map((r) => boundedName(r.name));
+  for (const size of sizes) {
+    const key = boundedName(size.name);
+    const matches = items.filter((item, i) => {
+      const following = names[i]!.replace(key, ' ').trim();
+      const fits = names[i]!.includes(key) || size.name.length + 1 + item.name.length <= 80;
+      return fits && segments.some((segment) => segment.includes(key + following + ' '));
+    });
+    if (matches.length !== 1) {
+      left.push({ name: size.name, qty: size.qty, age_years: size.age_years, why: 'measurement' });
+      continue;
+    }
+    const item = matches[0]!;
+    if (!boundedName(item.name).includes(key)) item.name = size.name + ' ' + item.name;
+  }
+  return items;
+}
 
 export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Result {
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
   const sizes = sizeOrAgeOnly(line);
-  const rows: Array<LineRow & { room_id: string | null }> = [];
+  const rows: CheckedLineRow[] = [];
   const left: LeftRow[] = [];
   for (const read of items) {
     // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
@@ -68,7 +98,8 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Res
     const room = want ? rooms.find((x) => x.name.toLowerCase() === want || x.kind.replace(/_/g, ' ') === want.replace(/_/g, ' ')) : undefined;
     rows.push({ ...r, name: r.name.trim(), room: room ? room.name : null, room_id: room ? room.id : null });
   }
-  return rows.length ? { ok: true, rows, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
+  const joined = joinMeasurements(line, rows, left);
+  return joined.length ? { ok: true, rows: joined, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
 }
 
 /** S6 with no model and no cloud: the line becomes one row by plain code. */

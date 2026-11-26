@@ -43,11 +43,13 @@ test.describe('R33 the letter checks', () => {
     await expect(page.locator('[data-letter]')).not.toContainText('14 items');
   });
 
-  test('a good letter is kept', async ({ page }) => {
+  test('a checked opening is shown above the standard letter', async ({ page }) => {
     await toLetter(page);
-    await script(page, [{ text: body('The water came in over one night.') }]);
+    const opening = 'Please help me with my claim after the hurricane.';
+    await script(page, [{ text: opening }]);
     await page.getByRole('button', { name: 'Write it' }).click();
-    await expect(page.locator('[data-letter]')).toContainText('The water came in over one night.');
+    await expect(page.locator('[data-letter]')).toContainText(opening);
+    await expect(page.locator('[data-letter]')).toContainText('I am writing about the loss at my home on');
     await expect(page.getByText('Used the standard letter.')).toHaveCount(0);
   });
 

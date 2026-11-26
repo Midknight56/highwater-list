@@ -1,0 +1,6 @@
+{
+  "prefix": "Please help me with my claim",
+  "maxWords": 14,
+  "words": ["please", "help", "me", "with", "my", "claim", "after", "for", "the", "this", "recent", "home", "damage", "loss", "contents"],
+  "causes": ["hurricane", "flood", "wind", "fire"]
+}

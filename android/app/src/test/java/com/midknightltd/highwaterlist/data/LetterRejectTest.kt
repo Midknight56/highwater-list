@@ -3,6 +3,8 @@ package com.midknightltd.highwaterlist.data
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.builtinBody
 import com.midknightltd.highwaterlist.ui.Seed
 import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.fake.FakeWorld
@@ -68,17 +70,17 @@ class LetterRejectTest {
         }
     }
 
-    @Test fun r33AGoodLetterIsKeptSoTheChecksAreNotJustRefusingAll() = runTest {
-        val good = letter("The water came in over one night.")
+    @Test fun r33AGoodOpeningIsKeptAboveTheStandardLetter() = runTest {
+        val good = "Please help me with my claim after the flood."
         world(listOf(FakeAnswer(FeatureIds.F6, text = good))) { w ->
             val out = w.core.writeLetter(input)
             assertFalse(out.builtin)
-            assertEquals(good, out.body)
+            assertEquals("$good\n\n" + builtinBody(Shared.text("tables/letter_builtin.txt"), input.hasEstimates, input.asks), out.body)
         }
     }
 
     @Test fun r33StopBeforeTheCheckSavesNothing() = runTest {
-        val good = letter("The water came in over one night.")
+        val good = "Please help me with my claim after the flood."
         world(listOf(FakeAnswer(FeatureIds.F6, text = good, delayMs = 60_000))) { w ->
             var out: LetterOut? = null
             val run = launch { out = w.core.writeLetter(input); w.core.saveLetter(out!!.body, input.asks, origin = "model", model = out!!.model) }

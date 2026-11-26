@@ -15,7 +15,7 @@ import { app, cloudOpen, closedReason, askUp, saveConsent, personalValues } from
 import { t } from '../ui/parts';
 import { personalHit } from '@shared/logic/personalScan';
 import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF5, checkF7, checkF8, type LineRow, type LeftRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
-import { checkLetterDraft, builtinBody, type Ask } from '@shared/logic/letter';
+import { checkLetterOpening, letterCauseWord, builtinBody, type Ask } from '@shared/logic/letter';
 import type { Item, Room } from '../data/repo';
 import type { TextFeature } from './consent';
 import { plainFields, plainName, plainText } from './modelWords';
@@ -162,25 +162,21 @@ export async function whatElse(room: Room, onList: string[], shown: string[], si
 
 // ---------- F6 letter ----------
 export interface LetterIn { cause: string; asks: Ask[]; has_estimates: boolean; has_over_limit: boolean }
-export const ASK_WORDS: Record<Ask, string> = { advance: 'an advance payment', adjuster_visit: 'an adjuster visit', more_time: 'more time to complete the list' };
-
 export function letterPrompt(i: LetterIn): string {
-  const yn = (b: boolean) => (b ? 'yes' : 'no');
-  return f6.replace('{cause}', i.cause).replace('{asks}', i.asks.map((a) => ASK_WORDS[a]).join(', ') || 'none')
-    .replace('{yes_or_no}', yn(i.has_estimates)).replace('{yes_or_no}', yn(i.has_over_limit)).trimEnd();
+  return fill(f6, { cause: letterCauseWord(i.cause) });
 }
 
 export async function writeLetter(i: LetterIn, signal?: AbortSignal): Promise<{ body: string; side: Side | null; builtin: boolean; why?: Fallback['why'] }> {
-  let kept = '';
+  const body = builtinBody(letterBuiltin, { estimates: i.has_estimates, asks: i.asks });
+  let opening = '';
   const got = await textCall<string>('F6_letter', letterPrompt(i), '', (_v, text) => {
-    const draft = plainText(text);
-    const c = checkLetterDraft(draft, { estimates: i.has_estimates });
-    if (!c.ok) return { ok: false, reason: c.reason === 'digit' ? 'digits' : c.reason, rule: c.reason === 'digit' ? 'write no digits, use the slots' : `letter rule: ${c.reason}` };
-    kept = draft;
+    const c = checkLetterOpening(text, i.cause);
+    if (!c.ok) return { ok: false, reason: c.reason, rule: 'return only the requested opening sentence' };
+    opening = c.text;
     return { ok: true };
   }, { signal });
-  if (got.kind === 'ok') return { body: kept, side: got.side, builtin: false };
-  return { body: builtinBody(letterBuiltin, { estimates: i.has_estimates, asks: i.asks }), side: null, builtin: true, why: got.why };
+  if (got.kind === 'ok') return { body: opening + '\n\n' + body, side: got.side, builtin: false };
+  return { body, side: null, builtin: true, why: got.why };
 }
 
 // ---------- F8 prices (interactive) ----------

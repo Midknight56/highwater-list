@@ -3,6 +3,7 @@ package com.midknightltd.highwaterlist.logic
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 data class PhotoRow(
     val name: String,
@@ -154,6 +155,38 @@ fun normalizeF2(obj: JsonObject): JsonObject {
     return JsonObject(newObj)
 }
 
+private val measurementOnly by lazy {
+    val pattern = Shared.json("rules/line-measurements.json").getValue("pattern").jsonPrimitive.content
+    Regex(pattern, RegexOption.IGNORE_CASE)
+}
+
+private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
+
+/** Match the item named after the size in the typed line. Model row order can differ. */
+private fun joinMeasurements(line: String, rows: List<F2Row>, left: MutableList<LeftRow>): List<F2Row> {
+    val (sizes, itemRows) = rows.partition { measurementOnly.matches(it.name) }
+    if (sizes.isEmpty() || itemRows.isEmpty()) return rows
+    val items = itemRows.toMutableList()
+    val segments = line.split(Regex("[,;\\r\\n]+")).map(::boundedName)
+    val names = itemRows.map { boundedName(it.name) }
+    for (size in sizes) {
+        val key = boundedName(size.name)
+        val matches = items.indices.filter { i ->
+            val following = names[i].replaceFirst(key, " ").trim()
+            val fits = key in names[i] || size.name.length + 1 + items[i].name.length <= 80
+            fits && segments.any { segment -> "$key$following " in segment }
+        }
+        val index = matches.singleOrNull()
+        if (index == null) {
+            left += LeftRow(size.name, size.qty, size.age_years, "measurement")
+            continue
+        }
+        val item = items[index]
+        if (key !in boundedName(item.name)) items[index] = item.copy(name = size.name + " " + item.name)
+    }
+    return items
+}
+
 fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result {
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
@@ -191,8 +224,9 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
             )
         )
     }
-    return if (rows.isNotEmpty()) {
-        F2Result(ok = true, rows = rows, dropped = left.size, left = left)
+    val joined = joinMeasurements(line, rows, left)
+    return if (joined.isNotEmpty()) {
+        F2Result(ok = true, rows = joined, dropped = left.size, left = left)
     } else {
         F2Result(ok = false, reason = "empty", dropped = left.size, left = left)
     }

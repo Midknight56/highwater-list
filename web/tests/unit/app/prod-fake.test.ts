@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const WEB = fileURLToPath(new URL('../../..', import.meta.url));
 const OUT = join(WEB, 'dist-r37');
-// A line only the test model writes (src/ai/demoBackend.ts plainAnswer for F6).
-const MARK = 'I am writing about my claim for the loss on';
+// A line only the test model writes (src/ai/demoBackend.ts plainAnswer for F3).
+const MARK = 'Soaked by flood water and swollen, and it no longer works.';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
 

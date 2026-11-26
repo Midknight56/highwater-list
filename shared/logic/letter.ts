@@ -1,6 +1,7 @@
-// Spec 6l and the F6 plain code check. Every number in a letter is put in by code, never by a model.
+// Spec 6l and the F6 opening check. The app writes the letter body and fills every slot.
 // The fixed words come from shared/tables/strings.en.json.
 import strings from '../tables/strings.en.json';
+import writing from '../rules/writing-words.json';
 import { fill } from './fill';
 
 const say = (key: string, vars: Record<string, string | number> = {}) => fill((strings as Record<string, string>)[key]!, vars);
@@ -32,23 +33,25 @@ export function builtinBody(template: string, opts: { estimates: boolean; asks: 
   return paragraphs(kept).join('\n\n');
 }
 
-export type LetterCheck = { ok: true } | { ok: false; reason: string };
+export function letterCauseWord(cause: string): string {
+  const word = cause.trim().toLowerCase().replace(/^(an?|the) /, '');
+  return writing.causes.includes(word) ? word : 'loss';
+}
 
-/** F6 plain code check on a model draft, before it is ever shown. */
-export function checkLetterDraft(text: string, opts: { estimates: boolean }): LetterCheck {
-  const t = (text ?? '').trim();
-  if (t.length < 200 || t.length > 1400) return { ok: false, reason: 'length' };
-  const paras = paragraphs(t);
-  if (paras.length > 4) return { ok: false, reason: 'paragraphs' };
-  if (t.split(/\s+/).filter(Boolean).length > 180) return { ok: false, reason: 'words' };
-  const used = [...t.matchAll(SLOT_RE)].map((m) => m[1]);
-  if (used.some((s) => !(SLOTS as readonly string[]).includes(s))) return { ok: false, reason: 'unknown_slot' };
-  const bare = t.replace(SLOT_RE, '');
-  if (/\d/.test(bare)) return { ok: false, reason: 'digit' };
-  if (/[{}@]/.test(bare) || /http/i.test(bare)) return { ok: false, reason: 'forbidden' };
-  if (!used.includes('ITEM_COUNT') || !used.includes('TOTAL_CONFIRMED')) return { ok: false, reason: 'missing_slot' };
-  if (!opts.estimates && used.includes('TOTAL_ESTIMATED')) return { ok: false, reason: 'estimate_slot' };
-  return { ok: true };
+/** Validate the raw answer before any text is shown or saved. */
+export function checkLetterOpening(answer: string, cause: string): { ok: true; text: string } | { ok: false; reason: string } {
+  const text = answer.trim();
+  if (/\p{Nd}/u.test(text)) return { ok: false, reason: 'digits' };
+  if (!text.startsWith(writing.prefix + ' ') || !/^[A-Za-z]+(?: +[A-Za-z]+)*\.$/.test(text)) {
+    return { ok: false, reason: 'schema' };
+  }
+  const words = text.slice(0, -1).toLowerCase().split(/ +/);
+  if (words.length > writing.maxWords) return { ok: false, reason: 'words' };
+  const expected = letterCauseWord(cause);
+  if (!words.includes(expected) || words.some((word) => word !== expected && !writing.words.includes(word))) {
+    return { ok: false, reason: 'schema' };
+  }
+  return { ok: true, text };
 }
 
 export type SlotValues = Partial<Record<Slot, string>>;

@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
+import com.midknightltd.highwaterlist.logic.Shared
+import com.midknightltd.highwaterlist.logic.builtinBody
 import com.midknightltd.hybridkit.core.Side
 import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.fake.FakeWorld
@@ -160,11 +162,15 @@ class FeaturesTest {
         }
     }
 
-    @Test fun f6TheModelLetterIsUsedWhenItPasses() = runTest {
-        world(answers("f6_good", FeatureIds.F6)) { w ->
-            val out = w.core.writeLetter(LetterIn("a hurricane", listOf("advance"), hasEstimates = false, hasOverLimit = false))
+    @Test fun f6TheCheckedOpeningPrecedesTheFullStandardLetter() = runTest {
+        val opening = "Please help me with my claim after the hurricane."
+        val input = LetterIn("hurricane", listOf("advance"), hasEstimates = true, hasOverLimit = false)
+        val body = builtinBody(Shared.text("tables/letter_builtin.txt"), true, input.asks)
+        world(listOf(FakeAnswer(FeatureIds.F6, side = "ON_DEVICE", text = opening))) { w ->
+            val out = w.core.writeLetter(input)
             assertFalse(out.builtin)
             assertEquals(Side.DEVICE, out.side)
+            assertEquals("$opening\n\n$body", out.body)
         }
     }
 

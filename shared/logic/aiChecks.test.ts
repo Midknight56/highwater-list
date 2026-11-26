@@ -4,7 +4,31 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, checkF8, mergeRows, type MergeRow } from './aiChecks';
 import { numbersIn } from './quoteCheck';
-import { checkLetterDraft } from './letter';
+import { checkLetterOpening } from './letter';
+
+describe('F2 measurement rows', () => {
+  const row = (name: string, qty = 1, age_years: number | null = null) => ({ name, qty, cat: 'electronics', age_years, room: null });
+  it('joins the recorded size row to the TV and keeps its age', () => {
+    const result = checkF2('55 inch tv, 3 years old', [row('tv', 1, 3), row('55 inch')], []);
+    expect(result).toMatchObject({ ok: true, rows: [row('55 inch tv', 1, 3)], dropped: 0, left: [] });
+  });
+  it('uses typed order, keeps the item count, and keeps the left out list', () => {
+    const result = checkF2('two lamps and 55 inch tv, 3 years old', [row('lamp', 2), row('55 inch'), row('tv', 1, 3), row('pc')], []);
+    expect(result).toMatchObject({ rows: [row('lamp', 2), row('55 inch tv', 1, 3)], dropped: 1, left: [{ name: 'pc', why: 'name' }] });
+  });
+  it('does not repeat a size the item already has', () => {
+    expect(checkF2('55-inch tv', [row('55 inch'), row('55-inch tv')], [])).toMatchObject({ rows: [row('55-inch tv')], left: [] });
+  });
+  it('keeps a size-only answer when there is no item row', () => {
+    expect(checkF2('55 inch tv', [row('55 inch')], [])).toMatchObject({ rows: [row('55 inch')], left: [] });
+  });
+  it('does not join a size to an unrelated item', () => {
+    expect(checkF2('55 inch, lamp', [row('55 inch'), row('lamp')], [])).toMatchObject({ rows: [row('lamp')], dropped: 1, left: [{ name: '55 inch', why: 'measurement' }] });
+  });
+  it.each([['1.5 litre', 'kettle'], ['12 kg', 'weight'], ['4 ft', 'ladder'], ['20 cm', 'plate'], ['3 gallons', 'bucket']])('joins %s to %s', (size, item) => {
+    expect(checkF2(`lamp and ${size} ${item}`, [row(item), row(size), row('lamp')], [])).toMatchObject({ rows: [row(`${size} ${item}`), row('lamp')], left: [] });
+  });
+});
 
 const shared = (p: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), 'utf8'));
 const ai = (n: string) => shared(`fixtures/ai/${n}.json`);
@@ -133,12 +157,19 @@ describe('F5', () => {
 });
 
 describe('F6 letter (T23)', () => {
-  it('digits rejected', () => {
-    const f = ai('t23_letter_digits');
-    const r = checkLetterDraft(f.answers[0].text, { estimates: false });
-    expect(r.ok).toBe(false);
+  const prefix = 'Please help me with my claim';
+  it.each([
+    'after the flood', 'after the fire.', 'after the flood and fire.', 'after the flood fire.',
+    'after the flood. Please help.', 'after the flood!', 'after the flood 3.', 'after the flood ٣.',
+    'after the {{ITEM_COUNT}} flood.', 'after the [flood].', 'after the **flood**.',
+    'after this recent home contents damage loss flood for me.', 'after the flood\nhome.',
+  ])('rejects %s', (suffix) => {
+    expect(checkLetterOpening(prefix + ' ' + suffix, 'flood').ok).toBe(false);
   });
-  it('good draft passes', () => expect(checkLetterDraft(ai('f6_good').answers[0].text, { estimates: false }).ok).toBe(true));
+  it('accepts 14 allowed words and requires the exact start', () => {
+    expect(checkLetterOpening(prefix + ' after this recent home contents damage loss flood.', 'flood').ok).toBe(true);
+    expect(checkLetterOpening('Help me with my claim after the flood.', 'flood').ok).toBe(false);
+  });
 });
 
 describe('F7', () => {

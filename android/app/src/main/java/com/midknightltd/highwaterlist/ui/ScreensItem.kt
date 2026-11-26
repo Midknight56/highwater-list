@@ -187,6 +187,7 @@ fun ItemScreen(
             }
         },
     ) {
+        if (!item.confirmed && item.madeBy == "photo") SourceChip(side = item.source)
         HintField(
             label = S("item.name"),
             hint = "",

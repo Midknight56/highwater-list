@@ -12,7 +12,7 @@ import { offerSummary } from './offerCheck';
 import { dueFor } from './dueDates';
 import { findQuote, timingDays } from './quoteCheck';
 import { parseMoney } from './money';
-import { builtinBody, checkLetterDraft, fillSlots, composeLetter } from './letter';
+import { builtinBody, fillSlots, composeLetter } from './letter';
 
 const shared = fileURLToPath(new URL('..', import.meta.url));
 const json = (p: string) => JSON.parse(readFileSync(join(shared, p), 'utf8'));
@@ -97,12 +97,6 @@ describe('letter', () => {
       for (const s of c.expect.has) expect(body).toContain(s);
       for (const s of c.expect.not) expect(body).not.toContain(s);
       expect(body.split('\n\n').length).toBe(c.expect.paragraphs);
-    });
-  }
-  for (const c of cases('letter_check')) {
-    it(`check: ${c.name}`, () => {
-      const r = checkLetterDraft(c.input.text, { estimates: c.input.estimates });
-      expect(r.ok ? 'ok' : r.reason).toBe(c.expect);
     });
   }
   it('fills slots and leaves no token, and a missing policy number shows as a bracket', () => {

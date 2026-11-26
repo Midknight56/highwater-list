@@ -138,7 +138,7 @@ fun LineScreen(
 
         if (left.isNotEmpty()) {
             Text(
-                text = S("line.left_out", "n" to left.size),
+                text = S(if (left.any { it.why == "measurement" }) "line.left_count" else "line.left_out", "n" to left.size),
                 style = Type.bodyBold,
                 color = Tokens.p.text,
                 modifier = Modifier.fillMaxWidth().clickable { showLeft = !showLeft }.testTag("line-left"),
@@ -153,6 +153,7 @@ fun LineScreen(
                                 text = when (r.why) {
                                     "qty" -> S("line.why_qty", "qty" to r.qty)
                                     "age" -> S("line.why_age", "age" to (r.age_years ?: ""))
+                                    "measurement" -> S("line.why_measurement")
                                     else -> S("line.why_name")
                                 },
                                 style = Type.small,

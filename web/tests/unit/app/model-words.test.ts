@@ -46,13 +46,15 @@ describe('model words are shown as plain text', () => {
     const out = await (await features()).whatElse(room, [], []);
     expect(out.pills.filter((p) => p.source === 'model').map((p) => p.name)).toEqual(['bath mat', 'shower curtain']);
   });
-  it('letter draft', async () => {
-    const f = JSON.parse(readFileSync(resolve(process.cwd(), '..', 'shared', 'fixtures', 'ai', 'f6_good.json'), 'utf8'));
-    const plain = String(f.answers[0].text);
-    await script('F6_letter', '## Letter\n' + plain.replace('itemized list', '**itemized list**'));
+  it('letter opening with markup is rejected as sent', async () => {
+    core = await boot('&seed=walkthrough&device=available');
+    core.app.demo!.scripts.push({ match: 'F6_letter', steps: [
+      { text: 'Please help me with my claim after the **hurricane**.' },
+      { text: 'Please help me with my claim after the **hurricane**.' },
+    ] });
     const out = await (await features()).writeLetter({ cause: 'a hurricane', asks: ['advance'], has_estimates: false, has_over_limit: false });
-    expect(out.builtin).toBe(false);
-    expect(out.body).toBe('Letter\n' + plain);
+    expect(out.builtin).toBe(true);
+    expect(out.body).not.toContain('Please help me with my claim');
   });
   it('your page fields', async () => {
     await script('F5_page', { insured_name: '**Sam Lee**', address: null, policy_number: '`HL_22017`', contents_limit_text: '**50,000**', deductible_text: null, period_start: null, period_end: null });

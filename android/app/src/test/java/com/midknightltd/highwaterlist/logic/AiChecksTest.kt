@@ -20,6 +20,47 @@ import org.junit.BeforeClass
 import org.junit.Test
 
 class AiChecksTest {
+    @Test
+    fun testRecordedMeasurementRowJoinsTv() {
+        val result = checkF2("55 inch tv, 3 years old", listOf(
+            LineRow("tv", 1, "electronics", age_years = 3),
+            LineRow("55 inch", 1, "electronics"),
+        ), emptyList())
+        assertEquals(listOf(F2Row("55 inch tv", 1, "electronics", age_years = 3)), result.rows)
+        assertEquals(emptyList<LeftRow>(), result.left)
+    }
+
+    @Test
+    fun testMeasurementJoinsInTypedOrderAndLeavesOtherRowsAlone() {
+        val result = checkF2("2 lamps and 55 inch tv, 3 years old", listOf(
+            LineRow("lamp", 2, "lighting"),
+            LineRow("55 inch", 1, "electronics"),
+            LineRow("tv", 1, "electronics", age_years = 3),
+            LineRow("pc", 1, "electronics"),
+        ), emptyList())
+        assertEquals(listOf(F2Row("lamp", 2, "lighting"), F2Row("55 inch tv", 1, "electronics", age_years = 3)), result.rows)
+        assertEquals(listOf(LeftRow("pc", 1, null, "name")), result.left)
+    }
+
+    @Test
+    fun testUnattachedMeasurementStaysVisibleInLeftOut() {
+        val result = checkF2("55 inch, lamp", listOf(LineRow("55 inch", 1, "other"), LineRow("lamp", 1, "lighting")), emptyList())
+        assertEquals(listOf(F2Row("lamp", 1, "lighting")), result.rows)
+        assertEquals(listOf(LeftRow("55 inch", 1, null, "measurement")), result.left)
+    }
+
+    @Test
+    fun testMeasurementVariantsAndAlreadySizedName() {
+        for ((size, item) in listOf("1.5 litre" to "kettle", "12 kg" to "weight", "4 ft" to "ladder", "20 cm" to "plate", "3 gallons" to "bucket")) {
+            val result = checkF2("$size $item", listOf(LineRow(item, 1, "other"), LineRow(size, 1, "other")), emptyList())
+            assertEquals(listOf(F2Row("$size $item", 1, "other")), result.rows)
+        }
+        assertEquals(listOf(F2Row("55-inch tv", 1, "other")),
+            checkF2("55-inch tv", listOf(LineRow("55 inch", 1, "other"), LineRow("55-inch tv", 1, "other")), emptyList()).rows)
+        assertEquals(listOf(F2Row("55 inch", 1, "other")),
+            checkF2("55 inch tv", listOf(LineRow("55 inch", 1, "other")), emptyList()).rows)
+    }
+
     companion object {
         @BeforeClass
         @JvmStatic

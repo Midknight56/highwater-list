@@ -12,6 +12,13 @@ import { readLine } from '../ai/features';
 import type { LeftRow } from '@shared/logic/aiChecks';
 import { logWhy } from '../app/events';
 
+const LEFT_REASON: Record<LeftRow['why'], string> = {
+  name: 'line.why_name',
+  qty: 'line.why_qty',
+  age: 'line.why_age',
+  measurement: 'line.why_measurement',
+};
+
 export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => void }) {
   const s = useApp();
   const photoId = parse(location.hash).q.get('photo');
@@ -76,14 +83,14 @@ export function LineSheet({ roomId, onClose }: { roomId: string; onClose: () => 
       {note === 'personal' && <p class="small" role="status">{t('line.personal')}</p>}
       {note === 'error' && <p class="err" role="alert">{t('line.error')}</p>}
       {note === 'wait' && <WaitCard next={next} />}
-      {left.length > 0 && <button class="rowlink" data-left aria-haspopup="dialog" onClick={() => setShowLeft(true)}><span class="grow">{t('line.left_out', { n: left.length })}</span></button>}
+      {left.length > 0 && <button class="rowlink" data-left aria-haspopup="dialog" onClick={() => setShowLeft(true)}><span class="grow">{t(left.some((r) => r.why === 'measurement') ? 'line.left_count' : 'line.left_out', { n: left.length })}</span></button>}
       <ReviewRows rows={rows} withAge onChange={(k, p) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)))} onKeep={keep}
         onDrop={(k) => { setRows((rs) => rs.map((r) => (r.key === k ? { ...r, state: 'dropped' } : r))); app.telemetry.log('item_drop', { made_by: 'line' }); }} />
       <Button wide onClick={onClose}>{t('common.done')}</Button>
       {showLeft && (
         <Sheet title={t('line.left_title')} onClose={() => setShowLeft(false)} screen="S6">
           <ul class="list" data-left-list>
-            {left.map((r, i) => <li key={i} class="card stack-s"><strong>{r.name || t('line.no_name')}</strong><span>{r.why === 'qty' ? t('line.why_qty', { qty: r.qty }) : r.why === 'age' ? t('line.why_age', { age: r.age_years ?? '' }) : t('line.why_name')}</span></li>)}
+            {left.map((r, i) => <li key={i} class="card stack-s"><strong>{r.name || t('line.no_name')}</strong><span>{t(LEFT_REASON[r.why], { qty: r.qty, age: r.age_years ?? '' })}</span></li>)}
           </ul>
         </Sheet>
       )}

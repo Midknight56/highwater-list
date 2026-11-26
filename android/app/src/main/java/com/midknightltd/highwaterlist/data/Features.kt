@@ -23,7 +23,8 @@ import com.midknightltd.highwaterlist.logic.checkF3
 import com.midknightltd.highwaterlist.logic.checkF5
 import com.midknightltd.highwaterlist.logic.checkF7
 import com.midknightltd.highwaterlist.logic.checkF8
-import com.midknightltd.highwaterlist.logic.checkLetterDraft
+import com.midknightltd.highwaterlist.logic.checkLetterOpening
+import com.midknightltd.highwaterlist.logic.letterCauseWord
 import com.midknightltd.highwaterlist.logic.personalHit
 import com.midknightltd.highwaterlist.logic.plainRow
 import com.midknightltd.hybridkit.ai.KitPrompt
@@ -442,17 +443,8 @@ private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: 
 data class LetterIn(val cause: String, val asks: List<String>, val hasEstimates: Boolean, val hasOverLimit: Boolean)
 data class LetterOut(val body: String, val side: Side?, val builtin: Boolean, val why: Why? = null, val model: String? = null)
 
-val ASK_WORDS = mapOf("advance" to "an advance payment", "adjuster_visit" to "an adjuster visit", "more_time" to "more time to complete the list")
-
-fun letterPrompt(i: LetterIn): String {
-    fun yn(b: Boolean) = if (b) "yes" else "no"
-    return prompt("f6_letter")
-        .replaceFirst("{cause}", i.cause)
-        .replaceFirst("{asks}", i.asks.mapNotNull { ASK_WORDS[it] }.joinToString(", ").ifEmpty { "none" })
-        .replaceFirst("{yes_or_no}", yn(i.hasEstimates))
-        .replaceFirst("{yes_or_no}", yn(i.hasOverLimit))
-        .trimEnd()
-}
+fun letterPrompt(i: LetterIn): String =
+    fill(prompt("f6_letter"), mapOf("cause" to letterCauseWord(i.cause)))
 
 suspend fun Core.writeLetter(i: LetterIn): LetterOut {
     val t0 = env.clock.nowMs()
@@ -467,19 +459,17 @@ suspend fun Core.writeLetter(i: LetterIn): LetterOut {
 }
 
 private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
-    var kept = ""
+    val body = builtinBody(Shared.text("tables/letter_builtin.txt"), i.hasEstimates, i.asks)
+    var opening = ""
     val got = textCall(FeatureIds.F6, letterPrompt(i), "",
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
         check = { text ->
-            val draft = plainText(text)
-            val c = checkLetterDraft(draft, i.hasEstimates)
-            if (!c.ok) {
-                if (c.reason == "digit") Reject("digits", "write no digits, use the slots") else Reject(reasonCode(c.reason), "letter rule: ${c.reason}")
-            } else { kept = draft; null }
+            val c = checkLetterOpening(text, i.cause)
+            if (c.text == null) Reject(reasonCode(c.reason), "return only the requested opening sentence")
+            else { opening = c.text; null }
         })
-    if (got is Got.Ok) return LetterOut(kept, got.side, builtin = false, model = got.model)
-    val template = Shared.text("tables/letter_builtin.txt")
-    return LetterOut(builtinBody(template, i.hasEstimates, i.asks), null, builtin = true, why = (got as Got.Fallback).why)
+    if (got is Got.Ok) return LetterOut("$opening\n\n$body", got.side, builtin = false, model = got.model)
+    return LetterOut(body, null, builtin = true, why = (got as Got.Fallback).why)
 }
 
 // ---------- F8 prices ----------

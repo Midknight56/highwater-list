@@ -10,15 +10,12 @@ import com.midknightltd.hybridkit.gate.DeviceStatus
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -69,12 +66,11 @@ class ModelWordsTest {
         }
     }
 
-    @Test fun letterDraft() = runTest {
-        val plain = TestShared.fixture("ai/f6_good.json").getValue("answers").jsonArray[0].jsonObject.getValue("text").jsonPrimitive.content
-        world(FeatureIds.F6, "## Letter\n" + plain.replace("itemized list", "**itemized list**")) { w ->
-            val out = w.core.writeLetter(LetterIn("a hurricane", listOf("advance"), hasEstimates = false, hasOverLimit = false))
-            assertFalse(out.builtin)
-            assertEquals("Letter\n$plain", out.body)
+    @Test fun markupInTheLetterOpeningIsRejectedAsSent() = runTest {
+        world(FeatureIds.F6, "Please help me with my claim after the **hurricane**.") { w ->
+            val out = w.core.writeLetter(LetterIn("hurricane", listOf("advance"), hasEstimates = false, hasOverLimit = false))
+            assertTrue(out.builtin)
+            assertTrue(!out.body.startsWith("Please help me with my claim"))
         }
     }
 

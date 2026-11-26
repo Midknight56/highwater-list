@@ -1,5 +1,9 @@
 package com.midknightltd.highwaterlist.logic
 
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+
 val SLOTS = listOf(
     "LOSS_DATE", "ITEM_COUNT", "ROOM_COUNT", "TOTAL_CONFIRMED", "TOTAL_ESTIMATED", "POLICY_NUMBER", "PROOF_DUE_DATE",
 )
@@ -8,11 +12,13 @@ val ASKS = listOf("advance", "adjuster_visit", "more_time")
 
 private val SLOT_RE = Regex("\\{\\{([A-Z_]+)\\}\\}")
 private val TAG_RE = Regex("\\[(estimates|advance|adjuster_visit|more_time): ([^\\]]*)\\]")
-private val DIGIT_RE = Regex("\\d")
-private val FORBIDDEN_CHARS_RE = Regex("[{}@]")
-private val HTTP_RE = Regex("http", RegexOption.IGNORE_CASE)
+private val OPENING_RE = Regex("[A-Za-z]+(?: +[A-Za-z]+)*\\.")
+private val DIGIT_RE = Regex("\\p{Nd}")
+private val SPACES_RE = Regex(" +")
+private val ARTICLE_RE = Regex("^(an?|the) ")
+private const val WRITING_RULES = "rules/writing-words.json"
 
-data class LetterCheck(val ok: Boolean, val reason: String? = null)
+data class LetterOpeningCheck(val text: String? = null, val reason: String? = null)
 
 data class LetterPart(
     val text: String,
@@ -50,21 +56,25 @@ fun builtinBody(template: String, estimates: Boolean, asks: List<String>): Strin
     return paragraphs(kept).joinToString("\n\n")
 }
 
-fun checkLetterDraft(text: String?, estimates: Boolean): LetterCheck {
-    val t = (text ?: "").trim()
-    if (t.length < 200 || t.length > 1400) return LetterCheck(ok = false, reason = "length")
-    val paras = paragraphs(t)
-    if (paras.size > 4) return LetterCheck(ok = false, reason = "paragraphs")
-    val words = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.size > 180) return LetterCheck(ok = false, reason = "words")
-    val used = SLOT_RE.findAll(t).map { it.groupValues[1] }.toList()
-    if (used.any { it !in SLOTS }) return LetterCheck(ok = false, reason = "unknown_slot")
-    val bare = SLOT_RE.replace(t, "")
-    if (DIGIT_RE.containsMatchIn(bare)) return LetterCheck(ok = false, reason = "digit")
-    if (FORBIDDEN_CHARS_RE.containsMatchIn(bare) || HTTP_RE.containsMatchIn(bare)) return LetterCheck(ok = false, reason = "forbidden")
-    if ("ITEM_COUNT" !in used || "TOTAL_CONFIRMED" !in used) return LetterCheck(ok = false, reason = "missing_slot")
-    if (!estimates && "TOTAL_ESTIMATED" in used) return LetterCheck(ok = false, reason = "estimate_slot")
-    return LetterCheck(ok = true)
+fun letterCauseWord(cause: String): String {
+    val word = cause.trim().lowercase().replace(ARTICLE_RE, "")
+    val causes = Shared.json(WRITING_RULES).getValue("causes").jsonArray
+    return if (causes.any { it.jsonPrimitive.content == word }) word else "loss"
+}
+
+/** Validate the raw answer before any text is shown or saved. */
+fun checkLetterOpening(answer: String, cause: String): LetterOpeningCheck {
+    val text = answer.trim()
+    val rules = Shared.json(WRITING_RULES)
+    val prefix = rules.getValue("prefix").jsonPrimitive.content
+    if (DIGIT_RE.containsMatchIn(text)) return LetterOpeningCheck(reason = "digits")
+    if (!text.startsWith("$prefix ") || !OPENING_RE.matches(text)) return LetterOpeningCheck(reason = "schema")
+    val words = text.dropLast(1).lowercase().split(SPACES_RE)
+    if (words.size > rules.getValue("maxWords").jsonPrimitive.int) return LetterOpeningCheck(reason = "words")
+    val expected = letterCauseWord(cause)
+    val allowed = rules.getValue("words").jsonArray.map { it.jsonPrimitive.content }.toSet()
+    if (expected !in words || words.any { it != expected && it !in allowed }) return LetterOpeningCheck(reason = "schema")
+    return LetterOpeningCheck(text = text)
 }
 
 fun fillParts(body: String, values: Map<String, String?>): List<LetterPart> {

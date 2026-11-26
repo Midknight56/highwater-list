@@ -14,9 +14,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.midknightltd.highwaterlist.data.Consent
 import com.midknightltd.highwaterlist.data.FeatureIds
+import com.midknightltd.highwaterlist.data.addProposals
 import com.midknightltd.highwaterlist.debug.DebugWorld
 import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
+import com.midknightltd.highwaterlist.logic.LineRow
 import com.midknightltd.hybridkit.fake.FakeAnswer
 import com.midknightltd.hybridkit.fake.FakeWorld
 import com.midknightltd.hybridkit.gate.DeviceStatus
@@ -87,6 +89,19 @@ class RowsParityTest {
     }
 
     private fun DebugWorld.room(i: Int) = core.workspace.value.orderedRooms[i]
+
+    @Test fun photoProposalShowsItsSourceInTheEditorBeforeSave() {
+        val w = world(device = true)
+        val row = w.core.addProposals(
+            listOf(LineRow("kettle", 1, "kitchenware")), w.room(0).id, source = "device", madeBy = "photo",
+        ).single()
+        show(w, Screen.ItemDetail(row.id))
+        assertEquals(false, w.core.workspace.value.items[row.id]?.confirmed)
+        seen(S("chip.device"))
+        // Save is pinned below the scrolling content, so it is pressed where it is.
+        rule.onNodeWithTag("item-save", useUnmergedTree = true).performClick()
+        assertEquals(true, w.core.workspace.value.items[row.id]?.confirmed)
+    }
 
     @Test fun modelMissingCardOffersReviewPhotoThenACropStep() {
         val w = world(device = false)

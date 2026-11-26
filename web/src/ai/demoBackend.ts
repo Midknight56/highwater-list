@@ -48,7 +48,7 @@ export function plainAnswer(prompt: string): string {
     const rows = prompt.split('\n').filter((l) => /^\d+\./.test(l.trim()));
     return JSON.stringify({ estimates: rows.map((l) => ({ n: Number(l.trim().split('.')[0]), low: 100, high: 180 })) });
   }
-  if (f === 'F6_letter') return 'I am writing about my claim for the loss on {{LOSS_DATE}}. I have listed {{ITEM_COUNT}} items across {{ROOM_COUNT}} rooms, with {{TOTAL_CONFIRMED}} in checked prices. I can send anything else you need.';
+  if (f === 'F6_letter') return prompt.match(/Please help me with my claim after the [a-z]+\./)?.[0] ?? '';
   if (f === 'F5_page') return JSON.stringify({ insured_name: 'Pat Example', address: '1 Harbour Road', policy_number: 'HL 2201 77', contents_limit_text: '$50,000', deductible_text: '$1,000', period_start: '2026-01-01', period_end: '2027-01-01' });
   return 'ready';
 }

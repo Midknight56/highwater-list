@@ -1,12 +1,2 @@
-Write the body of a short, polite cover letter from a policyholder to their home insurer.
-It goes with an itemized contents list after {cause}.
-Plain English. No legal claims. No threats. No promises.
-At most four short paragraphs and 180 words.
-Do not write any digits. Where a fact is needed, write one of these slots exactly as shown:
-{{LOSS_DATE}} {{ITEM_COUNT}} {{ROOM_COUNT}} {{TOTAL_CONFIRMED}} {{TOTAL_ESTIMATED}} {{POLICY_NUMBER}} {{PROOF_DUE_DATE}}
-You must use {{ITEM_COUNT}} and {{TOTAL_CONFIRMED}}. Use {{TOTAL_ESTIMATED}} only if estimates is yes.
-Do not write a greeting or a sign off. The app adds them.
-
-Requests to include: {asks}
-Estimates: {yes_or_no}
-Some classes are over the policy limit: {yes_or_no}
+Write exactly this opening sentence: Please help me with my claim after the {cause}.
+Use plain, short words. Return the sentence only.

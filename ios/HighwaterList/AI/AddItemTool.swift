@@ -12,6 +12,7 @@ actor ProposalSink {
   private(set) var taken: [AIChecks.LineRow] = []
   /// Rows the content checks refused, with the reason, so the person is shown them (a valid row is never dropped unseen).
   private(set) var left: [AIChecks.LeftRow] = []
+  private(set) var hadInvalidRow = false
   let bounds: AnswerBounds?
 
   init(bounds: AnswerBounds? = nil) { self.bounds = bounds }
@@ -36,12 +37,14 @@ actor ProposalSink {
     if cancelled { return "rejected: the request was stopped" }
     let key = [Names.normal(row.name), String(row.qty), row.ageYears.map(String.init) ?? "-", (row.room ?? "-").lowercased()].joined(separator: "|")
     if ids[key] != nil { return "ok" }
-    if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") { return "rejected: \(rule)" }
+    if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") {
+      hadInvalidRow = true
+      return "rejected: \(rule)"
+    }
     let result = AIChecks.checkF2(line: line, items: [row], rooms: rooms, emptyName: emptyName)
-    guard case let .ok(checked, _, _) = result, !checked.isEmpty else {
+    guard case let .ok(checked, _, _) = result else {
       // The same refused row offered twice is listed once.
       if refusedKeys.insert(key).inserted { left.append(contentsOf: result.left) }
-      if result.left.first?.why == .emptyName { return "rejected: this does not name an item" }
       return "rejected: use only words, counts and ages the line states"
     }
     ids[key] = rows.count

@@ -6,6 +6,7 @@ struct LineScreen: View {
   @Environment(Nav.self) private var nav
   let roomId: String
   @State private var text = ""
+  @FocusState private var lineFocused: Bool
   @State private var credentialWait = CredentialWaitStatus()
   @State private var busy = false
   @State private var ids: [String] = []
@@ -20,11 +21,11 @@ struct LineScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("line.title"), close: { task?.cancel(); nav.close() }) {
-      ModelBanner(roomId: roomId, openType: nil).padding(.horizontal, -T.edge)
       FieldBox(label: S.t("line.label"), error: text.count > 300 ? S.t("line.long", ["max": 300]) : error) {
         TextField("", text: $text, prompt: Text(S.t("line.hint")).foregroundStyle(T.p.secondText), axis: .vertical)
           .lineLimit(2...5)
           .textInputAutocapitalization(.never)
+          .focused($lineFocused)
           .disabled(busy)
       }
       .pointTarget("line.field")
@@ -37,11 +38,14 @@ struct LineScreen: View {
                    why: text.trimmingCharacters(in: .whitespaces).isEmpty ? S.t("line.empty") : (text.count > 300 ? S.t("line.long", ["max": 300]) : nil),
                    fix: .point("line.field")) { submit(grant: false) }
       }
-      if let note {
+      let scanText = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+      let cloudCanRead = app.canReadInCloud(scanText)
+      ReadModelCard(model: app.gateState, cloudCanRead: cloudCanRead) { lineFocused = true }
+      if let note, note != S.t("line.error") || !ReadModelCard.isVisible(model: app.gateState, cloudCanRead: cloudCanRead) {
         WaitCard(title: note)
       }
       if !left.isEmpty {
-        let words = AppModel.leftOutWords(left.count, includesNonItem: left.contains { $0.why == .measurement || $0.why == .emptyName })
+        let words = AppModel.leftOutWords(left.count, includesMeasurement: left.contains { $0.why == .measurement })
         LeftOutLine(text: words, id: "line.left_out") { showLeft = true }
       }
       if let putIn {
@@ -88,7 +92,7 @@ struct LineScreen: View {
         ids = rows.map(\.id)
         putIn = moved
         note = n
-        text = ""
+        if n != S.t("line.none") { text = "" }
       case let .needsSend(req): request = req
       case let .failed(why): error = why
       }
@@ -101,6 +105,9 @@ struct LineScreen: View {
     let rows = app.addProposals([(plain.row.name, 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "line", originalWords: plain.originalWords)
     link(rows)
     ids = rows.map(\.id)
+    putIn = nil
+    note = nil
+    left = []
     text = ""
   }
 

@@ -92,16 +92,17 @@ struct AIChecksTests {
     #expect(r == .empty(dropped: 1, left: [.init(name: "gold watch", qty: 1, ageYears: nil, why: .name)]))
   }
 
-  @Test func f2RecordedNegationIsListedInLeftOut() throws {
+  @Test func f2AllNonItemsReturnAnEmptySuccess() throws {
     let pattern = try #require(AIChecks.emptyNamePattern(shared: sharedURL))
     let result = AIChecks.checkF2(line: "nothing was damaged in the garage", items: [
-      .init(name: "nothing", qty: 1, cat: "other"),
+      .init(name: "nothing", qty: 1, cat: "other"), .init(name: "None.", qty: 1, cat: "other"),
     ], rooms: rooms, emptyName: pattern)
-    #expect(result == .ok(rows: [], dropped: 1, left: [.init(name: "nothing", qty: 1, why: .emptyName)]))
+    #expect(result == .ok(rows: [], dropped: 0, left: []))
+    #expect(AIChecks.checkF2(line: "nothing", items: [], rooms: rooms, emptyName: pattern) == .empty(dropped: 0, left: []))
   }
 
-  @Test(arguments: ["None.", "no damage", "n/a", "not damaged", "not applicable", "no items"])
-  func f2EmptyNameIsListedBesideAnItem(_ name: String) throws {
+  @Test(arguments: ["None.", "no damage", "n/a", "not applicable", "no items"])
+  func f2NonItemsAreIgnoredBesideAnItem(_ name: String) throws {
     let pattern = try #require(AIChecks.emptyNamePattern(shared: sharedURL))
     let phone = AIChecks.LineRow(name: "Nothing Phone 2", qty: 1, cat: "electronics")
     let result = AIChecks.checkF2(line: "\(name); Nothing Phone 2", items: [
@@ -109,7 +110,10 @@ struct AIChecksTests {
     ], rooms: rooms, emptyName: pattern)
     guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
     #expect(rows.map(\.row) == [phone])
-    #expect(dropped == 1 && left == [.init(name: name, qty: 1, why: .emptyName)])
+    #expect(dropped == 0 && left.isEmpty)
+    #expect(AIChecks.checkF2(line: "sofa", items: [
+      .init(name: name, qty: 1, cat: "other"), phone,
+    ], rooms: rooms, emptyName: pattern) == .empty(dropped: 1, left: [.init(name: phone.name, qty: 1, why: .name)]))
   }
 
   @Test func f2RecordedQuantityPrefixesKeepBothRows() {
@@ -222,6 +226,35 @@ struct AIChecksTests {
       Issue.record("digits from the item name are fine")
     }
     #expect(AIChecks.checkF3("The sofa got wet and is worth $400 less.", notes: "wet", itemName: "sofa") == .failed("currency"))
+  }
+
+  @Test func f3RefusesContradictoryDamageAndKeepsAmbiguousWordsEligible() throws {
+    let rules = try #require(AIChecks.NoteRules.load(shared: sharedURL))
+    #expect(AIChecks.checkF3("The bike was not damaged.", notes: "bent frame", itemName: "Bike", rules: rules) == .failed("damage"))
+    #expect(AIChecks.checkF3("The bike was damaged.", notes: "fine, no damage", itemName: "Bike", rules: rules) == .failed("damage"))
+    #expect(AIChecks.checkF3("The lamp is damaged.", notes: "idk", itemName: "Lamp", rules: rules) == .ok("The lamp is damaged."))
+    #expect(AIChecks.checkF3("The chair was damaged by my neighbor.", notes: "my neighbor did it", itemName: "Chair", rules: rules) == .ok("The chair was damaged by my neighbor."))
+  }
+
+  @Test func f3RecordedDeviceNotesUseTheSharedWordingRules() throws {
+    struct Fixture: Decodable {
+      struct Note: Decodable {
+        let id: String
+        let item: String?
+        let words: String
+        let raw: String?
+        let refused: Bool?
+      }
+      let notes: [Note]
+      let noteRules: [Note]
+    }
+    let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: sharedURL.appending(path: "fixtures/sweep/highwater-raw.json")))
+    let rules = try #require(AIChecks.NoteRules.load(shared: sharedURL))
+    for note in fixture.notes + fixture.noteRules {
+      guard let raw = note.raw else { continue }
+      let checked = AIChecks.checkF3(raw, notes: note.words, itemName: note.item ?? "Lamp", rules: rules)
+      #expect(checked == (note.refused == true ? .failed("context") : .ok(raw)), "\(note.id)")
+    }
   }
 
   @Test(arguments: ["3", "٣"])

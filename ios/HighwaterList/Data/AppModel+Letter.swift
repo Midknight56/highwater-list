@@ -64,7 +64,7 @@ extension AppModel {
   /// "Write it": request an opening on the device first, with cloud available after consent.
   /// The checked opening goes above the app's complete letter.
   func writeLetterDraft(asks: [Letter.Ask], grantSend: Bool = false) async -> DraftResult {
-    let canCloud = cloudBlock(text: "") == nil && online
+    let canCloud = canReadInCloud("")
     if grantSend, canCloud { grantText("F6_letter") }
     let cloudText = canCloud && consent.textFeatures.contains("F6_letter")
     let started = Date()

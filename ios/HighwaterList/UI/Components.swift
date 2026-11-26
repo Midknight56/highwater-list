@@ -714,3 +714,26 @@ struct IconButtonFace: View {
     SymbolIcon(icon).frame(width: side, height: side)
   }
 }
+
+/// Offers a manual route when neither available path can do this read.
+struct ReadModelCard: View {
+  let model: ModelGate.State
+  let cloudCanRead: Bool
+  let onType: () -> Void
+
+  static func isVisible(model: ModelGate.State, cloudCanRead: Bool) -> Bool {
+    model != .ready && !cloudCanRead
+  }
+
+  var body: some View {
+    if Self.isVisible(model: model, cloudCanRead: cloudCanRead) {
+      CardBox {
+        VStack(alignment: .leading, spacing: T.pad) {
+          Text(ModelGate.defaultSentence(model)).font(T.bodyBold).foregroundStyle(T.p.text)
+          Button(S.t("gate.type_it"), action: onType).buttonStyle(.sandbagSecond)
+        }
+      }
+      .accessibilityIdentifier("read.model_missing")
+    }
+  }
+}

@@ -121,6 +121,10 @@ struct LetterScreen: View {
       } else {
         Button(S.t("letter.write")) { write(grant: false) }.buttonStyle(.sandbag)
       }
+      ReadModelCard(model: app.gateState, cloudCanRead: app.canReadInCloud("")) {
+        if body_.isEmpty { useBuiltin() }
+        editing = true
+      }
       if let note { Text(note).font(T.small).foregroundStyle(T.p.text) }
       if app.missingPolicyNumber { ErrorLine(text: S.t("send.policy_number")) }
       if let draft { compare(draft) }

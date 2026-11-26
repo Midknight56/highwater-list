@@ -19,6 +19,7 @@ struct ItemScreen: View {
   @State private var confirmBack = false
   @State private var confirmDelete = false
   @State private var noteWords = ""
+  @FocusState private var noteFocused: Bool
   @State private var editingOwnNote = false
   @State private var noteSide: SourceChip.Side?
   @State private var credentialWait = CredentialWaitStatus()
@@ -164,15 +165,19 @@ struct ItemScreen: View {
           get: { editingOwnNote ? draft.damageNote : plainAnswer(draft.damageNote) },
           set: { draft.damageNote = $0; editingOwnNote = true }
         )
-        TextField("", text: shownNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4)
+        TextField("", text: shownNote, prompt: Text(S.t("item.note_words")).foregroundStyle(T.p.secondText), axis: .vertical).lineLimit(2...4).focused($noteFocused)
       }
       .pointTarget("item.note")
       // A model wrote the note: the person reads it before the save.
       if noteSide != nil { Text(S.t("item.read_note")).font(T.smallBold).foregroundStyle(T.p.waitWords) }
       if let e = errors["note"] { ErrorLine(text: e) }
+      let words = draft.damageNote.trimmingCharacters(in: .whitespacesAndNewlines)
       let noteEmpty = draft.damageNote.trimmingCharacters(in: .whitespaces).isEmpty
       MainButton(title: S.t("item.write_it"), id: "item.write_it", why: noteEmpty ? "Type a few words first." : nil,  // words-ok: no key
                  fix: .point("item.note"), busy: noteBusy ? credentialWait.words ?? S.t("common.writing") : nil, kind: .second) { noteWords = draft.damageNote; runNote(grant: false) }
+      if !isNew || !words.isEmpty {
+        ReadModelCard(model: app.gateState, cloudCanRead: app.canReadInCloud(draft.name + " " + words)) { noteFocused = true }
+      }
     }
   }
 

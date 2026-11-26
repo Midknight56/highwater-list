@@ -187,18 +187,24 @@ final class AIService {
     var model = first.answer?.modelName
     var rows = await sink.rows
     var left = await sink.left
+    let taken = await sink.taken
+    let hadInvalidRow = await sink.hadInvalidRow
+    var emptySuccess = false
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
     let measurement = lineMeasurement
     // Too many rows in all breaks a limit too: the whole tool answer is refused and the guided ask below runs.
-    if case .fail = bounds.check(json: ProposalSink.json(await sink.taken), "f2_line_items.schema.json") {
+    if case .fail = bounds.check(json: ProposalSink.json(taken), "f2_line_items.schema.json") {
       rows = []
       left = []
       failure = .badOutput
-    } else if let measurement {
-      rows = AIChecks.joinMeasurements(line: line, rows: rows, left: &left, matching: measurement)
+    } else {
+      emptySuccess = first.answer != nil && !taken.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow
+      if let measurement {
+        rows = AIChecks.joinMeasurements(line: line, rows: rows, left: &left, matching: measurement)
+      }
     }
-    if rows.isEmpty, failure == nil || failure == .badOutput {
+    if rows.isEmpty, !emptySuccess, failure == nil || failure == .badOutput {
       // No row accepted: ask once more with guided generation (5c F2).
       let bounds = bounds
       let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
@@ -213,7 +219,10 @@ final class AIService {
       switch second {
       case let .answer(a):
         let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms, measurement: measurement, emptyName: emptyName)
-        if case let .ok(good, _, _) = checked { rows = good }
+        if case let .ok(good, _, _) = checked {
+          rows = good
+          emptySuccess = good.isEmpty
+        }
         // What the tool pass refused stays listed beside what the guided answer left out.
         for r in checked.left where !left.contains(r) { left.append(r) }
         source = a.source
@@ -223,7 +232,8 @@ final class AIService {
         failure = AIFailure(kind)
       }
     }
-    if rows.isEmpty, !left.contains(where: { $0.why == .emptyName }) { return plain(failure ?? .badOutput) }
+    if rows.isEmpty, !emptySuccess { return plain(failure ?? .badOutput) }
+    if emptySuccess { left = [] }
     return LineOutcome(rows: rows, source: source, model: model, left: left, plain: nil, failure: nil)
   }
 
@@ -233,20 +243,22 @@ final class AIService {
 
   // MARK: F3 damage note
 
-  func writeNote(name: String, state: String, words: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
+  func writeNote(name: String, state: String?, words: String, cloudText: Bool) async -> Result<Sourced<String>, AIFailure> {
     if !gate.isReady && !cloudText { return .failure(.missing) }
     #if DEBUG
     script(DemoScript.f3(name: name, state: state, words: words))
     #endif
+    let rules = prompts.noteRules
     let out = await router.run(textSpec("F3_note", cloudText: cloudText), prompt: prompts.f3(name: name, state: state, words: words)) { text in
-      switch AIChecks.checkF3(text, notes: words, itemName: name) {
+      switch AIChecks.checkF3(plainAnswer(text), notes: words, itemName: name, rules: rules, deviceContext: false) {
       case .ok: .pass
+      case .failed("damage"): .fail(rule: "do not add a claim about damage")
       case let .failed(rule): .fail(rule: "the note broke the \(rule) rule")
       }
     }
     switch out {
     case let .answer(a):
-      if case let .ok(clean) = AIChecks.checkF3(a.value, notes: words, itemName: name) { return .success(Sourced(value: clean, source: a.source, model: a.modelName, reported: a.sourceReported)) }
+      if case let .ok(clean) = AIChecks.checkF3(plainAnswer(a.value), notes: words, itemName: name, rules: rules, deviceContext: a.source == .onDevice) { return .success(Sourced(value: clean, source: a.source, model: a.modelName, reported: a.sourceReported)) }
       return .failure(.badOutput)
     case let .failed(kind, _): return .failure(AIFailure(kind))
     }

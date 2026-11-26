@@ -103,11 +103,11 @@ struct PhotoScreen: View {
     }
   }
 
-  private var savedView: some View {
+  @ViewBuilder private var savedView: some View {
     CardBox {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(S.t("photo.saved")).font(T.bodyBold).foregroundStyle(T.p.text)
-        Button(S.t("photo.type_them")) { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        Button(S.t("photo.type_them"), action: typeItems).buttonStyle(.sandbag)
         if app.cloudPhotoOffered {
           Button(S.t("photo.review")) { step = .crop; app.log("crop_review_start", [:]) }.buttonStyle(.sandbagSecond)
         } else if app.online, !app.consent.cloudHelpOn {
@@ -116,6 +116,12 @@ struct PhotoScreen: View {
         Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbagSecond)
       }
     }
+    ReadModelCard(model: app.gateState, cloudCanRead: app.cloudPhotoOffered, onType: typeItems)
+  }
+
+  private func typeItems() {
+    app.pendingPhotoLink = photoId
+    nav.sheet = .line(roomId)
   }
 
   private var cropView: some View {
@@ -129,6 +135,7 @@ struct PhotoScreen: View {
       }
       .buttonStyle(.sandbag)
       Button(S.t("common.back")) { step = .saved }.buttonStyle(.sandbagSecond)
+      ReadModelCard(model: app.gateState, cloudCanRead: app.cloudPhotoOffered, onType: typeItems)
     }
   }
 
@@ -137,7 +144,7 @@ struct PhotoScreen: View {
       VStack(alignment: .leading, spacing: T.gap) {
         Text(message ?? S.t("photo.error")).font(T.bodyBold).foregroundStyle(T.p.text)
         Text(S.t("photo.saved")).font(T.small).foregroundStyle(T.p.secondText)
-        Button(S.t("photo.type_them")) { app.pendingPhotoLink = photoId; nav.sheet = .line(roomId) }.buttonStyle(.sandbag)
+        Button(S.t("photo.type_them"), action: typeItems).buttonStyle(.sandbag)
         Button(S.t("common.done")) { nav.close() }.buttonStyle(.sandbagSecond)
       }
     }
@@ -168,10 +175,16 @@ struct PhotoScreen: View {
       case let .added(rows, _, note, _):
         proposalIds = rows.map(\.id)
         message = note
-        step = rows.isEmpty ? .failed : .review
+        if rows.isEmpty { step = note == nil ? .saved : .failed }
+        else { step = .review }
       case let .failed(text):
-        message = text
-        step = .failed
+        if ReadModelCard.isVisible(model: app.gateState, cloudCanRead: app.cloudPhotoOffered) {
+          message = nil
+          step = .saved
+        } else {
+          message = text
+          step = .failed
+        }
       case .needsSend: step = .saved
       }
     }

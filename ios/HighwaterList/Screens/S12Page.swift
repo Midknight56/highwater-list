@@ -8,6 +8,7 @@ struct PageScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(Nav.self) private var nav
   @State private var draft = PersonalPage(updatedAt: Dates.stamp())
+  @FocusState private var nameFocused: Bool
   @State private var limitText = ""
   @State private var deductibleText = ""
   @State private var startText = ""
@@ -23,7 +24,12 @@ struct PageScreen: View {
     ScreenFrame(title: S.t("page.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
       Label { Text(S.t("page.never")) } icon: { SymbolIcon(T.icon.lockFilled) }.font(T.smallBold).foregroundStyle(T.p.ok)
       Text(S.t("page.type_it")).font(T.bodyBold).foregroundStyle(T.p.text)
-      HintField(label: S.t("page.name"), hint: S.t("page.name_hint"), text: $draft.insuredName)
+      ReadModelCard(model: app.gateState, cloudCanRead: false) { nameFocused = true }
+      FieldBox(label: S.t("page.name"), error: nil) {
+        TextField("", text: $draft.insuredName, prompt: Text(S.t("page.name_hint")).foregroundStyle(T.p.secondText))
+          .textInputAutocapitalization(.sentences)
+          .focused($nameFocused)
+      }
       HintField(label: S.t("page.address"), hint: "Street, town", text: $draft.address)
       HintField(label: S.t("page.policy_number"), hint: S.t("page.policy_number_hint"), text: $draft.policyNumber, error: nil, capitalization: .characters)
       HintField(label: S.t("page.claim_number"), hint: S.t("page.claim_number_hint"), text: $draft.claimNumber, capitalization: .characters)

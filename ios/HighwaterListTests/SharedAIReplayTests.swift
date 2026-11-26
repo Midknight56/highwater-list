@@ -63,6 +63,8 @@ struct AIReplayFixture: Sendable {
 
 @MainActor
 struct SharedAIReplayTests {
+  static let sweepPath = "sweep/highwater-raw.json"
+
   @Test(arguments: AIReplayFixture.File.allCases)
   func replay(_ file: AIReplayFixture.File) async throws {
     let fixture = try AIReplayFixture.read(file, shared: Rig.sharedURL)
@@ -74,13 +76,79 @@ struct SharedAIReplayTests {
     case .booklet, .badQuote:
       try await booklet(fixture)
     case .personalPage:
-      // Known gap until the F5 personal page photo read lands on its own branch, which replaces this with a replay.
-      withKnownIssue { Issue.record("\(fixture.test): expected contents limit \(fixture.expect["contents_limit_minor"]!.serialized()), deductible \(fixture.expect["deductible_minor"]!.serialized()) and \(fixture.expect["marks"]!.serialized()) review marks. iPhone S12 is typed only and has no F5 reader.") }
+      try PageTypedOnlyTests().typedPageSavesTheManuallyEnteredAmounts(fixture)
     case .bookletQuota, .priceQuota:
       try await SharedAIJobReplay.quota(fixture, isBooklet: file == .bookletQuota)
     case .stalePrices:
       try await SharedAIJobReplay.stalePrices(fixture)
     }
+  }
+
+  private struct SweepFixture: Decodable {
+    struct Note: Decodable {
+      let id: String
+      let item: String
+      let words: String
+      let raw: String?
+      let refused: Bool?
+    }
+    struct Opening: Decodable {
+      let id: String
+      let cause: String
+      let raw: String
+    }
+    let notes: [Note]
+    let letters: [Opening]
+
+    @MainActor static func load() throws -> Self {
+      let path = Rig.sharedURL.appending(path: "fixtures/\(SharedAIReplayTests.sweepPath)")
+      return try JSONDecoder().decode(Self.self, from: Data(contentsOf: path))
+    }
+  }
+
+  @Test func recordedDamageNotes() async throws {
+    let fixture = try SweepFixture.load()
+    for note in fixture.notes {
+      let steps: [FakeBackend.Step] = note.raw.map { [.answer($0, source: .onDevice)] } ?? []
+      let r = Rig(steps: steps)
+      let result = await r.app.writeNote(item: r.add(note.item), words: note.words)
+      switch result {
+      case let .own(words):
+        #expect(note.raw == nil || note.refused == true, "\(note.id)")
+        #expect(words == note.words, "\(note.id)")
+      case let .note(text, side):
+        #expect(note.refused != true && text == note.raw && side == .device, "\(note.id)")
+      case .needsSend:
+        Issue.record("\(note.id): expected a local result")
+      }
+      #expect(r.fake.requests.count == (note.raw == nil ? 0 : 1), "\(note.id)")
+    }
+  }
+
+  @Test func recordedLetterOpenings() async throws {
+    for opening in try SweepFixture.load().letters {
+      let r = Rig(steps: [.answer(opening.raw, source: .onDevice)], claim: false)
+      let cause = r.app.labels.cause[opening.cause] == nil ? "other" : opening.cause
+      let started = r.app.startClaim(lossDate: "2026-10-28", cause: cause, currency: "USD", places: 2, home: "house")
+      try #require(started, "\(opening.id)")
+      guard case let .draft(body, side, _) = await r.app.writeLetterDraft(asks: []) else {
+        Issue.record("\(opening.id): expected the recorded opening")
+        continue
+      }
+      #expect(body == opening.raw + "\n\n" + r.app.builtinLetterBody(asks: []))
+      #expect(side == .device)
+    }
+  }
+
+  @Test func cloudDamageNotesUseTheCommonChecks() async {
+    let answer = "The lamp is not described in the notes."
+    let r = Rig(steps: [.answer(answer, source: .inCloud)], availability: .deviceNotEligible)
+    r.cloudOn(text: ["F3_note"])
+    guard case let .note(text, side) = await r.app.writeNote(item: r.add("Lamp"), words: "idk") else {
+      Issue.record("Expected the checked cloud note")
+      return
+    }
+    #expect(text == answer && side == .cloud)
   }
 
   private func line(_ f: AIReplayFixture, file: AIReplayFixture.File) async throws {

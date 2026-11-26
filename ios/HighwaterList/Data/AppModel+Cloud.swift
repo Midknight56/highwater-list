@@ -50,6 +50,9 @@ extension AppModel {
     return nil
   }
 
+  /// Whether the cloud could take this payload after the person's approval.
+  func canReadInCloud(_ text: String) -> Bool { online && cloudBlock(text: text) == nil }
+
   /// True when the first try of a text feature may use the cloud: all checks pass and the person said yes to
   /// text sends of this feature.
   func cloudTextAllowed(_ feature: String, text: String) -> Bool {

@@ -6,18 +6,21 @@ import HighwaterLogic
 struct Prompts {
   let shared: URL
   let openingRules: Letter.OpeningRules?
+  let noteRules: AIChecks.NoteRules?
 
   init(shared: URL) {
     self.shared = shared
     openingRules = Letter.OpeningRules.load(shared: shared)
+    noteRules = AIChecks.NoteRules.load(shared: shared)
   }
 
   func text(_ name: String) -> String {
     (try? String(contentsOf: shared.appending(path: "prompts/\(name).txt"), encoding: .utf8)) ?? ""
   }
 
-  private func fill(_ name: String, _ values: [String: String]) -> String {
+  private func fill(_ name: String, _ values: [String: String], omitting line: String? = nil) -> String {
     var t = text(name)
+    if let line { t = t.replacingOccurrences(of: line + "\n", with: "") }
     for (k, v) in values { t = t.replacingOccurrences(of: "{\(k)}", with: v) }
     return t.trimmingCharacters(in: .whitespacesAndNewlines)
   }
@@ -39,7 +42,10 @@ struct Prompts {
     fill("f2_line_tool", ["line_json_string": jsonString(line), "room_names_json": jsonArray(rooms)])
   }
 
-  func f3(name: String, state: String, words: String) -> String { fill("f3_note", ["name": name, "damage_state": state, "words": words]) }
+  func f3(name: String, state: String?, words: String) -> String {
+    fill("f3_note", ["name": name, "damage_state": state ?? "", "words": words],
+         omitting: state == nil ? "State: {damage_state}" : nil)
+  }
 
   func f6(cause: String) -> String? {
     openingRules.map { fill("f6_letter", ["cause": $0.causeWord(cause)]) }

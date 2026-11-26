@@ -41,6 +41,11 @@ struct WhatElseScreen: View {
         if pills.isEmpty { Text(S.t("else.empty")).font(T.body).foregroundStyle(T.p.secondText) }
         Button(S.t("else.more")) { load() }.buttonStyle(.sandbagSecond)
       }
+      if let room = app.room(roomId) {
+        ReadModelCard(model: app.gateState, cloudCanRead: app.canReadInCloud(app.suggestionScanText(room: room))) {
+          nav.sheet = .newItem(roomId)
+        }
+      }
       Button(S.t("common.done")) { finish() }.buttonStyle(.sandbag)
     }
     .onAppear { if asked == 0 { load() } }

@@ -89,8 +89,8 @@ extension AppModel {
 
   // MARK: F2 typed line (S6)
 
-  static func leftOutWords(_ n: Int, includesNonItem: Bool = false) -> String {
-    S.t(includesNonItem ? "line.left_count" : "line.left_out", ["n": n])
+  static func leftOutWords(_ n: Int, includesMeasurement: Bool = false) -> String {
+    S.t(includesMeasurement ? "line.left_count" : "line.left_out", ["n": n])
   }
 
   /// The sheet behind it: one entry for each row, with its own words and the reason.
@@ -101,7 +101,6 @@ extension AppModel {
       case .qty: S.t("line.why_qty", ["qty": r.qty])
       case .age: S.t("line.why_age", ["age": r.ageYears.map(String.init) ?? ""])
       case .measurement: S.t("line.why_measurement")
-      case .emptyName: "This does not name an item."  // words-ok: iOS reason for a row that names no item
       }
       return LeftOutEntry(title: r.name.isEmpty ? S.t("line.no_name") : r.name, reason: why)
     }
@@ -117,7 +116,7 @@ extension AppModel {
     let line = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
     guard !line.isEmpty else { return .failed(S.t("line.empty")) }
     let personal = PersonalScan.hit(line, values: page?.values ?? PersonalValues())
-    let canCloud = !personal && cloudBlock(text: line) == nil && online
+    let canCloud = canReadInCloud(line)
     if grantSend, canCloud { grantText("F2_line") }
     let cloudText = canCloud && consent.textFeatures.contains("F2_line")
     // No model on this phone, and the cloud could answer but has not been asked yet: show S21 first.
@@ -148,6 +147,7 @@ extension AppModel {
     // No model answer passed the checks: the line is kept as one plain row, and the screen says so (web, Android).
     if out.plain != nil, out.failure == .badOutput { note = S.t("line.error") }
     if personal { note = S.t("line.personal") }
+    if out.plain == nil, out.rows.isEmpty { note = S.t("line.none") }
     return .added(rows: rows, putIn: putIn, note: note, left: out.left)
   }
 
@@ -172,9 +172,9 @@ extension AppModel {
 
   func writeNote(item: Item, words: String, grantSend: Bool = false) async -> NoteResult {
     let notes = words.trimmingCharacters(in: .whitespacesAndNewlines)
+    if notes.isEmpty || ai.prompts.noteRules?.keepOriginal(notes) == true { return .own(notes) }
     let scanText = item.name + " " + notes
-    let personal = PersonalScan.hit(scanText, values: page?.values ?? PersonalValues())
-    let canCloud = !personal && cloudBlock(text: scanText) == nil && online
+    let canCloud = canReadInCloud(scanText)
     if grantSend, canCloud { grantText("F3_note") }
     let cloudText = canCloud && consent.textFeatures.contains("F3_note")
     if !ai.gate.isReady, !cloudText, canCloud {
@@ -182,7 +182,7 @@ extension AppModel {
     }
     log("note_write_start")
     let started = Date()
-    let state = item.damageState.flatMap { labels.damageState[$0] } ?? "damaged"
+    let state = item.damageState.flatMap { labels.damageState[$0] }
     let r = await ai.writeNote(name: item.name, state: state, words: notes, cloudText: cloudText)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
@@ -204,13 +204,16 @@ extension AppModel {
     var needsSend: SendRequest?
   }
 
+  func suggestionScanText(room: Room) -> String {
+    ([room.kind] + items(in: room.id).map(\.name)).joined(separator: ", ")
+  }
+
   func suggest(roomId: String, grantSend: Bool = false) async -> Suggestion {
     guard let r = room(roomId) else { return Suggestion(pills: [], side: nil, needsSend: nil) }
     let onList = items(in: roomId).map(\.name)
     let shown = prefs.shownPrompts[roomId] ?? []
-    let scanText = ([r.kind] + onList).joined(separator: ", ")
-    let personal = PersonalScan.hit(scanText, values: page?.values ?? PersonalValues())
-    let canCloud = !personal && cloudBlock(text: scanText) == nil && online
+    let scanText = suggestionScanText(room: r)
+    let canCloud = canReadInCloud(scanText)
     if grantSend, canCloud { grantText("F7_room") }
     let cloudText = canCloud && consent.textFeatures.contains("F7_room")
     if !ai.gate.isReady, !cloudText, canCloud {
@@ -344,7 +347,7 @@ extension AppModel {
   }
 
   /// True when "Review photo" may be offered: online, and every cloud check passes (a photo has its own yes).
-  var cloudPhotoOffered: Bool { online && cloudBlock(text: "") == nil }
+  var cloudPhotoOffered: Bool { canReadInCloud("") }
 
   func cropRequest(_ c: CropFile) -> SendRequest {
     var r = sendRequest(feature: "F1_photo", text: "", kind: .photo,
@@ -355,6 +358,7 @@ extension AppModel {
 
   func readCrop(photoId: String, roomId: String, crop: CropFile) async -> LineResult {
     guard let r = room(roomId) else { return .failed(S.t("room.pick_first")) }
+    if !ai.gate.isReady, !cloudPhotoOffered { return .added(rows: [], putIn: nil, note: nil, left: []) }
     log("photo_read_start")
     let started = Date()
     let out = await ai.readPhotoCrop(roomKind: r.kind, crop: crop.data, cloudAllowed: cloudPhotoOffered)

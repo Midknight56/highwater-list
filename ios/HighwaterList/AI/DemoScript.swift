@@ -70,9 +70,11 @@ enum DemoScript {
     return [.answer("done", source: .onDevice), .answer(json(["items": rows]), source: .onDevice)]
   }
 
-  static func f3(name: String, state: String, words: String) -> [FakeBackend.Step] {
+  static func f3(name: String, state: String?, words: String) -> [FakeBackend.Step] {
     let tidy = words.trimmingCharacters(in: CharacterSet(charactersIn: " .,;"))
-    return [.answer("The \(name.lowercased()) is \(state.lowercased()): \(tidy).", source: .onDevice)]
+    let subject = "The \(name.lowercased())"
+    let detail = state.map { " is \($0.lowercased())" } ?? ""
+    return [.answer("\(subject)\(detail): \(tidy).", source: .onDevice)]
   }
 
   static func f6(prompt: String) -> [FakeBackend.Step] {

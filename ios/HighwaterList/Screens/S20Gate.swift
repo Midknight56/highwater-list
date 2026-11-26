@@ -49,6 +49,10 @@ struct GateScreen: View {
       MainButton(title: S.t("gate.try_cloud"), id: "gate.try_cloud", why: cloudWhy, fix: cloudFix, held: busy, kind: .second) {
         request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt"))
       }
+      ReadModelCard(model: app.gateState, cloudCanRead: cloudWhy == nil) {
+        if let room = app.rooms.first { nav.sheet = .newItem(room.id) }
+        else { nav.close(); nav.tab = .list }
+      }
       if let error { ErrorLine(text: error) }
       if let result {
         CardBox(raised: true) {

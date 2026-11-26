@@ -80,7 +80,7 @@ public enum AIChecks {
 
   /// A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen).
   public struct LeftRow: Sendable, Equatable {
-    public enum Why: String, Sendable, Equatable { case name, qty, age, measurement, emptyName }
+    public enum Why: String, Sendable, Equatable { case name, qty, age, measurement }
     public var name: String
     public var qty: Int
     public var ageYears: Int?
@@ -122,13 +122,13 @@ public enum AIChecks {
   }
 
   public static func emptyNamePattern(shared: URL) -> NSRegularExpression? {
-    linePattern(shared: shared, file: "line-empty-names.json", additional: "|not damaged[.!?]*")
+    linePattern(shared: shared, file: "line-empty-names.json")
   }
 
-  private static func linePattern(shared: URL, file: String, additional: String = "") -> NSRegularExpression? {
+  private static func linePattern(shared: URL, file: String) -> NSRegularExpression? {
     guard let data = try? Data(contentsOf: shared.appending(path: "rules/\(file)")),
           let rule = try? JSONDecoder().decode(LineRule.self, from: data) else { return nil }
-    return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern)\(additional))\\z", options: .caseInsensitive)
+    return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern))\\z", options: .caseInsensitive)
   }
 
   /// Match a size to the item named after it in the typed line, regardless of the order the model used.
@@ -184,10 +184,11 @@ public enum AIChecks {
     let sizes = QuoteCheck.sizeOrAgeOnly(countLine)
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
+    var nonItems = 0
     for var r in items {
       r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
       if emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
-        left.append(LeftRow(name: r.name, qty: r.qty, ageYears: r.ageYears, why: .emptyName))
+        nonItems += 1
         continue
       }
       if sizes.contains(r.qty) { r.qty = 1 }
@@ -208,7 +209,7 @@ public enum AIChecks {
       rows.append(CheckedLine(row: r, roomId: room?.id))
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
-    if rows.isEmpty, !left.contains(where: { $0.why == .emptyName }) {
+    if rows.isEmpty, items.isEmpty || nonItems != items.count {
       return .empty(dropped: left.count, left: left)
     }
     return .ok(rows: rows, dropped: left.count, left: left)
@@ -322,7 +323,54 @@ public enum AIChecks {
     return runs
   }
 
-  public static func checkF3(_ answer: String, notes: String, itemName: String) -> NoteCheck {
+  public struct NoteRules: Sendable {
+    private struct Context: Decodable {
+      let missingInformation: [String]
+      let joins: Set<String>
+      let skip: Set<String>
+    }
+
+    private let noDamage: NSRegularExpression
+    private let missingInformation: NSRegularExpression
+    private let context: Context
+    private static let word = try! NSRegularExpression(pattern: #"[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*"#)
+
+    public static func load(shared: URL) -> NoteRules? {
+      let decoder = JSONDecoder()
+      guard let damageData = try? Data(contentsOf: shared.appending(path: "rules/note-no-damage.json")),
+            let damage = try? decoder.decode(LineRule.self, from: damageData),
+            let noDamage = try? NSRegularExpression(pattern: damage.pattern, options: .caseInsensitive),
+            let contextData = try? Data(contentsOf: shared.appending(path: "rules/note-device-context.json")),
+            let context = try? decoder.decode(Context.self, from: contextData),
+            let missing = try? NSRegularExpression(pattern: context.missingInformation.joined(separator: "|"), options: .caseInsensitive)
+      else { return nil }
+      return NoteRules(noDamage: noDamage, missingInformation: missing, context: context)
+    }
+
+    public func keepOriginal(_ text: String) -> Bool {
+      noDamage.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    }
+
+    fileprivate func supportsContext(in answer: String, notes: String) -> Bool {
+      guard missingInformation.firstMatch(in: answer, range: NSRange(answer.startIndex..., in: answer)) == nil else { return false }
+      let stated = Set(joinPairs(in: notes).compactMap { $0 })
+      return joinPairs(in: answer).allSatisfy { $0.map(stated.contains) ?? false }
+    }
+
+    private func joinPairs(in text: String) -> [String?] {
+      let lower = text.lowercased()
+      let tokens = Self.word.matches(in: lower, range: NSRange(lower.startIndex..., in: lower))
+        .compactMap { Range($0.range, in: lower).map { String(lower[$0]) } }
+        .filter { !context.skip.contains($0) }
+      return tokens.indices.filter { context.joins.contains(tokens[$0]) }.map { index in
+        guard index + 1 < tokens.count else { return nil }
+        return tokens[index] + " " + tokens[index + 1]
+      }
+    }
+  }
+
+  public static func checkF3(_ answer: String, notes: String, itemName: String,
+                             rules: NoteRules? = nil, deviceContext: Bool = true) -> NoteCheck {
     var t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
     let lead = CharacterSet(charactersIn: "\"'“‘")
     let trail = CharacterSet(charactersIn: "\"'”’")
@@ -334,8 +382,10 @@ public enum AIChecks {
     if t.split(whereSeparator: \.isWhitespace).count > 25 { return .failed("words") }
     if t.contains(where: { "$€£¥₹¢".contains($0) }) { return .failed("currency") }
     if t.lowercased().contains("http") { return .failed("forbidden") }
+    if rules?.keepOriginal(notes) == true || rules?.keepOriginal(t) == true { return .failed("damage") }
     let allowed = Set(digitRuns(notes + " " + itemName))
     for run in digitRuns(t) where !allowed.contains(run) { return .failed("digits") }
+    if deviceContext, rules?.supportsContext(in: t, notes: notes) == false { return .failed("context") }
     return .ok(t)
   }
 

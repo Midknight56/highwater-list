@@ -23,6 +23,18 @@ const script = async (feature: string, value: unknown) => {
 const features = () => import('../../../src/ai/features');
 
 describe('model words are shown as plain text', () => {
+  it('Sweep 2: saves the recorded no-damage words without calling a model', async () => {
+    await script('F3_note', 'The bike is damaged.');
+    const item = { ...core.app.state.snap.items[0]!, name: 'Bike', damage_state: null };
+    expect(await (await features()).writeNote(item, 'fine, no damage')).toEqual({ text: 'fine, no damage', side: null });
+    expect(core.app.demo!.calls.filter((call) => call.feature === 'F3_note')).toEqual([]);
+  });
+  it('Sweep 2: leaves State out of the prompt when the item has none', async () => {
+    await script('F3_note', 'The bike is damaged.');
+    const item = { ...core.app.state.snap.items[0]!, name: 'Bike', damage_state: null };
+    core.app.demo!.scripts.unshift({ match: 'State: Damaged', steps: [{ text: 'The bike is badly damaged.' }] });
+    expect((await (await features()).writeNote(item, 'damaged')).text).toBe('The bike is damaged.');
+  });
   it('photo rows', async () => {
     await script('F1_photo', { items: [{ name: '**kettle**', qty: 1, cat: 'kitchenware' }] });
     const out = await (await features()).readPhoto('/9j/4AAQ', 6, 'kitchen');

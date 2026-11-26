@@ -1,0 +1,3 @@
+{
+  "pattern": "\\b(?:no\\s+(?:(?:signs?|evidence)\\s+of\\s+)?(?:(?:visible|physical|apparent|obvious)\\s+)?damage|(?:not|(?:is|are|was|were)n['’]t)\\s+damaged|undamaged|nothing\\s+wrong|damage[-\\s]+free)\\b"
+}

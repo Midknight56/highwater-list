@@ -6,6 +6,21 @@ import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, che
 import { numbersIn } from './quoteCheck';
 import { checkLetterOpening } from './letter';
 
+describe('Sweep 1: non-item names', () => {
+  const row = (name: string) => ({ name, qty: 1, cat: 'other', age_years: null, room: null });
+  it.each([
+    ['nothing was damaged in the garage', 'nothing'],
+    ['none', 'None.'],
+    ['n/a', 'n/a'],
+    ['no damage', 'no damage'],
+  ])('shows no row for %s', (line, name) => {
+    expect(checkF2(line, [row(name)], [])).toEqual({ ok: true, rows: [], dropped: 0, left: [] });
+  });
+  it('keeps the full product name', () => {
+    expect(checkF2('Nothing Phone 2', [row('Nothing Phone 2')], [])).toMatchObject({ ok: true, rows: [row('Nothing Phone 2')] });
+  });
+});
+
 describe('F2 measurement rows', () => {
   const row = (name: string, qty = 1, age_years: number | null = null) => ({ name, qty, cat: 'electronics', age_years, room: null });
   it('joins the recorded size row to the TV and keeps its age', () => {
@@ -31,6 +46,63 @@ describe('F2 measurement rows', () => {
 });
 
 const shared = (p: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), 'utf8'));
+
+describe('Sweep 3: printed policy labels', () => {
+  const amounts = (contents_limit_text: string, deductible_text: string) => {
+    const { form } = checkF5({
+      insured_name: null, address: null, policy_number: null, period_start: null, period_end: null,
+      contents_limit_text, deductible_text,
+    }, 2);
+    return [form.contents_limit_minor, form.deductible_minor];
+  };
+  it('leaves the two bare amounts from the recorded read blank', () => {
+    expect(amounts('$320,000', '$1,000')).toEqual([null, null]);
+  });
+  it.each(['Dwelling', 'Building', 'Building and Contents'])('leaves %s blank but keeps a labeled general deductible', (label) => {
+    expect(amounts(label + ': $320,000', 'Deductible: $1,000')).toEqual([null, 100_000]);
+  });
+  it.each(['Wind/hail', 'Hurricane', 'Earthquake', 'Water damage'])('keeps the contents limit and refuses a %s deductible', (peril) => {
+    expect(amounts('Personal property: $50,000', peril + ' deductible: $5,000')).toEqual([5_000_000, null]);
+  });
+  it('keeps both amounts with simple labels', () => {
+    expect(amounts('Contents limit: $50,000', 'Deductible: $1,000')).toEqual([5_000_000, 100_000]);
+  });
+  it('keeps both amounts with leader dots and decimals', () => {
+    expect(amounts('Personal Property .......... 50000.00', 'All perils deductible 1000.00')).toEqual([5_000_000, 100_000]);
+  });
+  it('leaves competing amounts blank', () => {
+    expect(amounts('Contents: $50,000 / $320,000', 'Deductible: 1000 2000')).toEqual([null, null]);
+  });
+  it('does not turn a minus sign into a label separator', () => {
+    expect(amounts('Contents -50000', 'Deductible - 1000')).toEqual([null, null]);
+  });
+});
+
+describe('Sweep 2: damage note meaning', () => {
+  it.each(['fine, no damage', 'Not damaged.', 'still undamaged', 'nothing wrong', "isn't damaged", 'no visible damage'])('keeps the original note %s', (words) => {
+    expect(checkF3('The bike is damaged.', words, 'Bike').ok).toBe(false);
+  });
+  it('refuses a claim of no damage that the user did not make', () => {
+    expect(checkF3('The bike is not damaged.', 'not working, no power', 'Bike').ok).toBe(false);
+  });
+  it.each([
+    ['idk', 'The lamp is damaged.'],
+    ['my neighbor did it', 'The chair is damaged because my neighbor did it.'],
+  ])('keeps the right sentence for %s', (words, answer) => {
+    expect(checkF3(answer, words, 'Item')).toEqual({ ok: true, text: answer });
+  });
+  it('an empty list is still no answer, so the typed line is kept', () => {
+    expect(checkF2('55 inch tv', [], [])).toMatchObject({ ok: false, reason: 'empty' });
+  });
+  it.each([
+    ['water soaked bottom 2 inches', 'The sofa is damaged because the bottom two inches were water soaked.'],
+    ['wont turn on after flood', 'The TV is damaged and will not turn on after a flood.'],
+    ['not only damaged but unusable', 'The bike is not only damaged but unusable.'],
+    ['not working, no power', 'The bike is not working and has no power.'],
+  ])('keeps the existing check for %s', (words, answer) => {
+    expect(checkF3(answer, words, 'Bike')).toEqual({ ok: true, text: answer });
+  });
+});
 const ai = (n: string) => shared(`fixtures/ai/${n}.json`);
 const answer = (n: string, i = 0) => JSON.parse(ai(n).answers[i].text);
 const stop = shared('tables/stop_words.json').photo_stop;

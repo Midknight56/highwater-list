@@ -4,6 +4,9 @@ import { numbersIn, sizeOrAgeOnly } from './quoteCheck';
 import { parseMoney, majorToMinor, UNIT_MAX } from './money';
 import { isRealDate } from './dueDates';
 import measurements from '../rules/line-measurements.json';
+import emptyNames from '../rules/line-empty-names.json';
+import noDamage from '../rules/note-no-damage.json';
+import pageMoney from '../rules/page-money-labels.json';
 
 const words = (s: string) => normal(s).split(' ').filter(Boolean);
 
@@ -49,6 +52,7 @@ export type F2Result =
   | { ok: false; reason: 'empty'; dropped: number; left: LeftRow[] };
 
 const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
+const emptyName = new RegExp('^(?:' + emptyNames.pattern + ')$', 'i');
 const boundedName = (name: string) => ' ' + normal(name.replace(/×/g, ' x ')) + ' ';
 
 /** Match the item named after the size in the typed line. Model row order can differ. */
@@ -82,6 +86,7 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Res
   const rows: CheckedLineRow[] = [];
   const left: LeftRow[] = [];
   for (const read of items) {
+    if (emptyName.test(read.name.trim())) continue;
     // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
     const r = sizes.has(read.qty) ? { ...read, qty: 1 } : read;
     // Every word normal() keeps (it drops a an the of my our old new) must be in the line: short real names like "tv"
@@ -98,6 +103,10 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Res
     const room = want ? rooms.find((x) => x.name.toLowerCase() === want || x.kind.replace(/_/g, ' ') === want.replace(/_/g, ' ')) : undefined;
     rows.push({ ...r, name: r.name.trim(), room: room ? room.name : null, room_id: room ? room.id : null });
   }
+  // Every row the model gave is a word for no item ("nothing"): there is nothing to add, and no failed read.
+  if (items.length && items.every((read) => emptyName.test(read.name.trim()))) {
+    return { ok: true, rows: [], dropped: 0, left: [] };
+  }
   const joined = joinMeasurements(line, rows, left);
   return joined.length ? { ok: true, rows: joined, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
 }
@@ -109,7 +118,10 @@ export function plainRow(line: string): LineRow & { original_words: string } {
 }
 
 // ---------- F3 damage note ----------
-export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' };
+const noDamagePhrase = new RegExp(noDamage.pattern, 'i');
+export const keepOriginalNote = (text: string) => noDamagePhrase.test(text);
+
+export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' | 'damage' };
 
 export function checkF3(answer: string, notes: string, itemName: string): NoteCheck {
   const t = (answer ?? '').trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
@@ -118,6 +130,7 @@ export function checkF3(answer: string, notes: string, itemName: string): NoteCh
   if (t.split(/\s+/).length > 25) return { ok: false, reason: 'words' };
   if (/[$€£¥₹¢]/.test(t)) return { ok: false, reason: 'currency' };
   if (/http/i.test(t)) return { ok: false, reason: 'forbidden' };
+  if (keepOriginalNote(notes) || noDamagePhrase.test(t)) return { ok: false, reason: 'damage' };
   const allowed = `${notes} ${itemName}`;
   for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
   return { ok: true, text: t };
@@ -134,6 +147,10 @@ export interface PageAnswer {
   period_end: string | null;
 }
 
+const moneyLine = new RegExp('^' + pageMoney.line + '$', 'i');
+const contentsLabel = new RegExp('^' + pageMoney.contents + '$', 'i');
+const deductibleLabel = new RegExp('^' + pageMoney.deductible + '$', 'i');
+
 export function checkF5(a: PageAnswer, places: number) {
   let start = a.period_start;
   let end = a.period_end;
@@ -141,17 +158,18 @@ export function checkF5(a: PageAnswer, places: number) {
     start = null;
     end = null;
   }
-  const money = (t: string | null) => {
-    if (!t) return null;
-    const r = parseMoney(t, places, Number.MAX_SAFE_INTEGER);
+  const money = (text: string | null, label: RegExp) => {
+    const match = moneyLine.exec(text?.trim() ?? '');
+    if (!match || !label.test(match[1].replace(/[^a-z]+/gi, ' ').trim())) return null;
+    const r = parseMoney(match[2], places, Number.MAX_SAFE_INTEGER);
     return r.ok ? r.minor : null;
   };
   const form = {
     insured_name: a.insured_name?.trim() || '',
     address: a.address?.trim() || '',
     policy_number: a.policy_number?.trim() || '',
-    contents_limit_minor: money(a.contents_limit_text),
-    deductible_minor: money(a.deductible_text),
+    contents_limit_minor: money(a.contents_limit_text, contentsLabel),
+    deductible_minor: money(a.deductible_text, deductibleLabel),
     period_start: start,
     period_end: end,
   };

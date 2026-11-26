@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { msBucket, capCount } from '@kit';
 import { t, Button, Reading } from '../ui/parts';
 import { ReviewRows, DamageSheet, type Proposal } from '../ui/review';
-import { WaitCard, gateReason } from '../ui/modelCard';
+import { ModelMissing, WaitCard, useImageModelGate } from '../ui/modelCard';
 import { app, useApp, guarded, refreshPhotos, askUp, cloudOpen } from '../app/core';
 import { act } from '../app/act';
 import { go } from '../app/route';
@@ -43,6 +43,7 @@ function Crop({ photo, onDone, onCancel }: { photo: PhotoMeta; onDone: (box: { x
 
 export function PhotoCapture({ roomId }: { roomId: string }) {
   const s = useApp();
+  const model = useImageModelGate();
   const room = s.snap.rooms.find((r) => r.id === roomId);
   const [step, setStep] = useState<Step>('get');
   const [photo, setPhoto] = useState<PhotoMeta | null>(null);
@@ -73,7 +74,7 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
     if (!meta) return;
     setPhoto(meta);
     await refreshPhotos();
-    const device = (await app.hybrid.gate.check(['text', 'image'])).kind === 'available';
+    const device = (await model.check()).kind === 'available';
     if (!device) { setStep('saved'); return; }
     await read(file, meta, false);
   }
@@ -89,7 +90,13 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
     logWhy('f1', (out as { why?: string }).why);
     app.telemetry.log('photo_read_end', { source: out.side === 'cloud' ? 'cloud' : out.side === 'device' ? 'device' : 'none', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.why ? '0' : '1' });
     if (out.why === 'quota') { setWait(Date.now() + 3_600_000); setStep('saved'); return; }
-    if (out.why) { if (out.why !== 'stopped' && out.why !== 'no_model') setErr(t('photo.error')); setStep('saved'); return; }
+    if (out.why) {
+      if (out.why === 'no_model' && !cloud) {
+        if ((await model.check()).kind === 'available') model.update({ kind: 'unavailable' });
+      } else if (out.why !== 'stopped') setErr(t('photo.error'));
+      setStep('saved');
+      return;
+    }
     setCut(out.cut);
     setRows(out.rows.map((r, i) => ({ key: `${meta.id}-${cloud ? 'c' : 'd'}-${i}`, name: r.name, qty: r.qty, cat: r.cat, side: out.side, state: 'open' })));
     setStep('review');
@@ -144,6 +151,7 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
             <span class="small desk-only">{t('photo.drop')}</span>
           </div>
           {err && <p class="err" role="alert">{err}</p>}
+          <ModelMissing gate={model.gate} onType={() => go(`room/${roomId}?sheet=line`)} />
         </div>
       )}
       {step !== 'get' && step !== 'crop' && url && <img class="photo-top" src={url} alt={t('viewer.title')} />}
@@ -166,12 +174,13 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
         <div class="card" data-step="saved">
           {err && <p class="err" role="alert">{err}</p>}
           {wait && <WaitCard next={wait} />}
-          {!err && s.gate.kind !== 'available' && <span class="small">{gateReason(s.gate.kind)}</span>}
           <strong>{t('photo.saved')}</strong>
-          <div class="row-btns">
+          <ModelMissing gate={model.gate} onType={() => go(`room/${roomId}?sheet=line&photo=${photo!.id}`)} typeLabel={t('photo.type_them')}
+            onCloud={() => setStep('crop')} cloudLabel={t('photo.review')} />
+          {model.gate.kind === 'available' && <div class="row-btns">
             <Button kind="main" onClick={() => go(`room/${roomId}?sheet=line&photo=${photo!.id}`)}>{t('photo.type_them')}</Button>
             {s.online && cloudOpen() && <Button onClick={() => setStep('crop')}>{t('photo.review')}</Button>}
-          </div>
+          </div>}
           <Button wide onClick={() => go(`room/${roomId}`)}>{t('common.done')}</Button>
         </div>
       )}

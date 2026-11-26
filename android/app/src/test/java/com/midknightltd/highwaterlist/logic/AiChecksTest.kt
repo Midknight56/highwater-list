@@ -21,6 +21,46 @@ import org.junit.Test
 
 class AiChecksTest {
     @Test
+    fun policyAmountsRequireMatchingPrintedLabels() {
+        fun amounts(contents: String, deductible: String): Pair<Long?, Long?> {
+            val form = checkF5(PageAnswer(null, null, null, contents, deductible, null, null), 2).form
+            return form.contents_limit_minor to form.deductible_minor
+        }
+        assertEquals(null to null, amounts("$320,000", "$1,000"))
+        for (label in listOf("Dwelling", "Building", "Building and Contents")) {
+            assertEquals(null to 100_000L, amounts("$label: $320,000", "Deductible: $1,000"))
+        }
+        for (peril in listOf("Wind/hail", "Hurricane", "Earthquake", "Water damage")) {
+            assertEquals(5_000_000L to null, amounts("Personal property: $50,000", "$peril deductible: $5,000"))
+        }
+        assertEquals(5_000_000L to 100_000L, amounts("Contents limit: $50,000", "Deductible: $1,000"))
+        assertEquals(5_000_000L to 100_000L, amounts("Personal Property .......... 50000.00", "All perils deductible 1000.00"))
+        assertEquals(null to null, amounts("Contents: $50,000 / $320,000", "Deductible: 1000 2000"))
+        assertEquals(null to null, amounts("Contents -50000", "Deductible - 1000"))
+    }
+    @Test
+    fun noteCannotChangeAnExplicitDamageDenial() {
+        assertTrue(checkF3("The lamp is damaged.", "idk", "Lamp").ok)
+        assertTrue(checkF3("The chair is damaged because my neighbor did it.", "my neighbor did it", "Chair").ok)
+        for (words in listOf("fine, no damage", "Not damaged.", "still undamaged", "nothing wrong", "isn't damaged", "no visible damage")) {
+            assertFalse(checkF3("The bike is damaged.", words, "Bike").ok)
+        }
+        assertFalse(checkF3("The bike is not damaged.", "not working, no power", "Bike").ok)
+        assertTrue(checkF3("The bike is not only damaged but unusable.", "not only damaged but unusable", "Bike").ok)
+        assertTrue(checkF3("The bike has no power.", "not working, no power", "Bike").ok)
+    }
+    @Test
+    fun emptyItemNamesLeaveNoRows() {
+        for ((line, name) in listOf("nothing was damaged in the garage" to "nothing", "none" to "None.", "n/a" to "n/a", "no damage" to "no damage")) {
+            assertEquals(F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList()),
+                checkF2(line, listOf(LineRow(name, 1, "other")), emptyList()))
+        }
+        assertEquals("empty", checkF2("55 inch tv", emptyList(), emptyList()).reason)
+        assertEquals(listOf(F2Row("Nothing Phone 2", 1, "other")),
+            checkF2("Nothing Phone 2", listOf(LineRow("Nothing Phone 2", 1, "other")), emptyList()).rows)
+    }
+
+    @Test
     fun testRecordedMeasurementRowJoinsTv() {
         val result = checkF2("55 inch tv, 3 years old", listOf(
             LineRow("tv", 1, "electronics", age_years = 3),

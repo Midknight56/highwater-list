@@ -18,6 +18,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import com.midknightltd.highwaterlist.data.Core
 import com.midknightltd.highwaterlist.data.Format
@@ -42,6 +44,7 @@ fun LineScreen(
 ) {
     val ws by core.workspace.collectAsState()
     val scope = rememberCoroutineScope()
+    val field = remember { FocusRequester() }
     var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var text by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -55,19 +58,19 @@ fun LineScreen(
     // A line that names another room puts the row there and says so, with Undo (spec S6).
     var putIn by remember { mutableStateOf<String?>(null) }
 
-    fun submit() {
+    fun submit(localOnly: Boolean = !core.gate.isReady) {
         val line = text.trim()
         if (line.isEmpty() || busy) return
         busy = true
         note = null
         readJob = scope.launch {
-            val out = core.readLine(line)
+            val out = core.readLine(line, localOnly)
             note = when {
                 out.why == Why.PERSONAL -> S("line.personal")
                 out.why == Why.QUOTA -> S("wait.cloud", "time" to Format.clock(out.nextTryMs ?: 0L))
-                out.plain && out.why == Why.CHECKS -> S("line.error")
+                out.plain && out.why == Why.CHECKS && core.gate.isReady -> S("line.error")
                 else -> null
-            } ?: core.deviceNote.value // spec A 11: the phone model's words after busy or its battery share
+            } ?: core.deviceNote.value.takeUnless { localOnly } // spec A 11: the phone model's words after busy or its battery share
             val source = when (out.side) {
                 Side.DEVICE -> "device"
                 Side.CLOUD -> "cloud"
@@ -87,7 +90,7 @@ fun LineScreen(
             proposalIds = added.map { it.id } + proposalIds
             putIn = added.lastOrNull { it.roomId != roomId }?.id
             left = out.left
-            text = ""
+            if (!out.plain && out.rows.isEmpty() && out.left.isEmpty()) note = S("line.none") else text = ""
             busy = false
         }
     }
@@ -103,7 +106,7 @@ fun LineScreen(
             hint = S("line.hint"),
             text = text,
             onValueChange = { if (it.length <= 300) text = it },
-            modifier = Modifier.testTag("line-text"),
+            modifier = Modifier.testTag("line-text").focusRequester(field),
         )
 
         if (busy) {
@@ -116,6 +119,7 @@ fun LineScreen(
                 onClick = { submit() }
             )
         }
+        ReadModelCard(core, onType = { field.requestFocus() }, onCloud = { submit(false) }, cloudEnabled = text.isNotBlank() && !busy)
 
         note?.let { Text(text = it, style = Type.small, color = Tokens.p.secondText, modifier = Modifier.testTag("line-note")) }
 

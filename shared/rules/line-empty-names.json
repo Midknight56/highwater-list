@@ -1,0 +1,3 @@
+{
+  "pattern": "(?:nothing|none|n\\s*[./]\\s*a|not applicable|no (?:items|damage))[.!?]*"
+}

@@ -5,6 +5,7 @@ import { app, useApp, savePrefs, guarded } from '../app/core';
 import { whatElse } from '../ai/features';
 import type { Pill } from '@shared/logic/aiChecks';
 import { logWhy } from '../app/events';
+import { ModelMissing } from '../ui/modelCard';
 
 type Shown = Pill & { side?: ChipSource; itemId?: string };
 
@@ -16,14 +17,16 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
   const [timedOut, setTimedOut] = useState(false);
   const [customName, setCustomName] = useState('');
   const stop = useRef<AbortController | null>(null);
+  const customField = useRef<HTMLInputElement>(null);
+  const missing = s.gate.kind !== 'available';
 
-  const ask = async () => {
+  const ask = async (localOnly = app.state.gate.kind !== 'available') => {
     setBusy(true);
     stop.current = new AbortController();
     const onList = app.state.snap.items.filter((i) => i.room_id === roomId).map((i) => i.name);
     const shown = app.state.prefs.shown_prompts[roomId] ?? [];
     app.telemetry.log('room_prompt_start');
-    const out = await whatElse(room, onList, shown, stop.current.signal);
+    const out = await whatElse(room, onList, shown, stop.current.signal, localOnly);
     setBusy(false);
     setTimedOut(out.why === 'device_timeout');
     const fresh = out.pills as Shown[];
@@ -57,6 +60,7 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
 
   return (
     <Sheet title={t('else.title')} onClose={onClose} screen="S9">
+      <ModelMissing onType={() => customField.current?.focus()} onCloud={() => ask(false)} cloudDisabled={busy} />
       {busy ? <Reading onStop={() => stop.current?.abort()} /> : (
         <div class="pills" role="group" aria-label={t('else.title')}>
           {pills.map((p, i) => (
@@ -66,19 +70,19 @@ export function ElseSheet({ roomId, onClose }: { roomId: string; onClose: () => 
           ))}
         </div>
       )}
-      {!busy && timedOut && (
+      {(missing || customName.length > 0 || (!busy && timedOut)) && (
         <>
-          <p class="err" role="alert">{t('err.device_timeout')}</p>
+          {timedOut && <p class="err" role="alert">{t('err.device_timeout')}</p>}
           <form class="row-line" onSubmit={(e) => { e.preventDefault(); void addCustom(); }}>
             <Field id="else-custom" label={t('item.name')}>
-              <input id="else-custom" class="input" maxLength={80} value={customName} onInput={(e) => setCustomName(e.currentTarget.value)} />
+              <input ref={customField} id="else-custom" class="input" maxLength={80} value={customName} onInput={(e) => setCustomName(e.currentTarget.value)} />
             </Field>
             <Button type="submit" disabled={!customName.trim()}>{t('else.add_item')}</Button>
           </form>
         </>
       )}
       <div class="row-btns">
-        <Button disabled={busy} onClick={ask}>{t('else.more')}</Button>
+        <Button disabled={busy} onClick={() => ask()}>{t('else.more')}</Button>
         <Button kind="main" onClick={onClose}>{t('common.done')}</Button>
       </div>
     </Sheet>

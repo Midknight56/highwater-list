@@ -107,6 +107,7 @@
   "line.put_in": "Put in {room}.",
   "line.personal": "This line has personal details. It stays on this device.",
   "line.error": "Could not read that line. It is saved as one row.",
+  "line.none": "No item found in that line. Nothing was added.",
   "line.original": "Original words",
   "line.age": "Age (years)",
   "item.title": "Item",

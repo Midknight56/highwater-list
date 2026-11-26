@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -32,6 +34,7 @@ import com.midknightltd.highwaterlist.data.Money
 import com.midknightltd.highwaterlist.data.PersonalPage
 import com.midknightltd.highwaterlist.data.savePage
 import com.midknightltd.highwaterlist.logic.isRealDate
+import com.midknightltd.hybridkit.gate.GateState
 
 @Composable
 fun ScreensPage(
@@ -39,6 +42,9 @@ fun ScreensPage(
     onBack: () -> Unit,
 ) {
     val priv by core.privateData.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    var missingWhileReady by remember(gate) { mutableStateOf(false) }
+    val nameField = remember { FocusRequester() }
     val initialPage = priv.page ?: PersonalPage(updatedAt = core.now())
 
     var name by remember { mutableStateOf(initialPage.insuredName) }
@@ -62,14 +68,16 @@ fun ScreensPage(
     val places = core.claim?.currencyPlaces ?: 2
     fun mark(key: String) = if (marks[key] == true) S("page.check_me") else null
     val actions = rememberPhotoActions { p ->
-        if (p == null) return@rememberPhotoActions
+        if (p == null || !core.gate.isReady) return@rememberPhotoActions
         reading = true
         readNote = null
         scope.launch {
-            val r = core.readPage(p.bitmap, p.jpeg.size)
+            var unavailable = false
+            val r = core.readPage(p.bitmap, p.jpeg.size) { unavailable = true }
             reading = false
             if (r == null) {
-                readNote = S("page.error")
+                if (unavailable) missingWhileReady = true
+                else if (core.gate.isReady) readNote = S("page.error")
                 return@launch
             }
             val f = r.form
@@ -99,11 +107,12 @@ fun ScreensPage(
                 kind = ChipKind.Device,
             )
 
-            if (core.gate.isReady) {
+            if (gate is GateState.Ready && !missingWhileReady) {
                 if (reading) ReadingMark(word = S("common.reading"))
                 else SandbagButton(text = S("page.read_photo"), primary = false, onClick = actions.pick, modifier = Modifier.testTag("page-read"))
             }
-            readNote?.let { ErrorLine(text = it) }
+            ReadModelCard(core, onType = { nameField.requestFocus() }, missingWhileReady = missingWhileReady)
+            if (gate is GateState.Ready) readNote?.let { ErrorLine(text = it) }
             if (marks.values.any { it }) {
                 SandbagButton(text = S("page.looks_right"), primary = false, onClick = { marks.clear() }, modifier = Modifier.testTag("page-looks-right"))
             }
@@ -118,6 +127,7 @@ fun ScreensPage(
                 value = name,
                 onValueChange = { name = it; marks.remove("insured_name") },
                 placeholder = S("page.name_hint"),
+                modifier = Modifier.focusRequester(nameField),
                 error = errors["name"] ?: mark("insured_name"),
             )
 

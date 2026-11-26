@@ -16,6 +16,16 @@ async function answer(feature: string, text: string) {
 const row = '{"name":"kettle","qty":1,"cat":"other","age_years":null,"room":null}';
 
 describe('real phone answer shapes are read', () => {
+  it('Sweep 1: shows no proposal for the recorded non-item row', async () => {
+    const f = await answer('F2_line', JSON.stringify({ items: [{ ...JSON.parse(row), name: 'nothing' }] }));
+    const out = await f.readLine('nothing was damaged in the garage', core.app.state.snap.rooms);
+    expect([out.rows, out.plain]).toEqual([[], false]);
+  });
+  it('Sweep 1: an empty list keeps the typed line as one row', async () => {
+    const f = await answer('F2_line', '{"items":[]}');
+    const out = await f.readLine('55 inch tv', core.app.state.snap.rooms);
+    expect([out.rows.map((r) => r.name), out.plain]).toEqual([['55 inch tv'], true]);
+  });
   it('a typed line in a fence with words around it', async () => {
     const f = await answer('F2_line', 'Here are the rows:\n```json\n{"items":[' + row + ']}\n```');
     const out = await f.readLine('a kettle', core.app.state.snap.rooms);

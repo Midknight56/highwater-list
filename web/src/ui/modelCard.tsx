@@ -1,29 +1,61 @@
 // The "model missing" card (3a) and the waiting card for a used up cloud limit.
 import { t, Button } from './parts';
-import { useApp, cloudOpen } from '../app/core';
+import { useCallback, useEffect, useState } from 'preact/hooks';
+import type { GateState } from '@kit';
+import { app, useApp, cloudOpen } from '../app/core';
 import { time } from '../app/format';
 import { useWaitMessage } from './waitMessage';
 
-export function gateReason(kind: string): string {
-  if (kind === 'no_api') return t('gate.no_api');
-  if (kind === 'unavailable') return t('gate.unavailable');
-  if (kind === 'downloadable' || kind === 'downloading') return t('gate.downloadable');
-  if (kind === 'error') return t('gate.error');
+function gateReason(gate: typeof app.state.gate): string {
+  if (gate.kind === 'no_api') return t('gate.no_api');
+  if (gate.kind === 'unavailable') return t('gate.unavailable');
+  if (gate.kind === 'downloadable') return t('gate.downloadable');
+  if (gate.kind === 'downloading') return t('gate.downloading', { pct: Math.round(gate.progress * 100) });
+  if (gate.kind === 'error') return t('gate.error');
   return '';
 }
 
-export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?: () => void }) {
+export async function getDeviceModel(gate = app.state.gate) {
+  if (gate.kind !== 'downloadable' || app.state.gate.kind === 'downloading') return;
+  app.telemetry.log('model_get_start', { platform: 'web' });
+  const result = await app.hybrid.gate.get();
+  app.telemetry.log('model_get_end', { platform: 'web', ok: result.kind === 'available' ? '1' : '0' });
+}
+
+/** The browser may have the text model while its image input is unavailable. */
+export function useImageModelGate() {
+  const { gate } = useApp();
+  const [image, setImage] = useState<{ basis: GateState; gate: GateState }>();
+  const check = useCallback(async () => {
+    const basis = app.state.gate;
+    if (basis.kind !== 'available') return basis;
+    const result = await app.hybrid.gate.check(['text', 'image']);
+    setImage({ basis, gate: result });
+    return result;
+  }, []);
+  useEffect(() => { void check(); }, [gate, check]);
+  return {
+    gate: image?.basis === gate ? image.gate : gate,
+    check,
+    update: (result: GateState) => setImage({ basis: app.state.gate, gate: result }),
+  };
+}
+
+export function ModelMissing({ onType, onCloud, typeLabel, cloudLabel, cloudDisabled, gate }: {
+  onType: () => void; onCloud?: () => void; typeLabel?: string; cloudLabel?: string; cloudDisabled?: boolean; gate?: GateState;
+}) {
   const s = useApp();
-  // Downloading shows the bar under the top bar instead (3a); capture stays usable by hand.
-  if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
+  const model = gate ?? s.gate;
+  if (model.kind === 'available') return null;
   const cloud = !!onCloud && s.online && cloudOpen();
   return (
     <div class="card" data-state="model-missing">
       <strong>{t('gate.missing')}</strong>
-      <span class="small">{gateReason(s.gate.kind)}</span>
+      <span class="small" role="status">{gateReason(model)}</span>
       <div class="row-btns">
-        <Button onClick={onType}>{t('gate.type_it')}</Button>
-        {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
+        <Button onClick={onType}>{typeLabel ?? t('gate.type_it')}</Button>
+        {cloud && <Button disabled={cloudDisabled} onClick={onCloud}>{cloudLabel ?? t('gate.use_cloud')}</Button>}
+        {model.kind === 'downloadable' && <Button onClick={() => getDeviceModel(model)}>{t('gate.get')}</Button>}
       </div>
     </div>
   );

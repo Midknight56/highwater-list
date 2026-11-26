@@ -51,10 +51,32 @@ class ModelWordsTest {
         }
     }
 
+    @Test fun emptyModelLineLeavesNoProposal() = runTest {
+        val line = "nothing was damaged in the garage"
+        world(FeatureIds.F2, """{"items":[{"name":"nothing","qty":1,"cat":"other","age_years":null,"room":null}]}""") { w ->
+            val out = w.core.readLine(line)
+            assertEquals(emptyList<Any>(), out.rows)
+            assertEquals(false, out.plain)
+        }
+    }
+
+    @Test fun anEmptyListKeepsTheTypedLine() = runTest {
+        world(FeatureIds.F2, """{"items":[]}""") { w ->
+            assertEquals(listOf("55 inch tv"), w.core.readLine("55 inch tv").rows.map { it.name })
+        }
+    }
+
     @Test fun damageNote() = runTest {
         world(FeatureIds.F3, "**Water** reached the *sofa*.") { w ->
             val item = Item(id = "i1", roomId = "r", name = "sofa", createdAt = "x", updatedAt = "x")
             assertEquals("Water reached the sofa.", w.core.writeNote(item, "water reached it").text)
+        }
+    }
+
+    @Test fun noDamageKeepsTheRecordedWords() = runTest {
+        world(FeatureIds.F3, "The bike is damaged.") { w ->
+            val item = Item(id = "i1", roomId = "r", name = "Bike", createdAt = "x", updatedAt = "x")
+            assertEquals(NoteOut("fine, no damage", null), w.core.writeNote(item, "fine, no damage"))
         }
     }
 
@@ -75,7 +97,7 @@ class ModelWordsTest {
     }
 
     @Test fun yourPageFields() = runTest {
-        world(FeatureIds.F5, """{"insured_name":"**Sam Lee**","address":null,"policy_number":"`HL_22017`","contents_limit_text":"**50,000**","deductible_text":null,"period_start":null,"period_end":null}""") { w ->
+        world(FeatureIds.F5, """{"insured_name":"**Sam Lee**","address":null,"policy_number":"`HL_22017`","contents_limit_text":"**Contents limit: 50,000**","deductible_text":null,"period_start":null,"period_end":null}""") { w ->
             val form = w.core.readPage(picture(), 64)!!.form
             assertEquals("Sam Lee", form.insured_name)
             assertEquals("HL_22017", form.policy_number)

@@ -28,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.midknightltd.highwaterlist.data.Core
@@ -40,6 +42,7 @@ import com.midknightltd.highwaterlist.data.saveItemLogged
 import com.midknightltd.highwaterlist.data.writeNote
 import com.midknightltd.highwaterlist.data.Why
 import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.gate.GateState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.midknightltd.highwaterlist.data.Money
@@ -59,6 +62,8 @@ fun ItemScreen(
     modifier: Modifier = Modifier
 ) {
     val ws by core.workspace.collectAsState()
+    val gate by core.gate.state.collectAsState()
+    val noteField = remember { FocusRequester() }
     val isNew = itemId.startsWith("new:")
     val targetRoomId = if (isNew) itemId.removePrefix("new:") else null
 
@@ -78,6 +83,7 @@ fun ItemScreen(
     var ageText by remember { mutableStateOf(item.ageYears?.toString() ?: "") }
     var condition by remember { mutableStateOf<String?>(item.condition) }
     var damageState by remember { mutableStateOf<String?>(item.damageState ?: "damaged") }
+    var statePicked by remember { mutableStateOf(false) }
     var damageNote by remember { mutableStateOf(item.damageNote) }
     var noteWords by remember { mutableStateOf("") }
     var noteSide by remember { mutableStateOf<Side?>(null) }
@@ -102,6 +108,21 @@ fun ItemScreen(
         if (p == null) return@rememberPhotoActions
         val rec = core.addPhoto(p.jpeg, selectedRoomId, "image/jpeg", p.bitmap.width, p.bitmap.height)
         if (photoIds.size < 12) photoIds = photoIds + rec.id
+    }
+
+    fun writeNote() {
+        if (noting || noteWords.isBlank()) return
+        noteTimedOut = false
+        noting = true
+        readJob = scope.launch {
+            val state = if (statePicked) damageState else item.damageState
+            val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = state), noteWords.trim())
+            damageNote = out.text
+            noteSide = out.side
+            noteRead = out.side == null
+            noteTimedOut = out.why == Why.DEVICE_TIMEOUT
+            noting = false
+        }
     }
 
     val priceTyped = priceText != startPrice
@@ -274,7 +295,7 @@ fun ItemScreen(
                 "missing" to S("damage_state.missing")
             ),
             selection = damageState,
-            onSelect = { damageState = it }
+            onSelect = { damageState = it; statePicked = true }
         )
 
         val low = item.estLowMinor
@@ -327,7 +348,7 @@ fun ItemScreen(
             text = damageNote,
             onValueChange = { if (it.length <= 400) { damageNote = it; noteRead = true; noteSide = null } },
             error = errors["note"],
-            modifier = Modifier.testTag("damage-note"),
+            modifier = Modifier.testTag("damage-note").focusRequester(noteField),
         )
         if (noteTimedOut) Text(S("err.device_timeout"), style = AppType.small, color = AppTheme.pal.error)
         noteSide?.let { side ->
@@ -345,25 +366,18 @@ fun ItemScreen(
         )
         if (noting) {
             ReadingMark(word = S("common.writing"), onStop = { readJob?.cancel(); noting = false })
-        } else {
+        } else if (gate is GateState.Ready) {
             SandbagButton(
                 text = S("item.write_it"),
                 kind = SandbagKind.Second,
                 modifier = Modifier.testTag("note-write"),
                 enabled = noteWords.isNotBlank(),
-                onClick = {
-                    noteTimedOut = false
-                    noting = true
-                    readJob = scope.launch {
-                        val out = core.writeNote(item.copy(name = name.ifBlank { "item" }, damageState = damageState), noteWords.trim())
-                        damageNote = out.text
-                        noteSide = out.side
-                        noteRead = out.side == null
-                        noteTimedOut = out.why == Why.DEVICE_TIMEOUT
-                        noting = false
-                    }
-                }
+                onClick = { writeNote() }
             )
+        }
+        // The form opened to type a new item by hand says nothing about the model until there are words to write from.
+        if (!isNew || noteWords.isNotBlank()) {
+            ReadModelCard(core, onType = { noteField.requestFocus() }, onCloud = { writeNote() }, cloudEnabled = noteWords.isNotBlank() && !noting)
         }
 
         Text(text = S("item.photos"), style = Type.small, color = Tokens.p.secondText)

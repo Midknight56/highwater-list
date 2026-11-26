@@ -27,6 +27,7 @@ import com.midknightltd.highwaterlist.logic.checkLetterOpening
 import com.midknightltd.highwaterlist.logic.letterCauseWord
 import com.midknightltd.highwaterlist.logic.personalHit
 import com.midknightltd.highwaterlist.logic.plainRow
+import com.midknightltd.highwaterlist.logic.keepOriginalNote
 import com.midknightltd.hybridkit.ai.KitPrompt
 import com.midknightltd.hybridkit.ai.KitSchema
 import com.midknightltd.hybridkit.ai.ModelReply
@@ -268,6 +269,7 @@ private fun <T : Any> RunResult<T>.schemaMissAsNull(side: Side?): RunResult<T?> 
 internal fun reasonCode(reason: String?): String = when (reason) {
     "digit", "digits", "currency" -> "digits"
     "length", "words", "lines", "paragraphs" -> "length"
+    "damage" -> "context"
     else -> "schema"
 }
 
@@ -311,10 +313,10 @@ data class LineOut(
     val left: List<LeftRow> = emptyList(),
 )
 
-suspend fun Core.readLine(line: String): LineOut {
+suspend fun Core.readLine(line: String, localOnly: Boolean = false): LineOut {
     val t0 = env.clock.nowMs()
     telemetry.log("line_read_start")
-    return readLineInner(line).also { out ->
+    return readLineInner(line, localOnly).also { out ->
         logWhy("f2", out.why)
         telemetry.log("line_read_end", mapOf(
             "source" to if (out.plain) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
@@ -348,8 +350,13 @@ internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? 
     return LineCheck(true, fields, "")
 }
 
-private suspend fun Core.readLineInner(line: String): LineOut {
+private suspend fun Core.readLineInner(line: String, localOnly: Boolean): LineOut {
     val text = line.trim().take(300)
+    fun plain(why: Why? = null, nextTryMs: Long? = null): LineOut {
+        val r = plainRow(text)
+        return LineOut(listOf(F2Row(r.name, r.qty, r.cat, r.age_years, null, null)), null, plain = true, why = why, nextTryMs = nextTryMs)
+    }
+    if (localOnly) return plain()
     val names = rooms.map { it.name }
     val p = linePrompt(text)
     val refs = rooms.map { RoomRef(it.id, it.name, it.kind) }
@@ -365,8 +372,7 @@ private suspend fun Core.readLineInner(line: String): LineOut {
     }
     if (got is Got.Ok) return LineOut(kept, got.side, plain = false, left = left)
     got as Got.Fallback
-    val r = plainRow(text)
-    return LineOut(listOf(F2Row(r.name, r.qty, r.cat, r.age_years, null, null)), null, plain = true, why = got.why, nextTryMs = got.nextTryMs)
+    return plain(got.why, got.nextTryMs)
 }
 
 // ---------- F3 damage note ----------
@@ -387,15 +393,19 @@ suspend fun Core.writeNote(item: Item, words: String): NoteOut {
 
 private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
     val w = words.trim().take(200)
-    val state = item.damageState?.let { labelOf("damage_state", it) } ?: labelOf("damage_state", "damaged")
-    val p = fill(prompt("f3_note"), mapOf("name" to item.name, "damage_state" to state, "words" to w))
+    if (keepOriginalNote(w)) return NoteOut(w, null)
+    val state = item.damageState?.let { labelOf("damage_state", it) }
+    val template = prompt("f3_note").let {
+        if (state == null) it.replace(Regex("^State: \\{damage_state\\}\\r?\\n", RegexOption.MULTILINE), "") else it
+    }
+    val p = fill(template, mapOf("name" to item.name, "damage_state" to state.orEmpty(), "words" to w))
     var kept = ""
     val got = textCall(FeatureIds.F3, p, "${item.name} $w",
         call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
         check = { text ->
             val plain = plainText(text)
             val c = checkF3(plain, w, item.name)
-            if (!c.ok) Reject(reasonCode(c.reason), "one sentence, no new numbers") else { kept = c.text ?: plain; null }
+            if (!c.ok) Reject(reasonCode(c.reason), if (c.reason == "damage") "do not add a claim about damage" else "one sentence, no new numbers") else { kept = c.text ?: plain; null }
         })
     return if (got is Got.Ok) NoteOut(kept, got.side) else NoteOut(w, null, (got as Got.Fallback).why)
 }
@@ -413,9 +423,9 @@ fun Core.roomReminders(kind: String): List<BuiltinReminder> {
     }
 }
 
-suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>): PillsOut {
+suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>, localOnly: Boolean = false): PillsOut {
     telemetry.log("room_prompt_start")
-    return whatElseInner(room, onList, shown).also { out ->
+    return whatElseInner(room, onList, shown, localOnly).also { out ->
         val first = out.pills.firstOrNull()
         val src = if (first != null && first.source == "model") when (out.side) { Side.CLOUD -> "cloud"; Side.DEVICE -> "device"; else -> "unknown" } else "builtin"
         logWhy("f7", out.why)
@@ -423,8 +433,9 @@ suspend fun Core.whatElse(room: Room, onList: List<String>, shown: List<String>)
     }
 }
 
-private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>): PillsOut {
+private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: List<String>, localOnly: Boolean): PillsOut {
     val builtin = roomReminders(room.kind)
+    if (localOnly) return PillsOut(checkF7(emptyList(), onList, shown, builtin))
     val names = onList.take(40).map { it.take(30) }
     val p = fill(prompt("f7_room"), mapOf(
         "room_kind" to labelOf("room_kind", room.kind),
@@ -446,10 +457,10 @@ data class LetterOut(val body: String, val side: Side?, val builtin: Boolean, va
 fun letterPrompt(i: LetterIn): String =
     fill(prompt("f6_letter"), mapOf("cause" to letterCauseWord(i.cause)))
 
-suspend fun Core.writeLetter(i: LetterIn): LetterOut {
+suspend fun Core.writeLetter(i: LetterIn, localOnly: Boolean = false): LetterOut {
     val t0 = env.clock.nowMs()
     telemetry.log("letter_start")
-    return writeLetterInner(i).also { out ->
+    return writeLetterInner(i, localOnly).also { out ->
         logWhy("f6", out.why)
         telemetry.log("letter_end", mapOf(
             "source" to if (out.builtin) "builtin" else if (out.side == Side.CLOUD) "cloud" else "device",
@@ -458,8 +469,9 @@ suspend fun Core.writeLetter(i: LetterIn): LetterOut {
     }
 }
 
-private suspend fun Core.writeLetterInner(i: LetterIn): LetterOut {
+private suspend fun Core.writeLetterInner(i: LetterIn, localOnly: Boolean): LetterOut {
     val body = builtinBody(Shared.text("tables/letter_builtin.txt"), i.hasEstimates, i.asks)
+    if (localOnly) return LetterOut(body, null, builtin = true)
     var opening = ""
     val got = textCall(FeatureIds.F6, letterPrompt(i), "",
         call = { kp, side -> router.text(FeatureIds.F6, kp, side) },
@@ -615,22 +627,28 @@ private suspend fun Core.readPhotoInner(image: Bitmap, bytes: Int, roomKind: Str
 
 // ---------- F5 personal page (device only, never anything else) ----------
 
-suspend fun Core.readPage(image: Bitmap, bytes: Int): F5Result? {
+suspend fun Core.readPage(image: Bitmap, bytes: Int, onUnavailable: () -> Unit = {}): F5Result? {
     val t0 = env.clock.nowMs()
     telemetry.log("page_read_start")
-    return readPageInner(image, bytes).also { out ->
+    return readPageInner(image, bytes, onUnavailable).also { out ->
         telemetry.log("page_read_end", mapOf("ms" to msSince(t0), "ok" to if (out != null) "1" else "0"))
     }
 }
 
-private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
-    if (!gate.isReady) return null
+private suspend fun Core.readPageInner(image: Bitmap, bytes: Int, onUnavailable: () -> Unit): F5Result? {
+    if (!gate.isReady) {
+        onUnavailable()
+        return null
+    }
     val places = claim?.currencyPlaces ?: 2
     var lastText = ""
     val r = checkedInFront(FeatureIds.F5, KitPrompt(prompt("f5_page").trimEnd(), image, bytes),
         call = { kp, _ -> router.obj(FeatureIds.F5, kp, pageSchema, Side.DEVICE).also { if (it is RunResult.Ok) lastText = it.reply.text } },
         check = { v -> typedRule(pageSchema, lastText, v)?.let { Reject("schema", it) } })
-    val v = r.value ?: return null
+    val v = r.value ?: run {
+        if (r.failure?.kind == FailureKind.DEVICE_MISSING) onUnavailable()
+        return null
+    }
     fun plain(s: String?) = s?.let(::plainName)
     return checkF5(PageAnswer(plain(v.insured_name), plain(v.address), plain(v.policy_number), plain(v.contents_limit_text),
         plain(v.deductible_text), plain(v.period_start), plain(v.period_end)), places)

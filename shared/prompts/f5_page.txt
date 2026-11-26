@@ -1,5 +1,6 @@
 Read this photo of the first page of a home insurance policy.
 Return JSON only. Copy each value exactly as printed. Use null for anything you cannot read.
 insured_name, address, policy_number: text as printed.
-contents_limit_text, deductible_text: the amounts exactly as printed.
+contents_limit_text: copy the printed contents or personal property label together with its amount (such as "Personal property: $50,000"). Use null when you cannot read both. Do not use the dwelling or building limit.
+deductible_text: copy the printed general or all-perils deductible label together with its amount (such as "Deductible: $1,000"). Use null when you cannot read both. Do not use a deductible for one peril, such as wind, hail, or hurricane.
 period_start, period_end: dates as YYYY-MM-DD.

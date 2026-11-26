@@ -160,6 +160,10 @@ private val measurementOnly by lazy {
     Regex(pattern, RegexOption.IGNORE_CASE)
 }
 
+private val emptyName by lazy {
+    Regex(Shared.json("rules/line-empty-names.json").getValue("pattern").jsonPrimitive.content, RegexOption.IGNORE_CASE)
+}
+
 private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
 
 /** Match the item named after the size in the typed line. Model row order can differ. */
@@ -194,6 +198,7 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
     for (read in items) {
+        if (emptyName.matches(read.name.trim())) continue
         // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
         val r = if (read.qty in sizes) read.copy(qty = 1) else read
         // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
@@ -224,6 +229,10 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
             )
         )
     }
+    // Every row the model gave is a word for no item ("nothing"): there is nothing to add, and no failed read.
+    if (items.isNotEmpty() && items.all { emptyName.matches(it.name.trim()) }) {
+        return F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList())
+    }
     val joined = joinMeasurements(line, rows, left)
     return if (joined.isNotEmpty()) {
         F2Result(ok = true, rows = joined, dropped = left.size, left = left)
@@ -248,6 +257,11 @@ private val LEADING_QUOTES = Regex("^[\"'“‘]+")
 private val TRAILING_QUOTES = Regex("[\"'”’]+$")
 private val DIGIT_RUN = Regex("\\d+")
 
+private val damageNoteRules by lazy { Shared.json("rules/note-no-damage.json") }
+private val noDamagePhrase by lazy { Regex(damageNoteRules.getValue("pattern").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
+
+fun keepOriginalNote(text: String): Boolean = noDamagePhrase.containsMatchIn(text)
+
 fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
     var t = (answer ?: "").trim()
     t = t.replace(LEADING_QUOTES, "").replace(TRAILING_QUOTES, "").trim()
@@ -257,6 +271,7 @@ fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
     if (words.size > 25) return NoteCheck(ok = false, reason = "words")
     if (Regex("[$€£¥₹¢]").containsMatchIn(t)) return NoteCheck(ok = false, reason = "currency")
     if (Regex("http", RegexOption.IGNORE_CASE).containsMatchIn(t)) return NoteCheck(ok = false, reason = "forbidden")
+    if (keepOriginalNote(notes) || noDamagePhrase.containsMatchIn(t)) return NoteCheck(ok = false, reason = "damage")
     val allowed = "$notes $itemName"
     val allowedDigits = DIGIT_RUN.findAll(allowed).map { it.value }.toSet()
     for (m in DIGIT_RUN.findAll(t)) {
@@ -265,6 +280,13 @@ fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
     return NoteCheck(ok = true, text = t)
 }
 
+private val pageMoney by lazy { Shared.json("rules/page-money-labels.json") }
+private fun pageMoneyRule(name: String) = Regex(pageMoney.getValue(name).jsonPrimitive.content, RegexOption.IGNORE_CASE)
+private val moneyLine by lazy { pageMoneyRule("line") }
+private val contentsLabel by lazy { pageMoneyRule("contents") }
+private val deductibleLabel by lazy { pageMoneyRule("deductible") }
+private val labelSeparators = Regex("[^a-z]+", RegexOption.IGNORE_CASE)
+
 fun checkF5(a: PageAnswer, places: Int): F5Result {
     var start = a.period_start
     var end = a.period_end
@@ -272,17 +294,19 @@ fun checkF5(a: PageAnswer, places: Int): F5Result {
         start = null
         end = null
     }
-    fun money(t: String?): Long? {
-        if (t.isNullOrEmpty()) return null
-        val r = parseMoney(t, places, Long.MAX_VALUE)
+    fun money(text: String?, label: Regex): Long? {
+        val match = moneyLine.matchEntire(text?.trim().orEmpty()) ?: return null
+        val (printedLabel, amount) = match.destructured
+        if (!label.matches(printedLabel.replace(labelSeparators, " ").trim())) return null
+        val r = parseMoney(amount, places, 9_007_199_254_740_991L)
         return if (r is MoneyResult.Ok) r.minor else null
     }
     val form = PageForm(
         insured_name = a.insured_name?.trim() ?: "",
         address = a.address?.trim() ?: "",
         policy_number = a.policy_number?.trim() ?: "",
-        contents_limit_minor = money(a.contents_limit_text),
-        deductible_minor = money(a.deductible_text),
+        contents_limit_minor = money(a.contents_limit_text, contentsLabel),
+        deductible_minor = money(a.deductible_text, deductibleLabel),
         period_start = start,
         period_end = end,
     )

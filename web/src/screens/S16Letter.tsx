@@ -13,6 +13,7 @@ import { loadLetter, slotValues, type LetterRec } from '../app/letterData';
 import labels from '@shared/tables/labels.json';
 import { limitListed } from '@shared/logic/limits';
 import { logWhy } from '../app/events';
+import { ModelMissing } from '../ui/modelCard';
 
 function Filled({ body }: { body: string }) {
   const s = useApp();
@@ -52,14 +53,14 @@ export function LetterScreen() {
   const claim = s.snap.claim!;
   const tot = claimTotals();
 
-  const write = async () => {
+  const write = async (localOnly = app.state.gate.kind !== 'available', editAfter = false) => {
     setBusy(true); setNote(null);
     stop.current = new AbortController();
     app.telemetry.log('letter_start');
     const t0 = Date.now();
     const overLimit = s.snap.cards.some((c) => c.kind === 'sub_limit' && c.in_use && limitListed(c, s.snap.items)?.status === 'over')
       || (s.personal?.contents_limit_minor != null && tot.documented + tot.estimated > s.personal.contents_limit_minor);
-    const out = await writeLetter({ cause: labels.cause[claim.cause].toLowerCase(), asks, has_estimates: tot.estimates > 0, has_over_limit: overLimit }, stop.current.signal);
+    const out = await writeLetter({ cause: labels.cause[claim.cause].toLowerCase(), asks, has_estimates: tot.estimates > 0, has_over_limit: overLimit }, stop.current.signal, localOnly);
     setBusy(false);
     logWhy('f6', (out as { why?: string }).why);
     app.telemetry.log('letter_end', { source: out.builtin ? 'builtin' : out.side === 'cloud' ? 'cloud' : 'device', ms: msBucket(Date.now() - t0), ok: out.builtin ? '0' : '1' });
@@ -67,7 +68,7 @@ export function LetterScreen() {
     const rec: LetterRec = { body: out.body, side: out.side, builtin: out.builtin, asks, updated_at: new Date().toISOString() };
     if (out.builtin && out.why === 'checks') setNote(t('letter.standard'));
     if (letter) { await guarded(() => app.store.put('private', 'letter_draft', rec)); setDraft(rec); setNote(t('letter.new_draft')); }
-    else { await guarded(() => app.store.put('private', 'letter', rec)); setLetter(rec); }
+    else { await guarded(() => app.store.put('private', 'letter', rec)); setLetter(rec); if (editAfter) setEdit(true); }
   };
   const useDraft = async () => { await app.store.put('private', 'letter', draft); await app.store.del('private', 'letter_draft'); setLetter(draft); setDraft(null); setBoth(false); };
   const keepMine = async () => { await app.store.del('private', 'letter_draft'); setDraft(null); setBoth(false); };
@@ -81,7 +82,9 @@ export function LetterScreen() {
           <label key={a} class="check"><input type="checkbox" checked={asks.includes(a)} onChange={() => toggle(a)} /> {t(k)}</label>
         ))}
       </div>
-      {busy ? <Reading word="common.writing" onStop={() => stop.current?.abort()} /> : <Button kind="main" wide onClick={write}>{letter ? t('common.retry') : t('letter.write')}</Button>}
+      <ModelMissing onType={() => { if (letter) { setBoth(false); setEdit(true); } else if (!busy) void write(true, true); }}
+        onCloud={() => write(false)} cloudDisabled={busy} />
+      {busy ? <Reading word="common.writing" onStop={() => stop.current?.abort()} /> : <Button kind="main" wide onClick={() => write()}>{letter ? t('common.retry') : t('letter.write')}</Button>}
       {note && <p class="small" role="status">{note}</p>}
       {draft && !both && <Button onClick={() => setBoth(true)}>{t('letter.see')}</Button>}
       {both && draft && letter && (

@@ -46,6 +46,7 @@ import com.midknightltd.highwaterlist.data.keep
 import com.midknightltd.highwaterlist.data.readPhoto
 import com.midknightltd.highwaterlist.logic.LineRow
 import com.midknightltd.hybridkit.core.Side
+import com.midknightltd.hybridkit.gate.GateState
 import kotlinx.coroutines.launch
 
 /**
@@ -61,6 +62,7 @@ fun PhotoScreen(
     modifier: Modifier = Modifier
 ) {
     val ws by core.workspace.collectAsState()
+    val gate by core.gate.state.collectAsState()
     val scope = rememberCoroutineScope()
     var readJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var picked by remember { mutableStateOf<PickedPhoto?>(null) }
@@ -70,6 +72,7 @@ fun PhotoScreen(
     var note by remember { mutableStateOf<String?>(null) }
     var cut by remember { mutableStateOf(false) }
     var noModel by remember { mutableStateOf(false) }
+    var missingWhileReady by remember(gate) { mutableStateOf(false) }
     var cropping by remember { mutableStateOf(false) }
     val kind = ws.rooms[roomId]?.kind ?: "other"
 
@@ -80,8 +83,13 @@ fun PhotoScreen(
             val out = core.readPhoto(image, bytes, kind, cloud)
             reading = false
             // A cloud read that did not go (Not now, closed) leaves the card as it was; one that went marks the photo.
-            if (!cloud) noModel = out.why == Why.NO_MODEL
-            else if (out.why == null) { noModel = false; core.markSharedCrop(id) }
+            if (!cloud) {
+                noModel = out.why == Why.NO_MODEL
+                missingWhileReady = noModel && core.gate.isReady
+            } else if (out.why == null) {
+                noModel = false
+                core.markSharedCrop(id)
+            }
             cut = out.cut
             note = when (out.why) {
                 null, Why.NO_MODEL, Why.DECLINED -> null
@@ -104,7 +112,9 @@ fun PhotoScreen(
         picked = p
         photoId = rec.id
         proposalIds = emptyList()
-        read(p.bitmap, p.jpeg.size, rec.id, cloud = false)
+        noModel = !core.gate.isReady
+        note = null
+        if (!noModel) read(p.bitmap, p.jpeg.size, rec.id, cloud = false)
     }
 
     ScreenFrame(
@@ -120,7 +130,10 @@ fun PhotoScreen(
                 PhotoWithRows(chip = core.deviceReady)
                 SandbagButton(text = S("photo.take"), onClick = actions.take, modifier = Modifier.testTag("photo-take"))
                 SandbagButton(text = S("photo.pick"), kind = SandbagKind.Second, onClick = actions.pick, modifier = Modifier.testTag("photo-pick"))
-                SandbagButton(text = S("photo.type_them"), kind = SandbagKind.Second, onClick = { nav.to(Screen.LineScreen(roomId)) })
+                if (gate is GateState.Ready) {
+                    SandbagButton(text = S("photo.type_them"), kind = SandbagKind.Second, onClick = { nav.to(Screen.LineScreen(roomId)) })
+                }
+                ReadModelCard(core, onType = { nav.to(Screen.LineScreen(roomId)) })
             }
         } else if (cropping) {
             CropStep(
@@ -142,14 +155,16 @@ fun PhotoScreen(
 
             if (reading) {
                 ReadingMark(word = S("common.reading"), onStop = { readJob?.cancel(); reading = false })
-            } else if (noModel) {
+            } else if (noModel || gate !is GateState.Ready && proposalIds.isEmpty() && note == null) {
                 Text(text = S("photo.saved"), style = Type.bodyBold, color = Tokens.p.text, modifier = Modifier.testTag("photo-saved"))
-                Text(text = S("gate.missing"), style = Type.small, color = Tokens.p.secondText)
-                SandbagButton(text = S("photo.type_them"), onClick = { nav.to(Screen.LineScreen(roomId, id)) }, modifier = Modifier.testTag("photo-type"))
-                // "Review photo" only when online and cloud help is allowed (16.A2); it opens the crop step first.
-                if (core.online && core.cloudOpen()) {
-                    SandbagButton(text = S("photo.review"), kind = SandbagKind.Second, onClick = { cropping = true }, modifier = Modifier.testTag("photo-review"))
+                if (gate is GateState.Ready && !missingWhileReady) {
+                    SandbagButton(text = S("photo.type_them"), onClick = { nav.to(Screen.LineScreen(roomId, id)) }, modifier = Modifier.testTag("photo-type"))
+                    if (core.online && core.cloudOpen()) {
+                        SandbagButton(text = S("photo.review"), kind = SandbagKind.Second, onClick = { cropping = true }, modifier = Modifier.testTag("photo-review"))
+                    }
                 }
+                ReadModelCard(core, onType = { nav.to(Screen.LineScreen(roomId, id)) }, onCloud = { cropping = true },
+                    photoActions = true, missingWhileReady = missingWhileReady)
             } else {
                 note?.let { Text(text = it, style = Type.small, color = Tokens.p.error, modifier = Modifier.testTag("photo-note")) }
                 val open = proposalIds.filter { ws.item(it)?.confirmed == false }

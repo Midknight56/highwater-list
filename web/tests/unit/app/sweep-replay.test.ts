@@ -13,16 +13,16 @@ async function replay(feature: string, raw: string) {
   return { core, features: await import('../../../src/ai/features') };
 }
 
-it.each(sweep.notes)('replays the recorded note $id', async ({ id, item, words, raw }) => {
-  const { core, features } = await replay('F3_note', raw);
+it.each(sweep.notes)('replays the recorded note $id', async ({ item, words, raw, refused }) => {
+  const { core, features } = await replay('F3_note', raw ?? '');
   const input = { ...core.app.state.snap.items[0]!, name: item, damage_state: null };
   const out = await features.writeNote(input, words);
   const calls = core.app.demo!.calls.filter((call) => call.feature === 'F3_note');
-  if (id === 'hw-note-10') {
+  if (raw === null) {
     expect(out).toEqual({ text: words, side: null });
     expect(calls).toHaveLength(0);
   } else {
-    expect(out).toEqual({ text: raw, side: 'device' });
+    expect(out).toEqual(refused ? { text: words, side: null, why: 'checks' } : { text: raw, side: 'device' });
     expect(calls).toHaveLength(1);
   }
 });

@@ -4,19 +4,19 @@
       "id": "hw-note-01",
       "item": "Sofa",
       "words": "water soaked bottom 2 inches",
-      "raw": "The sofa is damaged because the bottom two inches were water soaked."
+      "raw": "The bottom two inches of the sofa were soaked with water."
     },
     {
       "id": "hw-note-02",
       "item": "TV",
       "words": "wont turn on after flood",
-      "raw": "The TV is damaged and will not turn on after a flood."
+      "raw": "The TV will not turn on after the flood."
     },
     {
       "id": "hw-note-03",
       "item": "Rug",
       "words": "mud n stains, smells bad!!!",
-      "raw": "The rug is damaged with mud and stains and smells bad."
+      "raw": "The rug has mud and stains and smells bad."
     },
     {
       "id": "hw-note-04",
@@ -28,25 +28,27 @@
       "id": "hw-note-05",
       "item": "Dresser",
       "words": "l'eau a abîmé le bois",
-      "raw": "The wood of the dresser was damaged by water."
+      "raw": "The water damaged the wood of the dresser."
     },
     {
       "id": "hw-note-06",
       "item": "Lamp",
       "words": "idk",
-      "raw": "The lamp is damaged."
+      "raw": "The lamp is not described in the notes.",
+      "refused": true
     },
     {
       "id": "hw-note-07",
       "item": "Mattress",
       "words": "soaked all the way through it was on the floor in the basement for two days before we could get back in and now it has black spots",
-      "raw": "The mattress is soaked all the way through and has black spots."
+      "raw": "The mattress was soaked all the way through and was on the floor in the basement for two days before it had black spots.",
+      "refused": true
     },
     {
       "id": "hw-note-08",
       "item": "Chair",
       "words": "my neighbor did it",
-      "raw": "The chair is damaged because my neighbor did it."
+      "raw": "The chair was damaged by my neighbor."
     },
     {
       "id": "hw-note-09",
@@ -58,8 +60,21 @@
       "id": "hw-note-10",
       "item": "Bike",
       "words": "fine, no damage",
-      "raw": "The bike is damaged."
+      "raw": null
     }
+  ],
+  "noteRules": [
+    { "id": "missing-item", "words": "drawer missing", "raw": "The drawer is missing." },
+    { "id": "missing-details", "words": "idk", "raw": "No details were given about the damage.", "refused": true },
+    { "id": "missing-description", "words": "idk", "raw": "No description is available for the lamp.", "refused": true },
+    { "id": "not-mentioned", "words": "idk", "raw": "The damage was not mentioned.", "refused": true },
+    { "id": "not-specified", "words": "idk", "raw": "The damage isn't specified.", "refused": true },
+    { "id": "not-provided", "words": "idk", "raw": "Damage information was not provided.", "refused": true },
+    { "id": "joined-cause", "words": "cracked because it fell", "raw": "The lamp cracked because it fell." },
+    { "id": "added-cause", "words": "cracked, fell", "raw": "The lamp cracked because it fell.", "refused": true },
+    { "id": "repeated-join", "words": "wet after rain and cracked after drying", "raw": "It cracked after drying and got wet after the rain." },
+    { "id": "second-join", "words": "wet after rain, then cracked", "raw": "It was wet after the rain, then it dried.", "refused": true },
+    { "id": "non-join-word", "words": "weathered", "raw": "The weathered lamp is dull." }
   ],
   "letters": [
     {

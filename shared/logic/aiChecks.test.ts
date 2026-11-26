@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { checkF1, checkF2, normalizeF2, plainRow, checkF3, checkF5, checkF7, checkF8, mergeRows, type MergeRow } from './aiChecks';
 import { numbersIn } from './quoteCheck';
 import { checkLetterOpening } from './letter';
+import sweep from '../fixtures/sweep/highwater-raw.json';
 
 describe('Sweep 1: non-item names', () => {
   const row = (name: string) => ({ name, qty: 1, cat: 'other', age_years: null, room: null });
@@ -79,6 +80,9 @@ describe('Sweep 3: printed policy labels', () => {
 });
 
 describe('Sweep 2: damage note meaning', () => {
+  it.each(sweep.noteRules)('checks device note wording for $id', ({ words, raw, refused }) => {
+    expect(checkF3(raw, words, 'Item').ok).toBe(!refused);
+  });
   it.each(['fine, no damage', 'Not damaged.', 'still undamaged', 'nothing wrong', "isn't damaged", 'no visible damage'])('keeps the original note %s', (words) => {
     expect(checkF3('The bike is damaged.', words, 'Bike').ok).toBe(false);
   });
@@ -87,15 +91,19 @@ describe('Sweep 2: damage note meaning', () => {
   });
   it.each([
     ['idk', 'The lamp is damaged.'],
-    ['my neighbor did it', 'The chair is damaged because my neighbor did it.'],
   ])('keeps the right sentence for %s', (words, answer) => {
     expect(checkF3(answer, words, 'Item')).toEqual({ ok: true, text: answer });
+  });
+  it.each([
+    ['my neighbor did it', 'The chair is damaged because my neighbor did it.'],
+    ['water soaked bottom 2 inches', 'The sofa is damaged because the bottom two inches were water soaked.'],
+  ])('refuses the added cause for %s', (words, answer) => {
+    expect(checkF3(answer, words, 'Item')).toEqual({ ok: false, reason: 'context' });
   });
   it('an empty list is still no answer, so the typed line is kept', () => {
     expect(checkF2('55 inch tv', [], [])).toMatchObject({ ok: false, reason: 'empty' });
   });
   it.each([
-    ['water soaked bottom 2 inches', 'The sofa is damaged because the bottom two inches were water soaked.'],
     ['wont turn on after flood', 'The TV is damaged and will not turn on after a flood.'],
     ['not only damaged but unusable', 'The bike is not only damaged but unusable.'],
     ['not working, no power', 'The bike is not working and has no power.'],

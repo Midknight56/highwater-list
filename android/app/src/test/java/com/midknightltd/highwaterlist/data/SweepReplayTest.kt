@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.BeforeTest
@@ -32,12 +33,17 @@ class SweepReplayTest {
             val id = case.text("id")
             val item = Item(id = "i", roomId = "r", name = case.text("item"), createdAt = "x", updatedAt = "x")
             val words = case.text("words")
-            val raw = case.text("raw")
-            replay(FeatureIds.F3, raw) { w ->
-                val keepOriginal = id == "hw-note-10"
+            val raw = case.getValue("raw").jsonPrimitive.contentOrNull
+            replay(FeatureIds.F3, raw.orEmpty()) { w ->
+                val refused = case["refused"]?.jsonPrimitive?.content == "true"
+                val expected = when {
+                    raw == null -> NoteOut(words, null)
+                    refused -> NoteOut(words, null, Why.CHECKS)
+                    else -> NoteOut(raw, Side.DEVICE)
+                }
                 val out = w.core.writeNote(item, words)
-                assertEquals(NoteOut(if (keepOriginal) words else raw, if (keepOriginal) null else Side.DEVICE), out, id)
-                assertEquals(if (keepOriginal) 0 else 1, w.engine.calls.count { it.spec.feature == FeatureIds.F3 }, id)
+                assertEquals(expected, out, id)
+                assertEquals(if (raw == null) 0 else 1, w.engine.calls.count { it.spec.feature == FeatureIds.F3 }, id)
             }
         }
     }

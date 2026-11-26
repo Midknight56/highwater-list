@@ -6,6 +6,7 @@ import { isRealDate } from './dueDates';
 import measurements from '../rules/line-measurements.json';
 import emptyNames from '../rules/line-empty-names.json';
 import noDamage from '../rules/note-no-damage.json';
+import noteContext from '../rules/note-device-context.json';
 import pageMoney from '../rules/page-money-labels.json';
 
 const words = (s: string) => normal(s).split(' ').filter(Boolean);
@@ -121,9 +122,23 @@ export function plainRow(line: string): LineRow & { original_words: string } {
 const noDamagePhrase = new RegExp(noDamage.pattern, 'i');
 export const keepOriginalNote = (text: string) => noDamagePhrase.test(text);
 
-export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' | 'damage' };
+const missingNoteInformation = new RegExp(noteContext.missingInformation.join('|'), 'i');
+const noteJoins = new Set(noteContext.joins);
+const noteSkip = new Set(noteContext.skip);
+const noteWord = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
 
-export function checkF3(answer: string, notes: string, itemName: string): NoteCheck {
+function noteJoinPairs(text: string): Array<string | null> {
+  const content = (text.toLowerCase().match(noteWord) ?? []).filter((word) => !noteSkip.has(word));
+  return content.flatMap((word, i) => {
+    if (!noteJoins.has(word)) return [];
+    const next = content[i + 1];
+    return [next === undefined ? null : word + ' ' + next];
+  });
+}
+
+export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' | 'damage' | 'context' };
+
+export function checkF3(answer: string, notes: string, itemName: string, deviceContext = true): NoteCheck {
   const t = (answer ?? '').trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
   if (/\r|\n/.test(t)) return { ok: false, reason: 'lines' };
   if (t.length < 10 || t.length > 200) return { ok: false, reason: 'length' };
@@ -133,6 +148,12 @@ export function checkF3(answer: string, notes: string, itemName: string): NoteCh
   if (keepOriginalNote(notes) || noDamagePhrase.test(t)) return { ok: false, reason: 'damage' };
   const allowed = `${notes} ${itemName}`;
   for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
+  if (deviceContext) {
+    const statedJoins = new Set(noteJoinPairs(notes));
+    if (missingNoteInformation.test(t) || noteJoinPairs(t).some((pair) => pair === null || !statedJoins.has(pair))) {
+      return { ok: false, reason: 'context' };
+    }
+  }
   return { ok: true, text: t };
 }
 

@@ -1,0 +1,16 @@
+{
+  "missingInformation": [
+    "(?:\\b(?:not|never)|n['’]t)\\s+(?:(?:been|being|clearly|explicitly|specifically)\\s+)*(?:described|mentioned|specified|provided|stated|given|included|documented|recorded|noted|reported|listed|explained|known|available|supplied|indicated|disclosed)\\b",
+    "\\b(?:no|without|lacks?)\\s+(?:(?:further|additional|specific|written|available|clear|damage|item)\\s+)*(?:descriptions?|details?|information|notes?)\\b",
+    "\\b(?:nothing\\s+(?:(?:was|is|has been)\\s+)?(?:described|mentioned|specified|provided|stated|given|noted|reported)|(?:descriptions?|details?|information|notes?)\\s+(?:is|are|was|were)\\s+(?:missing|unavailable|unknown|absent)|unspecified|undescribed|unmentioned|undocumented|unreported)\\b",
+    "\\b(?:(?:the|these|those|your|provided|given|original)\\s+notes|in\\s+(?:my\\s+)?notes|notes\\s+(?:say|state|mention|give|describe|indicate|show))\\b"
+  ],
+  "joins": ["before", "after", "until", "since", "because", "when", "while", "then"],
+  "skip": [
+    "a", "an", "the",
+    "i", "me", "my", "mine", "myself", "you", "your", "yours", "yourself", "yourselves",
+    "he", "him", "his", "himself", "she", "her", "hers", "herself", "it", "its", "itself",
+    "we", "us", "our", "ours", "ourselves", "they", "them", "their", "theirs", "themselves",
+    "this", "that", "these", "those", "who", "whom", "whose", "which", "what"
+  ]
+}

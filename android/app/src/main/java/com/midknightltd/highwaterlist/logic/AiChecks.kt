@@ -3,6 +3,7 @@ package com.midknightltd.highwaterlist.logic
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 data class PhotoRow(
@@ -262,7 +263,21 @@ private val noDamagePhrase by lazy { Regex(damageNoteRules.getValue("pattern").j
 
 fun keepOriginalNote(text: String): Boolean = noDamagePhrase.containsMatchIn(text)
 
-fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
+private val deviceNoteContext by lazy { Shared.json("rules/note-device-context.json") }
+private fun noteContextWords(key: String) = deviceNoteContext.getValue(key).jsonArray.map { it.jsonPrimitive.content }
+private val missingNoteInformation by lazy { Regex(noteContextWords("missingInformation").joinToString("|"), RegexOption.IGNORE_CASE) }
+private val noteJoins by lazy { noteContextWords("joins").toSet() }
+private val noteSkip by lazy { noteContextWords("skip").toSet() }
+private val noteWord = Regex("""[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*""")
+
+private fun noteJoinPairs(text: String): List<String?> {
+    val content = noteWord.findAll(text.lowercase()).map { it.value }.filterNot { it in noteSkip }.toList()
+    return content.indices.filter { content[it] in noteJoins }.map { i ->
+        content.getOrNull(i + 1)?.let { next -> content[i] + " " + next }
+    }
+}
+
+fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boolean = true): NoteCheck {
     var t = (answer ?: "").trim()
     t = t.replace(LEADING_QUOTES, "").replace(TRAILING_QUOTES, "").trim()
     if (t.contains("\r") || t.contains("\n")) return NoteCheck(ok = false, reason = "lines")
@@ -276,6 +291,12 @@ fun checkF3(answer: String?, notes: String, itemName: String): NoteCheck {
     val allowedDigits = DIGIT_RUN.findAll(allowed).map { it.value }.toSet()
     for (m in DIGIT_RUN.findAll(t)) {
         if (!allowedDigits.contains(m.value)) return NoteCheck(ok = false, reason = "digits")
+    }
+    if (deviceContext) {
+        val statedJoins = noteJoinPairs(notes).toSet()
+        if (missingNoteInformation.containsMatchIn(t) || noteJoinPairs(t).any { it == null || it !in statedJoins }) {
+            return NoteCheck(ok = false, reason = "context")
+        }
     }
     return NoteCheck(ok = true, text = t)
 }

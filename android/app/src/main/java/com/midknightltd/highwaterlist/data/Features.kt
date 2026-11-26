@@ -400,10 +400,17 @@ private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
         call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
         check = { text ->
             val plain = plainText(text)
-            val c = checkF3(plain, w, item.name)
+            val c = checkF3(plain, w, item.name, deviceContext = false)
             if (!c.ok) Reject(reasonCode(c.reason), if (c.reason == "damage") "do not add a claim about damage" else "one sentence, no new numbers") else { kept = c.text ?: plain; null }
         })
-    return if (got is Got.Ok) NoteOut(kept, got.side) else NoteOut(w, null, (got as Got.Fallback).why)
+    return when (got) {
+        is Got.Ok -> {
+            // Apply the device wording rules once the source is known.
+            if (got.side == Side.DEVICE && !checkF3(kept, w, item.name).ok) NoteOut(w, null, Why.CHECKS)
+            else NoteOut(kept, got.side)
+        }
+        is Got.Fallback -> NoteOut(w, null, got.why)
+    }
 }
 
 // ---------- F7 what else ----------

@@ -139,13 +139,17 @@ export async function writeNote(item: Item, words: string, signal?: AbortSignal)
   const prompt = fill(template, { name: item.name, damage_state: state ?? '', words: w });
   let kept = '';
   const got = await textCall<string>('F3_note', prompt, `${item.name} ${w}`, (_v, text) => {
-    const c = checkF3(plainText(text), w, item.name);
+    const c = checkF3(plainText(text), w, item.name, false);
     if (!c.ok && c.reason === 'damage') return { ok: false, reason: 'context', rule: 'do not add a claim about damage' };
     if (!c.ok) return { ok: false, reason: c.reason === 'digits' ? 'digits' : 'length', rule: 'one sentence, no new numbers' };
     kept = c.text;
     return { ok: true };
   }, { signal });
-  if (got.kind === 'ok') return { text: kept, side: got.side };
+  if (got.kind === 'ok') {
+    // Apply the device wording rules once the source is known.
+    if (got.side === 'device' && !checkF3(kept, w, item.name).ok) return { text: w, side: null, why: 'checks' };
+    return { text: kept, side: got.side };
+  }
   return { text: w, side: null, why: got.why };
 }
 

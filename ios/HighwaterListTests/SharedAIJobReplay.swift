@@ -26,7 +26,7 @@ enum SharedAIJobReplay {
       let delay = Int((job.nextTryAt.timeIntervalSince(clock.now()) * 1000).rounded())
       #expect(job.status.rawValue == expectedState)
       #expect(Double(delay) == expectedDelay, "next retry in \(delay) ms")
-      #expect(r.app.jobState(job) == "\(prefix) \(Dates.clock(job.nextTryAt)).")
+      #expect(r.app.jobState(job) == "\(prefix) \(Dates.nextTry(job.nextTryAt)).")
       let reopened = FileJobStore(url: r.folder.appending(path: "jobs.json"))
       let saved = try #require(await reopened.all().first)
       #expect(saved.status == .waitingQuota)

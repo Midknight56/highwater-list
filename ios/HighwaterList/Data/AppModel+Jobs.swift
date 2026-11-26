@@ -166,7 +166,7 @@ extension AppModel {
     return switch j.status {
     case .waiting: online ? S.t("ledger.waiting") : S.t("wait.signal")
     case .running: S.t("common.reading")
-    case .waitingQuota: S.t("wait.cloud", ["time": Dates.clock(j.nextTryAt)])
+    case .waitingQuota: S.t("wait.cloud", ["time": Dates.nextTry(j.nextTryAt)])
     case .done: S.t("common.done")
     case .failed: S.t("ledger.failed")
     case .removed: S.t("ledger.cancelled")

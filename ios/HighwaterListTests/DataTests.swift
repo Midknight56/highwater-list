@@ -7,6 +7,18 @@ import Testing
 
 @MainActor
 struct DataTests {
+  @Test func nextTryNamesTheDayOnlyWhenItIsNotToday() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/New_York")!
+    let f = ISO8601DateFormatter()
+    f.timeZone = calendar.timeZone
+    let now = f.date(from: "2026-11-25T10:00:00-05:00")!
+    #expect(Dates.nextTry(f.date(from: "2026-11-25T10:23:00-05:00")!, now: now, calendar: calendar) == "10:23 AM")
+    #expect(Dates.nextTry(f.date(from: "2026-11-26T10:23:00-05:00")!, now: now, calendar: calendar) == "Thu 10:23 AM")
+    let justAfterMidnight = f.date(from: "2026-11-26T00:02:00-05:00")!
+    #expect(Dates.nextTry(f.date(from: "2026-11-26T00:23:00-05:00")!, now: justAfterMidnight, calendar: calendar) == "12:23 AM")
+  }
+
   @Test func firstRunMakesTheClaimAtTheFixedIdAndSixRooms() {
     let r = Rig()
     #expect(r.app.claim?.id == AppModel.claimId)

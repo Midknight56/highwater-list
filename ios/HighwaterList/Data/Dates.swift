@@ -51,11 +51,23 @@ enum Dates {
   }
 
   /// A time of day in the device's local time with AM or PM: "3:00 PM".
-  static func clock(_ date: Date, locale: Locale = Locale(identifier: "en_US")) -> String {
+  static func clock(_ date: Date, locale: Locale = Locale(identifier: "en_US"), timeZone: TimeZone = .current) -> String {
     let f = DateFormatter()
     f.locale = locale
+    f.timeZone = timeZone
     f.dateFormat = "h:mm a"
     return f.string(from: date)
+  }
+
+  /// A retry time with its short weekday when it falls on another local calendar day.
+  static func nextTry(_ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = Locale(identifier: "en_US")) -> String {
+    let time = clock(date, locale: locale, timeZone: calendar.timeZone)
+    guard !calendar.isDate(date, inSameDayAs: now) else { return time }
+    let weekday = DateFormatter()
+    weekday.locale = locale
+    weekday.timeZone = calendar.timeZone
+    weekday.dateFormat = "EEE"
+    return "\(weekday.string(from: date)) \(time)"
   }
 
   /// A stored UTC time as the person's own: "Nov 17, 2026 at 5:48 PM".

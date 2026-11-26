@@ -33,5 +33,6 @@ final class BookletQuotaTests: XCTestCase {
     XCTAssertEqual(XCTWaiter.wait(for: [waitLine], timeout: 10), .completed)
     try attachWindowScreenshot("Policy after booklet quota response", of: app, to: self)
     XCTAssertTrue(quota.exists, "Expected the saved booklet's next try time")
+    XCTAssertTrue(quota.label.contains("Thu "), "Expected the next try line to include Thursday: \(quota.label)")
   }
 }

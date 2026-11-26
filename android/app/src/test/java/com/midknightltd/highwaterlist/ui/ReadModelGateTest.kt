@@ -61,11 +61,12 @@ class ReadModelGateTest {
     private fun show(
         cloud: Boolean = false,
         answer: FakeAnswer? = null,
+        failedCheck: Boolean = false,
         screen: (Core, String) -> Screen,
     ): DebugWorld {
         val world = DebugWorld(
             scope,
-            device = FakeDeviceControl(DeviceStatus.DOWNLOADABLE),
+            device = FakeDeviceControl(DeviceStatus.DOWNLOADABLE).apply { failStatusCheck = failedCheck },
             world = FakeWorld(deviceAvailable = false),
             answers = listOfNotNull(answer),
         )
@@ -86,7 +87,8 @@ class ReadModelGateTest {
             }
         }
         rule.waitForIdle()
-        assertIs<GateState.CanDownload>(world.core.gate.state.value)
+        if (failedCheck) assertIs<GateState.CheckFailed>(world.core.gate.state.value)
+        else assertIs<GateState.CanDownload>(world.core.gate.state.value)
         return world
     }
 
@@ -165,6 +167,21 @@ class ReadModelGateTest {
         val answer = answer(FeatureIds.F2, """{"items":[{"name":"tv","qty":1,"cat":"electronics","age_years":3,"room":null}]}""")
         val world = show(true, answer) { _, room -> Screen.LineScreen(room) }
         type("line-text", "55 inch tv, 3 years old")
+        tap("line-add")
+        send(world, FeatureIds.F2)
+    }
+
+    @Test fun failedCheckKeepsTypeAndTheUsualCloudReadWhenHelpTurnsOn() {
+        val answer = answer(FeatureIds.F2, """{"items":[{"name":"tv","qty":1,"cat":"electronics","age_years":3,"room":null}]}""")
+        val world = show(answer = answer, failedCheck = true) { _, room -> Screen.LineScreen(room) }
+        rule.onNodeWithText("Could not check the on device model. Try again.").assertExists()
+        tag("model-type").assertIsEnabled()
+        tag("model-get").assertDoesNotExist()
+        type("line-text", "55 inch tv, 3 years old")
+        words("line.error").assertDoesNotExist()
+
+        world.core.savePrivate { it.copy(consent = Consent(cloudHelpOn = true, adult = "yes", currentCountry = "CA", updatedAt = "x")) }
+        tag("model-missing").assertDoesNotExist()
         tap("line-add")
         send(world, FeatureIds.F2)
     }

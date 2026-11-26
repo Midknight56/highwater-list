@@ -9,6 +9,8 @@ import { ItemScreen } from '../../../src/screens/S07Item';
 import { ElseSheet } from '../../../src/screens/S09Else';
 import { PageScreen } from '../../../src/screens/S12Page';
 import { LetterScreen } from '../../../src/screens/S16Letter';
+import { ModelScreen } from '../../../src/screens/S20Model';
+import { ModelMissing } from '../../../src/ui/modelCard';
 import { t } from '../../../src/ui/parts';
 import { openGate } from './boot';
 
@@ -142,4 +144,83 @@ it.each(cloudReads)('%s uses the normal cloud action and waits for Send', async 
   await vi.waitFor(() => expect(app.demo!.calls.some((call) => call.feature === feature && call.source === 'cloud')).toBe(true));
   await vi.waitFor(() => expect(document.body.textContent).toContain('In the cloud'));
   expect(card()).toBeNull();
+});
+
+const checkFailedLine = 'Could not check the on device model. Try again.';
+const failedCheck = { kind: 'error', reason: 'check_failed', message: checkFailedLine } as const;
+
+it('uses one heading on the room card and keeps Type and Use the cloud in order', async () => {
+  await openGate(core);
+  const onType = vi.fn();
+  const onCloud = vi.fn();
+  core.set({ gate: failedCheck });
+  await act(() => render(h(ModelMissing, { onType, onCloud }), root));
+
+  expect(card()?.querySelector('strong')?.textContent).toBe(checkFailedLine);
+  expect(card()?.querySelector('.small')).toBeNull();
+  expect([...card()!.querySelectorAll('button')].map((b) => b.textContent)).toEqual([t('gate.type_it'), t('gate.use_cloud')]);
+  await click('gate.type_it', card()!);
+  await click('gate.use_cloud', card()!);
+  expect(onType).toHaveBeenCalledTimes(1);
+  expect(onCloud).toHaveBeenCalledTimes(1);
+});
+
+it('shows Check again after a timeout and announces still none only after a missing result', async () => {
+  const timeout = { ...failedCheck, timedOut: true } as const;
+  core.set({ gate: timeout });
+  const missing = { kind: 'unavailable' } as const;
+  const refresh = vi.spyOn(app.hybrid.gate, 'refresh').mockResolvedValueOnce(timeout)
+    .mockImplementationOnce(async () => { core.set({ gate: missing }); return missing; });
+  await act(() => render(h(ModelScreen, {}), root));
+
+  expect(root.querySelector('[data-gate="error"]')).not.toBeNull();
+  await click('gate.check');
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(root.querySelector('[data-live="gate-check"]')?.textContent).toBe('');
+  expect(root.querySelector('[data-line="still-none"]')).toBeNull();
+  expect(root.querySelector('#gate-words')?.textContent).toBe(checkFailedLine);
+
+  await click('gate.check');
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(root.querySelector('[data-live="gate-check"]')?.textContent).toBe(t('gate.still_none'));
+  expect(root.querySelector('[data-line="still-none"]')?.textContent).toBe(t('gate.still_none'));
+});
+
+it('keeps the usual line read with cloud help and shows the failed check with Type when cloud help is off', async () => {
+  await openGate(core);
+  core.set({ gate: failedCheck });
+  vi.spyOn(app.hybrid.gate, 'check').mockResolvedValue(failedCheck);
+  app.demo!.scripts.unshift({ match: 'F2_line', steps: [{ text: cloudReads[0][2], source: 'cloud' }] });
+  await act(() => render(screens['typed line'](), root));
+  await fillReadWords('typed line');
+
+  expect(card()).toBeNull();
+  await click('line.add');
+  await vi.waitFor(() => expect(app.state.ask?.desc.feature).toBe('F2_line'));
+  expect(app.demo!.calls).toEqual([]);
+  await act(() => { app.state.ask!.resolve('send'); });
+  await vi.waitFor(() => expect(document.body.textContent).toContain('In the cloud'));
+  expect(card()).toBeNull();
+
+  await act(() => core.saveConsent({ cloud_help_on: false }));
+  expect(card()?.querySelector('strong')?.textContent).toBe(checkFailedLine);
+  expect(button('gate.get', card()!)).toBeUndefined();
+  await click('gate.type_it', card()!);
+  expect(document.activeElement).toBe(document.querySelector('input[maxlength="300"]'));
+  expect(document.body.textContent).not.toContain(t('line.error'));
+});
+
+it('keeps the saved photo and manual actions if the image check fails during the read', async () => {
+  vi.spyOn(app.hybrid.gate, 'check').mockResolvedValue(failedCheck)
+    .mockResolvedValueOnce({ kind: 'available' });
+  await act(() => render(screens['item photo'](), root));
+  await pickPhoto();
+  await vi.waitFor(() => expect(root.querySelector('[data-step="saved"]')).not.toBeNull());
+
+  expect(card()?.querySelector('strong')?.textContent).toBe(checkFailedLine);
+  expect(button('gate.type_it', card()!)?.disabled).toBe(false);
+  expect(button('photo.type_them')?.disabled).toBe(false);
+  expect(button('common.done')?.disabled).toBe(false);
+  expect(button('photo.review')).toBeUndefined();
+  expect(root.textContent).not.toContain(t('photo.error'));
 });

@@ -6,6 +6,10 @@ import { app, useApp, cloudOpen } from '../app/core';
 import { time } from '../app/format';
 import { useWaitMessage } from './waitMessage';
 
+export function gateCheckFailed(gate: GateState): boolean {
+  return gate.kind === 'error' && gate.reason === 'check_failed';
+}
+
 export function gateReason(kind: string): string {
   if (kind === 'no_api') return t('gate.no_api');
   if (kind === 'unavailable') return t('gate.unavailable');
@@ -19,10 +23,11 @@ export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?
   // Downloading shows the bar under the top bar instead (3a); capture stays usable by hand.
   if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
   const cloud = !!onCloud && s.online && cloudOpen();
+  const checkFailed = gateCheckFailed(s.gate);
   return (
     <div class="card" data-state="model-missing">
-      <strong>{t('gate.missing')}</strong>
-      <span class="small">{gateReason(s.gate.kind)}</span>
+      <strong>{t(checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
+      {!checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
       <div class="row-btns">
         <Button onClick={onType}>{t('gate.type_it')}</Button>
         {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
@@ -64,7 +69,7 @@ export function ReadModelCard({ onType, gate, deviceOnly = false }: {
   if (model.kind === 'available' || (!deviceOnly && s.online && cloudOpen())) return null;
   const reason = model.kind === 'downloading'
     ? t('gate.downloading', { pct: Math.round(model.progress * 100) })
-    : gateReason(model.kind);
+    : gateCheckFailed(model) ? t('gate.check_failed') : gateReason(model.kind);
   return (
     <div class="card" data-state="model-missing">
       <strong>{reason}</strong>

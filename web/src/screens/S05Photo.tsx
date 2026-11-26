@@ -92,7 +92,8 @@ export function PhotoCapture({ roomId }: { roomId: string }) {
     app.telemetry.log('photo_read_end', { source: out.side === 'cloud' ? 'cloud' : out.side === 'device' ? 'device' : 'none', rows: capCount(out.rows.length), ms: msBucket(Date.now() - t0), ok: out.why ? '0' : '1' });
     if (out.why === 'quota') { setWait(Date.now() + 3_600_000); setStep('saved'); return; }
     if (out.why) {
-      if (out.why === 'no_model' && !cloud) model.update({ kind: 'unavailable' });
+      if (out.gate) model.update(out.gate);
+      else if (out.why === 'no_model' && !cloud) void model.check();
       if (out.why !== 'stopped' && out.why !== 'no_model') setErr(t('photo.error'));
       setStep('saved');
       return;

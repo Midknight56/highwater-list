@@ -1,5 +1,5 @@
 // The eight calls (5c): prompt fill, the mode decision of 16.A2, the router call, the plain code check, fallbacks.
-import { nextHourTop, type CheckResult, type CheckedResult, type Attachment } from '@kit';
+import { nextHourTop, type CheckResult, type CheckedResult, type Attachment, type GateState } from '@kit';
 import f1 from '@shared/prompts/f1_photo.txt?raw';
 import f2 from '@shared/prompts/f2_line.txt?raw';
 import f3 from '@shared/prompts/f3_note.txt?raw';
@@ -231,7 +231,7 @@ export function photoInput(jpegBase64: string, bytes: number, roomKind: string) 
   return { max, prompt, attachments };
 }
 
-export async function readPhoto(jpegBase64: string, bytes: number, roomKind: string, opts: { cloud?: boolean; signal?: AbortSignal } = {}): Promise<{ rows: PhotoRow[]; side: Side | null; cut: boolean; why?: Fallback['why'] }> {
+export async function readPhoto(jpegBase64: string, bytes: number, roomKind: string, opts: { cloud?: boolean; signal?: AbortSignal } = {}): Promise<{ rows: PhotoRow[]; side: Side | null; cut: boolean; why?: Fallback['why']; gate?: GateState }> {
   const { max, prompt, attachments } = photoInput(jpegBase64, bytes, roomKind);
   let rows: PhotoRow[] = [];
   let cut = false;
@@ -241,7 +241,8 @@ export async function readPhoto(jpegBase64: string, bytes: number, roomKind: str
     return { ok: true } as CheckResult;
   };
   if (!opts.cloud) {
-    if (!(await deviceReady(['text', 'image']))) return { rows: [], side: null, cut, why: 'no_model' };
+    const gate = await app.hybrid.gate.check(['text', 'image']);
+    if (gate.kind !== 'available') return { rows: [], side: null, cut, why: 'no_model', gate };
     const r = await app.hybrid.router.runChecked<{ items: PhotoRow[] }>('F1_photo', { prompt, attachments }, { check, opts: { mode: 'ONLY_ON_DEVICE', signal: opts.signal } });
     return r.ok ? { rows, side: sideOf(r), cut } : { rows: [], side: null, cut, why: failOf(r.reason).why };
   }

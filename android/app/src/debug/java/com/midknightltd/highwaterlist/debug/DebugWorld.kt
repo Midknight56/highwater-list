@@ -24,7 +24,11 @@ import kotlinx.coroutines.flow.flow
 
 class FakeDeviceControl(var status: DeviceStatus = DeviceStatus.UNAVAILABLE, var name: String? = "nano-v4-full") : DeviceModelControl {
     var downloadPercents: List<Int> = listOf(25, 60, 100)
-    override suspend fun status(option: DeviceOption): DeviceStatus = if (option == DeviceOption.PREVIEW) status else DeviceStatus.UNAVAILABLE
+    var failStatusCheck = false
+    override suspend fun status(option: DeviceOption): DeviceStatus {
+        check(!failStatusCheck)
+        return if (option == DeviceOption.PREVIEW) status else DeviceStatus.UNAVAILABLE
+    }
     override fun download(option: DeviceOption): Flow<DownloadEvent> = flow {
         emit(DownloadEvent.Started(100))
         for (p in downloadPercents) emit(DownloadEvent.Progress(p.toLong()))

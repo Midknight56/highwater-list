@@ -2,6 +2,7 @@ package com.midknightltd.highwaterlist.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -102,6 +103,15 @@ class ModelBannerTest {
         w.core.setCloudHelp(true)
         rule.waitForIdle()
         assertTrue(has("model-cloud"), "Use the cloud shows once cloud help is on")
+    }
+
+    @Test fun failedCheckShowsOneLineAndKeepsBothButtons() {
+        rule.setContent { ModelMissingCard(GateState.CheckFailed(), cloud = true, onType = {}, onCloud = {}) }
+        val line = "Could not check the on device model. Try again."
+        rule.onNodeWithText(line, useUnmergedTree = true).assertExists()
+        rule.onNodeWithText(S("gate.missing"), useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("model-type", useUnmergedTree = true).assertIsEnabled()
+        rule.onNodeWithTag("model-cloud", useUnmergedTree = true).assertIsEnabled()
     }
 
     @Test fun noCardWhenTheModelIsReady() {

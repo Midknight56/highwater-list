@@ -13,7 +13,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.midknightltd.highwaterlist.debug.DebugWorld
+import com.midknightltd.highwaterlist.debug.FakeDeviceControl
 import com.midknightltd.highwaterlist.logic.TestShared
+import com.midknightltd.hybridkit.gate.GateState
+import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +47,25 @@ class ModelCheckAgainTest {
         rule.onNodeWithTag("gate-still-none")
             .assertTextEquals(LINE)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
+    @Test fun failedCheckKeepsCheckAgainAndReportsMissingOnlyWhenConfirmed() {
+        val device = FakeDeviceControl().apply { failStatusCheck = true }
+        val world = DebugWorld(scope, device = device)
+        rule.setContent { ScreensModel(world.core, onBack = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Check again").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("gate-words").assertTextEquals("Could not check the on device model. Try again.")
+        assertEquals("error", gateWord(world.core.gate.state.value))
+
+        rule.onNodeWithText("Check again").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("gate-still-none").assertDoesNotExist()
+        assertEquals(GateState.CheckFailed(), world.core.gate.state.value)
+
+        device.failStatusCheck = false
+        rule.onNodeWithText("Check again").performScrollTo().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("gate-still-none").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("gate-still-none").assertTextEquals(LINE)
     }
 }
 

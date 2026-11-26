@@ -276,8 +276,16 @@ final class AIService {
   }
 
   /// `rows` are `n|name|category` lines with `n` from 1. A cloud batch is up to 20 rows, a device batch 5.
-  func prices(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int, cloud: Bool) async -> Result<PriceRows, AIFailure> {
-    let spec = FeatureSpec(id: "F8_price", mode: cloud ? .preferInCloud : .onlyOnDevice, allowedModes: [.onlyOnDevice, .preferInCloud], cloudModels: light)
+  func prices(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int,
+              cloud: Bool, queuedModel: String? = nil) async -> Result<PriceRows, AIFailure> {
+    let spec: FeatureSpec
+    if let queuedModel {
+      // Each queued attempt uses the model selected by the queue so it can count 429s for that model.
+      spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: [queuedModel])
+    } else {
+      spec = FeatureSpec(id: "F8_price", mode: cloud ? .preferInCloud : .onlyOnDevice,
+                         allowedModes: [.onlyOnDevice, .preferInCloud], cloudModels: light)
+    }
     if !cloud && !gate.isReady { return .failure(.missing) }
     let limit = cloud ? 20 : 5
     var ranges: [Int: [Int]] = [:]
@@ -307,7 +315,7 @@ final class AIService {
         }
         last = (a.source, a.modelName)
         reported = reported && a.sourceReported
-      case let .failed(kind, _): return .failure(AIFailure(kind))
+      case let .failed(kind, detail): return .failure(AIFailure(kind, detail: queuedModel == nil ? "" : detail))
       }
     }
     return .success(PriceRows(ranges: ranges, noPrice: noPrice, source: last.0, reported: reported, model: last.1))

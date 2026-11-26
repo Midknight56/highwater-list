@@ -5,6 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "scripts": {
+    "test": "npm --prefix web test && npm run test:shared",
     "test:shared": "vitest run shared",
     "test:rules": "node tools/rules-test/run.mjs",
     "gates": "node tools/run-gates.mjs",

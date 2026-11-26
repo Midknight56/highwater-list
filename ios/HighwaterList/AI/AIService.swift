@@ -91,6 +91,7 @@ final class AIService {
   let prompts: Prompts
   let bounds: AnswerBounds
   private let lineMeasurement: NSRegularExpression?
+  private let lineEmptyName: NSRegularExpression?
   let counter = ToolCallCounter()
   let stop: [String]
   let builtinReminders: [String: [AIChecks.BuiltinReminder]]
@@ -118,6 +119,7 @@ final class AIService {
     prompts = Prompts(shared: shared)
     bounds = AnswerBounds(guards: Schemas.load(shared: shared))
     lineMeasurement = AIChecks.measurementPattern(shared: shared)
+    lineEmptyName = AIChecks.emptyNamePattern(shared: shared)
     router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter,
                           credentialClock: credentialClock, onCredentialWait: { _ in
                             await CredentialWaitStatus.current?.show(signedIn: currentUid() != nil)
@@ -173,7 +175,8 @@ final class AIService {
     if !gate.isReady && !cloudText { return plain(.missing) }
     let spec = textSpec("F2_line", cloudText: cloudText)
     let sink = ProposalSink(bounds: bounds)
-    let tool = AddItemTool(line: line, rooms: rooms, sink: sink, counter: counter)
+    let emptyName = lineEmptyName
+    let tool = AddItemTool(line: line, rooms: rooms, sink: sink, counter: counter, emptyName: emptyName)
     #if DEBUG
     script(DemoScript.f2(line: line, invented: Launch.demoLeftOut))
     #endif
@@ -200,7 +203,7 @@ final class AIService {
       let bounds = bounds
       let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
         bounds.check(answer, "f2_line_items.schema.json").then({
-          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms, measurement: measurement) {
+          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms, measurement: measurement, emptyName: emptyName) {
           case .ok: CheckResult.pass
           case .empty: CheckResult.fail(rule: "use only words, counts and ages the line states")
           }
@@ -209,7 +212,7 @@ final class AIService {
       CredentialWaitStatus.current?.clear()
       switch second {
       case let .answer(a):
-        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms, measurement: measurement)
+        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms, measurement: measurement, emptyName: emptyName)
         if case let .ok(good, _, _) = checked { rows = good }
         // What the tool pass refused stays listed beside what the guided answer left out.
         for r in checked.left where !left.contains(r) { left.append(r) }
@@ -220,7 +223,7 @@ final class AIService {
         failure = AIFailure(kind)
       }
     }
-    if rows.isEmpty { return plain(failure ?? .badOutput) }
+    if rows.isEmpty, !left.contains(where: { $0.why == .emptyName }) { return plain(failure ?? .badOutput) }
     return LineOutcome(rows: rows, source: source, model: model, left: left, plain: nil, failure: nil)
   }
 

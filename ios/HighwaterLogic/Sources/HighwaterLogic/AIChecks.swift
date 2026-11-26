@@ -80,7 +80,7 @@ public enum AIChecks {
 
   /// A row the checks left out, kept so the person is shown it and why (a valid row is never dropped unseen).
   public struct LeftRow: Sendable, Equatable {
-    public enum Why: String, Sendable, Equatable { case name, qty, age, measurement }
+    public enum Why: String, Sendable, Equatable { case name, qty, age, measurement, emptyName }
     public var name: String
     public var qty: Int
     public var ageYears: Int?
@@ -113,14 +113,22 @@ public enum AIChecks {
     return r
   }
 
-  private struct MeasurementRule: Decodable {
+  private struct LineRule: Decodable {
     let pattern: String
   }
 
   public static func measurementPattern(shared: URL) -> NSRegularExpression? {
-    guard let data = try? Data(contentsOf: shared.appending(path: "rules/line-measurements.json")),
-          let rule = try? JSONDecoder().decode(MeasurementRule.self, from: data) else { return nil }
-    return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern))\\z", options: .caseInsensitive)
+    linePattern(shared: shared, file: "line-measurements.json")
+  }
+
+  public static func emptyNamePattern(shared: URL) -> NSRegularExpression? {
+    linePattern(shared: shared, file: "line-empty-names.json", additional: "|not damaged[.!?]*")
+  }
+
+  private static func linePattern(shared: URL, file: String, additional: String = "") -> NSRegularExpression? {
+    guard let data = try? Data(contentsOf: shared.appending(path: "rules/\(file)")),
+          let rule = try? JSONDecoder().decode(LineRule.self, from: data) else { return nil }
+    return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern)\(additional))\\z", options: .caseInsensitive)
   }
 
   /// Match a size to the item named after it in the typed line, regardless of the order the model used.
@@ -166,20 +174,29 @@ public enum AIChecks {
   }
 
   public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef],
-                             measurement: NSRegularExpression? = nil) -> F2Result {
+                             measurement: NSRegularExpression? = nil, emptyName: NSRegularExpression? = nil) -> F2Result {
     let lineWords = Set(words(line))
-    let stated = Set(QuoteCheck.numbersIn(line))
-    let sizes = QuoteCheck.sizeOrAgeOnly(line)
+    // Separate the count marker from digits before checking numbers. A dimension like 8x10 stays intact.
+    let countLine = line.replacingOccurrences(
+      of: #"(?<![\p{L}\p{N}_])(?:([0-9]+)[ \t]*x|x([0-9]+))(?=[ \t]+\p{L})"#,
+      with: "$1$2 x", options: [.regularExpression, .caseInsensitive])
+    let stated = Set(QuoteCheck.numbersIn(countLine))
+    let sizes = QuoteCheck.sizeOrAgeOnly(countLine)
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
     for var r in items {
+      r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
+      if emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
+        left.append(LeftRow(name: r.name, qty: r.qty, ageYears: r.ageYears, why: .emptyName))
+        continue
+      }
       if sizes.contains(r.qty) { r.qty = 1 }
       let content = words(r.name)
       let invented = content.isEmpty || content.contains { !lineWords.contains($0) }
       let badQty = r.qty != 1 && !stated.contains(r.qty)
       let badAge = r.ageYears.map { !stated.contains($0) } ?? false
       if invented || badQty || badAge {
-        left.append(LeftRow(name: r.name.trimmingCharacters(in: .whitespacesAndNewlines), qty: r.qty, ageYears: r.ageYears,
+        left.append(LeftRow(name: r.name, qty: r.qty, ageYears: r.ageYears,
                             why: invented ? .name : (badQty ? .qty : .age)))
         continue
       }
@@ -187,13 +204,14 @@ public enum AIChecks {
       let room = want.flatMap { w in
         rooms.first { $0.name.lowercased() == w || $0.kind.replacingOccurrences(of: "_", with: " ") == w.replacingOccurrences(of: "_", with: " ") }
       }
-      var kept = r
-      kept.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
-      kept.room = room?.name
-      rows.append(CheckedLine(row: kept, roomId: room?.id))
+      r.room = room?.name
+      rows.append(CheckedLine(row: r, roomId: room?.id))
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
-    return rows.isEmpty ? .empty(dropped: left.count, left: left) : .ok(rows: rows, dropped: left.count, left: left)
+    if rows.isEmpty, !left.contains(where: { $0.why == .emptyName }) {
+      return .empty(dropped: left.count, left: left)
+    }
+    return .ok(rows: rows, dropped: left.count, left: left)
   }
 
   public struct PlainRow: Sendable, Equatable {

@@ -89,9 +89,8 @@ extension AppModel {
 
   // MARK: F2 typed line (S6)
 
-  /// A measurement can be in the line without naming an item of its own.
-  static func leftOutWords(_ n: Int, includesMeasurement: Bool = false) -> String {
-    S.t(includesMeasurement ? "line.left_count" : "line.left_out", ["n": n])
+  static func leftOutWords(_ n: Int, includesNonItem: Bool = false) -> String {
+    S.t(includesNonItem ? "line.left_count" : "line.left_out", ["n": n])
   }
 
   /// The sheet behind it: one entry for each row, with its own words and the reason.
@@ -102,6 +101,7 @@ extension AppModel {
       case .qty: S.t("line.why_qty", ["qty": r.qty])
       case .age: S.t("line.why_age", ["age": r.ageYears.map(String.init) ?? ""])
       case .measurement: S.t("line.why_measurement")
+      case .emptyName: "This does not name an item."  // words-ok: iOS reason for a row that names no item
       }
       return LeftOutEntry(title: r.name.isEmpty ? S.t("line.no_name") : r.name, reason: why)
     }

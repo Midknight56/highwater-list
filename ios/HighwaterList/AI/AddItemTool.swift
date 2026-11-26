@@ -31,22 +31,23 @@ actor ProposalSink {
   func cancel() { cancelled = true }
 
   /// Returns the answer the model hears: "ok", or "rejected: {rule}".
-  func offer(_ row: AIChecks.LineRow, line: String, rooms: [AIChecks.RoomRef]) -> String {
+  func offer(_ row: AIChecks.LineRow, line: String, rooms: [AIChecks.RoomRef],
+             emptyName: NSRegularExpression? = nil) -> String {
     if cancelled { return "rejected: the request was stopped" }
     let key = [Names.normal(row.name), String(row.qty), row.ageYears.map(String.init) ?? "-", (row.room ?? "-").lowercased()].joined(separator: "|")
     if ids[key] != nil { return "ok" }
     if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") { return "rejected: \(rule)" }
-    switch AIChecks.checkF2(line: line, items: [row], rooms: rooms) {
-    case let .ok(checked, _, _):
-      ids[key] = rows.count
-      rows.append(contentsOf: checked)
-      taken.append(row)
-      return "ok"
-    case let .empty(_, refused):
+    let result = AIChecks.checkF2(line: line, items: [row], rooms: rooms, emptyName: emptyName)
+    guard case let .ok(checked, _, _) = result, !checked.isEmpty else {
       // The same refused row offered twice is listed once.
-      if refusedKeys.insert(key).inserted { left.append(contentsOf: refused) }
+      if refusedKeys.insert(key).inserted { left.append(contentsOf: result.left) }
+      if result.left.first?.why == .emptyName { return "rejected: this does not name an item" }
       return "rejected: use only words, counts and ages the line states"
     }
+    ids[key] = rows.count
+    rows.append(contentsOf: checked)
+    taken.append(row)
+    return "ok"
   }
 }
 
@@ -56,6 +57,7 @@ struct AddItemTool: Tool {
   let rooms: [AIChecks.RoomRef]
   let sink: ProposalSink
   let counter: ToolCallCounter
+  let emptyName: NSRegularExpression?
 
   let name = "add_item"
   let description = "Adds one item from the typed line to the home contents list."
@@ -76,6 +78,7 @@ struct AddItemTool: Tool {
 
   func call(arguments a: Arguments) async throws -> String {
     counter.increment()
-    return await sink.offer(AIChecks.LineRow(name: a.name, qty: a.qty, cat: a.cat, ageYears: a.age_years, room: a.room), line: line, rooms: rooms)
+    return await sink.offer(AIChecks.LineRow(name: a.name, qty: a.qty, cat: a.cat, ageYears: a.age_years, room: a.room),
+                            line: line, rooms: rooms, emptyName: emptyName)
   }
 }

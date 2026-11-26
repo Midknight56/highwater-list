@@ -92,6 +92,48 @@ struct AIChecksTests {
     #expect(r == .empty(dropped: 1, left: [.init(name: "gold watch", qty: 1, ageYears: nil, why: .name)]))
   }
 
+  @Test func f2RecordedNegationIsListedInLeftOut() throws {
+    let pattern = try #require(AIChecks.emptyNamePattern(shared: sharedURL))
+    let result = AIChecks.checkF2(line: "nothing was damaged in the garage", items: [
+      .init(name: "nothing", qty: 1, cat: "other"),
+    ], rooms: rooms, emptyName: pattern)
+    #expect(result == .ok(rows: [], dropped: 1, left: [.init(name: "nothing", qty: 1, why: .emptyName)]))
+  }
+
+  @Test(arguments: ["None.", "no damage", "n/a", "not damaged", "not applicable", "no items"])
+  func f2EmptyNameIsListedBesideAnItem(_ name: String) throws {
+    let pattern = try #require(AIChecks.emptyNamePattern(shared: sharedURL))
+    let phone = AIChecks.LineRow(name: "Nothing Phone 2", qty: 1, cat: "electronics")
+    let result = AIChecks.checkF2(line: "\(name); Nothing Phone 2", items: [
+      .init(name: name, qty: 1, cat: "other"), phone,
+    ], rooms: rooms, emptyName: pattern)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row) == [phone])
+    #expect(dropped == 1 && left == [.init(name: name, qty: 1, why: .emptyName)])
+  }
+
+  @Test func f2RecordedQuantityPrefixesKeepBothRows() {
+    let items: [AIChecks.LineRow] = [
+      .init(name: "lamps", qty: 3, cat: "other"),
+      .init(name: "rug 8x10", qty: 1, cat: "other"),
+    ]
+    let result = AIChecks.checkF2(line: "3x lamps; 1x rug 8x10", items: items, rooms: rooms)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row) == items)
+    #expect(dropped == 0 && left.isEmpty)
+  }
+
+  @Test(arguments: ["3x", "x3", "3 x"])
+  func f2QuantityPrefixesStillCheckNamesAndCounts(_ prefix: String) {
+    let lamp = AIChecks.LineRow(name: "lamps", qty: 3, cat: "other")
+    let result = AIChecks.checkF2(line: "\(prefix) lamps; rug 8x10", items: [
+      lamp, .init(name: "chairs", qty: 3, cat: "other"), .init(name: "rug", qty: 8, cat: "other"),
+    ], rooms: rooms)
+    guard case let .ok(rows, dropped, left) = result else { Issue.record("no rows"); return }
+    #expect(rows.map(\.row) == [lamp])
+    #expect(dropped == 2 && left.map(\.why) == [.name, .qty])
+  }
+
   @Test func f2ASizeOrAnAgeReadAsTheCountIsOneThing() {
     for (line, read) in [("55 inch tv, 3 years old", 55), ("55 inch tv, 3 years old", 3), ("55\" tv", 55),
                          ("65in tv", 65), ("55 in. tv", 55), ("fifty five inch tv", 55)] {

@@ -63,6 +63,14 @@ it.each(lines.cases)('item line $id', async ({ input, raw, expect: expected }) =
   checkCalls(raw.length);
 });
 
+it('shows an item count for review when it is the only row', async () => {
+  const { features, checkCalls } = await replay('F2_line', ['{"items":[{"name":"sillas","qty":1,"cat":"furniture"}]}']);
+  expect(await features.readLine('dos sillas', [])).toEqual({
+    rows: [], side: 'device', plain: false, left: [{ name: 'sillas', qty: 1, age_years: null, why: 'qty' }],
+  });
+  checkCalls(1);
+});
+
 it.each(['device', 'cloud'] as const)('an empty no-loss answer reports %s', async (source) => {
   const line = 'no losses in the attic';
   const { features, checkCalls } = await replay('F2_line', ['{"items":[]}'], false, source);

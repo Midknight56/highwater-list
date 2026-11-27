@@ -546,6 +546,579 @@
         ],
         "side": "device"
       }
+    },
+    {
+      "id": "hw-room-c01",
+      "input": {
+        "room": "kitchen",
+        "listed": [
+          "FRIDGE",
+          "STOVE"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Microwave\",\"Oven\",\"Dishwasher\",\"Pantry\",\"Utensils\",\"Food storage\",\"Cleaning supplies\",\"Small appliances\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Microwave",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Oven",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Dishwasher",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Pantry",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Utensils",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Food storage",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Small appliances",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c02",
+      "input": {
+        "room": "bedroom",
+        "listed": [
+          "bed bed bed"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"clothes\",\"books\",\"nightstand\",\"lamp\",\"picture frame\",\"jewelry box\",\"blanket\",\"pillows\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "clothes",
+            "source": "model",
+            "category": "clothing_shoes"
+          },
+          {
+            "name": "books",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "nightstand",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "lamp",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "picture frame",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "jewelry box",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "blanket",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "pillows",
+            "source": "model",
+            "category": "bedding_linens"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c03",
+      "input": {
+        "room": "living_room",
+        "listed": [
+          "🛋️"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Books\",\"Pictures\",\"Vases\",\"Candles\",\"Remote controls\",\"Chargers\",\"Throw blankets\",\"Decorative pillows\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Books",
+            "source": "model",
+            "category": "books_media_software"
+          },
+          {
+            "name": "Pictures",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Vases",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Candles",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Remote controls",
+            "source": "model",
+            "category": "electronics"
+          },
+          {
+            "name": "Chargers",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Throw blankets",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Decorative pillows",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c04",
+      "input": {
+        "room": "garage",
+        "listed": [
+          "herramientas",
+          "vélo"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"spare tires\",\"ropes\",\"jack\",\"tools\",\"gloves\",\"old boxes\",\"hoses\",\"batteries\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "spare tires",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "ropes",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "jack",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "tools",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "gloves",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "old boxes",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "hoses",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "batteries",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c05",
+      "input": {
+        "room": "bathroom",
+        "listed": [
+          "a really long list of towels and soaps and other things"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Toilet paper\",\"Medications\",\"First aid kit\",\"Cleaning supplies\",\"Hair products\",\"Makeup\",\"Bath bombs\",\"Razor\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Toilet paper",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Medications",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "First aid kit",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hair products",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Makeup",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Bath bombs",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Razor",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c06",
+      "input": {
+        "room": "office",
+        "listed": [
+          "pc"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Files\",\"Pens\",\"Paper\",\"Headphones\",\"Notebooks\",\"Chargers\",\"Mugs\",\"Desk accessories\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Files",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Pens",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Paper",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Headphones",
+            "source": "model",
+            "category": "electronics"
+          },
+          {
+            "name": "Notebooks",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Chargers",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Mugs",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Desk accessories",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c07",
+      "input": {
+        "room": "basement",
+        "listed": [
+          "stuff"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Old tools\",\"Miscellaneous hardware\",\"Storage bins\",\"Broken electronics\",\"Old documents\",\"Seasonal decorations\",\"Pet supplies\",\"Spare parts\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Old tools",
+            "source": "model",
+            "category": "tools_garden"
+          },
+          {
+            "name": "Miscellaneous hardware",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Storage bins",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Broken electronics",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Old documents",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Seasonal decorations",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Pet supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Spare parts",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c08",
+      "input": {
+        "room": "other",
+        "listed": [
+          "two boats"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Personal documents\",\"Medication\",\"Electronics\",\"Books\",\"Tools\",\"Artwork\",\"Personal effects\",\"Hobby supplies\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Personal documents",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Medication",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Electronics",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Books",
+            "source": "model",
+            "category": "books_media_software"
+          },
+          {
+            "name": "Tools",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Artwork",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Personal effects",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hobby supplies",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c09",
+      "input": {
+        "room": "kitchen",
+        "listed": [
+          "x"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Cleaning supplies\",\"Food storage\",\"Small appliances\",\"Batteries\",\"Recipe books\",\"Miscellaneous tools\",\"Cleaning cloths\",\"Food packaging\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Food storage",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Small appliances",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Batteries",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Recipe books",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Miscellaneous tools",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning cloths",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Food packaging",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-c10",
+      "input": {
+        "room": "living_room",
+        "listed": [
+          "sofa",
+          "sofa"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Remote control\",\"Books\",\"Pictures\",\"Vases\",\"Candles\",\"Throw blankets\",\"Decorative pillows\",\"Artwork\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Remote control",
+            "source": "model",
+            "category": "electronics"
+          },
+          {
+            "name": "Books",
+            "source": "model",
+            "category": "books_media_software"
+          },
+          {
+            "name": "Pictures",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Vases",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Candles",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Throw blankets",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Decorative pillows",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Artwork",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
     }
   ]
 }

@@ -1,9 +1,11 @@
 package com.midknightltd.highwaterlist.logic
 
+import java.text.Normalizer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 data class PhotoRow(
@@ -167,6 +169,24 @@ private val emptyName by lazy {
 private val noLossRules by lazy { Shared.json("rules/line-device-no-loss.json") }
 private val noLossLine by lazy { Regex(noLossRules.getValue("line").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
 private val lossName by lazy { Regex(noLossRules.getValue("name").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
+private val deviceCountValues by lazy {
+    noLossRules.getValue("counts").jsonObject.flatMap { (qty, phrases) ->
+        phrases.jsonArray.map { it.jsonPrimitive.content to qty.toLong() }
+    }.toMap()
+}
+private val deviceCountSpace = Regex("[ \\t-]+")
+private val deviceCountPattern by lazy {
+    val counts = deviceCountValues.keys.sortedByDescending { it.length }
+        .joinToString("|") { it.replace(" ", "[ \\t-]+") }
+    Regex("""(?<![\p{L}\p{M}\p{N}_])($counts)(?=[ \t]+([\p{L}\p{M}\p{N} \t'’-]+))""", RegexOption.IGNORE_CASE)
+}
+
+private fun deviceCounts(line: String): List<Pair<Long, String>> =
+    deviceCountPattern.findAll(Normalizer.normalize(line, Normalizer.Form.NFC)).mapNotNull { match ->
+        val (count, following) = match.destructured
+        val qty = deviceCountValues[count.lowercase().replace(deviceCountSpace, " ")] ?: return@mapNotNull null
+        qty to (normal(following) + " ")
+    }.toList()
 
 private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
 
@@ -201,8 +221,10 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
     val sizes = sizeOrAgeOnly(line).map { it.toLong() }.toSet()
+    val counts = if (device) deviceCounts(line) else emptyList()
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
+    var needsQtyReview = false
     for (read in items) {
         if (isEmpty(read)) continue
         // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
@@ -210,7 +232,12 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
         // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
         val content = aiWords(r.name)
         val invented = content.isEmpty() || content.any { !lineWords.contains(it) }
-        val badQty = r.qty != 1L && !stated.contains(r.qty)
+        val namePrefix = content.joinToString(" ") + " "
+        val countConflict = !invented && counts.any { (qty, following) ->
+            qty != r.qty && following.startsWith(namePrefix)
+        }
+        val badQty = countConflict || (r.qty != 1L && !stated.contains(r.qty))
+        if (countConflict) needsQtyReview = true
         val badAge = r.age_years != null && !stated.contains(r.age_years.toLong())
         if (invented || badQty || badAge) {
             left += LeftRow(r.name.trim(), r.qty, r.age_years, if (invented) "name" else if (badQty) "qty" else "age")
@@ -240,7 +267,7 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
         return F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList())
     }
     val joined = joinMeasurements(line, rows, left)
-    return if (joined.isNotEmpty()) {
+    return if (joined.isNotEmpty() || needsQtyReview) {
         F2Result(ok = true, rows = joined, dropped = left.size, left = left)
     } else {
         F2Result(ok = false, reason = "empty", dropped = left.size, left = left)

@@ -58,6 +58,23 @@ const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
 const emptyName = new RegExp('^(?:' + emptyNames.pattern + ')$', 'i');
 const noLossLine = new RegExp('^(?:' + noLoss.line + ')$', 'iu');
 const lossName = new RegExp('^(?:' + noLoss.name + ')$', 'iu');
+const deviceCountValues = new Map(Object.entries(noLoss.counts)
+  .flatMap(([qty, phrases]) => phrases.map((phrase) => [phrase, Number(qty)] as const)));
+const deviceCountWords = [...deviceCountValues.keys()].sort((a, b) => b.length - a.length)
+  .map((phrase) => phrase.replace(/ /g, '[ \\t-]+')).join('|');
+const deviceCountPattern = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}_])(${deviceCountWords})(?=[ \\t]+([\\p{L}\\p{M}\\p{N} \\t'’-]+))`, 'giu',
+);
+
+function deviceCounts(line: string) {
+  const counts: Array<{ qty: number; following: string }> = [];
+  for (const [, count, following] of line.normalize('NFC').matchAll(deviceCountPattern)) {
+    const qty = deviceCountValues.get(count!.toLowerCase().replace(/[ \t-]+/g, ' '));
+    if (qty !== undefined) counts.push({ qty, following: normal(following!) + ' ' });
+  }
+  return counts;
+}
+
 const boundedName = (name: string) => ' ' + normal(name.replace(/×/g, ' x ')) + ' ';
 
 /** Match the item named after the size in the typed line. Model row order can differ. */
@@ -90,8 +107,10 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
   const sizes = sizeOrAgeOnly(line);
+  const counts = device ? deviceCounts(line) : [];
   const rows: CheckedLineRow[] = [];
   const left: LeftRow[] = [];
+  let needsQtyReview = false;
   for (const read of items) {
     if (isEmpty(read)) continue;
     // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
@@ -100,7 +119,11 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
     // stay, a short word the line never said ("pc") is invented (R16b, a real device answer of 17 Nov 2026).
     const content = words(r.name);
     const invented = content.length === 0 || content.some((w) => !lineWords.has(w));
-    const badQty = r.qty !== 1 && !stated.has(r.qty);
+    const namePrefix = content.join(' ') + ' ';
+    const countConflict = !invented && counts.some(({ qty, following }) =>
+      qty !== r.qty && following.startsWith(namePrefix));
+    const badQty = countConflict || (r.qty !== 1 && !stated.has(r.qty));
+    needsQtyReview ||= countConflict;
     const badAge = r.age_years != null && !stated.has(r.age_years);
     if (invented || badQty || badAge) {
       left.push({ name: (r.name ?? '').trim(), qty: r.qty, age_years: r.age_years ?? null, why: invented ? 'name' : badQty ? 'qty' : 'age' });
@@ -115,7 +138,9 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
     return { ok: true, rows: [], dropped: 0, left: [] };
   }
   const joined = joinMeasurements(line, rows, left);
-  return joined.length ? { ok: true, rows: joined, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
+  return joined.length || needsQtyReview
+    ? { ok: true, rows: joined, dropped: left.length, left }
+    : { ok: false, reason: 'empty', dropped: left.length, left };
 }
 
 /** S6 with no model and no cloud: the line becomes one row by plain code. */

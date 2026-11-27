@@ -283,6 +283,316 @@
         "plain": false,
         "left": []
       }
+    },
+    {
+      "id": "hw-line-c01",
+      "input": {
+        "line": "ok so the water came up through the floor drain overnight and by morning the big freezer was full of muddy water and also we lost two bikes that were leaning on the wall"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"water\",\"qty\":1,\"cat\":\"other\"},{\"name\":\"freezer\",\"qty\":1,\"cat\":\"appliances\"},{\"name\":\"bikes\",\"qty\":2,\"cat\":\"toys_games\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "freezer",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "bikes",
+            "qty": 2,
+            "cat": "toys_games",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c02",
+      "input": {
+        "line": "sofa and coffee table"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"sofa\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"coffee table\",\"qty\":1,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "sofa",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "coffee table",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c03",
+      "input": {
+        "line": "five chairs and one dozen plates"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"chairs\",\"qty\":5,\"cat\":\"furniture\"},{\"name\":\"plates\",\"qty\":12,\"cat\":\"kitchenware\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "chairs",
+            "qty": 5,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": [
+          {
+            "name": "plates",
+            "qty": 12,
+            "age_years": null,
+            "why": "qty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hw-line-c04",
+      "input": {
+        "line": "WASHER DRYER FRIDGE"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"WASHER\",\"qty\":1,\"cat\":\"appliances\"},{\"name\":\"DRYER\",\"qty\":1,\"cat\":\"appliances\"},{\"name\":\"FRIDGE\",\"qty\":1,\"cat\":\"appliances\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "WASHER",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "DRYER",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "FRIDGE",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c05",
+      "input": {
+        "line": "🛋️ couch 📺 tv"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"couch\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"tv\",\"qty\":1,\"cat\":\"electronics\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "couch",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "tv",
+            "qty": 1,
+            "cat": "electronics",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c06",
+      "input": {
+        "line": "two lamps, dos sillas, une table"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"lamp\",\"qty\":2,\"cat\":\"furniture\"},{\"name\":\"sillas\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"table\",\"qty\":1,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "lamp",
+            "qty": 2,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "table",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": [
+          {
+            "name": "sillas",
+            "qty": 1,
+            "age_years": null,
+            "why": "qty"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hw-line-c07",
+      "input": {
+        "line": "tree boxes of dishs"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"dishs\",\"qty\":1,\"cat\":\"kitchenware\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "dishs",
+            "qty": 1,
+            "cat": "kitchenware",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c08",
+      "input": {
+        "line": "3 rugs, actually 4 rugs"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"rugs\",\"qty\":4,\"cat\":\"tools_garden\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "rugs",
+            "qty": 4,
+            "cat": "tools_garden",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c09",
+      "input": {
+        "line": "piano"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"piano\",\"qty\":1,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "piano",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-c10",
+      "input": {
+        "line": "1 TV 55\" and 2 TVs 32\""
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"TV 55\\\"\",\"qty\":1,\"cat\":\"electronics\"},{\"name\":\"TV 32\\\"\",\"qty\":2,\"cat\":\"electronics\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "TV 55\"",
+            "qty": 1,
+            "cat": "electronics",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "TV 32\"",
+            "qty": 2,
+            "cat": "electronics",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
     }
   ]
 }

@@ -192,6 +192,7 @@ final class AIService {
     let taken = await sink.taken
     let hadInvalidRow = await sink.hadInvalidRow
     var emptySuccess = false
+    var needsQtyReview = false
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
     let measurement = lineMeasurement
@@ -213,13 +214,22 @@ final class AIService {
           rows.removeAll { rules.isLossWord($0.row.name) }
           left.removeAll { rules.isLossWord($0.name) }
           if !lossWords.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow { emptySuccess = true }
+          rows.removeAll { checked in
+            let row = checked.row
+            guard rules.hasConflictingCount(line: line, name: row.name, qty: row.qty) else { return false }
+            left.append(.init(name: row.name, qty: row.qty, ageYears: row.ageYears, why: .qty))
+            return true
+          }
+          needsQtyReview = left.contains {
+            $0.why == .qty && rules.hasConflictingCount(line: line, name: $0.name, qty: $0.qty)
+          }
         }
       }
       if let measurement {
         rows = AIChecks.joinMeasurements(line: line, rows: rows, left: &left, matching: measurement)
       }
     }
-    if rows.isEmpty, !emptySuccess, failure == nil || failure == .badOutput {
+    if rows.isEmpty, !emptySuccess, !needsQtyReview, failure == nil || failure == .badOutput {
       // No row accepted: ask once more with guided generation (5c F2).
       let bounds = bounds
       let deviceRules = deviceLineRules
@@ -241,7 +251,8 @@ final class AIService {
         let checked = check(a.value.items.map(Self.lineRow), a.source == .onDevice ? deviceRules : nil)
         guard case let .ok(good, _, omitted) = checked else { return plain(.badOutput) }
         rows = good
-        emptySuccess = good.isEmpty
+        emptySuccess = good.isEmpty && omitted.isEmpty
+        needsQtyReview = good.isEmpty && !omitted.isEmpty
         // What the tool pass refused stays listed beside what the guided answer left out.
         for r in omitted where !left.contains(r) { left.append(r) }
         source = a.source
@@ -251,7 +262,7 @@ final class AIService {
         failure = AIFailure(kind)
       }
     }
-    if rows.isEmpty, !emptySuccess { return plain(failure ?? .badOutput) }
+    if rows.isEmpty, !emptySuccess, !needsQtyReview { return plain(failure ?? .badOutput) }
     if emptySuccess { left = [] }
     return LineOutcome(rows: rows, source: source, model: model, left: left, plain: nil, failure: nil)
   }

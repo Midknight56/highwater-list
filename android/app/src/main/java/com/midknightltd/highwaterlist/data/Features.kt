@@ -20,6 +20,7 @@ import com.midknightltd.highwaterlist.logic.builtinBody
 import com.midknightltd.highwaterlist.logic.checkF1
 import com.midknightltd.highwaterlist.logic.checkF2
 import com.midknightltd.highwaterlist.logic.checkF3
+import com.midknightltd.highwaterlist.logic.checkF3Candidate
 import com.midknightltd.highwaterlist.logic.checkF5
 import com.midknightltd.highwaterlist.logic.checkF7
 import com.midknightltd.highwaterlist.logic.checkF8
@@ -407,13 +408,13 @@ private suspend fun Core.writeNoteInner(item: Item, words: String): NoteOut {
         call = { kp, side -> router.text(FeatureIds.F3, kp, side) },
         check = { text ->
             val plain = plainText(text)
-            val c = checkF3(plain, w, item.name, deviceContext = false)
+            val c = checkF3Candidate(plain, w, item.name)
             if (!c.ok) Reject(reasonCode(c.reason), if (c.reason == "damage") "do not add a claim about damage" else "one sentence, no new numbers") else { kept = c.text ?: plain; null }
         })
     return when (got) {
         is Got.Ok -> {
-            // Apply the device wording rules once the source is known.
-            if (got.side == Side.DEVICE && !checkF3(kept, w, item.name).ok) NoteOut(w, null, Why.CHECKS)
+            // A rewrite that drops a number keeps the original note after one answer.
+            if (!checkF3(kept, w, item.name, deviceContext = got.side == Side.DEVICE).ok) NoteOut(w, null, Why.CHECKS)
             else NoteOut(kept, got.side)
         }
         is Got.Fallback -> NoteOut(w, null, got.why)

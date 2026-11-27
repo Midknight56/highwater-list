@@ -34,6 +34,34 @@ class AiChecksTest {
     }
 
     @Test
+    fun phoneLineIgnoresWholeLossNames() {
+        val loss = listOf("water", "Flood", "floodwater", "mud", "sewage", "smoke", "fire", "rain", "agua", "inundación", "boue", "fumée")
+        val things = listOf("water heater", "water softener", "fire pit", "smoke detector", "rain barrel")
+        val names = loss + things
+        val line = names.joinToString(", ")
+        val items = names.map { LineRow(it, 1, "other") }
+        assertEquals(things, checkF2(line, items, emptyList(), device = true).rows.map { it.name })
+        assertEquals(names, checkF2(line, items, emptyList()).rows.map { it.name })
+        assertEquals(F2Result(ok = true), checkF2("mud", listOf(LineRow("mud", 1, "other")), emptyList(), device = true))
+    }
+
+    @Test
+    fun phoneLineLeavesConflictingCountsForReview() {
+        val chair = LineRow("chair", 1, "other")
+        for (count in listOf("dos", "tres", "deux", "trois", "vingt-deux", "veintidós", "a dozen")) {
+            val line = "$count chairs"
+            val device = checkF2(line, listOf(chair), emptyList(), device = true)
+            assertEquals(F2Result(ok = true, dropped = 1, left = listOf(LeftRow("chair", 1, null, "qty"))), device)
+            assertEquals(listOf("chair"), checkF2(line, listOf(chair), emptyList()).rows.map { it.name })
+        }
+        val line = "3 lamps, dos sillas, une table"
+        val items = listOf(LineRow("lamps", 3, "other"), LineRow("sillas", 3, "other"), LineRow("table", 1, "other"))
+        val out = checkF2(line, items, emptyList(), device = true)
+        assertEquals(listOf("lamps", "table"), out.rows.map { it.name })
+        assertEquals(listOf(LeftRow("sillas", 3, null, "qty")), out.left)
+    }
+
+    @Test
     fun phonePageBlanksCoverHeadings() {
         fun page(name: String, number: String, device: Boolean = true) =
             checkF5(PageAnswer(insured_name = name, policy_number = number), 2, device)

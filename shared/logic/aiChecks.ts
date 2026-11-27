@@ -58,6 +58,31 @@ const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
 const emptyName = new RegExp('^(?:' + emptyNames.pattern + ')$', 'i');
 const noLossLine = new RegExp('^(?:' + noLoss.line + ')$', 'iu');
 const lossName = new RegExp('^(?:' + noLoss.name + ')$', 'iu');
+const deviceCountValues = new Map<string, number | null>(Object.entries(noLoss.counts)
+  .flatMap(([qty, phrases]) => phrases.map((phrase) => [phrase, Number(qty)] as const)));
+// This wording signals a count without supplying a value we can trust.
+deviceCountValues.set('tree', null);
+const deviceCountWords = [...deviceCountValues.keys()].sort((a, b) => b.length - a.length)
+  .map((phrase) => phrase.replace(/ /g, '[ \\t-]+')).join('|');
+const deviceCountPattern = new RegExp(
+  `(?<![\\p{L}\\p{M}\\p{N}_])(${deviceCountWords})(?=[ \\t]+([\\p{L}\\p{M}\\p{N} \\t'’-]+))`, 'giu',
+);
+
+const countContainer = /^(?:bags?|box(?:es)?|cases?|cartons?|crates?|packs?|pallets?)[ \t]+of[ \t]+/i;
+
+function deviceCounts(line: string) {
+  const counts: Array<{ qty: number | null; following: string }> = [];
+  for (const [, count, following] of line.normalize('NFC').matchAll(deviceCountPattern)) {
+    const qty = deviceCountValues.get(count!.toLowerCase().replace(/[ \t-]+/g, ' '));
+    if (qty === undefined) continue;
+    counts.push({ qty, following: normal(following!) + ' ' });
+    if (qty === null && countContainer.test(following!)) {
+      counts.push({ qty, following: normal(following!.replace(countContainer, '')) + ' ' });
+    }
+  }
+  return counts;
+}
+
 const boundedName = (name: string) => ' ' + normal(name.replace(/×/g, ' x ')) + ' ';
 
 /** Match the item named after the size in the typed line. Model row order can differ. */
@@ -90,8 +115,10 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
   const sizes = sizeOrAgeOnly(line);
+  const counts = device ? deviceCounts(line) : [];
   const rows: CheckedLineRow[] = [];
   const left: LeftRow[] = [];
+  let needsQtyReview = false;
   for (const read of items) {
     if (isEmpty(read)) continue;
     // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
@@ -100,7 +127,11 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
     // stay, a short word the line never said ("pc") is invented (R16b, a real device answer of 17 Nov 2026).
     const content = words(r.name);
     const invented = content.length === 0 || content.some((w) => !lineWords.has(w));
-    const badQty = r.qty !== 1 && !stated.has(r.qty);
+    const namePrefix = content.join(' ') + ' ';
+    const countConflict = !invented && counts.some(({ qty, following }) =>
+      qty !== r.qty && following.startsWith(namePrefix));
+    const badQty = countConflict || (r.qty !== 1 && !stated.has(r.qty));
+    needsQtyReview ||= countConflict;
     const badAge = r.age_years != null && !stated.has(r.age_years);
     if (invented || badQty || badAge) {
       left.push({ name: (r.name ?? '').trim(), qty: r.qty, age_years: r.age_years ?? null, why: invented ? 'name' : badQty ? 'qty' : 'age' });
@@ -115,7 +146,9 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device
     return { ok: true, rows: [], dropped: 0, left: [] };
   }
   const joined = joinMeasurements(line, rows, left);
-  return joined.length ? { ok: true, rows: joined, dropped: left.length, left } : { ok: false, reason: 'empty', dropped: left.length, left };
+  return joined.length || needsQtyReview
+    ? { ok: true, rows: joined, dropped: left.length, left }
+    : { ok: false, reason: 'empty', dropped: left.length, left };
 }
 
 /** S6 with no model and no cloud: the line becomes one row by plain code. */
@@ -134,6 +167,7 @@ const lossClaims = noteContext.lossClaims.map((claim) => new RegExp(`(${noteCont
 const noteJoins = new Set(noteContext.joins);
 const noteSkip = new Set(noteContext.skip);
 const noteWord = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
+const noteCurrency = /[$€£¥₹¢][ \t]*\d+(?:[.,]\d+)*|(?<!\d)\d+(?:[.,]\d+)*[ \t]*[$€£¥₹¢](?![ \t]*\d)|[$€£¥₹¢]/g;
 
 function statesLoss(text: string, claim: RegExp): boolean {
   for (const match of text.matchAll(claim)) {
@@ -153,16 +187,33 @@ function noteJoinPairs(text: string): Array<string | null> {
 
 export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' | 'damage' | 'context' };
 
-export function checkF3(answer: string, notes: string, itemName: string, deviceContext = true): NoteCheck {
+export function checkF3Candidate(answer: string, notes: string, itemName: string): NoteCheck {
   const t = (answer ?? '').trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
   if (/\r|\n/.test(t)) return { ok: false, reason: 'lines' };
   if (t.length < 10 || t.length > 200) return { ok: false, reason: 'length' };
   if (t.split(/\s+/).length > 25) return { ok: false, reason: 'words' };
-  if (/[$€£¥₹¢]/.test(t)) return { ok: false, reason: 'currency' };
+  const signedAmounts = new Set((notes.match(noteCurrency) ?? []).map((amount) => amount.replace(/[ \t]/g, '')));
+  if ((t.match(noteCurrency) ?? []).some((amount) =>
+    !/\d/.test(amount) || !signedAmounts.has(amount.replace(/[ \t]/g, '')))) return { ok: false, reason: 'currency' };
   if (/http/i.test(t)) return { ok: false, reason: 'forbidden' };
   if (keepOriginalNote(notes) || noDamagePhrase.test(t)) return { ok: false, reason: 'damage' };
-  const allowed = `${notes} ${itemName}`;
-  for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
+  const allowedDigits = new Set(`${notes} ${itemName}`.match(/\d+/g) ?? []);
+  if ((t.match(/\d+/g) ?? []).some((run) => !allowedDigits.has(run))) return { ok: false, reason: 'digits' };
+  return { ok: true, text: t };
+}
+
+export function checkF3(answer: string, notes: string, itemName: string, deviceContext = true): NoteCheck {
+  const candidate = checkF3Candidate(answer, notes, itemName);
+  if (!candidate.ok) return candidate;
+  const t = candidate.text;
+  const answerDigits = new Set(t.match(/\d+/g) ?? []);
+  const missingDigits = (notes.match(/\d+/g) ?? []).filter((run) => !answerDigits.has(run));
+  if (missingDigits.length) {
+    const spelledNumbers = new Set(numbersIn(t.replace(/\d+/g, 'x')));
+    if (missingDigits.some((run) => run.length > 3 || !spelledNumbers.has(Number(run)))) {
+      return { ok: false, reason: 'digits' };
+    }
+  }
   if (deviceContext) {
     const statedJoins = new Set(noteJoinPairs(notes));
     if (uncertainNote.test(notes.trim()) || missingNoteInformation.test(t) ||
@@ -189,6 +240,10 @@ const moneyLine = new RegExp('^' + pageMoney.line + '$', 'i');
 const contentsLabel = new RegExp('^' + pageMoney.contents + '$', 'i');
 const deductibleLabel = new RegExp('^' + pageMoney.deductible + '$', 'i');
 const coverHeading = new RegExp('^(?:' + pageFields.cover + ')+$', 'iu');
+const fieldAmount = /(?:[$€£][ \t\u00a0\u202f]*)?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+\b|[0-9]+)(?:[.,][0-9]+)*(?:[ \t\u00a0\u202f]*[$€£])?/g;
+const fieldCurrency = /[$€£]/g;
+const otherContents = /\b(?:dwelling|building|coverage a|premium|deductible|deducible|franchise)\b/i;
+const otherDeductible = /\b(?:wind|hail|hurricane|earthquake|flood|water damage|all (?:other )?perils|premium|contents|contenido|contenu|personal property)\b/i;
 
 export function checkF5(a: PageAnswer, places: number, device = false) {
   let start = a.period_start;
@@ -197,10 +252,21 @@ export function checkF5(a: PageAnswer, places: number, device = false) {
     start = null;
     end = null;
   }
-  const money = (text: string | null, label: RegExp) => {
-    const match = moneyLine.exec(text?.trim() ?? '');
-    if (!match || !label.test(match[1].replace(/[^a-z]+/gi, ' ').trim())) return null;
-    const r = parseMoney(match[2], places, Number.MAX_SAFE_INTEGER);
+  const money = (text: string | null, label: RegExp, otherLabel: RegExp) => {
+    const field = text?.trim() ?? '';
+    const match = moneyLine.exec(field);
+    let amount: string;
+    if (match && label.test(match[1].replace(/[^a-z]+/gi, ' ').trim())) {
+      amount = match[2];
+    } else {
+      if (!device || otherLabel.test(field) || /%/.test(field)) return null;
+      const amounts = [...field.matchAll(fieldAmount)];
+      if (amounts.length !== 1) return null;
+      const [only] = amounts;
+      if ((only[0].match(fieldCurrency) ?? []).length !== 1 || /[-−]$/.test(field.slice(0, only.index).trimEnd())) return null;
+      amount = only[0];
+    }
+    const r = parseMoney(amount, places, Number.MAX_SAFE_INTEGER);
     return r.ok ? r.minor : null;
   };
   const name = a.insured_name?.trim() || '';
@@ -208,8 +274,8 @@ export function checkF5(a: PageAnswer, places: number, device = false) {
     insured_name: device && coverHeading.test(name) ? '' : name,
     address: a.address?.trim() || '',
     policy_number: a.policy_number?.trim() || '',
-    contents_limit_minor: money(a.contents_limit_text, contentsLabel),
-    deductible_minor: money(a.deductible_text, deductibleLabel),
+    contents_limit_minor: money(a.contents_limit_text, contentsLabel, otherContents),
+    deductible_minor: money(a.deductible_text, deductibleLabel, otherDeductible),
     period_start: start,
     period_end: end,
   };

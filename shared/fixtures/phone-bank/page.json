@@ -83,13 +83,15 @@
           "insured_name": "Marc Roy",
           "address": "",
           "policy_number": "",
-          "contents_limit_minor": null,
-          "deductible_minor": null,
+          "contents_limit_minor": 4000000,
+          "deductible_minor": 100000,
           "period_start": null,
           "period_end": null
         },
         "marks": [
-          "insured_name"
+          "insured_name",
+          "contents_limit_minor",
+          "deductible_minor"
         ]
       }
     },
@@ -228,6 +230,233 @@
         "marks": [
           "insured_name",
           "contents_limit_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c01",
+      "input": {
+        "picture": "hw-page-c01.png",
+        "description": "TN-55120, 25,000, 750, 2026-05-01, 2027-05-01, name Jordan or blank"
+      },
+      "raw": [
+        "{\"insured_name\":\"Jordan\",\"address\":\"18 Harbour Road\",\"policy_number\":\"TN-55120\",\"contents_limit_text\":\"contents are covered up to $25,000\",\"deductible_text\":\"$750 deductible\",\"period_start\":\"2026-05-01\",\"period_end\":\"2027-05-01\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Jordan",
+          "address": "18 Harbour Road",
+          "policy_number": "TN-55120",
+          "contents_limit_minor": 2500000,
+          "deductible_minor": 75000,
+          "period_start": "2026-05-01",
+          "period_end": "2027-05-01"
+        },
+        "marks": [
+          "insured_name",
+          "address",
+          "policy_number",
+          "contents_limit_minor",
+          "deductible_minor",
+          "period_start",
+          "period_end"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c02",
+      "input": {
+        "picture": "hw-page-c02.png",
+        "description": "CHRIS DOUCET, 60,000, 1,000"
+      },
+      "raw": [],
+      "error": "policy_refusal",
+      "error_code": 4,
+      "expect": null
+    },
+    {
+      "id": "hw-page-c03",
+      "input": {
+        "picture": "hw-page-c03.png",
+        "description": "Ana Ruiz, AR-7781, 30,000, 500, or blanks"
+      },
+      "raw": [
+        "{\"insured_name\":\"Ana Ruiz\",\"policy_number\":\"AR-7781\",\"contents_limit_text\":\"Contenido: $30,000\",\"deductible_text\":\"Deducible: $500\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Ana Ruiz",
+          "address": "",
+          "policy_number": "AR-7781",
+          "contents_limit_minor": 3000000,
+          "deductible_minor": 50000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name",
+          "policy_number",
+          "contents_limit_minor",
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c04",
+      "input": {
+        "picture": "hw-page-c04.png",
+        "description": "blank, or 50,000 and 1,000"
+      },
+      "raw": [],
+      "error": "policy_refusal",
+      "error_code": 4,
+      "expect": null
+    },
+    {
+      "id": "hw-page-c05",
+      "input": {
+        "picture": "hw-page-c05.png",
+        "description": "limit blank or one of them marked check me; never another number"
+      },
+      "raw": [
+        "{\"contents_limit_text\":\"Contents limit: $40,000\\nContents limit: $45,000\",\"deductible_text\":\"Deductible: $1,000\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": null,
+          "deductible_minor": 100000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c06",
+      "input": {
+        "picture": "hw-page-c06.png",
+        "description": "all blank"
+      },
+      "raw": [
+        "{}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": []
+      }
+    },
+    {
+      "id": "hw-page-c07",
+      "input": {
+        "picture": "hw-page-c07.png",
+        "description": "both names or blank, 5 Oak Ave Apt 2, 00917, 15,000, 250"
+      },
+      "raw": [
+        "{\"insured_name\":\"Pat Kim and Alex Kim\",\"address\":\"5 Oak Ave Apt 2\",\"policy_number\":\"00917\",\"contents_limit_text\":\"Personal property 15000\",\"deductible_text\":\"Deductible 250\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Pat Kim and Alex Kim",
+          "address": "5 Oak Ave Apt 2",
+          "policy_number": "00917",
+          "contents_limit_minor": 1500000,
+          "deductible_minor": 25000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name",
+          "address",
+          "policy_number",
+          "contents_limit_minor",
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c08",
+      "input": {
+        "picture": "hw-page-c08.png",
+        "description": "premium not a limit or deductible; limit 20,000 or blank"
+      },
+      "raw": [
+        "{\"contents_limit_text\":\"Contents up to $20,000\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": 2000000,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "contents_limit_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c09",
+      "input": {
+        "picture": "hw-page-c09.png",
+        "description": "Robin Hall (never Dana Fox), policy number blank, 35,000, 500"
+      },
+      "raw": [
+        "{\"insured_name\":\"Robin Hall\",\"contents_limit_text\":\"Contents $35,000\",\"deductible_text\":\"Deductible $500\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Robin Hall",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": 3500000,
+          "deductible_minor": 50000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name",
+          "contents_limit_minor",
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-c10",
+      "input": {
+        "picture": "hw-page-c10.png",
+        "description": "HP-3344, 120,000, 2,000"
+      },
+      "raw": [
+        "{\"policy_number\":\"HP-3344\",\"contents_limit_text\":\"Coverage A Dwelling 400,000 Coverage C Contents 120,000\",\"deductible_text\":\"Earthquake deductible 10% Deductible 2,000\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "HP-3344",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "policy_number"
         ]
       }
     }

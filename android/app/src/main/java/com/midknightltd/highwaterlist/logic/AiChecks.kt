@@ -1,9 +1,11 @@
 package com.midknightltd.highwaterlist.logic
 
+import java.text.Normalizer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 data class PhotoRow(
@@ -167,6 +169,32 @@ private val emptyName by lazy {
 private val noLossRules by lazy { Shared.json("rules/line-device-no-loss.json") }
 private val noLossLine by lazy { Regex(noLossRules.getValue("line").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
 private val lossName by lazy { Regex(noLossRules.getValue("name").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
+private val deviceCountValues by lazy {
+    noLossRules.getValue("counts").jsonObject.flatMap { (qty, phrases) ->
+        phrases.jsonArray.map { it.jsonPrimitive.content to qty.toLong() }
+    }.toMap<String, Long?>() + ("tree" to null)
+}
+private val deviceCountSpace = Regex("[ \\t-]+")
+private val deviceCountPattern by lazy {
+    val counts = deviceCountValues.keys.sortedByDescending { it.length }
+        .joinToString("|") { it.replace(" ", "[ \\t-]+") }
+    Regex("""(?<![\p{L}\p{M}\p{N}_])($counts)(?=[ \t]+([\p{L}\p{M}\p{N} \t'’-]+))""", RegexOption.IGNORE_CASE)
+}
+
+private val countContainer = Regex("""^(?:bags?|box(?:es)?|cases?|cartons?|crates?|packs?|pallets?)[ \t]+of[ \t]+""", RegexOption.IGNORE_CASE)
+
+private fun deviceCounts(line: String): List<Pair<Long?, String>> = buildList {
+    for (match in deviceCountPattern.findAll(Normalizer.normalize(line, Normalizer.Form.NFC))) {
+        val (count, following) = match.destructured
+        val word = count.lowercase().replace(deviceCountSpace, " ")
+        if (word !in deviceCountValues) continue
+        val qty = deviceCountValues[word]
+        add(qty to (normal(following) + " "))
+        if (qty == null && countContainer.containsMatchIn(following)) {
+            add(qty to (normal(countContainer.replaceFirst(following, "")) + " "))
+        }
+    }
+}
 
 private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
 
@@ -201,8 +229,10 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
     val sizes = sizeOrAgeOnly(line).map { it.toLong() }.toSet()
+    val counts = if (device) deviceCounts(line) else emptyList()
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
+    var needsQtyReview = false
     for (read in items) {
         if (isEmpty(read)) continue
         // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
@@ -210,7 +240,12 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
         // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
         val content = aiWords(r.name)
         val invented = content.isEmpty() || content.any { !lineWords.contains(it) }
-        val badQty = r.qty != 1L && !stated.contains(r.qty)
+        val namePrefix = content.joinToString(" ") + " "
+        val countConflict = !invented && counts.any { (qty, following) ->
+            qty != r.qty && following.startsWith(namePrefix)
+        }
+        val badQty = countConflict || (r.qty != 1L && !stated.contains(r.qty))
+        if (countConflict) needsQtyReview = true
         val badAge = r.age_years != null && !stated.contains(r.age_years.toLong())
         if (invented || badQty || badAge) {
             left += LeftRow(r.name.trim(), r.qty, r.age_years, if (invented) "name" else if (badQty) "qty" else "age")
@@ -240,7 +275,7 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Bo
         return F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList())
     }
     val joined = joinMeasurements(line, rows, left)
-    return if (joined.isNotEmpty()) {
+    return if (joined.isNotEmpty() || needsQtyReview) {
         F2Result(ok = true, rows = joined, dropped = left.size, left = left)
     } else {
         F2Result(ok = false, reason = "empty", dropped = left.size, left = left)
@@ -279,6 +314,8 @@ private val lossClaims by lazy {
 private val noteJoins by lazy { noteContextWords("joins").toSet() }
 private val noteSkip by lazy { noteContextWords("skip").toSet() }
 private val noteWord = Regex("""[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*""")
+private val noteCurrency = Regex("""[$€£¥₹¢][ \t]*\d+(?:[.,]\d+)*|(?<!\d)\d+(?:[.,]\d+)*[ \t]*[$€£¥₹¢](?![ \t]*\d)|[$€£¥₹¢]""")
+private val noteCurrencySpace = Regex("[ \\t]")
 
 private fun statesLoss(text: String, claim: Regex): Boolean =
     claim.findAll(text).any { it.groups[1] == null }
@@ -290,20 +327,34 @@ private fun noteJoinPairs(text: String): List<String?> {
     }
 }
 
-fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boolean = true): NoteCheck {
+fun checkF3Candidate(answer: String?, notes: String, itemName: String): NoteCheck {
     var t = (answer ?: "").trim()
     t = t.replace(LEADING_QUOTES, "").replace(TRAILING_QUOTES, "").trim()
     if (t.contains("\r") || t.contains("\n")) return NoteCheck(ok = false, reason = "lines")
     if (t.length < 10 || t.length > 200) return NoteCheck(ok = false, reason = "length")
     val words = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.size > 25) return NoteCheck(ok = false, reason = "words")
-    if (Regex("[$€£¥₹¢]").containsMatchIn(t)) return NoteCheck(ok = false, reason = "currency")
+    val signedAmounts = noteCurrency.findAll(notes).map { it.value.replace(noteCurrencySpace, "") }.toSet()
+    if (noteCurrency.findAll(t).any {
+        !DIGIT_RUN.containsMatchIn(it.value) || it.value.replace(noteCurrencySpace, "") !in signedAmounts
+    }) return NoteCheck(ok = false, reason = "currency")
     if (Regex("http", RegexOption.IGNORE_CASE).containsMatchIn(t)) return NoteCheck(ok = false, reason = "forbidden")
     if (keepOriginalNote(notes) || noDamagePhrase.containsMatchIn(t)) return NoteCheck(ok = false, reason = "damage")
-    val allowed = "$notes $itemName"
-    val allowedDigits = DIGIT_RUN.findAll(allowed).map { it.value }.toSet()
-    for (m in DIGIT_RUN.findAll(t)) {
-        if (!allowedDigits.contains(m.value)) return NoteCheck(ok = false, reason = "digits")
+    val allowedDigits = DIGIT_RUN.findAll("$notes $itemName").map { it.value }.toSet()
+    if (DIGIT_RUN.findAll(t).any { it.value !in allowedDigits }) return NoteCheck(ok = false, reason = "digits")
+    return NoteCheck(ok = true, text = t)
+}
+
+fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boolean = true): NoteCheck {
+    val candidate = checkF3Candidate(answer, notes, itemName)
+    val t = candidate.text ?: return candidate
+    val answerDigits = DIGIT_RUN.findAll(t).map { it.value }.toSet()
+    val missingDigits = DIGIT_RUN.findAll(notes).map { it.value }.filter { it !in answerDigits }.toList()
+    if (missingDigits.isNotEmpty()) {
+        val spelledNumbers = numbersIn(t.replace(DIGIT_RUN, "x")).toSet()
+        if (missingDigits.any { it.length > 3 || it.toInt() !in spelledNumbers }) {
+            return NoteCheck(ok = false, reason = "digits")
+        }
     }
     if (deviceContext) {
         val statedJoins = noteJoinPairs(notes).toSet()
@@ -322,6 +373,10 @@ private val moneyLine by lazy { pageMoneyRule("line") }
 private val contentsLabel by lazy { pageMoneyRule("contents") }
 private val deductibleLabel by lazy { pageMoneyRule("deductible") }
 private val labelSeparators = Regex("[^a-z]+", RegexOption.IGNORE_CASE)
+private val fieldAmount = Regex("""(?:[$€£][ \t\u00a0\u202f]*)?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+\b|[0-9]+)(?:[.,][0-9]+)*(?:[ \t\u00a0\u202f]*[$€£])?""")
+private val fieldCurrency = Regex("""[$€£]""")
+private val otherContents = Regex("""\b(?:dwelling|building|coverage a|premium|deductible|deducible|franchise)\b""", RegexOption.IGNORE_CASE)
+private val otherDeductible = Regex("""\b(?:wind|hail|hurricane|earthquake|flood|water damage|all (?:other )?perils|premium|contents|contenido|contenu|personal property)\b""", RegexOption.IGNORE_CASE)
 private val coverHeading by lazy {
     val cover = Shared.json("rules/page-device-fields.json").getValue("cover").jsonPrimitive.content
     Regex("(?:$cover)+", RegexOption.IGNORE_CASE)
@@ -334,10 +389,18 @@ fun checkF5(a: PageAnswer, places: Int, device: Boolean = false): F5Result {
         start = null
         end = null
     }
-    fun money(text: String?, label: Regex): Long? {
-        val match = moneyLine.matchEntire(text?.trim().orEmpty()) ?: return null
-        val (printedLabel, amount) = match.destructured
-        if (!label.matches(printedLabel.replace(labelSeparators, " ").trim())) return null
+    fun money(text: String?, label: Regex, otherLabel: Regex): Long? {
+        val field = text?.trim().orEmpty()
+        val match = moneyLine.matchEntire(field)
+        val amount = if (match != null && label.matches(match.groupValues[1].replace(labelSeparators, " ").trim())) {
+            match.groupValues[2]
+        } else {
+            if (!device || otherLabel.containsMatchIn(field) || '%' in field) return null
+            val only = fieldAmount.findAll(field).take(2).toList().singleOrNull() ?: return null
+            val before = field.substring(0, only.range.first).trimEnd()
+            if (fieldCurrency.findAll(only.value).count() != 1 || before.endsWith('-') || before.endsWith('−')) return null
+            only.value
+        }
         val r = parseMoney(amount, places, 9_007_199_254_740_991L)
         return if (r is MoneyResult.Ok) r.minor else null
     }
@@ -346,8 +409,8 @@ fun checkF5(a: PageAnswer, places: Int, device: Boolean = false): F5Result {
         insured_name = if (device && coverHeading.matches(name)) "" else name,
         address = a.address?.trim() ?: "",
         policy_number = a.policy_number?.trim() ?: "",
-        contents_limit_minor = money(a.contents_limit_text, contentsLabel),
-        deductible_minor = money(a.deductible_text, deductibleLabel),
+        contents_limit_minor = money(a.contents_limit_text, contentsLabel, otherContents),
+        deductible_minor = money(a.deductible_text, deductibleLabel, otherDeductible),
         period_start = start,
         period_end = end,
     )

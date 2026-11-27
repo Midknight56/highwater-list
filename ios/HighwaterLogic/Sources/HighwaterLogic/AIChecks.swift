@@ -135,10 +135,13 @@ public enum AIChecks {
     private struct Patterns: Decodable {
       let line: String
       let name: String
+      let counts: [String: [String]]
     }
 
     private let line: NSRegularExpression
     private let name: NSRegularExpression
+    private let countPattern: NSRegularExpression
+    private let countValues: [String: Int]
 
     public static func load(shared: URL) -> DeviceLineRules? {
       guard let data = try? Data(contentsOf: shared.appending(path: "rules/line-device-no-loss.json")),
@@ -146,11 +149,36 @@ public enum AIChecks {
             let line = try? NSRegularExpression(pattern: "\\A(?:\(rules.line))\\z", options: .caseInsensitive),
             let name = try? NSRegularExpression(pattern: "\\A(?:\(rules.name))\\z", options: .caseInsensitive)
       else { return nil }
-      return DeviceLineRules(line: line, name: name)
+      var countValues: [String: Int] = [:]
+      for (value, phrases) in rules.counts {
+        guard let qty = Int(value) else { return nil }
+        for phrase in phrases { countValues[phrase] = qty }
+      }
+      let counts = countValues.keys.sorted { $0.count > $1.count }
+        .map { $0.replacingOccurrences(of: " ", with: #"[ \t-]+"#) }.joined(separator: "|")
+      let pattern = #"(?<![\p{L}\p{M}\p{N}_])("# + counts + #")(?=[ \t]+([\p{L}\p{M}\p{N} \t'’-]+))"#
+      guard let countPattern = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
+      return DeviceLineRules(line: line, name: name, countPattern: countPattern, countValues: countValues)
     }
 
     public func reportsNoLoss(_ text: String) -> Bool { AIChecks.matches(line, text) }
     public func isLossWord(_ text: String) -> Bool { AIChecks.matches(name, text) }
+
+    func countPrefixes(in line: String) -> [(qty: Int, following: String)] {
+      let text = line.precomposedStringWithCanonicalMapping
+      return countPattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+        guard let count = Range(match.range(at: 1), in: text),
+              let following = Range(match.range(at: 2), in: text) else { return nil }
+        let key = text[count].lowercased().replacingOccurrences(of: #"[ \t-]+"#, with: " ", options: .regularExpression)
+        guard let qty = countValues[key] else { return nil }
+        return (qty, Names.normal(String(text[following])) + " ")
+      }
+    }
+
+    public func hasConflictingCount(line: String, name: String, qty: Int) -> Bool {
+      let prefix = Names.normal(name) + " "
+      return countPrefixes(in: line).contains { $0.qty != qty && $0.following.hasPrefix(prefix) }
+    }
   }
 
   private static func matches(_ pattern: NSRegularExpression, _ text: String) -> Bool {
@@ -257,11 +285,13 @@ public enum AIChecks {
       with: "$1$2 x", options: [.regularExpression, .caseInsensitive])
     let stated = Set(QuoteCheck.numbersIn(countLine))
     let sizes = QuoteCheck.sizeOrAgeOnly(countLine)
+    let counts = deviceRules?.countPrefixes(in: line) ?? []
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
     var nonItems = 0
     var emptyNames = 0
     var lossWords = 0
+    var needsQtyReview = false
     for var r in items {
       r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
       if deviceRules?.isLossWord(r.name) == true {
@@ -277,7 +307,10 @@ public enum AIChecks {
       if sizes.contains(r.qty) { r.qty = 1 }
       let content = words(r.name)
       let invented = content.isEmpty || content.contains { !lineWords.contains($0) }
-      let badQty = r.qty != 1 && !stated.contains(r.qty)
+      let prefix = content.joined(separator: " ") + " "
+      let countConflict = !invented && counts.contains { $0.qty != r.qty && $0.following.hasPrefix(prefix) }
+      let badQty = countConflict || (r.qty != 1 && !stated.contains(r.qty))
+      if countConflict { needsQtyReview = true }
       let badAge = r.ageYears.map { !stated.contains($0) } ?? false
       if invented || badQty || badAge {
         left.append(LeftRow(name: r.name, qty: r.qty, ageYears: r.ageYears,
@@ -297,7 +330,7 @@ public enum AIChecks {
       rows.append(CheckedLine(row: r, roomId: room?.id))
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
-    if rows.isEmpty {
+    if rows.isEmpty && !needsQtyReview {
       if lossWords > 0, lossWords + emptyNames == items.count { return .ok(rows: [], dropped: 0, left: []) }
       if nonItems > 0, lossWords + nonItems == items.count, tokens.contains(where: lineNegations.contains) {
         return .ok(rows: [], dropped: 0, left: [])

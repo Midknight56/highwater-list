@@ -34,6 +34,35 @@ describe('device line and page fields', () => {
     expect(checkF2('no losses in the attic', [row('losses')], [])).toMatchObject({ rows: [row('losses')] });
   });
 
+  it('ignores whole loss names and keeps item names that contain them', () => {
+    const loss = ['water', 'Flood', 'floodwater', 'mud', 'sewage', 'smoke', 'fire', 'rain', 'agua', 'inundación', 'boue', 'fumée'];
+    const items = ['water heater', 'water softener', 'fire pit', 'smoke detector', 'rain barrel'];
+    const line = [...loss, ...items].join(', ');
+    const rows = [...loss, ...items].map(row);
+    expect(checkF2(line, rows, [], true)).toMatchObject({ rows: items.map(row), left: [] });
+    expect(checkF2(line, rows, [])).toMatchObject({ rows, left: [] });
+    expect(checkF2('mud', [row('mud')], [], true)).toEqual({ ok: true, rows: [], dropped: 0, left: [] });
+  });
+
+  it('keeps a count mismatch for review even when no item row remains', () => {
+    for (const count of ['dos', 'tres', 'deux', 'trois', 'vingt-deux', 'veintidós', 'a dozen']) {
+      const line = `${count} chairs`;
+      expect(checkF2(line, [row('chair')], [], true)).toEqual({
+        ok: true, rows: [], dropped: 1, left: [{ name: 'chair', qty: 1, age_years: null, why: 'qty' }],
+      });
+      expect(checkF2(line, [row('chair')], [])).toMatchObject({ rows: [row('chair')], left: [] });
+    }
+  });
+
+  it('uses the count next to the name and keeps supported counts and one', () => {
+    const line = '3 lamps, dos sillas, une table';
+    const items = [{ ...row('lamps'), qty: 3 }, { ...row('sillas'), qty: 3 }, row('table')];
+    expect(checkF2(line, items, [], true)).toMatchObject({
+      rows: [items[0], items[2]], left: [{ name: 'sillas', qty: 3, why: 'qty' }],
+    });
+    expect(checkF2('dos, sillas', [row('sillas')], [], true)).toMatchObject({ rows: [row('sillas')], left: [] });
+  });
+
   const page = (name: string, number: string, device = true) => checkF5({
     insured_name: name, policy_number: number, address: '22 King St',
     contents_limit_text: null, deductible_text: null, period_start: null, period_end: null,

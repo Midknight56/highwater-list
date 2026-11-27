@@ -41,6 +41,55 @@ struct AIChecksTests {
     #expect(cloudRows.map(\.row.name) == ["losses"])
   }
 
+  @Test func phoneLineIgnoresWholeLossNames() throws {
+    let rules = try #require(AIChecks.DeviceLineRules.load(shared: sharedURL))
+    let loss = ["water", "Flood", "floodwater", "mud", "sewage", "smoke", "fire", "rain", "agua", "inundación", "boue", "fumée"]
+    let things = ["water heater", "water softener", "fire pit", "smoke detector", "rain barrel"]
+    let names = loss + things
+    let line = names.joined(separator: ", ")
+    let items = names.map { AIChecks.LineRow(name: $0, qty: 1, cat: "other") }
+    let device = AIChecks.checkF2(line: line, items: items, rooms: [], deviceRules: rules)
+    let cloud = AIChecks.checkF2(line: line, items: items, rooms: [])
+    guard case let .ok(deviceRows, _, left) = device, case let .ok(cloudRows, _, _) = cloud else {
+      Issue.record("Expected accepted item rows")
+      return
+    }
+    #expect(deviceRows.map(\.row.name) == things)
+    #expect(left.isEmpty)
+    #expect(cloudRows.map(\.row.name) == names)
+    #expect(AIChecks.checkF2(line: "mud", items: [.init(name: "mud", qty: 1, cat: "other")],
+                            rooms: [], deviceRules: rules) == .ok(rows: [], dropped: 0, left: []))
+  }
+
+  @Test func phoneLineLeavesConflictingCountsForReview() throws {
+    let rules = try #require(AIChecks.DeviceLineRules.load(shared: sharedURL))
+    let chair = AIChecks.LineRow(name: "chair", qty: 1, cat: "other")
+    for count in ["dos", "tres", "deux", "trois", "vingt-deux", "veintidós", "a dozen"] {
+      let line = "\(count) chairs"
+      let left = AIChecks.LeftRow(name: "chair", qty: 1, ageYears: nil, why: .qty)
+      #expect(AIChecks.checkF2(line: line, items: [chair], rooms: [], deviceRules: rules)
+        == .ok(rows: [], dropped: 1, left: [left]))
+      guard case let .ok(cloudRows, _, cloudLeft) = AIChecks.checkF2(line: line, items: [chair], rooms: []) else {
+        Issue.record("Expected the prior cloud result")
+        continue
+      }
+      #expect(cloudRows.map(\.row) == [chair])
+      #expect(cloudLeft.isEmpty)
+      #expect(rules.hasConflictingCount(line: line, name: "chair", qty: 1))
+    }
+    let line = "3 lamps, dos sillas, une table"
+    let items: [AIChecks.LineRow] = [.init(name: "lamps", qty: 3, cat: "other"),
+                                    .init(name: "sillas", qty: 3, cat: "other"),
+                                    .init(name: "table", qty: 1, cat: "other")]
+    let out = AIChecks.checkF2(line: line, items: items, rooms: [], deviceRules: rules)
+    guard case let .ok(rows, _, left) = out else {
+      Issue.record("Expected the lamps and the table")
+      return
+    }
+    #expect(rows.map(\.row.name) == ["lamps", "table"])
+    #expect(left == [.init(name: "sillas", qty: 3, ageYears: nil, why: .qty)])
+  }
+
   @Test func devicePageFieldsBlankCoverHeadings() throws {
     let rules = try #require(AIChecks.DevicePageFields.load(shared: sharedURL))
     for heading in ["HOMEOWNER", "Tenant Policy Declarations", "Police d’assurance habitation", "Póliza de seguro"] {

@@ -22,7 +22,8 @@
       "id": "hw-note-04",
       "item": "Fridge",
       "words": "damaged $400 to fix",
-      "raw": "The fridge is damaged."
+      "raw": "The fridge is damaged.",
+      "refused": true
     },
     {
       "id": "hw-note-05",

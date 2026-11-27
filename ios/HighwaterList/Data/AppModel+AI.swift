@@ -147,7 +147,7 @@ extension AppModel {
     // No model answer passed the checks: the line is kept as one plain row, and the screen says so (web, Android).
     if out.plain != nil, out.failure == .badOutput { note = S.t("line.error") }
     if personal { note = S.t("line.personal") }
-    if out.plain == nil, out.rows.isEmpty { note = S.t("line.none") }
+    if out.plain == nil, out.rows.isEmpty, out.left.isEmpty { note = S.t("line.none") }
     return .added(rows: rows, putIn: putIn, note: note, left: out.left)
   }
 

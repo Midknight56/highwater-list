@@ -95,8 +95,9 @@
         "The fridge is damaged."
       ],
       "expect": {
-        "text": "The fridge is damaged.",
-        "side": "device"
+        "text": "damaged $400 to fix",
+        "side": null,
+        "why": "checks"
       }
     },
     {
@@ -514,6 +515,148 @@
       ],
       "expect": {
         "text": "i think so?",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-c01",
+      "input": {
+        "item": "Sofa",
+        "words": "honestly it is hard to say but the whole bottom half soaked up water and now it smells and the legs came loose when we moved it out"
+      },
+      "raw": [
+        "The bottom half of the sofa soaked up water, causing a smell and the legs to come loose when moved."
+      ],
+      "expect": {
+        "text": "The bottom half of the sofa soaked up water, causing a smell and the legs to come loose when moved.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c02",
+      "input": {
+        "item": "TV",
+        "words": "screen cracked, remote lost"
+      },
+      "raw": [
+        "The TV screen is cracked and the remote is lost."
+      ],
+      "expect": {
+        "text": "The TV screen is cracked and the remote is lost.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c03",
+      "input": {
+        "item": "Fridge",
+        "words": "NOT WORKING"
+      },
+      "raw": [
+        "The fridge is not working."
+      ],
+      "expect": {
+        "text": "The fridge is not working.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c04",
+      "input": {
+        "item": "Rug",
+        "words": "wet 💧💧"
+      },
+      "raw": [
+        "The rug is wet."
+      ],
+      "expect": {
+        "text": "The rug is wet.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c05",
+      "input": {
+        "item": "Table",
+        "words": "la mesa is warped"
+      },
+      "raw": [
+        "The table is warped."
+      ],
+      "expect": {
+        "text": "The table is warped.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c06",
+      "input": {
+        "item": "Lamp",
+        "words": "brokn shade"
+      },
+      "raw": [
+        "The lamp has a broken shade."
+      ],
+      "expect": {
+        "text": "The lamp has a broken shade.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c07",
+      "input": {
+        "item": "Chair",
+        "words": "fine yesterday, wobbly today"
+      },
+      "raw": [
+        "The chair was fine yesterday and is wobbly today."
+      ],
+      "expect": {
+        "text": "The chair was fine yesterday and is wobbly today.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c08",
+      "input": {
+        "item": "Bed",
+        "words": "mold"
+      },
+      "raw": [
+        "The bed has mold."
+      ],
+      "expect": {
+        "text": "The bed has mold.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c09",
+      "input": {
+        "item": "Desk",
+        "words": "three drawers stuck, one drawer missing"
+      },
+      "raw": [
+        "Three drawers are stuck and one drawer is missing from the desk."
+      ],
+      "expect": {
+        "text": "Three drawers are stuck and one drawer is missing from the desk.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-c10",
+      "input": {
+        "item": "Bike",
+        "words": "nope"
+      },
+      "raw": [
+        "The bike was not damaged.",
+        "The bike was not damaged."
+      ],
+      "expect": {
+        "text": "nope",
         "side": null,
         "why": "checks"
       }

@@ -90,6 +90,48 @@ struct AIChecksTests {
     #expect(left == [.init(name: "sillas", qty: 3, ageYears: nil, why: .qty)])
   }
 
+  @Test(arguments: ["tree boxes of dishs", "tree lamps", "one dozen plates"])
+  func phoneLineLeavesUnreadCountsForReview(_ line: String) throws {
+    let rules = try #require(AIChecks.DeviceLineRules.load(shared: sharedURL))
+    let name = String(try #require(line.split(separator: " ").last))
+    let result = AIChecks.checkF2(line: line, items: [.init(name: name, qty: 1, cat: "other")],
+                                 rooms: [], deviceRules: rules)
+    #expect(result == .ok(rows: [], dropped: 1, left: [.init(name: name, qty: 1, ageYears: nil, why: .qty)]))
+  }
+
+  @Test func phoneLineKeepsReadableCountsAndItemWords() throws {
+    let rules = try #require(AIChecks.DeviceLineRules.load(shared: sharedURL))
+    for (line, name, qty) in [("two lamps", "lamps", 2), ("five chairs", "chairs", 5),
+                              ("3 rugs, actually 4 rugs", "rugs", 4), ("large boxes of dishes", "dishes", 1),
+                              ("tree lamp", "tree lamp", 1)] {
+      let row = AIChecks.LineRow(name: name, qty: qty, cat: "other")
+      let result = AIChecks.checkF2(line: line, items: [row], rooms: [], deviceRules: rules)
+      guard case let .ok(rows, dropped, left) = result else {
+        Issue.record("Expected an accepted row for \(line)")
+        continue
+      }
+      #expect(rows.map(\.row) == [row] && dropped == 0 && left.isEmpty, "\(line)")
+    }
+  }
+
+  @Test func noteRewritePreservesNumbers() throws {
+    let rules = try #require(AIChecks.NoteRules.load(shared: sharedURL))
+    for (notes, answer, item) in [("damaged $400 to fix", "The fridge is damaged.", "Fridge"),
+                                  ("3 of 4 legs broken", "Three legs of the table are broken.", "Table"),
+                                  ("42cm crack", "The cabinet has a crack.", "Cabinet")] {
+      for device in [true, false] {
+        #expect(AIChecks.checkF3(answer, notes: notes, itemName: item, rules: rules, deviceContext: device) == .failed("digits"))
+      }
+    }
+    let priced = "The fridge is damaged and costs $400 to fix."
+    for (notes, answer, item) in [("damaged $400 to fix", priced, "Fridge"),
+                                  ("3 of 4 legs broken", "Three of the four legs of the table are broken.", "Table"),
+                                  ("bottom 2 inches soaked", "The bottom two inches of the sofa were soaked.", "Sofa")] {
+      #expect(AIChecks.checkF3(answer, notes: notes, itemName: item, rules: rules) == .ok(answer))
+    }
+    #expect(AIChecks.checkF3(priced, notes: "model 400 damaged", itemName: "Fridge", rules: rules) == .failed("currency"))
+  }
+
   @Test func devicePageFieldsBlankCoverHeadings() throws {
     let rules = try #require(AIChecks.DevicePageFields.load(shared: sharedURL))
     for heading in ["HOMEOWNER", "Tenant Policy Declarations", "Police d’assurance habitation", "Póliza de seguro"] {
@@ -391,7 +433,14 @@ struct AIChecksTests {
     for note in fixture.notes + fixture.noteRules {
       guard let raw = note.raw else { continue }
       let checked = AIChecks.checkF3(raw, notes: note.words, itemName: note.item ?? "Lamp", rules: rules)
-      #expect(checked == (note.refused == true ? .failed("context") : .ok(raw)), "\(note.id)")
+      if note.refused == true {
+        guard case .failed = checked else {
+          Issue.record("\(note.id): expected the recorded rewrite to be refused")
+          continue
+        }
+      } else {
+        #expect(checked == .ok(raw), "\(note.id)")
+      }
     }
   }
 

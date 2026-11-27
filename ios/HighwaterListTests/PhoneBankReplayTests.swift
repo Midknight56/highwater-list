@@ -25,6 +25,55 @@ struct PhoneBankReplayTests {
 
   static let paths = Set(File.allCases.map(\.path))
 
+  @Test func readsGroupedPolicyAmountsAndMarks() throws {
+    let checks = try PageAnswerChecks(shared: Rig.sharedURL)
+    let answer: JSONValue = .object([
+      "insured_name": .string("Marc Roy"), "contents_limit_text": .string("Contenu: 40 000 $"),
+      "deductible_text": .string("Franchise: 1 000 $"),
+    ])
+    let result = checks.check(answer, source: .onDevice, places: 2)
+    #expect(result["form"]?["contents_limit_minor"] == .number(4_000_000))
+    #expect(result["form"]?["deductible_minor"] == .number(100_000))
+    #expect(result["marks"] == .array([.string("insured_name"), .string("contents_limit_minor"), .string("deductible_minor")]))
+
+    for (text, minor) in [("Contents: $20,000", 2_000_000), ("Contents: 40 000", 4_000_000),
+                          ("Contents: 40\u{202F}000 €", 4_000_000), ("Contents: 40 000 £", 4_000_000),
+                          ("Contents: 40 00 $", nil), ("Contents: 40 0000 $", nil),
+                          ("40 000", nil), ("Unit 4 22 King St", nil)] as [(String, Int?)] {
+      let answer: JSONValue = .object(["contents_limit_text": .string(text)])
+      #expect(checks.check(answer, source: .inCloud, places: 2)["form"]?["contents_limit_minor"]
+        == (minor.map { .number(Double($0)) } ?? .null), "\(text)")
+    }
+  }
+
+  @Test func readsOnlyOneMoneyAmountFromEachPhonePolicyField() throws {
+    let checks = try PageAnswerChecks(shared: Rig.sharedURL)
+    let cases: [(String, String, Int?, Int?)] = [
+      ("contents are covered up to $25,000", "$750 deductible", 2_500_000, 75_000),
+      ("Contenido: $30,000", "Deducible: $500", 3_000_000, 50_000),
+      ("€20,000", "500 £", 2_000_000, 50_000),
+      ("Contenu: 40 000 $", "Franchise: 1 000", 4_000_000, 100_000),
+      ("Contents limit: $40,000\nContents limit: $45,000", "$750 or 500", nil, nil),
+      ("Coverage A Dwelling 400,000 Coverage C Contents 120,000", "Earthquake deductible 10% Deductible 2,000", nil, nil),
+      ("25,000", "750", nil, nil),
+      ("Contents: 40 00 $", "All other perils: $1,000", nil, nil),
+      ("Dwelling: $320,000", "Wind/hail deductible: $1,000", nil, nil),
+      ("Contents", "", nil, nil),
+    ]
+    for (contents, deductible, limitMinor, deductibleMinor) in cases {
+      let answer: JSONValue = .object(["address": .string("Unit 4, $25,000"),
+        "contents_limit_text": .string(contents), "deductible_text": .string(deductible)])
+      let result = checks.check(answer, source: .onDevice, places: 2)
+      #expect(result["form"]?["contents_limit_minor"] == (limitMinor.map { .number(Double($0)) } ?? .null), "\(contents)")
+      #expect(result["form"]?["deductible_minor"] == (deductibleMinor.map { .number(Double($0)) } ?? .null), "\(deductible)")
+      let marks = ["address", limitMinor.map { _ in "contents_limit_minor" }, deductibleMinor.map { _ in "deductible_minor" }]
+        .compactMap { $0 }.map(JSONValue.string)
+      #expect(result["marks"] == .array(marks), "\(contents) / \(deductible)")
+    }
+    let unlabelled: JSONValue = .object(["contents_limit_text": .string("Contents up to $20,000")])
+    #expect(checks.check(unlabelled, source: .inCloud, places: 2)["form"]?["contents_limit_minor"] == .null)
+  }
+
   struct Recording: Sendable, CustomTestStringConvertible {
     let file: File
     let index: Int

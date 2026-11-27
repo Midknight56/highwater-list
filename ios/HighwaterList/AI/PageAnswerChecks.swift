@@ -14,6 +14,13 @@ struct PageAnswerChecks {
   private let contents: NSRegularExpression
   private let deductible: NSRegularExpression
   private let deviceFields: AIChecks.DevicePageFields
+  private static let fieldAmount = try! NSRegularExpression(
+    pattern: #"(?:[$€£][ \t\u00a0\u202f]*)?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+\b|[0-9]+)(?:[.,][0-9]+)*(?:[ \t\u00a0\u202f]*[$€£])?"#)
+  private static let otherContents = try! NSRegularExpression(
+    pattern: #"\b(?:dwelling|building|coverage a|premium|deductible|deducible|franchise)\b"#, options: .caseInsensitive)
+  private static let otherDeductible = try! NSRegularExpression(
+    pattern: #"\b(?:wind|hail|hurricane|earthquake|flood|water damage|all (?:other )?perils|premium|contents|contenido|contenu|personal property)\b"#,
+    options: .caseInsensitive)
 
   init(shared: URL) throws {
     let rules = shared.appending(path: "rules")
@@ -45,8 +52,10 @@ struct PageAnswerChecks {
       ("insured_name", .string(source == .onDevice ? deviceFields.insuredName(name) : name)),
       ("address", .string(field("address"))),
       ("policy_number", .string(field("policy_number"))),
-      ("contents_limit_minor", amount(field("contents_limit_text"), labeled: contents, places: places)),
-      ("deductible_minor", amount(field("deductible_text"), labeled: deductible, places: places)),
+      ("contents_limit_minor", amount(field("contents_limit_text"), labeled: contents,
+                                     excluding: Self.otherContents, source: source, places: places)),
+      ("deductible_minor", amount(field("deductible_text"), labeled: deductible,
+                                 excluding: Self.otherDeductible, source: source, places: places)),
       ("period_start", hasPeriod ? .string(start) : .null),
       ("period_end", hasPeriod ? .string(end) : .null),
     ]
@@ -56,15 +65,34 @@ struct PageAnswerChecks {
     return .object(["form": .object(Dictionary(uniqueKeysWithValues: fields)), "marks": .array(marks)])
   }
 
-  private func amount(_ text: String, labeled label: NSRegularExpression, places: Int) -> JSONValue {
-    guard let match = moneyLine.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-          let labelRange = Range(match.range(at: 1), in: text),
-          let amountRange = Range(match.range(at: 2), in: text) else { return .null }
-    let words = text[labelRange].replacingOccurrences(of: "[^A-Za-z]+", with: " ", options: .regularExpression)
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard label.firstMatch(in: words, range: NSRange(words.startIndex..., in: words)) != nil,
-          case let .success(minor) = Money.parse(String(text[amountRange]), places: places, max: 9_007_199_254_740_991)
+  private func amount(_ text: String, labeled label: NSRegularExpression, excluding otherLabel: NSRegularExpression,
+                      source: AnswerSource, places: Int) -> JSONValue {
+    let printed = labeledAmount(text, label: label)
+      ?? (source == .onDevice ? singleDeviceAmount(text, excluding: otherLabel) : nil)
+    guard let printed, case let .success(minor) = Money.parse(printed, places: places, max: 9_007_199_254_740_991)
     else { return .null }
     return .number(Double(minor))
+  }
+
+  private func labeledAmount(_ text: String, label: NSRegularExpression) -> String? {
+    guard let match = moneyLine.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+          let labelRange = Range(match.range(at: 1), in: text),
+          let amountRange = Range(match.range(at: 2), in: text) else { return nil }
+    let words = text[labelRange].replacingOccurrences(of: "[^A-Za-z]+", with: " ", options: .regularExpression)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard label.firstMatch(in: words, range: NSRange(words.startIndex..., in: words)) != nil else { return nil }
+    return String(text[amountRange])
+  }
+
+  private func singleDeviceAmount(_ text: String, excluding otherLabel: NSRegularExpression) -> String? {
+    let range = NSRange(text.startIndex..., in: text)
+    guard !text.contains("%"), otherLabel.firstMatch(in: text, range: range) == nil else { return nil }
+    let amounts = Self.fieldAmount.matches(in: text, range: range)
+    guard amounts.count == 1, let amountRange = Range(amounts[0].range, in: text) else { return nil }
+    let amount = text[amountRange]
+    let before = text[..<amountRange.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+    guard amount.filter({ "$€£".contains($0) }).count == 1, !before.hasSuffix("-"), !before.hasSuffix("−")
+    else { return nil }
+    return String(amount)
   }
 }

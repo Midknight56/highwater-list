@@ -214,14 +214,19 @@ final class AIService {
           rows.removeAll { rules.isLossWord($0.row.name) }
           left.removeAll { rules.isLossWord($0.name) }
           if !lossWords.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow { emptySuccess = true }
+          for index in left.indices {
+            let row = left[index]
+            guard row.why == .age || row.why == .qty,
+                  rules.hasConflictingCount(line: line, name: row.name, qty: row.qty) else { continue }
+            left[index].why = .qty
+            needsQtyReview = true
+          }
           rows.removeAll { checked in
             let row = checked.row
             guard rules.hasConflictingCount(line: line, name: row.name, qty: row.qty) else { return false }
             left.append(.init(name: row.name, qty: row.qty, ageYears: row.ageYears, why: .qty))
+            needsQtyReview = true
             return true
-          }
-          needsQtyReview = left.contains {
-            $0.why == .qty && rules.hasConflictingCount(line: line, name: $0.name, qty: $0.qty)
           }
         }
       }
@@ -280,7 +285,7 @@ final class AIService {
     #endif
     let rules = prompts.noteRules
     let out = await router.run(textSpec("F3_note", cloudText: cloudText), prompt: prompts.f3(name: name, state: state, words: words)) { text in
-      switch AIChecks.checkF3(plainAnswer(text), notes: words, itemName: name, rules: rules, deviceContext: false) {
+      switch AIChecks.checkF3Candidate(plainAnswer(text), notes: words, itemName: name, rules: rules) {
       case .ok: .pass
       case .failed("damage"): .fail(rule: "do not add a claim about damage")
       case let .failed(rule): .fail(rule: "the note broke the \(rule) rule")

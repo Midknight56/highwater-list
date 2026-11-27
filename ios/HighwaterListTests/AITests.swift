@@ -139,6 +139,36 @@ struct AITests {
     #expect(result.left == [.init(name: "tv", qty: 1, ageYears: 5, why: .age)])
   }
 
+  @Test(arguments: ["dos sillas", "tree boxes of dishs"], [false, true])
+  func onlyCountInReviewReachesLineScreen(_ line: String, toolCall: Bool) async {
+    let name = line == "dos sillas" ? "sillas" : "dishs"
+    let proposal = lineProposal(name, cat: "other")
+    let rig = toolCall ? lineRig([proposal]) : Rig(steps: [
+      .answer("done", source: .onDevice), .answer("{\"items\":[\(proposal)]}", source: .onDevice),
+    ], online: false)
+
+    guard case let .added(rows, putIn, note, left) = await rig.app.submitLine(line, roomId: rig.living.id) else {
+      Issue.record("Expected a line result")
+      return
+    }
+    #expect(rows.isEmpty && putIn == nil && note == nil)
+    #expect(left == [.init(name: name, qty: 1, ageYears: nil, why: .qty)])
+    #expect(AppModel.leftOutEntries(left).map(\.title) == [name])
+    #expect(rig.fake.requests.count == (toolCall ? 1 : 2))
+  }
+
+  @Test func unreadToolCountTakesPriorityOverAnUnstatedAge() async {
+    let rig = lineRig([lineProposal("dishs", cat: "other", age: 3)])
+
+    guard case let .added(rows, _, note, left) = await rig.app.submitLine("tree boxes of dishs", roomId: rig.living.id) else {
+      Issue.record("Expected a line result")
+      return
+    }
+    #expect(rows.isEmpty && note == nil)
+    #expect(left == [.init(name: "dishs", qty: 1, ageYears: 3, why: .qty)])
+    #expect(rig.fake.requests.count == 1)
+  }
+
   private func lineProposal(_ name: String, qty: Int = 1, cat: String, age: Int? = nil, room: String? = nil) -> String {
     Rig.json(["name": name, "qty": qty, "cat": cat, "age_years": age as Any? ?? NSNull(), "room": room as Any? ?? NSNull()])
   }

@@ -142,6 +142,8 @@ public enum AIChecks {
     private let name: NSRegularExpression
     private let countPattern: NSRegularExpression
     private let countValues: [String: Int]
+    private static let unreadCount = "tree"
+    private static let countContainer = #"^(?:bags?|box(?:es)?|cases?|cartons?|crates?|packs?|pallets?)[ \t]+of[ \t]+"#
 
     public static func load(shared: URL) -> DeviceLineRules? {
       guard let data = try? Data(contentsOf: shared.appending(path: "rules/line-device-no-loss.json")),
@@ -154,7 +156,7 @@ public enum AIChecks {
         guard let qty = Int(value) else { return nil }
         for phrase in phrases { countValues[phrase] = qty }
       }
-      let counts = countValues.keys.sorted { $0.count > $1.count }
+      let counts = ([unreadCount] + countValues.keys).sorted { $0.count > $1.count }
         .map { $0.replacingOccurrences(of: " ", with: #"[ \t-]+"#) }.joined(separator: "|")
       let pattern = #"(?<![\p{L}\p{M}\p{N}_])("# + counts + #")(?=[ \t]+([\p{L}\p{M}\p{N} \t'’-]+))"#
       guard let countPattern = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
@@ -164,14 +166,21 @@ public enum AIChecks {
     public func reportsNoLoss(_ text: String) -> Bool { AIChecks.matches(line, text) }
     public func isLossWord(_ text: String) -> Bool { AIChecks.matches(name, text) }
 
-    func countPrefixes(in line: String) -> [(qty: Int, following: String)] {
+    func countPrefixes(in line: String) -> [(qty: Int?, following: String)] {
       let text = line.precomposedStringWithCanonicalMapping
-      return countPattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+      let matches = countPattern.matches(in: text, range: NSRange(text.startIndex..., in: text))
+      return matches.flatMap { match -> [(qty: Int?, following: String)] in
         guard let count = Range(match.range(at: 1), in: text),
-              let following = Range(match.range(at: 2), in: text) else { return nil }
+              let following = Range(match.range(at: 2), in: text) else { return [] }
         let key = text[count].lowercased().replacingOccurrences(of: #"[ \t-]+"#, with: " ", options: .regularExpression)
-        guard let qty = countValues[key] else { return nil }
-        return (qty, Names.normal(String(text[following])) + " ")
+        let words = String(text[following])
+        let prefix = Names.normal(words) + " "
+        if let qty = countValues[key] { return [(qty, prefix)] }
+        guard key == Self.unreadCount else { return [] }
+        // An unread count can refer to a container or to the items it holds.
+        let contents = words.replacingOccurrences(of: Self.countContainer, with: "", options: [.caseInsensitive, .regularExpression])
+        if contents == words { return [(nil, prefix)] }
+        return [(nil, prefix), (nil, Names.normal(contents) + " ")]
       }
     }
 
@@ -512,8 +521,17 @@ public enum AIChecks {
     }
   }
 
-  public static func checkF3(_ answer: String, notes: String, itemName: String,
-                             rules: NoteRules? = nil, deviceContext: Bool = true) -> NoteCheck {
+  private static let noteCurrency = try! NSRegularExpression(
+    pattern: #"[$€£¥₹¢][ \t]*[0-9]+(?:[.,][0-9]+)*|(?<![0-9])[0-9]+(?:[.,][0-9]+)*[ \t]*[$€£¥₹¢](?![ \t]*[0-9])|[$€£¥₹¢]"#)
+
+  private static func noteAmounts(_ text: String) -> [String] {
+    noteCurrency.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+      Range(match.range, in: text).map { text[$0].filter { $0 != " " && $0 != "\t" } }
+    }
+  }
+
+  public static func checkF3Candidate(_ answer: String, notes: String, itemName: String,
+                                      rules: NoteRules? = nil) -> NoteCheck {
     var t = answer.trimmingCharacters(in: .whitespacesAndNewlines)
     let lead = CharacterSet(charactersIn: "\"'“‘")
     let trail = CharacterSet(charactersIn: "\"'”’")
@@ -523,11 +541,32 @@ public enum AIChecks {
     if t.contains("\r") || t.contains("\n") { return .failed("lines") }
     if t.count < 10 || t.count > 200 { return .failed("length") }
     if t.split(whereSeparator: \.isWhitespace).count > 25 { return .failed("words") }
-    if t.contains(where: { "$€£¥₹¢".contains($0) }) { return .failed("currency") }
+    let statedAmounts = Set(noteAmounts(notes))
+    for amount in noteAmounts(t) where !amount.contains(where: \.isASCIIDigit) || !statedAmounts.contains(amount) {
+      return .failed("currency")
+    }
     if t.lowercased().contains("http") { return .failed("forbidden") }
     if rules?.keepOriginal(notes) == true || rules?.keepOriginal(t) == true { return .failed("damage") }
     let allowed = Set(digitRuns(notes + " " + itemName))
     for run in digitRuns(t) where !allowed.contains(run) { return .failed("digits") }
+    return .ok(t)
+  }
+
+  public static func checkF3(_ answer: String, notes: String, itemName: String,
+                             rules: NoteRules? = nil, deviceContext: Bool = true) -> NoteCheck {
+    let candidate = checkF3Candidate(answer, notes: notes, itemName: itemName, rules: rules)
+    guard case let .ok(t) = candidate else { return candidate }
+    let answerDigits = Set(digitRuns(t))
+    let missingDigits = digitRuns(notes).filter { !answerDigits.contains($0) }
+    if !missingDigits.isEmpty {
+      let words = t.replacingOccurrences(of: #"[0-9]+"#, with: "x", options: .regularExpression)
+      let spelledNumbers = Set(QuoteCheck.numbersIn(words))
+      for run in missingDigits {
+        guard run.count <= 3, let number = Int(run), spelledNumbers.contains(number) else {
+          return .failed("digits")
+        }
+      }
+    }
     if deviceContext, rules?.supportsContext(in: t, notes: notes) == false { return .failed("context") }
     return .ok(t)
   }

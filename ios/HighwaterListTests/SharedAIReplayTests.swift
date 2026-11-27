@@ -165,6 +165,18 @@ struct SharedAIReplayTests {
     #expect(text == answer && side == .cloud)
   }
 
+  @Test func aCloudRewriteThatDropsANumberKeepsTheOriginalNote() async {
+    let r = Rig(steps: [.answer("The fridge is damaged.", source: .inCloud)], availability: .deviceNotEligible)
+    r.cloudOn(text: ["F3_note"])
+    let original = "damaged $400 to fix"
+    guard case let .own(text) = await r.app.writeNote(item: r.add("Fridge"), words: original) else {
+      Issue.record("Expected the original note")
+      return
+    }
+    #expect(text == original)
+    #expect(r.fake.requests.count == 1)
+  }
+
   private func line(_ f: AIReplayFixture, file: AIReplayFixture.File) async throws {
     let raw = try #require(f.input["line"]?.stringValue)
     var steps = try f.answers.map { try $0.step() }

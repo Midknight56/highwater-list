@@ -184,6 +184,11 @@ public enum AIChecks {
     text.lowercased().split { !$0.isLetter && !$0.isNumber }
   }
 
+  private static func lineNamesRoom(_ label: String, in line: [Substring]) -> Bool {
+    let name = lineTokens(label)
+    return !name.isEmpty && line.indices.contains { line[$0...].starts(with: name) }
+  }
+
   private static func isNonItemLineName(_ name: String) -> Bool {
     let tokens = lineTokens(name)
     return !tokens.isEmpty && tokens.enumerated().allSatisfy { index, word in
@@ -195,6 +200,7 @@ public enum AIChecks {
   public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef],
                              measurement: NSRegularExpression? = nil, emptyName: NSRegularExpression? = nil) -> F2Result {
     let lineWords = Set(words(line))
+    let tokens = lineTokens(line)
     // Separate the count marker from digits before checking numbers. A dimension like 8x10 stays intact.
     let countLine = line.replacingOccurrences(
       of: #"(?<![\p{L}\p{N}_])(?:([0-9]+)[ \t]*x|x([0-9]+))(?=[ \t]+\p{L})"#,
@@ -222,14 +228,19 @@ public enum AIChecks {
       }
       let want = r.room?.trimmingCharacters(in: .whitespaces).lowercased()
       let room = want.flatMap { w in
-        rooms.first { $0.name.lowercased() == w || $0.kind.replacingOccurrences(of: "_", with: " ") == w.replacingOccurrences(of: "_", with: " ") }
+        let wantedKind = w.replacingOccurrences(of: "_", with: " ")
+        return rooms.first { room in
+          let kind = room.kind.replacingOccurrences(of: "_", with: " ")
+          return (room.name.lowercased() == w || kind == wantedKind)
+            && (lineNamesRoom(room.name, in: tokens) || lineNamesRoom(kind, in: tokens))
+        }
       }
       r.room = room?.name
       rows.append(CheckedLine(row: r, roomId: room?.id))
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
     if rows.isEmpty {
-      if nonItems > 0, nonItems == items.count, lineTokens(line).contains(where: lineNegations.contains) {
+      if nonItems > 0, nonItems == items.count, tokens.contains(where: lineNegations.contains) {
         return .ok(rows: [], dropped: 0, left: [])
       }
       return .empty(dropped: left.count, left: left)

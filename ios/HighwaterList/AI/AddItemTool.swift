@@ -4,8 +4,7 @@ import HighwaterLogic
 import HybridKit
 
 /// The per request proposal sink (spec 5c F2). It is an actor, so tool calls that arrive together are handled one at
-/// a time. It keeps the rows already accepted, and the same normalized arguments twice in one request return the
-/// first proposal id. The tool can only add unconfirmed proposals: it cannot write a store, export, delete or send.
+/// a time. It keeps one proposal per checked item in each room. The tool can only add unconfirmed proposals.
 actor ProposalSink {
   private(set) var rows: [AIChecks.CheckedLine] = []
   /// Every row taken, as the model sent it, so the whole answer can be checked against its limits at the end.
@@ -25,18 +24,20 @@ actor ProposalSink {
     let data = (try? JSONSerialization.data(withJSONObject: ["items": items])) ?? Data()
     return String(decoding: data, as: UTF8.self)
   }
-  private var ids: [String: Int] = [:]
+  private var acceptedKeys: Set<String> = []
   private var refusedKeys: Set<String> = []
   private(set) var cancelled = false
 
   func cancel() { cancelled = true }
 
+  private func key(for row: AIChecks.LineRow) -> String {
+    [Names.normal(row.name), String(row.qty), row.ageYears.map(String.init) ?? "-", (row.room ?? "-").lowercased()].joined(separator: "|")
+  }
+
   /// Returns the answer the model hears: "ok", or "rejected: {rule}".
   func offer(_ row: AIChecks.LineRow, line: String, rooms: [AIChecks.RoomRef],
              emptyName: NSRegularExpression? = nil) -> String {
     if cancelled { return "rejected: the request was stopped" }
-    let key = [Names.normal(row.name), String(row.qty), row.ageYears.map(String.init) ?? "-", (row.room ?? "-").lowercased()].joined(separator: "|")
-    if ids[key] != nil { return "ok" }
     if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") {
       hadInvalidRow = true
       return "rejected: \(rule)"
@@ -44,10 +45,10 @@ actor ProposalSink {
     let result = AIChecks.checkF2(line: line, items: [row], rooms: rooms, emptyName: emptyName)
     guard case let .ok(checked, _, _) = result else {
       // The same refused row offered twice is listed once.
-      if refusedKeys.insert(key).inserted { left.append(contentsOf: result.left) }
+      if refusedKeys.insert(key(for: row)).inserted { left.append(contentsOf: result.left) }
       return "rejected: use only words, counts and ages the line states"
     }
-    ids[key] = rows.count
+    guard acceptedKeys.insert(key(for: checked.first?.row ?? row)).inserted else { return "ok" }
     rows.append(contentsOf: checked)
     taken.append(row)
     return "ok"

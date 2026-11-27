@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModels
 import HighwaterLogic
 import HybridKit
 import HybridKitTesting
@@ -74,6 +75,47 @@ struct AITests {
     guard case let .added(rows, _, _, _) = await r.app.submitLine("2 bar stools", roomId: r.living.id) else { Issue.record("no rows"); return }
     #expect(rows.map(\.name) == ["bar stool"] && rows[0].qty == 2)
     #expect(r.fake.requests.count == 2)
+  }
+
+  @Test func threeLineReadsKeepOneTVInTheCurrentRoom() async throws {
+    for read in 1...3 {
+      let withoutRoom = Rig.json(["name": "tv", "qty": 1, "cat": "electronics", "age_years": 3, "room": NSNull()])
+      let withOffice = Rig.json(["name": "tv", "qty": 1, "cat": "electronics", "age_years": 3, "room": "Office"])
+      let calls = read == 1 ? [withoutRoom] : [withoutRoom, withOffice]
+      let r = Rig(steps: calls.map { .callTools($0, then: "done", source: .onDevice) }, online: false) {
+        ToolCallBackend(fake: $0, callsPerResponse: calls.count)
+      }
+      _ = try #require(r.app.addRoom(name: "Office", kind: "office"))
+      guard case let .added(rows, putIn, _, left) = await r.app.submitLine("55 inch tv, 3 years old", roomId: r.living.id) else {
+        Issue.record("Expected an item proposal for read \(read)")
+        return
+      }
+      #expect(rows.map { "\($0.name) x\($0.qty), age \($0.ageYears ?? -1)" } == ["tv x1, age 3"], "Read \(read)")
+      #expect(rows.map(\.roomId) == [r.living.id] && putIn == nil, "Read \(read)")
+      #expect(rows.allSatisfy { $0.source == "device" } && left.isEmpty)
+      #expect(r.app.ledgerCounts["F2_line"]?.device == 1)
+      #expect(r.fake.requests.map(\.route) == Array(repeating: .device, count: calls.count))
+    }
+  }
+
+  // FakeBackend plays one tool call per step. Play the whole batch inside one response.
+  private struct ToolCallBackend: ModelBackend {
+    let fake: FakeBackend
+    let callsPerResponse: Int
+
+    var knownAvailability: DeviceAvailability? { fake.knownAvailability }
+
+    func deviceAvailability() async -> DeviceAvailability { await fake.deviceAvailability() }
+    func refreshCredentials() async { await fake.refreshCredentials() }
+
+    func respond(_ request: ModelRequest) async throws -> RawAnswer {
+      for _ in 1..<callsPerResponse { _ = try await fake.respond(request) }
+      return try await fake.respond(request)
+    }
+
+    func respond<T: Generable>(_ request: ModelRequest, generating type: T.Type) async throws -> (T, RawAnswer) {
+      try await fake.respond(request, generating: type)
+    }
   }
 
   @Test func anInventedItemIsDroppedAndTheLineBecomesOnePlainRow() async {

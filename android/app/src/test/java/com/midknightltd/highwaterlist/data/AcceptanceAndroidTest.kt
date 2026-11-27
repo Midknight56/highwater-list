@@ -174,7 +174,7 @@ class AcceptanceAndroidTest {
             Triple("18+ no", { it.adult = "no" }, "age"),
             Triple("GB", { it.country = "GB" }, "country"),
             Triple("DE", { it.country = "DE" }, "country"),
-            Triple("IN", { it.country = "IN" }, "country"),
+            Triple("CH", { it.country = "CH" }, "country"),
             Triple("no fresh fetch", { it.fresh = false }, "fetch"),
             Triple("cloud_enabled false", { it.config["cloud_enabled"] = "false" }, "release_off"),
             Triple("fetched list differs", { it.config["cloud_allowed_countries"] = """["US","CA"]""" }, "allowed_list"),

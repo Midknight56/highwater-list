@@ -81,8 +81,8 @@ class Core(val env: Env) {
         /** The in app Remote Config defaults: the same values as firebase/remoteconfig.template.json (a test holds them equal). */
         val remoteDefaults: Map<String, String> = mapOf(
             "cloud_enabled" to "false",
-            "cloud_allowed_countries" to "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]",
-            "cloud_policy_version" to "1",
+            "cloud_allowed_countries" to Shared.json("rules/cloud-regions.json").getValue("codes").toString(),
+            "cloud_policy_version" to "2",
             "cloud_models_light" to "gemini-3.5-flash-lite,gemini-3.8-flash",
             "cloud_models_heavy" to "gemini-3.5-flash-lite,gemini-4-hydrogen,gemini-3.8-flash",
             "android_model_option" to "PREVIEW",

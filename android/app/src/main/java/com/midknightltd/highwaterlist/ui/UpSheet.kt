@@ -40,7 +40,7 @@ import com.midknightltd.hybridkit.base.CloudState
 import com.midknightltd.hybridkit.preview.Decision
 
 /** The countries offered on the sheet: the open list first (shared rules/cloud-regions.json), then the rest. */
-private val OTHER = listOf("GB", "IE", "FR", "DE", "MX", "BS", "BB", "TT", "ZZ")
+private val OTHER = listOf("GB", "IE", "FR", "DE", "ZZ")
 
 /** Why the cloud is closed, the same names as web closedReason(); null when it is open. */
 fun Core.closedReason(): String? {

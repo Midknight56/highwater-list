@@ -1,6 +1,6 @@
 {
   "source": "https://aistudio.google.com/docs/available-regions and https://aistudio.google.com/docs/terms",
-  "readOn": "2026-11-17",
+  "readOn": "2026-11-27",
   "why": "Free tier countries on the Gemini API available regions list, outside the EEA, Switzerland and the United Kingdom.",
-  "codes": ["US", "CA", "AU", "NZ", "JM"]
+  "codes": ["US", "CA", "AU", "NZ", "JM", "AL", "DZ", "AS", "AD", "AO", "AI", "AQ", "AG", "AR", "AM", "AW", "AZ", "BS", "BH", "BD", "BB", "BZ", "BJ", "BM", "BT", "BO", "BA", "BW", "BR", "IO", "VG", "BN", "BF", "BI", "CV", "KH", "CM", "BQ", "KY", "CF", "TD", "CL", "CX", "CC", "CO", "KM", "CK", "CR", "CW", "CI", "CD", "DJ", "DM", "DO", "EC", "EG", "SV", "GQ", "ER", "SZ", "ET", "FK", "FO", "FJ", "GA", "GM", "GE", "GH", "GI", "GL", "GD", "GU", "GT", "GG", "GN", "GW", "GY", "HT", "HM", "HN", "IN", "ID", "IQ", "IM", "IL", "JP", "JE", "JO", "KZ", "KE", "KI", "XK", "KW", "KG", "LA", "LB", "LS", "LR", "LY", "MG", "MW", "MY", "MV", "ML", "MH", "MR", "MU", "MX", "FM", "MD", "MC", "MN", "ME", "MS", "MA", "MZ", "NA", "NR", "NP", "NC", "NI", "NE", "NG", "NU", "NF", "MK", "MP", "OM", "PK", "PW", "PS", "PA", "PG", "PY", "PE", "PH", "PN", "PR", "QA", "CG", "RW", "BL", "SH", "KN", "LC", "PM", "VC", "WS", "SM", "SA", "SN", "RS", "SC", "SL", "SG", "SB", "SO", "ZA", "GS", "KR", "SS", "LK", "SD", "SR", "SY", "ST", "TW", "TJ", "TZ", "TH", "TL", "TG", "TK", "TO", "TT", "TN", "TM", "TC", "TV", "TR", "VI", "UG", "UA", "AE", "UM", "UY", "UZ", "VU", "VA", "VE", "VN", "WF", "EH", "YE", "ZM", "ZW"]
 }

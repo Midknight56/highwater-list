@@ -39,8 +39,7 @@ The app signs you in with a guest account the first time it opens. You can link 
 - Your personal policy page is never sent to any model. A typed line that holds a value from that page stays on the
   device.
 - Every number in your list, your totals and your letter is worked out by code, not by a model.
-- Cloud help is offered only in the United States, Canada, Australia, New Zealand and Jamaica, and only to people
-  18 or older.
+- Cloud help is offered only to people 18 or older, and only in the 196 countries and territories named below.
 
 ## Every stored field
 
@@ -78,7 +77,7 @@ Each row is one kind of record and every field it holds. "Account" means your ow
   region. It is the free cloud service, so the app says before each kind of send:
   "Google may use what is sent to improve its products. Do not send personal or confidential content."
 - Firebase App Check checks that each cloud call comes from the real app.
-- Cloud help is offered only in the United States, Canada, Australia, New Zealand and Jamaica.
+- Cloud help is offered only in 196 countries and territories. These are the places on Google's list of Gemini API available regions (read 27 Nov 2026), outside the European Economic Area, Switzerland and the United Kingdom: Albania, Algeria, American Samoa, Andorra, Angola, Anguilla, Antarctica, Antigua and Barbuda, Argentina, Armenia, Aruba, Australia, Azerbaijan, Bahamas, Bahrain, Bangladesh, Barbados, Belize, Benin, Bermuda, Bhutan, Bolivia, Bosnia and Herzegovina, Botswana, Brazil, British Indian Ocean Territory, British Virgin Islands, Brunei, Burkina Faso, Burundi, Cabo Verde, Cambodia, Cameroon, Canada, Caribbean Netherlands, Cayman Islands, Central African Republic, Chad, Chile, Christmas Island, Cocos (Keeling) Islands, Colombia, Comoros, Cook Islands, Costa Rica, Curaçao, Côte d'Ivoire, Democratic Republic of the Congo, Djibouti, Dominica, Dominican Republic, Ecuador, Egypt, El Salvador, Equatorial Guinea, Eritrea, Eswatini, Ethiopia, Falkland Islands (Islas Malvinas), Faroe Islands, Fiji, Gabon, The Gambia, Georgia, Ghana, Gibraltar, Greenland, Grenada, Guam, Guatemala, Guernsey, Guinea, Guinea-Bissau, Guyana, Haiti, Heard Island and McDonald Islands, Honduras, India, Indonesia, Iraq, Isle of Man, Israel, Jamaica, Japan, Jersey, Jordan, Kazakhstan, Kenya, Kiribati, Kosovo, Kuwait, Kyrgyzstan, Laos, Lebanon, Lesotho, Liberia, Libya, Madagascar, Malawi, Malaysia, Maldives, Mali, Marshall Islands, Mauritania, Mauritius, Mexico, Micronesia, Moldova, Monaco, Mongolia, Montenegro, Montserrat, Morocco, Mozambique, Namibia, Nauru, Nepal, New Caledonia, New Zealand, Nicaragua, Niger, Nigeria, Niue, Norfolk Island, North Macedonia, Northern Mariana Islands, Oman, Pakistan, Palau, Palestine, Panama, Papua New Guinea, Paraguay, Peru, Philippines, Pitcairn Islands, Puerto Rico, Qatar, Republic of the Congo, Rwanda, Saint Barthélemy, Saint Helena, Ascension and Tristan da Cunha, Saint Kitts and Nevis, Saint Lucia, Saint Pierre and Miquelon, Saint Vincent and the Grenadines, Samoa, San Marino, Saudi Arabia, Senegal, Serbia, Seychelles, Sierra Leone, Singapore, Solomon Islands, Somalia, South Africa, South Georgia and the South Sandwich Islands, South Korea, South Sudan, Sri Lanka, Sudan, Suriname, Syria, São Tomé and Príncipe, Taiwan, Tajikistan, Tanzania, Thailand, Timor-Leste, Togo, Tokelau, Tonga, Trinidad and Tobago, Tunisia, Turkmenistan, Turks and Caicos Islands, Tuvalu, Türkiye, U.S. Virgin Islands, Uganda, Ukraine, United Arab Emirates, United States, United States Minor Outlying Islands, Uruguay, Uzbekistan, Vanuatu, Vatican City, Venezuela, Vietnam, Wallis and Futuna, Western Sahara, Yemen, Zambia, and Zimbabwe.
 
 ## Delete your data
 

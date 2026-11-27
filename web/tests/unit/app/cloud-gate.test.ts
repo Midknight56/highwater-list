@@ -81,11 +81,14 @@ describe('T38 cloud gate checks', () => {
     freshFetch: true, cloudEnabled: true, allowedRaw: JSON.stringify(REGION_CODES) as string | undefined,
   });
   it('the open case is open', () => expect(cloudClosed(base())).toBeNull());
+  it('India and Japan are open (Gemini API regions read 27 Nov 2026)', () => {
+    for (const c of ['IN', 'JP']) { const g = base(); g.consent.current_country = c; expect(cloudClosed(g), c).toBeNull(); }
+  });
   const cases: Array<[string, (g: ReturnType<typeof base>) => void, Closed]> = [
     ['18+ "no"', (g) => { g.consent.adult = 'no'; }, 'age'],
     ['GB', (g) => { g.consent.current_country = 'GB'; }, 'country'],
     ['DE', (g) => { g.consent.current_country = 'DE'; }, 'country'],
-    ['IN', (g) => { g.consent.current_country = 'IN'; }, 'country'],
+    ['CH', (g) => { g.consent.current_country = 'CH'; }, 'country'],
     ['no fresh fetch', (g) => { g.freshFetch = false; }, 'fetch'],
     ['cloud_enabled false', (g) => { g.cloudEnabled = false; }, 'release_off'],
     ['fetched list differs', (g) => { g.allowedRaw = '["US","CA"]'; }, 'allowed_list'],

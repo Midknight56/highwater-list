@@ -2,7 +2,7 @@
   "conditions": [
     {
       "name": "cloud_allow_region",
-      "expression": "device.country in ['us', 'ca', 'au', 'nz', 'jm']",
+      "expression": "device.country in ['us', 'ca', 'au', 'nz', 'jm', 'al', 'dz', 'as', 'ad', 'ao', 'ai', 'aq', 'ag', 'ar', 'am', 'aw', 'az', 'bs', 'bh', 'bd', 'bb', 'bz', 'bj', 'bm', 'bt', 'bo', 'ba', 'bw', 'br', 'io', 'vg', 'bn', 'bf', 'bi', 'cv', 'kh', 'cm', 'bq', 'ky', 'cf', 'td', 'cl', 'cx', 'cc', 'co', 'km', 'ck', 'cr', 'cw', 'ci', 'cd', 'dj', 'dm', 'do', 'ec', 'eg', 'sv', 'gq', 'er', 'sz', 'et', 'fk', 'fo', 'fj', 'ga', 'gm', 'ge', 'gh', 'gi', 'gl', 'gd', 'gu', 'gt', 'gg', 'gn', 'gw', 'gy', 'ht', 'hm', 'hn', 'in', 'id', 'iq', 'im', 'il', 'jp', 'je', 'jo', 'kz', 'ke', 'ki', 'xk', 'kw', 'kg', 'la', 'lb', 'ls', 'lr', 'ly', 'mg', 'mw', 'my', 'mv', 'ml', 'mh', 'mr', 'mu', 'mx', 'fm', 'md', 'mc', 'mn', 'me', 'ms', 'ma', 'mz', 'na', 'nr', 'np', 'nc', 'ni', 'ne', 'ng', 'nu', 'nf', 'mk', 'mp', 'om', 'pk', 'pw', 'ps', 'pa', 'pg', 'py', 'pe', 'ph', 'pn', 'pr', 'qa', 'cg', 'rw', 'bl', 'sh', 'kn', 'lc', 'pm', 'vc', 'ws', 'sm', 'sa', 'sn', 'rs', 'sc', 'sl', 'sg', 'sb', 'so', 'za', 'gs', 'kr', 'ss', 'lk', 'sd', 'sr', 'sy', 'st', 'tw', 'tj', 'tz', 'th', 'tl', 'tg', 'tk', 'to', 'tt', 'tn', 'tm', 'tc', 'tv', 'tr', 'vi', 'ug', 'ua', 'ae', 'um', 'uy', 'uz', 'vu', 'va', 've', 'vn', 'wf', 'eh', 'ye', 'zm', 'zw']",
       "tagColor": "GREEN"
     }
   ],
@@ -21,14 +21,14 @@
     },
     "cloud_allowed_countries": {
       "defaultValue": {
-        "value": "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\"]"
+        "value": "[\"US\",\"CA\",\"AU\",\"NZ\",\"JM\",\"AL\",\"DZ\",\"AS\",\"AD\",\"AO\",\"AI\",\"AQ\",\"AG\",\"AR\",\"AM\",\"AW\",\"AZ\",\"BS\",\"BH\",\"BD\",\"BB\",\"BZ\",\"BJ\",\"BM\",\"BT\",\"BO\",\"BA\",\"BW\",\"BR\",\"IO\",\"VG\",\"BN\",\"BF\",\"BI\",\"CV\",\"KH\",\"CM\",\"BQ\",\"KY\",\"CF\",\"TD\",\"CL\",\"CX\",\"CC\",\"CO\",\"KM\",\"CK\",\"CR\",\"CW\",\"CI\",\"CD\",\"DJ\",\"DM\",\"DO\",\"EC\",\"EG\",\"SV\",\"GQ\",\"ER\",\"SZ\",\"ET\",\"FK\",\"FO\",\"FJ\",\"GA\",\"GM\",\"GE\",\"GH\",\"GI\",\"GL\",\"GD\",\"GU\",\"GT\",\"GG\",\"GN\",\"GW\",\"GY\",\"HT\",\"HM\",\"HN\",\"IN\",\"ID\",\"IQ\",\"IM\",\"IL\",\"JP\",\"JE\",\"JO\",\"KZ\",\"KE\",\"KI\",\"XK\",\"KW\",\"KG\",\"LA\",\"LB\",\"LS\",\"LR\",\"LY\",\"MG\",\"MW\",\"MY\",\"MV\",\"ML\",\"MH\",\"MR\",\"MU\",\"MX\",\"FM\",\"MD\",\"MC\",\"MN\",\"ME\",\"MS\",\"MA\",\"MZ\",\"NA\",\"NR\",\"NP\",\"NC\",\"NI\",\"NE\",\"NG\",\"NU\",\"NF\",\"MK\",\"MP\",\"OM\",\"PK\",\"PW\",\"PS\",\"PA\",\"PG\",\"PY\",\"PE\",\"PH\",\"PN\",\"PR\",\"QA\",\"CG\",\"RW\",\"BL\",\"SH\",\"KN\",\"LC\",\"PM\",\"VC\",\"WS\",\"SM\",\"SA\",\"SN\",\"RS\",\"SC\",\"SL\",\"SG\",\"SB\",\"SO\",\"ZA\",\"GS\",\"KR\",\"SS\",\"LK\",\"SD\",\"SR\",\"SY\",\"ST\",\"TW\",\"TJ\",\"TZ\",\"TH\",\"TL\",\"TG\",\"TK\",\"TO\",\"TT\",\"TN\",\"TM\",\"TC\",\"TV\",\"TR\",\"VI\",\"UG\",\"UA\",\"AE\",\"UM\",\"UY\",\"UZ\",\"VU\",\"VA\",\"VE\",\"VN\",\"WF\",\"EH\",\"YE\",\"ZM\",\"ZW\"]"
       },
       "description": "Same list as shared/rules/cloud-regions.json. Checked against the country the person names in S21.",
       "valueType": "STRING"
     },
     "cloud_policy_version": {
       "defaultValue": {
-        "value": "1"
+        "value": "2"
       },
       "description": "Raised when the region list or the terms change; the app asks for consent again.",
       "valueType": "STRING"

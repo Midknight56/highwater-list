@@ -273,6 +273,22 @@ struct AIChecksTests {
     #expect(rows[0].row.room == nil && rows[0].roomId == nil)
   }
 
+  @Test(arguments: ["55 inch tv, 3 years old", "tv by the officeroom"])
+  func f2KnownRoomMustBeNamedInTheLine(_ line: String) {
+    let office = AIChecks.RoomRef(id: "r3", name: "Office", kind: "office")
+    let result = AIChecks.checkF2(line: line, items: [.init(name: "tv", qty: 1, cat: "electronics", room: "Office")], rooms: [office])
+    guard case let .ok(rows, _, _) = result else { Issue.record("Expected a TV proposal"); return }
+    #expect(rows.map(\.row.name) == ["tv"])
+    #expect(rows[0].row.room == nil && rows[0].roomId == nil)
+  }
+
+  @Test func f2KeepsAnExplicitRoomWithPunctuationAndDifferentCase() {
+    let office = AIChecks.RoomRef(id: "r3", name: "Home Office", kind: "office")
+    let result = AIChecks.checkF2(line: "tv, HOME OFFICE.", items: [.init(name: "tv", qty: 1, cat: "electronics", room: "office")], rooms: [office])
+    guard case let .ok(rows, _, _) = result else { Issue.record("Expected a TV proposal"); return }
+    #expect(rows[0].row.room == "Home Office" && rows[0].roomId == "r3")
+  }
+
   @Test func plainRowKeepsTheFullLine() {
     let long = String(repeating: "x", count: 100)
     let p = AIChecks.plainRow(" \(long) ")

@@ -247,8 +247,8 @@
           "insured_name": "Jordan",
           "address": "18 Harbour Road",
           "policy_number": "TN-55120",
-          "contents_limit_minor": null,
-          "deductible_minor": null,
+          "contents_limit_minor": 2500000,
+          "deductible_minor": 75000,
           "period_start": "2026-05-01",
           "period_end": "2027-05-01"
         },
@@ -256,6 +256,8 @@
           "insured_name",
           "address",
           "policy_number",
+          "contents_limit_minor",
+          "deductible_minor",
           "period_start",
           "period_end"
         ]
@@ -286,14 +288,16 @@
           "insured_name": "Ana Ruiz",
           "address": "",
           "policy_number": "AR-7781",
-          "contents_limit_minor": null,
-          "deductible_minor": null,
+          "contents_limit_minor": 3000000,
+          "deductible_minor": 50000,
           "period_start": null,
           "period_end": null
         },
         "marks": [
           "insured_name",
-          "policy_number"
+          "policy_number",
+          "contents_limit_minor",
+          "deductible_minor"
         ]
       }
     },
@@ -396,12 +400,14 @@
           "insured_name": "",
           "address": "",
           "policy_number": "",
-          "contents_limit_minor": null,
+          "contents_limit_minor": 2000000,
           "deductible_minor": null,
           "period_start": null,
           "period_end": null
         },
-        "marks": []
+        "marks": [
+          "contents_limit_minor"
+        ]
       }
     },
     {

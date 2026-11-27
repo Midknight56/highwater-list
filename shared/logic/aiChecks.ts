@@ -58,19 +58,27 @@ const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
 const emptyName = new RegExp('^(?:' + emptyNames.pattern + ')$', 'i');
 const noLossLine = new RegExp('^(?:' + noLoss.line + ')$', 'iu');
 const lossName = new RegExp('^(?:' + noLoss.name + ')$', 'iu');
-const deviceCountValues = new Map(Object.entries(noLoss.counts)
+const deviceCountValues = new Map<string, number | null>(Object.entries(noLoss.counts)
   .flatMap(([qty, phrases]) => phrases.map((phrase) => [phrase, Number(qty)] as const)));
+// This wording signals a count without supplying a value we can trust.
+deviceCountValues.set('tree', null);
 const deviceCountWords = [...deviceCountValues.keys()].sort((a, b) => b.length - a.length)
   .map((phrase) => phrase.replace(/ /g, '[ \\t-]+')).join('|');
 const deviceCountPattern = new RegExp(
   `(?<![\\p{L}\\p{M}\\p{N}_])(${deviceCountWords})(?=[ \\t]+([\\p{L}\\p{M}\\p{N} \\t'’-]+))`, 'giu',
 );
 
+const countContainer = /^(?:bags?|box(?:es)?|cases?|cartons?|crates?|packs?|pallets?)[ \t]+of[ \t]+/i;
+
 function deviceCounts(line: string) {
-  const counts: Array<{ qty: number; following: string }> = [];
+  const counts: Array<{ qty: number | null; following: string }> = [];
   for (const [, count, following] of line.normalize('NFC').matchAll(deviceCountPattern)) {
     const qty = deviceCountValues.get(count!.toLowerCase().replace(/[ \t-]+/g, ' '));
-    if (qty !== undefined) counts.push({ qty, following: normal(following!) + ' ' });
+    if (qty === undefined) continue;
+    counts.push({ qty, following: normal(following!) + ' ' });
+    if (qty === null && countContainer.test(following!)) {
+      counts.push({ qty, following: normal(following!.replace(countContainer, '')) + ' ' });
+    }
   }
   return counts;
 }
@@ -232,6 +240,10 @@ const moneyLine = new RegExp('^' + pageMoney.line + '$', 'i');
 const contentsLabel = new RegExp('^' + pageMoney.contents + '$', 'i');
 const deductibleLabel = new RegExp('^' + pageMoney.deductible + '$', 'i');
 const coverHeading = new RegExp('^(?:' + pageFields.cover + ')+$', 'iu');
+const fieldAmount = /(?:[$€£][ \t\u00a0\u202f]*)?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+\b|[0-9]+)(?:[.,][0-9]+)*(?:[ \t\u00a0\u202f]*[$€£])?/g;
+const fieldCurrency = /[$€£]/g;
+const otherContents = /\b(?:dwelling|building|coverage a|premium|deductible|deducible|franchise)\b/i;
+const otherDeductible = /\b(?:wind|hail|hurricane|earthquake|flood|water damage|all (?:other )?perils|premium|contents|contenido|contenu|personal property)\b/i;
 
 export function checkF5(a: PageAnswer, places: number, device = false) {
   let start = a.period_start;
@@ -240,10 +252,21 @@ export function checkF5(a: PageAnswer, places: number, device = false) {
     start = null;
     end = null;
   }
-  const money = (text: string | null, label: RegExp) => {
-    const match = moneyLine.exec(text?.trim() ?? '');
-    if (!match || !label.test(match[1].replace(/[^a-z]+/gi, ' ').trim())) return null;
-    const r = parseMoney(match[2], places, Number.MAX_SAFE_INTEGER);
+  const money = (text: string | null, label: RegExp, otherLabel: RegExp) => {
+    const field = text?.trim() ?? '';
+    const match = moneyLine.exec(field);
+    let amount: string;
+    if (match && label.test(match[1].replace(/[^a-z]+/gi, ' ').trim())) {
+      amount = match[2];
+    } else {
+      if (!device || otherLabel.test(field) || /%/.test(field)) return null;
+      const amounts = [...field.matchAll(fieldAmount)];
+      if (amounts.length !== 1) return null;
+      const [only] = amounts;
+      if ((only[0].match(fieldCurrency) ?? []).length !== 1 || /[-−]$/.test(field.slice(0, only.index).trimEnd())) return null;
+      amount = only[0];
+    }
+    const r = parseMoney(amount, places, Number.MAX_SAFE_INTEGER);
     return r.ok ? r.minor : null;
   };
   const name = a.insured_name?.trim() || '';
@@ -251,8 +274,8 @@ export function checkF5(a: PageAnswer, places: number, device = false) {
     insured_name: device && coverHeading.test(name) ? '' : name,
     address: a.address?.trim() || '',
     policy_number: a.policy_number?.trim() || '',
-    contents_limit_minor: money(a.contents_limit_text, contentsLabel),
-    deductible_minor: money(a.deductible_text, deductibleLabel),
+    contents_limit_minor: money(a.contents_limit_text, contentsLabel, otherContents),
+    deductible_minor: money(a.deductible_text, deductibleLabel, otherDeductible),
     period_start: start,
     period_end: end,
   };

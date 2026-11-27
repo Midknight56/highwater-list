@@ -172,7 +172,7 @@ private val lossName by lazy { Regex(noLossRules.getValue("name").jsonPrimitive.
 private val deviceCountValues by lazy {
     noLossRules.getValue("counts").jsonObject.flatMap { (qty, phrases) ->
         phrases.jsonArray.map { it.jsonPrimitive.content to qty.toLong() }
-    }.toMap()
+    }.toMap<String, Long?>() + ("tree" to null)
 }
 private val deviceCountSpace = Regex("[ \\t-]+")
 private val deviceCountPattern by lazy {
@@ -181,12 +181,20 @@ private val deviceCountPattern by lazy {
     Regex("""(?<![\p{L}\p{M}\p{N}_])($counts)(?=[ \t]+([\p{L}\p{M}\p{N} \t'’-]+))""", RegexOption.IGNORE_CASE)
 }
 
-private fun deviceCounts(line: String): List<Pair<Long, String>> =
-    deviceCountPattern.findAll(Normalizer.normalize(line, Normalizer.Form.NFC)).mapNotNull { match ->
+private val countContainer = Regex("""^(?:bags?|box(?:es)?|cases?|cartons?|crates?|packs?|pallets?)[ \t]+of[ \t]+""", RegexOption.IGNORE_CASE)
+
+private fun deviceCounts(line: String): List<Pair<Long?, String>> = buildList {
+    for (match in deviceCountPattern.findAll(Normalizer.normalize(line, Normalizer.Form.NFC))) {
         val (count, following) = match.destructured
-        val qty = deviceCountValues[count.lowercase().replace(deviceCountSpace, " ")] ?: return@mapNotNull null
-        qty to (normal(following) + " ")
-    }.toList()
+        val word = count.lowercase().replace(deviceCountSpace, " ")
+        if (word !in deviceCountValues) continue
+        val qty = deviceCountValues[word]
+        add(qty to (normal(following) + " "))
+        if (qty == null && countContainer.containsMatchIn(following)) {
+            add(qty to (normal(countContainer.replaceFirst(following, "")) + " "))
+        }
+    }
+}
 
 private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
 
@@ -365,6 +373,10 @@ private val moneyLine by lazy { pageMoneyRule("line") }
 private val contentsLabel by lazy { pageMoneyRule("contents") }
 private val deductibleLabel by lazy { pageMoneyRule("deductible") }
 private val labelSeparators = Regex("[^a-z]+", RegexOption.IGNORE_CASE)
+private val fieldAmount = Regex("""(?:[$€£][ \t\u00a0\u202f]*)?(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+\b|[0-9]+)(?:[.,][0-9]+)*(?:[ \t\u00a0\u202f]*[$€£])?""")
+private val fieldCurrency = Regex("""[$€£]""")
+private val otherContents = Regex("""\b(?:dwelling|building|coverage a|premium|deductible|deducible|franchise)\b""", RegexOption.IGNORE_CASE)
+private val otherDeductible = Regex("""\b(?:wind|hail|hurricane|earthquake|flood|water damage|all (?:other )?perils|premium|contents|contenido|contenu|personal property)\b""", RegexOption.IGNORE_CASE)
 private val coverHeading by lazy {
     val cover = Shared.json("rules/page-device-fields.json").getValue("cover").jsonPrimitive.content
     Regex("(?:$cover)+", RegexOption.IGNORE_CASE)
@@ -377,10 +389,18 @@ fun checkF5(a: PageAnswer, places: Int, device: Boolean = false): F5Result {
         start = null
         end = null
     }
-    fun money(text: String?, label: Regex): Long? {
-        val match = moneyLine.matchEntire(text?.trim().orEmpty()) ?: return null
-        val (printedLabel, amount) = match.destructured
-        if (!label.matches(printedLabel.replace(labelSeparators, " ").trim())) return null
+    fun money(text: String?, label: Regex, otherLabel: Regex): Long? {
+        val field = text?.trim().orEmpty()
+        val match = moneyLine.matchEntire(field)
+        val amount = if (match != null && label.matches(match.groupValues[1].replace(labelSeparators, " ").trim())) {
+            match.groupValues[2]
+        } else {
+            if (!device || otherLabel.containsMatchIn(field) || '%' in field) return null
+            val only = fieldAmount.findAll(field).take(2).toList().singleOrNull() ?: return null
+            val before = field.substring(0, only.range.first).trimEnd()
+            if (fieldCurrency.findAll(only.value).count() != 1 || before.endsWith('-') || before.endsWith('−')) return null
+            only.value
+        }
         val r = parseMoney(amount, places, 9_007_199_254_740_991L)
         return if (r is MoneyResult.Ok) r.minor else null
     }
@@ -389,8 +409,8 @@ fun checkF5(a: PageAnswer, places: Int, device: Boolean = false): F5Result {
         insured_name = if (device && coverHeading.matches(name)) "" else name,
         address = a.address?.trim() ?: "",
         policy_number = a.policy_number?.trim() ?: "",
-        contents_limit_minor = money(a.contents_limit_text, contentsLabel),
-        deductible_minor = money(a.deductible_text, deductibleLabel),
+        contents_limit_minor = money(a.contents_limit_text, contentsLabel, otherContents),
+        deductible_minor = money(a.deductible_text, deductibleLabel, otherDeductible),
         period_start = start,
         period_end = end,
     )

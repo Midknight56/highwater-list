@@ -499,19 +499,17 @@
         "{\"items\":[{\"name\":\"dishs\",\"qty\":1,\"cat\":\"kitchenware\"}]}"
       ],
       "expect": {
-        "rows": [
+        "rows": [],
+        "side": "device",
+        "plain": false,
+        "left": [
           {
             "name": "dishs",
             "qty": 1,
-            "cat": "kitchenware",
             "age_years": null,
-            "room": null,
-            "room_id": null
+            "why": "qty"
           }
-        ],
-        "side": "device",
-        "plain": false,
-        "left": []
+        ]
       }
     },
     {

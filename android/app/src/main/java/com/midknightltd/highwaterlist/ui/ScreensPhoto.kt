@@ -74,6 +74,13 @@ fun PhotoScreen(
     var noModel by remember { mutableStateOf(false) }
     var missingWhileReady by remember(gate) { mutableStateOf(false) }
     var cropping by remember { mutableStateOf(false) }
+    // What happened to the kept rows: asked on the first Keep, like the typed rows, then used for the next ones.
+    var damage by remember { mutableStateOf<String?>(null) }
+    var askFor by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun keepPress(ids: List<String>) = when (val k = photoKeep(damage, ids)) {
+        is PhotoKeep.Ask -> askFor = k.ids
+        is PhotoKeep.Keep -> { core.keep(k.ids, damageState = k.state); Unit }
+    }
     val kind = ws.rooms[roomId]?.kind ?: "other"
 
     fun read(image: Bitmap, bytes: Int, id: String, cloud: Boolean) {
@@ -167,8 +174,22 @@ fun PhotoScreen(
                 if (open.isNotEmpty()) {
                     Text(text = S("photo.what_happened"), style = Type.bodyBold, color = Tokens.p.text)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                        SandbagButton(text = S("photo.keep_all"), modifier = Modifier.weight(1f), onClick = { core.keep(open, damageState = "damaged") })
+                        SandbagButton(text = S("photo.keep_all"), modifier = Modifier.weight(1f), onClick = { keepPress(open) })
                         SandbagButton(text = S("photo.drop_all"), modifier = Modifier.weight(1f), kind = SandbagKind.Second, onClick = { core.drop(open) })
+                    }
+                }
+                if (askFor.isNotEmpty()) {
+                    CardBox(modifier = Modifier.fillMaxWidth().testTag("photo-ask-state")) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Tokens.inner)) {
+                            Text(text = S("photo.what_happened"), style = Type.bodyBold, color = Tokens.p.text)
+                            for (state in listOf("damaged", "destroyed", "missing")) {
+                                SandbagButton(
+                                    text = S("damage_state.$state"),
+                                    modifier = Modifier.fillMaxWidth().testTag("photo-state-$state"),
+                                    onClick = { damage = state; core.keep(askFor, damageState = state); askFor = emptyList() },
+                                )
+                            }
+                        }
                     }
                 }
                 open.forEach { itemId ->
@@ -184,7 +205,7 @@ fun PhotoScreen(
                                 SourceChip(side = item.source)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Tokens.gap)) {
-                                SandbagButton(text = S("common.keep"), modifier = Modifier.weight(1f), onClick = { core.keep(listOf(item.id), damageState = "damaged") })
+                                SandbagButton(text = S("common.keep"), modifier = Modifier.weight(1f), onClick = { keepPress(listOf(item.id)) })
                                 SandbagButton(text = S("common.drop"), modifier = Modifier.weight(1f), kind = SandbagKind.Second, onClick = { core.drop(listOf(item.id)) })
                             }
                         }
@@ -244,3 +265,11 @@ private fun CropStep(bitmap: Bitmap, onDone: (CropBox) -> Unit, onCancel: () -> 
         }
     }
 }
+
+/** A Keep press on photo rows: ask what happened first (as the typed rows do), then keep with the answer given. */
+internal sealed interface PhotoKeep {
+    data class Ask(val ids: List<String>) : PhotoKeep
+    data class Keep(val ids: List<String>, val state: String) : PhotoKeep
+}
+
+internal fun photoKeep(picked: String?, ids: List<String>): PhotoKeep = picked?.let { PhotoKeep.Keep(ids, it) } ?: PhotoKeep.Ask(ids)

@@ -46,8 +46,10 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
      **In the cloud** (or **On this device**), and **Keep** and **Drop**. Press **Keep**. "What happened to these
      items?" asks **Damaged**, **Destroyed** or **Missing**: pick one. Press **Done** to close the box. If no model
      can read the line, it is saved as one row with your own words beside it.
-   - **Photo**: **Take photo** or **Pick photo**. Rows found in the photo show for review. Press **Keep all**, or
-     drop the ones you do not want. Then pick what happened, as above.
+   - **Photo**: **Take photo** or **Pick photo**. With the model ready, rows found in the photo show for review.
+     Without it, the app says "This photo is saved. Add its items:". With Cloud help on, press **Review photo**, crop
+     to the items, press **Next**, check the picture in **What goes up** and press **Send**. Rows then show for
+     review. Press **Keep all**, or drop the ones you do not want. The first keep asks what happened, as above.
 6. A row the model made up, or a number that is not in your words, is not kept. The screen says how many were left
    out, and **Left out** lists each one with why.
 7. **Policy**: press **Add the policy booklet (PDF)**, then **Use the walkthrough booklet**. It loads a 3 page test
@@ -67,7 +69,7 @@ Integrity). They do not run on an Android emulator. Everything on the phone itse
 | On the device | Chrome with the model ready | Photos and typed lines are read on the computer. Rows carry the chip **On this device**. Turn the network off to see it work. |
 | In the cloud | No model, and you said yes to Cloud help | Rows carry the chip **In the cloud**. Before the first send, **What goes up** shows the feature, the model and the size, and asks your yes. |
 | No model and no signal | Nothing can read the line | The line is saved as one plain row. Photos are kept as proof. |
-| Cloud busy | The free cloud limit is used up for now | "Waiting for the cloud. Next try" with the time. The job is kept and runs later. |
+| Cloud busy | The free cloud limit is used up for now | "Waiting for the cloud. Next try" with the time. A booklet read or a price check is kept and runs later. A typed line is saved as one plain row: keep it, or type it again later. |
 | Ledger | Any time | **More**, **Ledger** counts, for each feature, the answers made on this device, in the cloud, still waiting, and rejected by checks. |
 
 Get Chrome's model (the app's own help text, **More**, **On device model**):

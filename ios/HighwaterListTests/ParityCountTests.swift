@@ -31,6 +31,7 @@ struct ParityCountTests {
     let files = try fixturePaths(under: root)
     let namedReplays = Self.existingReplays.union(AIReplayFixture.File.allCases.map(\.path))
       .union([SchemaFixtureReplayTests.path, SharedAIReplayTests.sweepPath]).union(ReviewFixtureReplayTests.paths)
+      .union(PhoneBankReplayTests.paths)
     // JourneyTests loads each immediate JSON file in this folder.
     let journeyReplays = files.filter { $0.hasPrefix("journeys/") && $0.hasSuffix(".json") && $0.split(separator: "/").count == 2 }
     let accountedFor = namedReplays.union(journeyReplays).union(Self.unreplayedAI).union(Self.otherPlatformPayloads)

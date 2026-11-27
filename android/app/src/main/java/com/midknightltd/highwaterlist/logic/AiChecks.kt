@@ -266,6 +266,7 @@ fun keepOriginalNote(text: String): Boolean = noDamagePhrase.containsMatchIn(tex
 private val deviceNoteContext by lazy { Shared.json("rules/note-device-context.json") }
 private fun noteContextWords(key: String) = deviceNoteContext.getValue(key).jsonArray.map { it.jsonPrimitive.content }
 private val missingNoteInformation by lazy { Regex(noteContextWords("missingInformation").joinToString("|"), RegexOption.IGNORE_CASE) }
+private val uncertainNote by lazy { Regex(deviceNoteContext.getValue("uncertainNote").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
 private val noteJoins by lazy { noteContextWords("joins").toSet() }
 private val noteSkip by lazy { noteContextWords("skip").toSet() }
 private val noteWord = Regex("""[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*""")
@@ -294,7 +295,8 @@ fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boo
     }
     if (deviceContext) {
         val statedJoins = noteJoinPairs(notes).toSet()
-        if (missingNoteInformation.containsMatchIn(t) || noteJoinPairs(t).any { it == null || it !in statedJoins }) {
+        if (uncertainNote.matches(notes.trim()) || missingNoteInformation.containsMatchIn(t) ||
+            noteJoinPairs(t).any { it == null || it !in statedJoins }) {
             return NoteCheck(ok = false, reason = "context")
         }
     }

@@ -89,10 +89,10 @@ describe('Sweep 2: damage note meaning', () => {
   it('refuses a claim of no damage that the user did not make', () => {
     expect(checkF3('The bike is not damaged.', 'not working, no power', 'Bike').ok).toBe(false);
   });
-  it.each([
-    ['idk', 'The lamp is damaged.'],
-  ])('keeps the right sentence for %s', (words, answer) => {
-    expect(checkF3(answer, words, 'Item')).toEqual({ ok: true, text: answer });
+  it('keeps uncertainty in a phone note and preserves the cloud check', () => {
+    const answer = 'The lamp is damaged.';
+    expect(checkF3(answer, 'idk', 'Lamp')).toEqual({ ok: false, reason: 'context' });
+    expect(checkF3(answer, 'idk', 'Lamp', false)).toEqual({ ok: true, text: answer });
   });
   it.each([
     ['my neighbor did it', 'The chair is damaged because my neighbor did it.'],

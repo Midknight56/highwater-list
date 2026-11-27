@@ -123,6 +123,7 @@ const noDamagePhrase = new RegExp(noDamage.pattern, 'i');
 export const keepOriginalNote = (text: string) => noDamagePhrase.test(text);
 
 const missingNoteInformation = new RegExp(noteContext.missingInformation.join('|'), 'i');
+const uncertainNote = new RegExp(noteContext.uncertainNote, 'i');
 const noteJoins = new Set(noteContext.joins);
 const noteSkip = new Set(noteContext.skip);
 const noteWord = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
@@ -150,7 +151,8 @@ export function checkF3(answer: string, notes: string, itemName: string, deviceC
   for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
   if (deviceContext) {
     const statedJoins = new Set(noteJoinPairs(notes));
-    if (missingNoteInformation.test(t) || noteJoinPairs(t).some((pair) => pair === null || !statedJoins.has(pair))) {
+    if (uncertainNote.test(notes.trim()) || missingNoteInformation.test(t) ||
+        noteJoinPairs(t).some((pair) => pair === null || !statedJoins.has(pair))) {
       return { ok: false, reason: 'context' };
     }
   }

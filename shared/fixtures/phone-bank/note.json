@@ -1,0 +1,261 @@
+{
+  "cases": [
+    {
+      "id": "hw-note-01",
+      "input": {
+        "item": "Sofa",
+        "words": "water soaked bottom 2 inches"
+      },
+      "raw": [
+        "The sofa is damaged because the bottom two inches were water soaked."
+      ],
+      "expect": {
+        "text": "water soaked bottom 2 inches",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-01",
+      "input": {
+        "item": "Sofa",
+        "words": "water soaked bottom 2 inches"
+      },
+      "raw": [
+        "The bottom two inches of the sofa were soaked with water."
+      ],
+      "expect": {
+        "text": "The bottom two inches of the sofa were soaked with water.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-02",
+      "input": {
+        "item": "TV",
+        "words": "wont turn on after flood"
+      },
+      "raw": [
+        "The TV is damaged and will not turn on after a flood."
+      ],
+      "expect": {
+        "text": "The TV is damaged and will not turn on after a flood.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-02",
+      "input": {
+        "item": "TV",
+        "words": "wont turn on after flood"
+      },
+      "raw": [
+        "The TV will not turn on after the flood."
+      ],
+      "expect": {
+        "text": "The TV will not turn on after the flood.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-03",
+      "input": {
+        "item": "Rug",
+        "words": "mud n stains, smells bad!!!"
+      },
+      "raw": [
+        "The rug is damaged with mud and stains and smells bad."
+      ],
+      "expect": {
+        "text": "The rug is damaged with mud and stains and smells bad.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-03",
+      "input": {
+        "item": "Rug",
+        "words": "mud n stains, smells bad!!!"
+      },
+      "raw": [
+        "The rug has mud and stains and smells bad."
+      ],
+      "expect": {
+        "text": "The rug has mud and stains and smells bad.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-04",
+      "input": {
+        "item": "Fridge",
+        "words": "damaged $400 to fix"
+      },
+      "raw": [
+        "The fridge is damaged."
+      ],
+      "expect": {
+        "text": "The fridge is damaged.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-05",
+      "input": {
+        "item": "Dresser",
+        "words": "l'eau a abîmé le bois"
+      },
+      "raw": [
+        "The wood of the dresser was damaged by water."
+      ],
+      "expect": {
+        "text": "The wood of the dresser was damaged by water.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-05",
+      "input": {
+        "item": "Dresser",
+        "words": "l'eau a abîmé le bois"
+      },
+      "raw": [
+        "The water damaged the wood of the dresser."
+      ],
+      "expect": {
+        "text": "The water damaged the wood of the dresser.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-06",
+      "input": {
+        "item": "Lamp",
+        "words": "idk"
+      },
+      "raw": [
+        "The lamp is damaged."
+      ],
+      "expect": {
+        "text": "idk",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-06",
+      "input": {
+        "item": "Lamp",
+        "words": "idk"
+      },
+      "raw": [
+        "The lamp is not described in the notes."
+      ],
+      "expect": {
+        "text": "idk",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-07",
+      "input": {
+        "item": "Mattress",
+        "words": "soaked all the way through it was on the floor in the basement for two days before we could get back in and now it has black spots"
+      },
+      "raw": [
+        "The mattress is soaked all the way through and has black spots."
+      ],
+      "expect": {
+        "text": "The mattress is soaked all the way through and has black spots.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-07",
+      "input": {
+        "item": "Mattress",
+        "words": "soaked all the way through it was on the floor in the basement for two days before we could get back in and now it has black spots"
+      },
+      "raw": [
+        "The mattress was soaked all the way through and was on the floor in the basement for two days before it had black spots."
+      ],
+      "expect": {
+        "text": "soaked all the way through it was on the floor in the basement for two days before we could get back in and now it has black spots",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-08",
+      "input": {
+        "item": "Chair",
+        "words": "my neighbor did it"
+      },
+      "raw": [
+        "The chair is damaged because my neighbor did it."
+      ],
+      "expect": {
+        "text": "my neighbor did it",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-08",
+      "input": {
+        "item": "Chair",
+        "words": "my neighbor did it"
+      },
+      "raw": [
+        "The chair was damaged by my neighbor."
+      ],
+      "expect": {
+        "text": "The chair was damaged by my neighbor.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-09",
+      "input": {
+        "item": "Table",
+        "words": "3 of 4 legs broken"
+      },
+      "raw": [
+        "Three of the four legs of the table are broken."
+      ],
+      "expect": {
+        "text": "Three of the four legs of the table are broken.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-10",
+      "input": {
+        "item": "Bike",
+        "words": "fine, no damage"
+      },
+      "raw": [
+        "The bike is damaged."
+      ],
+      "calls": 0,
+      "expect": {
+        "text": "fine, no damage",
+        "side": null
+      }
+    },
+    {
+      "id": "hw-note-10",
+      "input": {
+        "item": "Bike",
+        "words": "fine, no damage"
+      },
+      "raw": [],
+      "calls": 0,
+      "expect": {
+        "text": "fine, no damage",
+        "side": null
+      }
+    }
+  ]
+}

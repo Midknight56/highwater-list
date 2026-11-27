@@ -1,4 +1,5 @@
 {
+  "uncertainNote": "^(?:idk|i don['’]?t know|unknown|(?:i(?: am|['’]m) )?(?:unsure|not sure))[.!?]*$",
   "missingInformation": [
     "(?:\\b(?:not|never)|n['’]t)\\s+(?:(?:been|being|clearly|explicitly|specifically)\\s+)*(?:described|mentioned|specified|provided|stated|given|included|documented|recorded|noted|reported|listed|explained|known|available|supplied|indicated|disclosed)\\b",
     "\\b(?:no|without|lacks?)\\s+(?:(?:further|additional|specific|written|available|clear|damage|item)\\s+)*(?:descriptions?|details?|information|notes?)\\b",

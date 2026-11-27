@@ -1,0 +1,89 @@
+{
+  "cases": [
+    {
+      "id": "hw-letter-01",
+      "input": {
+        "cause": "hurricane",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the hurricane."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the hurricane.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-02",
+      "input": {
+        "cause": "flood",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the flood."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the flood.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-03",
+      "input": {
+        "cause": "wind",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the wind."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the wind.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-04",
+      "input": {
+        "cause": "fire",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the fire."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the fire.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-05",
+      "input": {
+        "cause": "burst pipe",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    }
+  ]
+}

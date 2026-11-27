@@ -39,8 +39,12 @@ class AiChecksTest {
         assertEquals(null to null, amounts("Contents -50000", "Deductible - 1000"))
     }
     @Test
+    fun onlyThePhoneCheckRefusesAClaimFromAnUncertainNote() {
+        assertFalse(checkF3("The lamp is damaged.", "idk", "Lamp").ok)
+        assertTrue(checkF3("The lamp is damaged.", "idk", "Lamp", deviceContext = false).ok)
+    }
+    @Test
     fun noteCannotChangeAnExplicitDamageDenial() {
-        assertTrue(checkF3("The lamp is damaged.", "idk", "Lamp").ok)
         assertEquals("context", checkF3("The chair is damaged because my neighbor did it.", "my neighbor did it", "Chair").reason)
         for (words in listOf("fine, no damage", "Not damaged.", "still undamaged", "nothing wrong", "isn't damaged", "no visible damage")) {
             assertFalse(checkF3("The bike is damaged.", words, "Bike").ok)

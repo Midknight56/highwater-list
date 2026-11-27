@@ -9,13 +9,15 @@ import Testing
 @MainActor
 struct PhoneBankReplayTests {
   enum File: String, CaseIterable, Sendable {
-    case note, letter, page
+    case line, note, letter, room, page
 
     var path: String { "phone-bank/\(rawValue).json" }
     var feature: String {
       switch self {
+      case .line: "F2_line"
       case .note: "F3_note"
       case .letter: "F6_letter"
+      case .room: "F7_room"
       case .page: "F5_page"
       }
     }
@@ -58,8 +60,8 @@ struct PhoneBankReplayTests {
   @Test(arguments: try await MainActor.run { try recordings() })
   func replaysPhoneBank(_ recording: Recording) async throws {
     var steps = recording.raw.map { FakeBackend.Step.answer($0, source: .onDevice) }
-    if recording.file == .page {
-      try #require(recording.error == "policy_refusal")
+    if recording.error == "policy_refusal" {
+      try #require(recording.file == .page)
       try #require(recording.raw.isEmpty)
       let refusal = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "Policy refusal"))
       let kind = FailureClassifier.classify(refusal)
@@ -68,20 +70,67 @@ struct PhoneBankReplayTests {
     } else {
       try #require(recording.error == nil)
     }
+    if recording.file == .line {
+      // The first iPhone call asks for tool calls. The bank records the guided item arrays.
+      steps.insert(.answer("done", source: .onDevice), at: 0)
+    }
 
-    let rig = Rig(steps: steps, online: false, claim: recording.file != .page)
+    let rig = Rig(steps: steps, online: false, claim: recording.file == .note || recording.file == .letter)
     let actual: JSONValue
     switch recording.file {
+    case .line: actual = try await line(recording, in: rig)
     case .note: actual = try await note(recording, in: rig)
     case .letter: actual = try await letter(recording, in: rig)
-    case .page: actual = await page(recording, in: rig)
+    case .room: actual = try await room(recording, in: rig)
+    case .page: actual = try await page(recording, in: rig)
     }
-    #expect(actual == recording.expected, "\(recording.testDescription)")
+    #expect(actual == recording.expected,
+            "\(recording.testDescription): expected \(recording.expected.serialized()), got \(actual.serialized())")
     let routes = rig.fake.requests.map(\.route)
-    #expect(routes.count == (recording.calls ?? steps.count), "\(recording.testDescription)")
+    let expectedCalls = recording.calls.map { $0 + (recording.file == .line ? 1 : 0) } ?? steps.count
+    #expect(routes.count == expectedCalls, "\(recording.testDescription)")
     #expect(routes.allSatisfy { $0 == .device }, "\(recording.testDescription)")
     let features = await rig.app.ai.ledger.store.entries().map(\.feature)
-    #expect(features == (routes.isEmpty ? [] : [recording.file.feature]), "\(recording.testDescription)")
+    let expectedEntries = expectedCalls == 0 ? 0 : (recording.file == .line ? 2 : 1)
+    #expect(features == Array(repeating: recording.file.feature, count: expectedEntries), "\(recording.testDescription)")
+  }
+
+  private func line(_ recording: Recording, in rig: Rig) async throws -> JSONValue {
+    let text = try #require(recording.input["line"]?.stringValue)
+    let out = await rig.app.ai.readLine(text, rooms: [], cloudText: false)
+    var rows = out.rows.map { lineRow($0.row, roomID: $0.roomId) }
+    let left: [JSONValue] = out.left.map {
+      .object(["name": .string($0.name), "qty": .number(Double($0.qty)),
+               "age_years": $0.ageYears.map { .number(Double($0)) } ?? .null, "why": .string($0.why.rawValue)])
+    }
+    var result: [String: JSONValue] = ["side": out.plain == nil ? .string(out.source.rawValue) : .null,
+                                     "plain": .bool(out.plain != nil), "left": .array(left)]
+    if let plain = out.plain {
+      var row = lineRow(plain.row, roomID: nil)
+      row["original_words"] = .string(plain.originalWords)
+      rows.append(row)
+    }
+    if let failure = out.failure {
+      result["why"] = .string(failure.kind == .badOutput ? "checks" : failure.kind.rawValue)
+    }
+    result["rows"] = .array(rows.map(JSONValue.object))
+    return .object(result)
+  }
+
+  private func lineRow(_ row: AIChecks.LineRow, roomID: String?) -> [String: JSONValue] {
+    ["name": .string(row.name), "qty": .number(Double(row.qty)), "cat": .string(row.cat),
+     "age_years": row.ageYears.map { .number(Double($0)) } ?? .null,
+     "room": row.room.map(JSONValue.string) ?? .null, "room_id": roomID.map(JSONValue.string) ?? .null]
+  }
+
+  private func room(_ recording: Recording, in rig: Rig) async throws -> JSONValue {
+    let kind = try #require(recording.input["room"]?.stringValue)
+    let listed = try #require(recording.input["listed"]?.arrayValue).map { try #require($0.stringValue) }
+    let out = await rig.app.ai.suggest(roomKind: kind, onList: listed, shown: [], cloudText: false)
+    let pills: [JSONValue] = out.pills.map {
+      .object(["name": .string($0.name), "source": .string($0.source), "category": .string($0.category)])
+    }
+    return .object(["pills": .array(pills), "side": source(AppModel.side(out.source, reported: out.reported))])
   }
 
   private func note(_ recording: Recording, in rig: Rig) async throws -> JSONValue {
@@ -148,12 +197,21 @@ struct PhoneBankReplayTests {
     }
   }
 
-  private func page(_ recording: Recording, in rig: Rig) async -> JSONValue {
-    // The iPhone page is typed. Replay the refusal through the app's router.
+  private func page(_ recording: Recording, in rig: Rig) async throws -> JSONValue {
+    // The iPhone page is typed. Replay the recorded answer through the router without a page screen.
     let spec = FeatureSpec(id: recording.file.feature, mode: .onlyOnDevice)
-    let result = await rig.app.ai.router.run(spec, prompt: "Read the policy page.")
-    #expect(result.failure == .guardrail)
-    return result.answer.map { .string($0.value) } ?? .null
+    let bounds = rig.app.ai.bounds
+    let result = await rig.app.ai.router.run(spec, prompt: "Read the policy page.") {
+      bounds.check(json: $0, "f5_personal_page.schema.json")
+    }
+    if recording.error == "policy_refusal" {
+      #expect(result.failure == .guardrail)
+      return result.answer.map { .string($0.value) } ?? .null
+    }
+    let answer = try #require(result.answer)
+    #expect(answer.source == .onDevice)
+    let checks = try PageAnswerChecks(shared: rig.app.shared)
+    return checks.check(try JSONValue(json: answer.value), source: answer.source, places: 2)
   }
 
   private func source(_ side: SourceChip.Side?) -> JSONValue {

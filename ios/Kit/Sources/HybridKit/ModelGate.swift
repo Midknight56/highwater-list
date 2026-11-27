@@ -75,10 +75,10 @@ public final class ModelGate: @unchecked Sendable {
     case .checking: "Checking the on device model."
     case .ready: "Ready. Works with no signal."
     case .checkFailed: "Could not check the on device model. Try again."
-    case .missing(.deviceNotEligible): "This iPhone cannot run Apple Intelligence."
+    case .missing(.deviceNotEligible): "This device cannot run Apple Intelligence."
     case .missing(.appleIntelligenceOff): "Apple Intelligence is off. Turn it on in Settings."
-    case .missing(.modelDownloading): "The model is still downloading. The iPhone does this by itself."
-    case .missing(.unknown): "No on device model on this iPhone right now."
+    case .missing(.modelDownloading): "The model is still downloading. The device does this by itself."
+    case .missing(.unknown): "No on device model on this device right now."
     }
   }
 }

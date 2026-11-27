@@ -32,7 +32,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Highwater List
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        INFOPLIST_KEY_NSCameraUsageDescription: "Take a photo of a room to list what is in it. The photo stays on this iPhone."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Take a photo of a room to list what is in it. The photo stays on this device."
         SWIFT_VERSION: "6.0"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         TARGETED_DEVICE_FAMILY: "1"

@@ -7,7 +7,7 @@ import HybridKit
 /// a time. It keeps one proposal per checked item in each room. The tool can only add unconfirmed proposals.
 actor ProposalSink {
   private(set) var rows: [AIChecks.CheckedLine] = []
-  /// Every row taken, as the model sent it, so the whole answer can be checked against its limits at the end.
+  /// Distinct checked proposals as the model sent them, before merging, for the whole answer's limits.
   private(set) var taken: [AIChecks.LineRow] = []
   /// Rows the content checks refused, with the reason, so the person is shown them (a valid row is never dropped unseen).
   private(set) var left: [AIChecks.LeftRow] = []
@@ -49,8 +49,27 @@ actor ProposalSink {
       return "rejected: use only words, counts and ages the line states"
     }
     guard acceptedKeys.insert(key(for: checked.first?.row ?? row)).inserted else { return "ok" }
-    rows.append(contentsOf: checked)
     taken.append(row)
+
+    if let proposal = checked.first, let index = rows.firstIndex(where: { accepted in
+      Names.normal(accepted.row.name) == Names.normal(proposal.row.name)
+        && accepted.row.qty == proposal.row.qty
+        && accepted.row.cat == proposal.row.cat
+        && (accepted.row.ageYears == nil || proposal.row.ageYears == nil || accepted.row.ageYears == proposal.row.ageYears)
+        && (accepted.roomId == nil || proposal.roomId == nil || accepted.roomId == proposal.roomId)
+    }) {
+      let accepted = rows[index].row
+      var merged = accepted
+      merged.ageYears = accepted.ageYears ?? proposal.row.ageYears
+      merged.room = accepted.room ?? proposal.row.room
+      if merged == accepted { return "ok" }
+      if case let .ok(checkedMerge, _, _) = AIChecks.checkF2(line: line, items: [merged], rooms: rooms, emptyName: emptyName),
+         let mergedProposal = checkedMerge.first {
+        rows[index] = mergedProposal
+        return "ok"
+      }
+    }
+    rows.append(contentsOf: checked)
     return "ok"
   }
 }

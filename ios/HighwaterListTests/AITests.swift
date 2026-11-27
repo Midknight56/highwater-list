@@ -78,13 +78,13 @@ struct AITests {
   }
 
   @Test func threeLineReadsKeepOneTVInTheCurrentRoom() async throws {
-    for read in 1...3 {
-      let withoutRoom = Rig.json(["name": "tv", "qty": 1, "cat": "electronics", "age_years": 3, "room": NSNull()])
-      let withOffice = Rig.json(["name": "tv", "qty": 1, "cat": "electronics", "age_years": 3, "room": "Office"])
-      let calls = read == 1 ? [withoutRoom] : [withoutRoom, withOffice]
-      let r = Rig(steps: calls.map { .callTools($0, then: "done", source: .onDevice) }, online: false) {
-        ToolCallBackend(fake: $0, callsPerResponse: calls.count)
-      }
+    let withoutAge = lineProposal("tv", cat: "electronics")
+    let withAge = lineProposal("tv", cat: "electronics", age: 3)
+    let withOffice = lineProposal("tv", cat: "electronics", age: 3, room: "Office")
+    let reads = [[withAge, withOffice], [withoutAge, withAge], [withAge, withoutAge]]
+    for (index, calls) in reads.enumerated() {
+      let read = index + 1
+      let r = lineRig(calls)
       _ = try #require(r.app.addRoom(name: "Office", kind: "office"))
       guard case let .added(rows, putIn, _, left) = await r.app.submitLine("55 inch tv, 3 years old", roomId: r.living.id) else {
         Issue.record("Expected an item proposal for read \(read)")
@@ -95,6 +95,57 @@ struct AITests {
       #expect(rows.allSatisfy { $0.source == "device" } && left.isEmpty)
       #expect(r.app.ledgerCounts["F2_line"]?.device == 1)
       #expect(r.fake.requests.map(\.route) == Array(repeating: .device, count: calls.count))
+    }
+  }
+
+  @Test(arguments: [false, true])
+  func lineProposalsCanFillBothAgeAndRoom(roomFirst: Bool) async throws {
+    let withAge = lineProposal(" TV ", cat: "electronics", age: 3)
+    let withRoom = lineProposal("tv", cat: "electronics", room: "Office")
+    let r = lineRig(roomFirst ? [withRoom, withAge] : [withAge, withRoom])
+    let office = try #require(r.app.addRoom(name: "Office", kind: "office"))
+
+    let result = await r.app.ai.readLine("tv, 3 years old, in the office", rooms: r.app.roomRefs, cloudText: false)
+
+    #expect(result.rows.map(\.row.ageYears) == [3])
+    #expect(result.rows.map(\.roomId) == [office.id])
+    #expect(result.left.isEmpty && result.plain == nil)
+  }
+
+  @Test func sameNameLineProposalsKeepDifferentStatedAgesQuantitiesAndRooms() async throws {
+    let r = lineRig([
+      lineProposal("chair", cat: "furniture", age: 3, room: "Office"),
+      lineProposal("chair", cat: "furniture", age: 5, room: "Office"),
+      lineProposal("chair", qty: 2, cat: "furniture", age: 3, room: "Office"),
+      lineProposal("chair", cat: "furniture", age: 3, room: "Living room"),
+    ])
+    let office = try #require(r.app.addRoom(name: "Office", kind: "office"))
+
+    let line = "office: one chair 3 years old, one chair 5 years old, 2 chairs 3 years old; living room: one chair 3 years old"
+    let result = await r.app.ai.readLine(line, rooms: r.app.roomRefs, cloudText: false)
+
+    #expect(result.rows.map(\.row.ageYears) == [3, 5, 3, 3])
+    #expect(result.rows.map(\.row.qty) == [1, 1, 2, 1])
+    #expect(result.rows.map(\.roomId) == [office.id, office.id, office.id, r.living.id])
+    #expect(result.left.isEmpty && result.plain == nil)
+  }
+
+  @Test func anUnstatedAgeDoesNotFillALineProposal() async {
+    let r = lineRig([lineProposal("tv", cat: "electronics"), lineProposal("tv", cat: "electronics", age: 5)])
+
+    let result = await r.app.ai.readLine("55 inch tv", rooms: r.app.roomRefs, cloudText: false)
+
+    #expect(result.rows.map(\.row.ageYears) == [nil])
+    #expect(result.left == [.init(name: "tv", qty: 1, ageYears: 5, why: .age)])
+  }
+
+  private func lineProposal(_ name: String, qty: Int = 1, cat: String, age: Int? = nil, room: String? = nil) -> String {
+    Rig.json(["name": name, "qty": qty, "cat": cat, "age_years": age as Any? ?? NSNull(), "room": room as Any? ?? NSNull()])
+  }
+
+  private func lineRig(_ calls: [String]) -> Rig {
+    Rig(steps: calls.map { .callTools($0, then: "done", source: .onDevice) }, online: false) {
+      ToolCallBackend(fake: $0, callsPerResponse: calls.count)
     }
   }
 

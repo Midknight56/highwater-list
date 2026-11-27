@@ -164,6 +164,9 @@ private val measurementOnly by lazy {
 private val emptyName by lazy {
     Regex(Shared.json("rules/line-empty-names.json").getValue("pattern").jsonPrimitive.content, RegexOption.IGNORE_CASE)
 }
+private val noLossRules by lazy { Shared.json("rules/line-device-no-loss.json") }
+private val noLossLine by lazy { Regex(noLossRules.getValue("line").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
+private val lossName by lazy { Regex(noLossRules.getValue("name").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
 
 private fun boundedName(name: String): String = " " + normal(name.replace("×", " x ")) + " "
 
@@ -192,14 +195,16 @@ private fun joinMeasurements(line: String, rows: List<F2Row>, left: MutableList<
     return items
 }
 
-fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result {
+fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>, device: Boolean = false): F2Result {
+    if (device && noLossLine.matches(line.trim())) return F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList())
+    fun isEmpty(row: LineRow): Boolean = row.name.trim().let { emptyName.matches(it) || (device && lossName.matches(it)) }
     val lineWords = aiWords(line).toSet()
     val stated = numbersIn(line).map { it.toLong() }.toSet()
     val sizes = sizeOrAgeOnly(line).map { it.toLong() }.toSet()
     val rows = mutableListOf<F2Row>()
     val left = mutableListOf<LeftRow>()
     for (read in items) {
-        if (emptyName.matches(read.name.trim())) continue
+        if (isEmpty(read)) continue
         // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
         val r = if (read.qty in sizes) read.copy(qty = 1) else read
         // Every word normal() keeps must be in the line: short real names like "tv" stay, an unsaid "pc" is invented (R16b).
@@ -231,7 +236,7 @@ fun checkF2(line: String, items: List<LineRow>, rooms: List<RoomRef>): F2Result 
         )
     }
     // Every row the model gave is a word for no item ("nothing"): there is nothing to add, and no failed read.
-    if (items.isNotEmpty() && items.all { emptyName.matches(it.name.trim()) }) {
+    if (items.isNotEmpty() && items.all(::isEmpty)) {
         return F2Result(ok = true, rows = emptyList(), dropped = 0, left = emptyList())
     }
     val joined = joinMeasurements(line, rows, left)
@@ -317,8 +322,12 @@ private val moneyLine by lazy { pageMoneyRule("line") }
 private val contentsLabel by lazy { pageMoneyRule("contents") }
 private val deductibleLabel by lazy { pageMoneyRule("deductible") }
 private val labelSeparators = Regex("[^a-z]+", RegexOption.IGNORE_CASE)
+private val coverHeading by lazy {
+    val cover = Shared.json("rules/page-device-fields.json").getValue("cover").jsonPrimitive.content
+    Regex("(?:$cover)+", RegexOption.IGNORE_CASE)
+}
 
-fun checkF5(a: PageAnswer, places: Int): F5Result {
+fun checkF5(a: PageAnswer, places: Int, device: Boolean = false): F5Result {
     var start = a.period_start
     var end = a.period_end
     if (start == null || end == null || !isRealDate(start) || !isRealDate(end) || !(start < end)) {
@@ -332,8 +341,9 @@ fun checkF5(a: PageAnswer, places: Int): F5Result {
         val r = parseMoney(amount, places, 9_007_199_254_740_991L)
         return if (r is MoneyResult.Ok) r.minor else null
     }
+    val name = a.insured_name?.trim().orEmpty()
     val form = PageForm(
-        insured_name = a.insured_name?.trim() ?: "",
+        insured_name = if (device && coverHeading.matches(name)) "" else name,
         address = a.address?.trim() ?: "",
         policy_number = a.policy_number?.trim() ?: "",
         contents_limit_minor = money(a.contents_limit_text, contentsLabel),

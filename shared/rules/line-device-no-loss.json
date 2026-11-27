@@ -1,0 +1,4 @@
+{
+  "line": "(?:(?:there[ \\t]+(?:was|were|is|are)[ \\t]+)?no[ \\t]+(?:loss(?:es)?|(?:visible[ \\t]+)?damage)(?:[ \\t]+(?:was|were)[ \\t]+(?:reported|found))?|(?:nothing|no[ \\t]+items)(?:[ \\t]+(?:was|were|is|got|has[ \\t]+been))?[ \\t]+(?:lost|damaged))(?:[ \\t]+(?:upstairs|downstairs|here|anywhere|(?:in|on|at)[ \\t]+(?:the[ \\t]+)?(?:attic|basement|garage|kitchen|bathroom|bedroom|living[ \\t]+room|dining[ \\t]+room|laundry[ \\t]+room|office|shed|yard|porch|house|home|room)))?[.!?]*",
+  "name": "(?:(?:no|the|any)[ \\t]+)?(?:loss(?:es)?|damage[ds]?|nothing|lost)[,.;:!?]*"
+}

@@ -1,0 +1,551 @@
+{
+  "cases": [
+    {
+      "id": "hw-room-b01",
+      "input": {
+        "room": "kitchen",
+        "listed": [
+          "everything"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Spices\",\"Cleaning supplies\",\"Batteries\",\"Food storage containers\",\"Recipe books\",\"Small tools\",\"Paperwork\",\"Miscellaneous gadgets\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Spices",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Batteries",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Food storage containers",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Recipe books",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Small tools",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Paperwork",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Miscellaneous gadgets",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b02",
+      "input": {
+        "room": "bedroom",
+        "listed": [
+          "bed",
+          "tv",
+          "dresser",
+          "lamp",
+          "clothes"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"pillows\",\"blankets\",\"nightstand\",\"books\",\"picture frame\",\"jewelry box\",\"alarm clock\",\"storage bins\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "pillows",
+            "source": "model",
+            "category": "bedding_linens"
+          },
+          {
+            "name": "blankets",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "nightstand",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "books",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "picture frame",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "jewelry box",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "alarm clock",
+            "source": "model",
+            "category": "electronics"
+          },
+          {
+            "name": "storage bins",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b03",
+      "input": {
+        "room": "living_room",
+        "listed": []
+      },
+      "raw": [
+        "{\"suggestions\":[\"Remote control batteries\",\"Spare light bulbs\",\"Extra blankets\",\"Decorative pillows\",\"Books and magazines\",\"Small decorative items\",\"Chargers and cables\",\"Personal documents\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Remote control batteries",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Spare light bulbs",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Extra blankets",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Decorative pillows",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Books and magazines",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Small decorative items",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Chargers and cables",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Personal documents",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b04",
+      "input": {
+        "room": "garage",
+        "listed": [
+          "car",
+          "tools",
+          "freezer"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"old equipment\",\"spare parts\",\"cleaning supplies\",\"hoses\",\"safety gear\",\"old boxes\",\"spare batteries\",\"garden equipment\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "old equipment",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "spare parts",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "hoses",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "safety gear",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "old boxes",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "spare batteries",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "garden equipment",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b05",
+      "input": {
+        "room": "bathroom",
+        "listed": [
+          "nothing"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Toilet paper\",\"Soap\",\"Toothbrush\",\"Medication\",\"First aid kit\",\"Towels\",\"Cleaning supplies\",\"Hairbrush\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Toilet paper",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Soap",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Toothbrush",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Medication",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "First aid kit",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Towels",
+            "source": "model",
+            "category": "bedding_linens"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hairbrush",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b06",
+      "input": {
+        "room": "office",
+        "listed": [
+          "bureau",
+          "chaise"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Files\",\"Pens\",\"Paper\",\"Ink\",\"Stationery\",\"Desk lamp\",\"Printer\",\"Cables\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Files",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Pens",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Paper",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Ink",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Stationery",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Desk lamp",
+            "source": "model",
+            "category": "furniture"
+          },
+          {
+            "name": "Printer",
+            "source": "model",
+            "category": "electronics"
+          },
+          {
+            "name": "Cables",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b07",
+      "input": {
+        "room": "basement",
+        "listed": [
+          "washer",
+          "dryer"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"Tools\",\"Old boxes\",\"Miscellaneous items\",\"Spare parts\",\"Cleaning supplies\",\"Storage bins\",\"Hobby equipment\",\"Old documents\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Tools",
+            "source": "model",
+            "category": "tools_garden"
+          },
+          {
+            "name": "Old boxes",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Miscellaneous items",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Spare parts",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Storage bins",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hobby equipment",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Old documents",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b08",
+      "input": {
+        "room": "other",
+        "listed": []
+      },
+      "raw": [
+        "{\"suggestions\":[\"Personal documents\",\"Spare keys\",\"Medication\",\"Electronics\",\"Hobby supplies\",\"Valuables\",\"Cleaning supplies\",\"Seasonal decorations\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Personal documents",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Spare keys",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Medication",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Electronics",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hobby supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Valuables",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Seasonal decorations",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b09",
+      "input": {
+        "room": "kitchen",
+        "listed": [
+          "冷蔵庫"
+        ]
+      },
+      "raw": [
+        "{\"suggestions\":[\"食料品\",\"調味料\",\"調理器具\",\"食器\",\"カトラリー\",\"調理用具\",\"保存容器\",\"掃除用品\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "pots and pans",
+            "source": "builtin",
+            "category": "kitchenware"
+          },
+          {
+            "name": "cutlery",
+            "source": "builtin",
+            "category": "kitchenware"
+          },
+          {
+            "name": "plates and bowls",
+            "source": "builtin",
+            "category": "kitchenware"
+          }
+        ],
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-room-b10",
+      "input": {
+        "room": "garage",
+        "listed": []
+      },
+      "raw": [
+        "{\"suggestions\":[\"Tools\",\"Hoses\",\"Spare parts\",\"Old equipment\",\"Safety gear\",\"Cleaning supplies\",\"Miscellaneous boxes\",\"Pet supplies\"]}"
+      ],
+      "expect": {
+        "pills": [
+          {
+            "name": "Tools",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Hoses",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Spare parts",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Old equipment",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Safety gear",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Cleaning supplies",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Miscellaneous boxes",
+            "source": "model",
+            "category": "other"
+          },
+          {
+            "name": "Pet supplies",
+            "source": "model",
+            "category": "other"
+          }
+        ],
+        "side": "device"
+      }
+    }
+  ]
+}

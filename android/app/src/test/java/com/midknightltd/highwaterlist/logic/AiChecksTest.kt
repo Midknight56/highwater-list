@@ -21,6 +21,30 @@ import org.junit.Test
 
 class AiChecksTest {
     @Test
+    fun phoneLineKeepsOnlyNamedItems() {
+        for (line in listOf("no losses in the attic", "Nothing was damaged.", "no damage")) {
+            assertEquals(F2Result(ok = true), checkF2(line, emptyList(), emptyList(), device = true))
+        }
+        fun row(name: String) = LineRow(name, 1, "other")
+        val items = listOf("nothing", "loss", "losses", "damage", "sofa", "Nothing Phone 2").map(::row)
+        val mixed = checkF2("nothing lost but the sofa and Nothing Phone 2 are soaked", items, emptyList(), device = true)
+        assertEquals(listOf("sofa", "Nothing Phone 2"), mixed.rows.map { it.name })
+        assertTrue(mixed.left.isEmpty())
+        assertEquals(listOf("losses"), checkF2("no losses in the attic", listOf(row("losses")), emptyList()).rows.map { it.name })
+    }
+
+    @Test
+    fun phonePageBlanksCoverHeadings() {
+        fun page(name: String, number: String, device: Boolean = true) =
+            checkF5(PageAnswer(insured_name = name, policy_number = number), 2, device)
+        for (heading in listOf("HOMEOWNER", "Tenant Policy Declarations", "Police d’assurance habitation", "Póliza de seguro")) {
+            assertEquals(F5Result(PageForm(policy_number = "HB-1"), listOf("policy_number")), page(heading, "HB-1"))
+        }
+        assertEquals(PageForm(insured_name = "Sam Lee", policy_number = "778812"), page("Sam Lee", "778812").form)
+        assertEquals(PageForm(insured_name = "HOMEOWNER", policy_number = "778812"), page("HOMEOWNER", "778812", device = false).form)
+    }
+
+    @Test
     fun policyAmountsRequireMatchingPrintedLabels() {
         fun amounts(contents: String, deductible: String): Pair<Long?, Long?> {
             val form = checkF5(PageAnswer(null, null, null, contents, deductible, null, null), 2).form

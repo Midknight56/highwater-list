@@ -131,6 +131,54 @@ public enum AIChecks {
     return try? NSRegularExpression(pattern: "\\A(?:\(rule.pattern))\\z", options: .caseInsensitive)
   }
 
+  public struct DeviceLineRules: Sendable {
+    private struct Patterns: Decodable {
+      let line: String
+      let name: String
+    }
+
+    private let line: NSRegularExpression
+    private let name: NSRegularExpression
+
+    public static func load(shared: URL) -> DeviceLineRules? {
+      guard let data = try? Data(contentsOf: shared.appending(path: "rules/line-device-no-loss.json")),
+            let rules = try? JSONDecoder().decode(Patterns.self, from: data),
+            let line = try? NSRegularExpression(pattern: "\\A(?:\(rules.line))\\z", options: .caseInsensitive),
+            let name = try? NSRegularExpression(pattern: "\\A(?:\(rules.name))\\z", options: .caseInsensitive)
+      else { return nil }
+      return DeviceLineRules(line: line, name: name)
+    }
+
+    public func reportsNoLoss(_ text: String) -> Bool { AIChecks.matches(line, text) }
+    public func isLossWord(_ text: String) -> Bool { AIChecks.matches(name, text) }
+  }
+
+  private static func matches(_ pattern: NSRegularExpression, _ text: String) -> Bool {
+    let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    return pattern.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+  }
+
+  public struct DevicePageFields: Sendable {
+    private struct Patterns: Decodable {
+      let cover: String
+    }
+
+    private let cover: NSRegularExpression
+
+    public static func load(shared: URL) -> DevicePageFields? {
+      guard let data = try? Data(contentsOf: shared.appending(path: "rules/page-device-fields.json")),
+            let rules = try? JSONDecoder().decode(Patterns.self, from: data),
+            let cover = try? NSRegularExpression(pattern: "\\A(?:\(rules.cover))+\\z", options: .caseInsensitive)
+      else { return nil }
+      return DevicePageFields(cover: cover)
+    }
+
+    public func insuredName(_ text: String) -> String {
+      let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      return AIChecks.matches(cover, value) ? "" : value
+    }
+  }
+
   /// Match a size to the item named after it in the typed line, regardless of the order the model used.
   public static func joinMeasurements(line: String, rows: [CheckedLine], left: inout [LeftRow],
                                       matching pattern: NSRegularExpression) -> [CheckedLine] {
@@ -193,7 +241,9 @@ public enum AIChecks {
   }
 
   public static func checkF2(line: String, items: [LineRow], rooms: [RoomRef],
-                             measurement: NSRegularExpression? = nil, emptyName: NSRegularExpression? = nil) -> F2Result {
+                             measurement: NSRegularExpression? = nil, emptyName: NSRegularExpression? = nil,
+                             deviceRules: DeviceLineRules? = nil) -> F2Result {
+    if deviceRules?.reportsNoLoss(line) == true { return .ok(rows: [], dropped: 0, left: []) }
     let lineWords = Set(words(line))
     // Separate the count marker from digits before checking numbers. A dimension like 8x10 stays intact.
     let countLine = line.replacingOccurrences(
@@ -204,8 +254,13 @@ public enum AIChecks {
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
     var nonItems = 0
+    var lossWords = 0
     for var r in items {
       r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
+      if deviceRules?.isLossWord(r.name) == true {
+        lossWords += 1
+        continue
+      }
       if isNonItemLineName(r.name) || emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
         nonItems += 1
         continue
@@ -229,6 +284,7 @@ public enum AIChecks {
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
     if rows.isEmpty {
+      if lossWords > 0, lossWords + nonItems == items.count { return .ok(rows: [], dropped: 0, left: []) }
       if nonItems > 0, nonItems == items.count, lineTokens(line).contains(where: lineNegations.contains) {
         return .ok(rows: [], dropped: 0, left: [])
       }

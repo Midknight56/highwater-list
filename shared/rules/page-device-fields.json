@@ -1,0 +1,3 @@
+{
+  "cover": "(?:(?:home[ -]?owner|tenant|renter)(?:s['’]?|['’]s)?|insured|named insured|policyholders?|policy|policies|declarations?|coverage|insurance|home|property|schedule|summary|certificate|renewal|notice|page(?: des)?|police d['’]assurances?|propri[ée]taires?|locataires?|assur[ée]e?s?|polices?|d[ée]clarations?|couvertures?|assurances?|habitation|attestation|p[oó]lizas? de seguros?|p[aá]ginas?(?: de)?|propietari[oa]s?|inquilin[oa]s?|arrendatari[oa]s?|asegurad[oa]s?|titular|p[oó]lizas?|declaraci[oó]n|declaraciones|coberturas?|seguros?|hogar)(?:[\\s:.,/&–—-]+|$)"
+}

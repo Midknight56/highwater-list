@@ -92,6 +92,7 @@ final class AIService {
   let bounds: AnswerBounds
   private let lineMeasurement: NSRegularExpression?
   private let lineEmptyName: NSRegularExpression?
+  private let deviceLineRules: AIChecks.DeviceLineRules?
   let counter = ToolCallCounter()
   let stop: [String]
   let builtinReminders: [String: [AIChecks.BuiltinReminder]]
@@ -120,6 +121,7 @@ final class AIService {
     bounds = AnswerBounds(guards: Schemas.load(shared: shared))
     lineMeasurement = AIChecks.measurementPattern(shared: shared)
     lineEmptyName = AIChecks.emptyNamePattern(shared: shared)
+    deviceLineRules = AIChecks.DeviceLineRules.load(shared: shared)
     router = HybridRouter(backend: backend, signal: flags, cloudSwitch: flags, ledger: ledger, clock: clock, toolCounter: counter,
                           credentialClock: credentialClock, onCredentialWait: { _ in
                             await CredentialWaitStatus.current?.show(signedIn: currentUid() != nil)
@@ -200,6 +202,18 @@ final class AIService {
       failure = .badOutput
     } else {
       emptySuccess = first.answer != nil && !taken.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow
+      if source == .onDevice, let rules = deviceLineRules {
+        if rules.reportsNoLoss(line) {
+          rows = []
+          left = []
+          emptySuccess = true
+        } else {
+          let lossWords = rows.filter { rules.isLossWord($0.row.name) }
+          rows.removeAll { rules.isLossWord($0.row.name) }
+          left.removeAll { rules.isLossWord($0.name) }
+          if !lossWords.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow { emptySuccess = true }
+        }
+      }
       if let measurement {
         rows = AIChecks.joinMeasurements(line: line, rows: rows, left: &left, matching: measurement)
       }
@@ -218,7 +232,9 @@ final class AIService {
       CredentialWaitStatus.current?.clear()
       switch second {
       case let .answer(a):
-        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms, measurement: measurement, emptyName: emptyName)
+        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms,
+                                      measurement: measurement, emptyName: emptyName,
+                                      deviceRules: a.source == .onDevice ? deviceLineRules : nil)
         if case let .ok(good, _, _) = checked {
           rows = good
           emptySuccess = good.isEmpty

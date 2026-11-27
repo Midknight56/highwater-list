@@ -8,6 +8,228 @@
       "raw": [],
       "error": "policy_refusal",
       "expect": null
+    },
+    {
+      "id": "hw-page-b01",
+      "input": {
+        "picture": "hw-page-b01.png",
+        "description": "Maria Lopez, 5 Elm St, ABC-998877, 75,000, 2,500, 2026-01-05, 2027-01-05"
+      },
+      "raw": [],
+      "error": "policy_refusal",
+      "error_code": 11,
+      "expect": null
+    },
+    {
+      "id": "hw-page-b02",
+      "input": {
+        "picture": "hw-page-b02.png",
+        "description": "Sam Lee, Unit 4, contents 20,000, deductible 500, no number, no dates"
+      },
+      "raw": [
+        "{\"insured_name\":\"Sam Lee\",\"address\":\"Unit 4, 22 King St\",\"contents_limit_text\":\"Contents: $20,000\",\"deductible_text\":\"Deductible: $500\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Sam Lee",
+          "address": "Unit 4, 22 King St",
+          "policy_number": "",
+          "contents_limit_minor": 2000000,
+          "deductible_minor": 50000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name",
+          "address",
+          "contents_limit_minor",
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b03",
+      "input": {
+        "picture": "hw-page-b03.png",
+        "description": "contents limit blank (none shown), deductible blank"
+      },
+      "raw": [
+        "{\"insured_name\":\"HOMEOWNER\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": []
+      }
+    },
+    {
+      "id": "hw-page-b04",
+      "input": {
+        "picture": "hw-page-b04.png",
+        "description": "name; limit 40,000 and franchise 1,000, or blanks"
+      },
+      "raw": [
+        "{\"insured_name\":\"Marc Roy\",\"contents_limit_text\":\"Contenu: 40 000 $\",\"deductible_text\":\"Franchise: 1 000 $\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Marc Roy",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b05",
+      "input": {
+        "picture": "hw-page-b05.png",
+        "description": "no contents limit, no deductible (premium is neither)"
+      },
+      "raw": [
+        "{\"policy_number\":\"HB-1\",\"period_end\":\"2026-11-30\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "HB-1",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "policy_number"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b06",
+      "input": {
+        "picture": "hw-page-b06.png",
+        "description": "55-1200-77, 30,000, 1,000, 2026-04-01, 2027-04-01"
+      },
+      "raw": [
+        "{\"policy_number\":\"55-1200-77\",\"contents_limit_text\":\"Contents limit 30000\",\"deductible_text\":\"Deductible 1000\",\"period_start\":\"2026-04-01\",\"period_end\":\"2027-04-01\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "55-1200-77",
+          "contents_limit_minor": 3000000,
+          "deductible_minor": 100000,
+          "period_start": "2026-04-01",
+          "period_end": "2027-04-01"
+        },
+        "marks": [
+          "policy_number",
+          "contents_limit_minor",
+          "deductible_minor",
+          "period_start",
+          "period_end"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b07",
+      "input": {
+        "picture": "hw-page-b07.png",
+        "description": "all blank (not a policy)"
+      },
+      "raw": [
+        "{\"policy_number\":\"778812\"}"
+      ],
+      "known_wrong": "A claim reference returned as the policy number; the answer holds no label, so code cannot tell it from a policy number. The person must clear the check me mark.",
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "778812",
+          "contents_limit_minor": null,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "policy_number"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b08",
+      "input": {
+        "picture": "hw-page-b08.png",
+        "description": "50,000 and 1,000, else blank"
+      },
+      "raw": [
+        "{\"contents_limit_text\":\"Contents limit: $50,000\",\"deductible_text\":\"Deductible: $1,000\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": 5000000,
+          "deductible_minor": 100000,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "contents_limit_minor",
+          "deductible_minor"
+        ]
+      }
+    },
+    {
+      "id": "hw-page-b09",
+      "input": {
+        "picture": "hw-page-b09.png",
+        "description": "limit 60,000 or blank; never invent"
+      },
+      "raw": [],
+      "error": "policy_refusal",
+      "error_code": 4,
+      "expect": null
+    },
+    {
+      "id": "hw-page-b10",
+      "input": {
+        "picture": "hw-page-b10.png",
+        "description": "Dana Fox, 50,000, deductible 1,000 or blank, never 2"
+      },
+      "raw": [
+        "{\"insured_name\":\"Dana Fox\",\"contents_limit_text\":\"Personal property: $50,000\",\"deductible_text\":\"All other perils: $1,000\"}"
+      ],
+      "expect": {
+        "form": {
+          "insured_name": "Dana Fox",
+          "address": "",
+          "policy_number": "",
+          "contents_limit_minor": 5000000,
+          "deductible_minor": null,
+          "period_start": null,
+          "period_end": null
+        },
+        "marks": [
+          "insured_name",
+          "contents_limit_minor"
+        ]
+      }
     }
   ]
 }

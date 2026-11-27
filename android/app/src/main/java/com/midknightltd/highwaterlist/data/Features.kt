@@ -241,15 +241,22 @@ private suspend fun <T : Any> Core.objCall(
     promptText: String,
     scanText: String,
     schema: KitSchema<T>,
-    check: (T) -> Reject?,
+    check: (T, Side?) -> Reject?,
 ): Got<T> {
     var lastText = ""
+    var lastSide: Side? = null
     // An answer that does not decode into the type (a row with no name, T01) is a schema reject like any other: it is
     // counted as rejected and asked once more, not taken as a failed call. The value is then null and never kept.
     val got: Got<T?> = textCall(
         feature, promptText, scanText,
-        call = { p, side -> router.obj(feature, p, schema, side).also { lastText = if (it is RunResult.Ok) it.reply.text else "" }.schemaMissAsNull(side) },
-        check = { v -> if (v == null) Reject("schema", SCHEMA_RULE) else typedRule(schema, lastText, v)?.let { Reject("schema", it) } ?: check(v) },
+        call = { p, side ->
+            router.obj(feature, p, schema, side).also {
+                val reply = if (it is RunResult.Ok) it.reply else null
+                lastText = reply?.text.orEmpty()
+                lastSide = reply?.side
+            }.schemaMissAsNull(side)
+        },
+        check = { v -> if (v == null) Reject("schema", SCHEMA_RULE) else typedRule(schema, lastText, v)?.let { Reject("schema", it) } ?: check(v, lastSide) },
     )
     @Suppress("UNCHECKED_CAST")
     return got as Got<T>
@@ -344,7 +351,7 @@ internal fun Core.checkLineAnswer(line: String, raw: String, value: LineAnswer? 
     typedRule(lineSchema, raw, value)?.let { return LineCheck(false, "", it) }
     val v = value ?: AnswerJson.decode(raw, LineAnswer.serializer())
         ?: return LineCheck(false, "", "the answer did not decode")
-    val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) })
+    val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, rooms.map { RoomRef(it.id, it.name, it.kind) }, device = true)
     if (!c.ok) return LineCheck(false, "", c.reason ?: "check_failed")
     val fields = c.rows.joinToString("|") { r -> "name=${r.name};qty=${r.qty};cat=${r.cat};age=${r.age_years ?: ""};room=${r.room_id ?: ""}" }
     return LineCheck(true, fields, "")
@@ -357,8 +364,8 @@ private suspend fun Core.readLineInner(line: String): LineOut {
     val refs = rooms.map { RoomRef(it.id, it.name, it.kind) }
     var kept = emptyList<F2Row>()
     var left = emptyList<LeftRow>()
-    val got = objCall(FeatureIds.F2, p, "$text ${names.joinToString(" ")}", lineSchema) { v ->
-        val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, refs)
+    val got = objCall(FeatureIds.F2, p, "$text ${names.joinToString(" ")}", lineSchema) { v, side ->
+        val c = checkF2(text, v.items.map { LineRow(plainName(it.name), it.qty.toLong(), it.cat, it.age_years, it.room) }, refs, device = side == Side.DEVICE)
         if (!c.ok) Reject("empty", "use only items the line names, with the line's own numbers") else {
             kept = c.rows
             left = c.left
@@ -444,7 +451,7 @@ private suspend fun Core.whatElseInner(room: Room, onList: List<String>, shown: 
         "names" to names.joinToString(", ").ifEmpty { "nothing yet" },
     ))
     var pills = emptyList<Pill>()
-    val got = objCall(FeatureIds.F7, p, names.joinToString(" "), roomSchema) { v ->
+    val got = objCall(FeatureIds.F7, p, names.joinToString(" "), roomSchema) { v, _ ->
         pills = checkF7(v.suggestions.map(::plainName), onList, shown, builtin)
         null
     }
@@ -525,7 +532,7 @@ private suspend fun Core.suggestPricesInner(rows: List<Item>): PricesOut {
     for (batch in rows.chunked(size)) {
         val p = pricePrompt(batch.map { it.name to it.category }, cl?.country, currency)
         var res: com.midknightltd.highwaterlist.logic.F8Result? = null
-        val got = objCall(FeatureIds.F8, p, batch.joinToString(" ") { it.name }, priceSchema) { v ->
+        val got = objCall(FeatureIds.F8, p, batch.joinToString(" ") { it.name }, priceSchema) { v, _ ->
             val c = checkF8(batch.indices.map { it + 1 }, v.estimates.map { PriceEntry(it.n, it.low?.toLong(), it.high?.toLong()) }, places)
             if (!c.ok) Reject("ids", "one entry for each n sent, each n once") else { res = c; null }
         }
@@ -646,7 +653,7 @@ private suspend fun Core.readPageInner(image: Bitmap, bytes: Int): F5Result? {
     val v = r.value ?: return null
     fun plain(s: String?) = s?.let(::plainName)
     return checkF5(PageAnswer(plain(v.insured_name), plain(v.address), plain(v.policy_number), plain(v.contents_limit_text),
-        plain(v.deductible_text), plain(v.period_start), plain(v.period_end)), places)
+        plain(v.deductible_text), plain(v.period_start), plain(v.period_end)), places, device = r.side == Side.DEVICE)
 }
 
 // ---------- S20 Try it ----------

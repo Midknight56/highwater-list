@@ -35,7 +35,7 @@ class PhoneObjectAnswerTest {
     @BeforeTest fun setUp() = TestShared.install()
 
     /** As the phone: the typed answer, with no text. */
-    private class PhoneEngine(private val inner: ModelEngine) : ModelEngine by inner {
+    internal class PhoneEngine(private val inner: ModelEngine) : ModelEngine by inner {
         override suspend fun <T : Any> generateObject(spec: InstanceSpec, prompt: KitPrompt, schema: KitSchema<T>): EngineReply<T> =
             inner.generateObject(spec, prompt, schema).let { EngineReply(it.value, "", it.side, it.deviceModelName) }
     }

@@ -22,6 +22,33 @@ describe('Sweep 1: non-item names', () => {
   });
 });
 
+describe('device line and page fields', () => {
+  const row = (name: string) => ({ name, qty: 1, cat: 'other', age_years: null, room: null });
+  it.each(['no losses in the attic', 'Nothing was damaged.', 'no damage'])('accepts an empty answer for %s', (line) => {
+    expect(checkF2(line, [], [], true)).toMatchObject({ ok: true, rows: [] });
+  });
+  it('keeps named things alongside a denial and keeps a full product name', () => {
+    const items = ['nothing', 'loss', 'losses', 'damage', 'sofa', 'Nothing Phone 2'].map(row);
+    expect(checkF2('nothing lost but the sofa and Nothing Phone 2 are soaked', items, [], true))
+      .toMatchObject({ ok: true, rows: [row('sofa'), row('Nothing Phone 2')], left: [] });
+    expect(checkF2('no losses in the attic', [row('losses')], [])).toMatchObject({ rows: [row('losses')] });
+  });
+
+  const page = (name: string, number: string, device = true) => checkF5({
+    insured_name: name, policy_number: number, address: '22 King St',
+    contents_limit_text: null, deductible_text: null, period_start: null, period_end: null,
+  }, 2, device);
+  it.each(['HOMEOWNER', 'Tenant Policy Declarations', 'Renter’s Declarations Page', 'Police d’assurance habitation', 'Póliza de seguro'])('blanks the cover heading %s', (name) => {
+    expect(page(name, 'HB-1')).toMatchObject({
+      form: { insured_name: '', policy_number: 'HB-1', address: '22 King St' }, marks: ['address', 'policy_number'],
+    });
+  });
+  it('keeps a real insured name and a digits-only policy number', () => {
+    expect(page('Sam Lee', '778812').form).toMatchObject({ insured_name: 'Sam Lee', policy_number: '778812' });
+    expect(page('HOMEOWNER', '778812', false).form).toMatchObject({ insured_name: 'HOMEOWNER', policy_number: '778812' });
+  });
+});
+
 describe('F2 measurement rows', () => {
   const row = (name: string, qty = 1, age_years: number | null = null) => ({ name, qty, cat: 'electronics', age_years, room: null });
   it('joins the recorded size row to the TV and keeps its age', () => {

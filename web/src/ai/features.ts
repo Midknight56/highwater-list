@@ -64,7 +64,7 @@ function untilStopped<T>(p: Promise<CheckedResult<T>>, signal?: AbortSignal): Pr
 }
 
 /** A text feature: device first; the cloud only with the text yes, an open gate, and a clean scan (16.A2, 5a). */
-async function textCall<T>(feature: TextFeature, prompt: string, scanText: string, check: (v: T, text: string) => CheckResult, extra: { signal?: AbortSignal; onText?: (s: string) => void } = {}): Promise<Got<T>> {
+async function textCall<T>(feature: TextFeature, prompt: string, scanText: string, check: (v: T, text: string) => CheckResult, extra: { signal?: AbortSignal; onText?: (s: string) => void; deviceCandidate?: (v: T) => boolean } = {}): Promise<Got<T>> {
   const personal = personalHit(scanText, personalValues());
   const cloudOk = () => cloudOpen() && app.state.online && !personal;
   const input = { prompt };
@@ -80,9 +80,18 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
   };
 
   if (await deviceReady()) {
+    let checkingDeviceAttempt = true;
     const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, {
-      check, opts: { mode: 'ONLY_ON_DEVICE', signal: extra.signal, onText: extra.onText ? (s) => extra.onText!(s) : undefined },
-      escalateToCloud: () => cloudOk() && app.state.consent.text_features.includes(feature),
+      check: (v, text) => {
+        const result = check(v, text);
+        if (!result.ok && checkingDeviceAttempt && extra.deviceCandidate?.(v)) return { ok: true };
+        return result;
+      },
+      opts: { mode: 'ONLY_ON_DEVICE', signal: extra.signal, onText: extra.onText ? (s) => extra.onText!(s) : undefined },
+      escalateToCloud: () => {
+        checkingDeviceAttempt = false;
+        return cloudOk() && app.state.consent.text_features.includes(feature);
+      },
     }), extra.signal);
     if (r.ok) return take(r);
     if (r.reason !== 'device_missing' && r.reason !== 'device_busy' && r.reason !== 'device_quota') return fallback(r);
@@ -117,17 +126,22 @@ export async function readLine(line: string, rooms: Room[], signal?: AbortSignal
   const text = line.trim().slice(0, 300);
   const prompt = fill(f2, { line: text, line_json_string: JSON.stringify(text), room_names_json: JSON.stringify(rooms.map((r) => r.name)) });
   const refs = rooms.map((r) => ({ id: r.id, name: r.name, kind: r.kind }));
-  let lastRows: LineOut['rows'] = [];
-  let lastLeft: LeftRow[] = [];
+  const checkLine = (v: { items: LineRow[] }, device = false) =>
+    checkF2(text, normalizeF2(v).items.map((r: LineRow) => ({ ...r, name: plainName(r.name) })), refs, device);
   const got = await textCall<{ items: LineRow[] }>('F2_line', prompt, `${text} ${rooms.map((r) => r.name).join(' ')}`, (v) => {
-    const c = checkF2(text, normalizeF2(v).items.map((r: LineRow) => ({ ...r, name: plainName(r.name) })), refs);
-    if (!c.ok) return { ok: false, reason: 'empty', rule: 'use only items the line names, with the line\'s own numbers' };
-    lastRows = c.rows;
-    lastLeft = c.left;
-    return { ok: true };
-  }, { signal });
-  if (got.kind === 'ok') return { rows: lastRows, side: got.side, plain: false, left: lastLeft };
-  return { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, why: got.why, nextTry: got.nextTry, left: [] };
+    if (checkLine(v).ok) return { ok: true };
+    return { ok: false, reason: 'empty', rule: 'use only items the line names, with the line\'s own numbers' };
+  }, {
+    signal,
+    // Let an empty no-loss answer reach the result so its reported source can be checked.
+    deviceCandidate: (v) => checkLine(v, true).ok,
+  });
+  if (got.kind === 'ok') {
+    const c = checkLine(got.value, got.side === 'device');
+    if (c.ok) return { rows: c.rows, side: got.side, plain: false, left: c.left };
+  }
+  const fail = got.kind === 'fallback' ? got : { why: 'checks' as const, nextTry: undefined };
+  return { rows: [{ ...plainRow(text), room_id: null }], side: null, plain: true, why: fail.why, nextTry: fail.nextTry, left: [] };
 }
 
 // ---------- F3 damage note ----------
@@ -257,7 +271,7 @@ export async function readPage(jpegBase64: string, bytes: number, places: number
   if (!(await deviceReady(['text', 'image']))) return null;
   const r = await app.hybrid.router.runChecked<PageAnswer>('F5_page', { prompt: f5.trimEnd(), attachments: [{ mimeType: 'image/jpeg', base64: jpegBase64, bytes }] }, { opts: { mode: 'ONLY_ON_DEVICE' } });
   if (!r.ok || !r.value) return null;
-  return checkF5(plainFields(r.value), places);
+  return checkF5(plainFields(r.value), places, sideOf(r) === 'device');
 }
 
 /** S20 "Try it": a full sentence test, device only, never the cloud. */

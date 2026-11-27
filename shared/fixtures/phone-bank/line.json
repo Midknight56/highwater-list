@@ -1,0 +1,288 @@
+{
+  "cases": [
+    {
+      "id": "hw-line-b01",
+      "input": {
+        "line": "lost my fridge, stove and dishwasher all about 8 years old"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"fridge\",\"qty\":1,\"cat\":\"appliances\",\"age_years\":8},{\"name\":\"stove\",\"qty\":1,\"cat\":\"appliances\",\"age_years\":8},{\"name\":\"dishwasher\",\"qty\":1,\"cat\":\"appliances\",\"age_years\":8}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "fridge",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": 8,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "stove",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": 8,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "dishwasher",
+            "qty": 1,
+            "cat": "appliances",
+            "age_years": 8,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b02",
+      "input": {
+        "line": "1 couch 1 loveseat 2 end tables"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"couch\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"loveseat\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"end tables\",\"qty\":2,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "couch",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "loveseat",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "end tables",
+            "qty": 2,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b03",
+      "input": {
+        "line": "un canapé et deux lampes"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"canapé\",\"qty\":1,\"cat\":\"furniture\"},{\"name\":\"lamp\",\"qty\":2,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "canapé",
+            "qty": 1,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": [
+          {
+            "name": "lamp",
+            "qty": 2,
+            "age_years": null,
+            "why": "name"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hw-line-b04",
+      "input": {
+        "line": "TVs: 2 (65 inch and 32 inch)"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"TV\",\"qty\":2,\"cat\":\"electronics\"},{\"name\":\"65 inch TV\",\"qty\":1,\"cat\":\"electronics\"},{\"name\":\"32 inch TV\",\"qty\":1,\"cat\":\"electronics\"}]}",
+        "{\"items\":[{\"name\":\"TV\",\"qty\":2,\"cat\":\"electronics\"},{\"name\":\"65 inch TV\",\"qty\":1,\"cat\":\"electronics\"},{\"name\":\"32 inch TV\",\"qty\":1,\"cat\":\"electronics\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "TVs: 2 (65 inch and 32 inch)",
+            "qty": 1,
+            "cat": "other",
+            "age_years": null,
+            "room": null,
+            "room_id": null,
+            "original_words": "TVs: 2 (65 inch and 32 inch)"
+          }
+        ],
+        "side": null,
+        "plain": true,
+        "left": [],
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-line-b05",
+      "input": {
+        "line": "about $2000 of tools"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"tools\",\"qty\":1,\"cat\":\"tools_garden\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "tools",
+            "qty": 1,
+            "cat": "tools_garden",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b06",
+      "input": {
+        "line": "my kids toys, lots of them"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"kids toys\",\"qty\":1,\"cat\":\"toys_games\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "kids toys",
+            "qty": 1,
+            "cat": "toys_games",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b07",
+      "input": {
+        "line": "half a pallet of drywall"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"drywall\",\"qty\":1,\"cat\":\"other\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "drywall",
+            "qty": 1,
+            "cat": "other",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b08",
+      "input": {
+        "line": "iPhone 12, bought 2021"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"iPhone 12\",\"qty\":1,\"cat\":\"electronics\",\"age_years\":2}]}",
+        "{\"items\":[{\"name\":\"iPhone 12\",\"qty\":1,\"cat\":\"electronics\",\"age_years\":2}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "iPhone 12, bought 2021",
+            "qty": 1,
+            "cat": "other",
+            "age_years": null,
+            "room": null,
+            "room_id": null,
+            "original_words": "iPhone 12, bought 2021"
+          }
+        ],
+        "side": null,
+        "plain": true,
+        "left": [],
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-line-b09",
+      "input": {
+        "line": "no losses in the attic"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"losses\",\"qty\":1,\"cat\":\"other\"}]}"
+      ],
+      "expect": {
+        "rows": [],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    },
+    {
+      "id": "hw-line-b10",
+      "input": {
+        "line": "4 chairs 4 chairs"
+      },
+      "raw": [
+        "{\"items\":[{\"name\":\"chairs\",\"qty\":4,\"cat\":\"furniture\"},{\"name\":\"chairs\",\"qty\":4,\"cat\":\"furniture\"}]}"
+      ],
+      "expect": {
+        "rows": [
+          {
+            "name": "chairs",
+            "qty": 4,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          },
+          {
+            "name": "chairs",
+            "qty": 4,
+            "cat": "furniture",
+            "age_years": null,
+            "room": null,
+            "room_id": null
+          }
+        ],
+        "side": "device",
+        "plain": false,
+        "left": []
+      }
+    }
+  ]
+}

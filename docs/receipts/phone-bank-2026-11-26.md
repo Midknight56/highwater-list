@@ -46,3 +46,54 @@ Device answers now keep the person's words for uncertainty-only notes and for cl
 Android checks to run are `com.midknightltd.highwaterlist.data.PhoneBankTest`, `com.midknightltd.highwaterlist.logic.AiChecksTest`, and `com.midknightltd.highwaterlist.logic.DeviceNoteReplayTest`. The full `testDebugUnitTest` run then passed on the PC: 1,082 tests, 0 failures.
 
 iOS now uses both the earlier uncertainty check and the new loss check. `AIChecksTests.swift` covers the device and cloud paths and reuses the shared wording cases. The iOS build and tests could not run on this PC.
+
+## Second full sweep
+
+Source: C:/Users/adria/projects/release-apks/probe/sweep2/highwater-list-sweep-log.txt (SWEEP). The inputs and ten page image names come from the accompanying hw/sweep.json. All 45 reads are in the bank. The ten notes already matched the bank exactly. This change adds 35 cases for a total of 77.
+
+| Read | RIGHT | SAFE | WRONG | Safe or wrong in the phone log |
+| --- | ---: | ---: | ---: | --- |
+| Line | 5 | 4 | 1 | b03, b04, b06, b08 safe. b09 wrong. |
+| Note | 9 | 1 | 0 | b10 kept N/A. |
+| Letter | 5 | 0 | 0 | |
+| Room | 9 | 1 | 0 | b09 used the built-in kitchen list. |
+| Page | 4 | 4 | 2 | b01, b04, b09, b10 safe. b03 and b07 wrong. |
+| Total | 32 | 10 | 3 | |
+
+RIGHT means the result supplied the requested values. SAFE means a refusal, a fallback, or a partial answer with supported values. The line left the uncertain toy count at the default of one. The French page left the amounts blank. The all-other-perils page kept the name and contents limit. These outputs have the same expected results in the replay.
+
+The bank keeps every reply in order, including the two repeat replies for the lines that fell back to the original words. The eight page objects use the exact object text. The two page policy refusals are errors with the recorded codes 11 and 4. Android's fake engine decodes each recorded object and returns the typed value with empty text, as the phone does. The browser test's fake model fills omitted nullable fields with null before returning the logged line and page objects. The browser then checks the answers against the existing schema. The replay starts at the model answer. The picture files are referenced for review.
+
+| Case | Phone showed | Expected in the replay |
+| --- | --- | --- |
+| hw-line-b09 | One losses row | Zero rows |
+| hw-page-b03 | Insured name HOMEOWNER | Blank insured name |
+| hw-page-b07 | Policy number 778812 | Policy number 778812 with a Check me mark. The bank labels this case known wrong. |
+
+The claim reply gives only digits. A real policy number can also contain only digits. The person must clear the Check me mark. The insured-name check recognizes cover terms in English, French, and Spanish. The no-loss rule uses the source reported with the answer. A line with a denial and named damaged things keeps those named rows.
+
+| Check | Result |
+| --- | --- |
+| Browser type check | Passed |
+| Full browser unit tests | 651 passed |
+| Full shared unit tests | 350 passed |
+| No-loss rule disabled | Browser replay file 77 passed, 2 failed. Shared logic file 120 passed, 4 failed. |
+| Insured-name heading rule disabled | Browser replay file 78 passed, 1 failed. Shared logic file 119 passed, 5 failed. |
+
+The browser replay file contains 77 bank cases and two tests of the reported answer source. Each rule was disabled on its own. Both rules were restored byte for byte after the checks.
+
+Android checks to run are `com.midknightltd.highwaterlist.data.PhoneBankTest`, `com.midknightltd.highwaterlist.data.PhoneObjectAnswerTest`, `com.midknightltd.highwaterlist.data.LineCheckTest`, and `com.midknightltd.highwaterlist.logic.AiChecksTest`. Gradle, Playwright, and device checks were outside this run. The iOS logic has matching rules and tests. The iPhone page still uses manual entry. The iOS build and tests need a Mac.
+
+### Files changed
+
+- Bank: shared/fixtures/phone-bank/line.json, room.json, page.json, and letter.json.
+- Shared: shared/rules/line-device-no-loss.json, shared/rules/page-device-fields.json, shared/logic/aiChecks.ts, and shared/logic/aiChecks.test.ts.
+- Browser: web/src/ai/features.ts and web/tests/unit/app/phone-bank.test.ts.
+- Android app:
+  - android/app/src/main/java/com/midknightltd/highwaterlist/data/Features.kt
+  - android/app/src/main/java/com/midknightltd/highwaterlist/logic/AiChecks.kt
+  - android/app/src/test/java/com/midknightltd/highwaterlist/data/PhoneBankTest.kt
+  - android/app/src/test/java/com/midknightltd/highwaterlist/data/PhoneObjectAnswerTest.kt
+  - android/app/src/test/java/com/midknightltd/highwaterlist/logic/AiChecksTest.kt
+- iOS: ios/HighwaterList/AI/AIService.swift, ios/HighwaterLogic/Sources/HighwaterLogic/AIChecks.swift, and ios/HighwaterLogic/Tests/HighwaterLogicTests/AIChecksTests.swift.
+- Receipt: docs/receipts/phone-bank-2026-11-26.md.

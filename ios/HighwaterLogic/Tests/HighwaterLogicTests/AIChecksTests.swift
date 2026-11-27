@@ -17,6 +17,38 @@ struct AIChecksTests {
 
   func lines(_ any: Any) -> [AIChecks.LineRow] { decode(any) }
 
+  @Test func phoneLineKeepsOnlyNamedItems() throws {
+    let rules = try #require(AIChecks.DeviceLineRules.load(shared: sharedURL))
+    for line in ["no losses in the attic", "Nothing was damaged.", "no damage"] {
+      #expect(AIChecks.checkF2(line: line, items: [], rooms: [], deviceRules: rules) == .ok(rows: [], dropped: 0, left: []))
+    }
+    let items = ["nothing", "loss", "losses", "damage", "sofa", "Nothing Phone 2"].map {
+      AIChecks.LineRow(name: $0, qty: 1, cat: "other")
+    }
+    let mixed = AIChecks.checkF2(line: "nothing lost but the sofa and Nothing Phone 2 are soaked",
+                                 items: items, rooms: [], deviceRules: rules)
+    guard case let .ok(rows, _, left) = mixed else {
+      Issue.record("Expected the sofa and the phone")
+      return
+    }
+    #expect(rows.map(\.row.name) == ["sofa", "Nothing Phone 2"])
+    #expect(left.isEmpty)
+    let cloud = AIChecks.checkF2(line: "no losses in the attic", items: [items[2]], rooms: [])
+    guard case let .ok(cloudRows, _, _) = cloud else {
+      Issue.record("Expected the prior cloud result")
+      return
+    }
+    #expect(cloudRows.map(\.row.name) == ["losses"])
+  }
+
+  @Test func devicePageFieldsBlankCoverHeadings() throws {
+    let rules = try #require(AIChecks.DevicePageFields.load(shared: sharedURL))
+    for heading in ["HOMEOWNER", "Tenant Policy Declarations", "Police d’assurance habitation", "Póliza de seguro"] {
+      #expect(rules.insuredName(heading).isEmpty)
+    }
+    #expect(rules.insuredName("Marc Roy") == "Marc Roy")
+  }
+
   @Test func f1DropsTheStopListAndKeepsTheRest() {
     let rows = (answer("f1_good")["items"] as! [[String: Any]]).map { AIChecks.PhotoRow(name: $0["name"] as! String, qty: int($0["qty"])!, cat: $0["cat"] as! String) }
     let kept = AIChecks.checkF1(rows, stop: stop, max: 8)

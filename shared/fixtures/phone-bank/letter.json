@@ -84,6 +84,91 @@
         "side": "device",
         "builtin": false
       }
+    },
+    {
+      "id": "hw-letter-b01",
+      "input": {
+        "cause": "tornado",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-b02",
+      "input": {
+        "cause": "sewer backup",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-b03",
+      "input": {
+        "cause": "ice storm",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-b04",
+      "input": {
+        "cause": "earthquake",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
+    },
+    {
+      "id": "hw-letter-b05",
+      "input": {
+        "cause": "theft",
+        "asks": [],
+        "has_estimates": false,
+        "has_over_limit": false
+      },
+      "raw": [
+        "Please help me with my claim after the loss."
+      ],
+      "expect": {
+        "body": "Please help me with my claim after the loss.\n\nI am writing about the loss at my home on {{LOSS_DATE}}. With this letter I am sending an itemized list of the personal property that was damaged, destroyed or lost.\n\nThe list has {{ITEM_COUNT}} items from {{ROOM_COUNT}} rooms. The replacement cost of the items I have priced so far is {{TOTAL_CONFIRMED}}.\n\nPlease confirm that you received this letter and the list, and tell me if you need anything else from me.",
+        "side": "device",
+        "builtin": false
+      }
     }
   ]
 }

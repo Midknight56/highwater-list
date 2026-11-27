@@ -8,6 +8,8 @@ import emptyNames from '../rules/line-empty-names.json';
 import noDamage from '../rules/note-no-damage.json';
 import noteContext from '../rules/note-device-context.json';
 import pageMoney from '../rules/page-money-labels.json';
+import noLoss from '../rules/line-device-no-loss.json';
+import pageFields from '../rules/page-device-fields.json';
 
 const words = (s: string) => normal(s).split(' ').filter(Boolean);
 
@@ -54,6 +56,8 @@ export type F2Result =
 
 const measurementOnly = new RegExp('^(?:' + measurements.pattern + ')$', 'i');
 const emptyName = new RegExp('^(?:' + emptyNames.pattern + ')$', 'i');
+const noLossLine = new RegExp('^(?:' + noLoss.line + ')$', 'iu');
+const lossName = new RegExp('^(?:' + noLoss.name + ')$', 'iu');
 const boundedName = (name: string) => ' ' + normal(name.replace(/×/g, ' x ')) + ' ';
 
 /** Match the item named after the size in the typed line. Model row order can differ. */
@@ -80,14 +84,16 @@ function joinMeasurements(line: string, rows: CheckedLineRow[], left: LeftRow[])
   return items;
 }
 
-export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Result {
+export function checkF2(line: string, items: LineRow[], rooms: RoomRef[], device = false): F2Result {
+  if (device && noLossLine.test(line.trim())) return { ok: true, rows: [], dropped: 0, left: [] };
+  const isEmpty = (r: LineRow) => emptyName.test(r.name.trim()) || (device && lossName.test(r.name.trim()));
   const lineWords = new Set(words(line));
   const stated = new Set(numbersIn(line));
   const sizes = sizeOrAgeOnly(line);
   const rows: CheckedLineRow[] = [];
   const left: LeftRow[] = [];
   for (const read of items) {
-    if (emptyName.test(read.name.trim())) continue;
+    if (isEmpty(read)) continue;
     // A size or an age read as the count ("55 inch tv" read as 55 TVs) is one thing, and the row is kept.
     const r = sizes.has(read.qty) ? { ...read, qty: 1 } : read;
     // Every word normal() keeps (it drops a an the of my our old new) must be in the line: short real names like "tv"
@@ -105,7 +111,7 @@ export function checkF2(line: string, items: LineRow[], rooms: RoomRef[]): F2Res
     rows.push({ ...r, name: r.name.trim(), room: room ? room.name : null, room_id: room ? room.id : null });
   }
   // Every row the model gave is a word for no item ("nothing"): there is nothing to add, and no failed read.
-  if (items.length && items.every((read) => emptyName.test(read.name.trim()))) {
+  if (items.length && items.every(isEmpty)) {
     return { ok: true, rows: [], dropped: 0, left: [] };
   }
   const joined = joinMeasurements(line, rows, left);
@@ -182,8 +188,9 @@ export interface PageAnswer {
 const moneyLine = new RegExp('^' + pageMoney.line + '$', 'i');
 const contentsLabel = new RegExp('^' + pageMoney.contents + '$', 'i');
 const deductibleLabel = new RegExp('^' + pageMoney.deductible + '$', 'i');
+const coverHeading = new RegExp('^(?:' + pageFields.cover + ')+$', 'iu');
 
-export function checkF5(a: PageAnswer, places: number) {
+export function checkF5(a: PageAnswer, places: number, device = false) {
   let start = a.period_start;
   let end = a.period_end;
   if (!isRealDate(start) || !isRealDate(end) || !(start! < end!)) {
@@ -196,8 +203,9 @@ export function checkF5(a: PageAnswer, places: number) {
     const r = parseMoney(match[2], places, Number.MAX_SAFE_INTEGER);
     return r.ok ? r.minor : null;
   };
+  const name = a.insured_name?.trim() || '';
   const form = {
-    insured_name: a.insured_name?.trim() || '',
+    insured_name: device && coverHeading.test(name) ? '' : name,
     address: a.address?.trim() || '',
     policy_number: a.policy_number?.trim() || '',
     contents_limit_minor: money(a.contents_limit_text, contentsLabel),

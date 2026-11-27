@@ -74,7 +74,26 @@
     { "id": "added-cause", "words": "cracked, fell", "raw": "The lamp cracked because it fell.", "refused": true },
     { "id": "repeated-join", "words": "wet after rain and cracked after drying", "raw": "It cracked after drying and got wet after the rain." },
     { "id": "second-join", "words": "wet after rain, then cracked", "raw": "It was wet after the rain, then it dried.", "refused": true },
-    { "id": "non-join-word", "words": "weathered", "raw": "The weathered lamp is dull." }
+    { "id": "non-join-word", "words": "weathered", "raw": "The weathered lamp is dull." },
+    { "id": "uncertain-maybe", "words": "I, maybe…", "raw": "The lamp is damaged.", "refused": true },
+    { "id": "uncertain-not-sure", "words": "(I’m not really sure!)", "raw": "The lamp is damaged.", "refused": true },
+    { "id": "uncertain-cant-tell", "words": "I can’t tell.", "raw": "The lamp is damaged.", "refused": true },
+    { "id": "uncertain-question-mark", "words": "(?)", "raw": "The lamp is damaged.", "refused": true },
+    { "id": "uncertainty-with-damage", "words": "not sure, lens cracked", "raw": "The camera lens is cracked." },
+    { "id": "invented-missing", "words": "lens cracked", "raw": "The camera is missing.", "refused": true },
+    { "id": "invented-lost", "words": "lost power", "raw": "The lamp is lost.", "refused": true },
+    { "id": "invented-stolen", "words": "gone", "raw": "The lamp was stolen.", "refused": true },
+    { "id": "invented-stolen-from-porch", "words": "wet", "raw": "The lamp was stolen off the porch.", "refused": true },
+    { "id": "invented-destroyed", "words": "wet", "raw": "The lamp was destroyed.", "refused": true },
+    { "id": "invented-washed-away", "words": "wet", "raw": "The lamp washed away.", "refused": true },
+    { "id": "denied-loss", "words": "wet but wasn’t destroyed", "raw": "The lamp was destroyed.", "refused": true },
+    { "id": "missing-from-gone", "words": "gone", "raw": "The lamp is missing." },
+    { "id": "missing-from-washed-away", "words": "washed away", "raw": "The lamp is missing." },
+    { "id": "missing-from-cant-find", "words": "I can’t find it", "raw": "The lamp is missing." },
+    { "id": "stolen-from-took", "words": "someone took it", "raw": "The lamp was stolen." },
+    { "id": "destroyed-from-totaled", "words": "totally totaled", "raw": "The lamp was destroyed." },
+    { "id": "lost-power-rephrase", "words": "lost power", "raw": "The lamp lost power." },
+    { "id": "took-apart", "words": "took it apart", "raw": "The lamp was stolen.", "refused": true }
   ],
   "letters": [
     {

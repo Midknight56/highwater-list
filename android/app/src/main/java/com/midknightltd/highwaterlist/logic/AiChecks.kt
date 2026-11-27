@@ -267,9 +267,16 @@ private val deviceNoteContext by lazy { Shared.json("rules/note-device-context.j
 private fun noteContextWords(key: String) = deviceNoteContext.getValue(key).jsonArray.map { it.jsonPrimitive.content }
 private val missingNoteInformation by lazy { Regex(noteContextWords("missingInformation").joinToString("|"), RegexOption.IGNORE_CASE) }
 private val uncertainNote by lazy { Regex(deviceNoteContext.getValue("uncertainNote").jsonPrimitive.content, RegexOption.IGNORE_CASE) }
+private val lossClaims by lazy {
+    val negatedLoss = deviceNoteContext.getValue("negatedLoss").jsonPrimitive.content
+    noteContextWords("lossClaims").map { Regex("($negatedLoss)?(?:$it)", RegexOption.IGNORE_CASE) }
+}
 private val noteJoins by lazy { noteContextWords("joins").toSet() }
 private val noteSkip by lazy { noteContextWords("skip").toSet() }
 private val noteWord = Regex("""[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*""")
+
+private fun statesLoss(text: String, claim: Regex): Boolean =
+    claim.findAll(text).any { it.groups[1] == null }
 
 private fun noteJoinPairs(text: String): List<String?> {
     val content = noteWord.findAll(text.lowercase()).map { it.value }.filterNot { it in noteSkip }.toList()
@@ -296,6 +303,7 @@ fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boo
     if (deviceContext) {
         val statedJoins = noteJoinPairs(notes).toSet()
         if (uncertainNote.matches(notes.trim()) || missingNoteInformation.containsMatchIn(t) ||
+            lossClaims.any { statesLoss(t, it) && !statesLoss(notes, it) } ||
             noteJoinPairs(t).any { it == null || it !in statedJoins }) {
             return NoteCheck(ok = false, reason = "context")
         }

@@ -347,6 +347,9 @@ public enum AIChecks {
 
   public struct NoteRules: Sendable {
     private struct Context: Decodable {
+      let uncertainNote: String
+      let negatedLoss: String
+      let lossClaims: [String]
       let missingInformation: [String]
       let joins: Set<String>
       let skip: Set<String>
@@ -354,6 +357,8 @@ public enum AIChecks {
 
     private let noDamage: NSRegularExpression
     private let missingInformation: NSRegularExpression
+    private let uncertainNote: NSRegularExpression
+    private let lossClaims: [NSRegularExpression]
     private let context: Context
     private static let word = try! NSRegularExpression(pattern: #"[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*"#)
 
@@ -364,9 +369,14 @@ public enum AIChecks {
             let noDamage = try? NSRegularExpression(pattern: damage.pattern, options: .caseInsensitive),
             let contextData = try? Data(contentsOf: shared.appending(path: "rules/note-device-context.json")),
             let context = try? decoder.decode(Context.self, from: contextData),
+            let uncertain = try? NSRegularExpression(pattern: context.uncertainNote, options: .caseInsensitive),
             let missing = try? NSRegularExpression(pattern: context.missingInformation.joined(separator: "|"), options: .caseInsensitive)
       else { return nil }
-      return NoteRules(noDamage: noDamage, missingInformation: missing, context: context)
+      guard let claims = try? context.lossClaims.map({ claim in
+        try NSRegularExpression(pattern: "(\(context.negatedLoss))?(?:\(claim))", options: .caseInsensitive)
+      }) else { return nil }
+      return NoteRules(noDamage: noDamage, missingInformation: missing, uncertainNote: uncertain,
+                       lossClaims: claims, context: context)
     }
 
     public func keepOriginal(_ text: String) -> Bool {
@@ -374,9 +384,17 @@ public enum AIChecks {
     }
 
     fileprivate func supportsContext(in answer: String, notes: String) -> Bool {
-      guard missingInformation.firstMatch(in: answer, range: NSRange(answer.startIndex..., in: answer)) == nil else { return false }
+      let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard uncertainNote.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) == nil,
+            missingInformation.firstMatch(in: answer, range: NSRange(answer.startIndex..., in: answer)) == nil,
+            !lossClaims.contains(where: { statesLoss(in: answer, claim: $0) && !statesLoss(in: notes, claim: $0) })
+      else { return false }
       let stated = Set(joinPairs(in: notes).compactMap { $0 })
       return joinPairs(in: answer).allSatisfy { $0.map(stated.contains) ?? false }
+    }
+
+    private func statesLoss(in text: String, claim: NSRegularExpression) -> Bool {
+      claim.matches(in: text, range: NSRange(text.startIndex..., in: text)).contains { $0.range(at: 1).location == NSNotFound }
     }
 
     private func joinPairs(in text: String) -> [String?] {

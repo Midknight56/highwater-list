@@ -262,12 +262,19 @@ struct AIChecksTests {
     #expect(AIChecks.checkF3("The sofa got wet and is worth $400 less.", notes: "wet", itemName: "sofa") == .failed("currency"))
   }
 
-  @Test func f3RefusesContradictoryDamageAndKeepsAmbiguousWordsEligible() throws {
+  @Test func f3RefusesContradictoryDamageAndKeepsStatedDamageEligible() throws {
     let rules = try #require(AIChecks.NoteRules.load(shared: sharedURL))
     #expect(AIChecks.checkF3("The bike was not damaged.", notes: "bent frame", itemName: "Bike", rules: rules) == .failed("damage"))
     #expect(AIChecks.checkF3("The bike was damaged.", notes: "fine, no damage", itemName: "Bike", rules: rules) == .failed("damage"))
-    #expect(AIChecks.checkF3("The lamp is damaged.", notes: "idk", itemName: "Lamp", rules: rules) == .ok("The lamp is damaged."))
     #expect(AIChecks.checkF3("The chair was damaged by my neighbor.", notes: "my neighbor did it", itemName: "Chair", rules: rules) == .ok("The chair was damaged by my neighbor."))
+  }
+
+  @Test func f3UncertaintyAndLossChecksOnlyApplyOnDevice() throws {
+    let rules = try #require(AIChecks.NoteRules.load(shared: sharedURL))
+    for (words, answer) in [("idk", "The lamp is damaged."), ("wet", "The lamp is missing.")] {
+      #expect(AIChecks.checkF3(answer, notes: words, itemName: "Lamp", rules: rules) == .failed("context"))
+      #expect(AIChecks.checkF3(answer, notes: words, itemName: "Lamp", rules: rules, deviceContext: false) == .ok(answer))
+    }
   }
 
   @Test func f3RecordedDeviceNotesUseTheSharedWordingRules() throws {

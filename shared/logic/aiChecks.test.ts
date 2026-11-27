@@ -94,6 +94,11 @@ describe('Sweep 2: damage note meaning', () => {
     expect(checkF3(answer, 'idk', 'Lamp')).toEqual({ ok: false, reason: 'context' });
     expect(checkF3(answer, 'idk', 'Lamp', false)).toEqual({ ok: true, text: answer });
   });
+  it('applies the loss check only to phone answers', () => {
+    const answer = 'The lamp is missing.';
+    expect(checkF3(answer, 'wet', 'Lamp')).toEqual({ ok: false, reason: 'context' });
+    expect(checkF3(answer, 'wet', 'Lamp', false)).toEqual({ ok: true, text: answer });
+  });
   it.each([
     ['my neighbor did it', 'The chair is damaged because my neighbor did it.'],
     ['water soaked bottom 2 inches', 'The sofa is damaged because the bottom two inches were water soaked.'],

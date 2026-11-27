@@ -123,10 +123,18 @@ const noDamagePhrase = new RegExp(noDamage.pattern, 'i');
 export const keepOriginalNote = (text: string) => noDamagePhrase.test(text);
 
 const missingNoteInformation = new RegExp(noteContext.missingInformation.join('|'), 'i');
-const uncertainNote = new RegExp(noteContext.uncertainNote, 'i');
+const uncertainNote = new RegExp(noteContext.uncertainNote, 'iu');
+const lossClaims = noteContext.lossClaims.map((claim) => new RegExp(`(${noteContext.negatedLoss})?(?:${claim})`, 'giu'));
 const noteJoins = new Set(noteContext.joins);
 const noteSkip = new Set(noteContext.skip);
 const noteWord = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
+
+function statesLoss(text: string, claim: RegExp): boolean {
+  for (const match of text.matchAll(claim)) {
+    if (match[1] === undefined) return true;
+  }
+  return false;
+}
 
 function noteJoinPairs(text: string): Array<string | null> {
   const content = (text.toLowerCase().match(noteWord) ?? []).filter((word) => !noteSkip.has(word));
@@ -152,6 +160,7 @@ export function checkF3(answer: string, notes: string, itemName: string, deviceC
   if (deviceContext) {
     const statedJoins = new Set(noteJoinPairs(notes));
     if (uncertainNote.test(notes.trim()) || missingNoteInformation.test(t) ||
+        lossClaims.some((claim) => statesLoss(t, claim) && !statesLoss(notes, claim)) ||
         noteJoinPairs(t).some((pair) => pair === null || !statedJoins.has(pair))) {
       return { ok: false, reason: 'context' };
     }

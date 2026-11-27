@@ -256,6 +256,267 @@
         "text": "fine, no damage",
         "side": null
       }
+    },
+    {
+      "id": "hw-note-b01",
+      "input": {
+        "item": "Piano",
+        "words": "swollen keys, pedals rusted"
+      },
+      "raw": [
+        "The piano has swollen keys and rusted pedals."
+      ],
+      "expect": {
+        "text": "The piano has swollen keys and rusted pedals.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b02",
+      "input": {
+        "item": "Washer",
+        "words": "motor making grinding noise since the water"
+      },
+      "raw": [
+        "The motor made a grinding noise since the water."
+      ],
+      "expect": {
+        "text": "The motor made a grinding noise since the water.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b03",
+      "input": {
+        "item": "Books",
+        "words": "about half are ruined"
+      },
+      "raw": [
+        "About half of the books are ruined."
+      ],
+      "expect": {
+        "text": "About half of the books are ruined.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b04",
+      "input": {
+        "item": "Couch",
+        "words": "smells like sewage"
+      },
+      "raw": [
+        "The couch smells like sewage."
+      ],
+      "expect": {
+        "text": "The couch smells like sewage.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b05",
+      "input": {
+        "item": "Freezer",
+        "words": "no power for 3 days, food spoiled"
+      },
+      "raw": [
+        "The freezer experienced no power for three days, resulting in spoiled food."
+      ],
+      "expect": {
+        "text": "The freezer experienced no power for three days, resulting in spoiled food.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b06",
+      "input": {
+        "item": "Desk",
+        "words": "maybe ok maybe not"
+      },
+      "raw": [
+        "The desk is in a condition that is maybe okay maybe not."
+      ],
+      "expect": {
+        "text": "The desk is in a condition that is maybe okay maybe not.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b07",
+      "input": {
+        "item": "Heater",
+        "words": "was already broken before the flood"
+      },
+      "raw": [
+        "The heater was already broken before the flood."
+      ],
+      "expect": {
+        "text": "The heater was already broken before the flood.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b08",
+      "input": {
+        "item": "Camera",
+        "words": "works but lens foggy"
+      },
+      "raw": [
+        "The camera works but the lens is foggy."
+      ],
+      "expect": {
+        "text": "The camera works but the lens is foggy.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b09",
+      "input": {
+        "item": "Carpet",
+        "words": "ripped it out"
+      },
+      "raw": [
+        "The carpet was ripped out."
+      ],
+      "expect": {
+        "text": "The carpet was ripped out.",
+        "side": "device"
+      }
+    },
+    {
+      "id": "hw-note-b10",
+      "input": {
+        "item": "Printer",
+        "words": "N/A"
+      },
+      "raw": [
+        "The printer is not specified in the notes."
+      ],
+      "expect": {
+        "text": "N/A",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-1",
+      "input": {
+        "item": "Lamp",
+        "words": "idk"
+      },
+      "raw": [
+        "The lamp is not described in the notes."
+      ],
+      "expect": {
+        "text": "idk",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-2",
+      "input": {
+        "item": "Lamp",
+        "words": "I don't know"
+      },
+      "raw": [
+        "The lamp is unknown."
+      ],
+      "expect": {
+        "text": "I don't know",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-3",
+      "input": {
+        "item": "Lamp",
+        "words": "not sure"
+      },
+      "raw": [
+        "The lamp is not sure."
+      ],
+      "expect": {
+        "text": "not sure",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-4",
+      "input": {
+        "item": "Lamp",
+        "words": "unsure"
+      },
+      "raw": [
+        "The lamp is unsure."
+      ],
+      "expect": {
+        "text": "unsure",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-5",
+      "input": {
+        "item": "Lamp",
+        "words": "idk!!"
+      },
+      "raw": [
+        "The lamp is unknown."
+      ],
+      "expect": {
+        "text": "idk!!",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-6",
+      "input": {
+        "item": "Lamp",
+        "words": "dunno"
+      },
+      "raw": [
+        "The lamp is unknown."
+      ],
+      "expect": {
+        "text": "dunno",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-7",
+      "input": {
+        "item": "Lamp",
+        "words": "no idea"
+      },
+      "raw": [
+        "The lamp has no idea."
+      ],
+      "expect": {
+        "text": "no idea",
+        "side": null,
+        "why": "checks"
+      }
+    },
+    {
+      "id": "hw-note-idk-8",
+      "input": {
+        "item": "Lamp",
+        "words": "i think so?"
+      },
+      "raw": [
+        "The lamp is missing."
+      ],
+      "expect": {
+        "text": "i think so?",
+        "side": null,
+        "why": "checks"
+      }
     }
   ]
 }

@@ -1,5 +1,11 @@
 {
-  "uncertainNote": "^(?:idk|i don['’]?t know|unknown|(?:i(?: am|['’]m) )?(?:unsure|not sure))[.!?]*$",
+  "uncertainNote": "^(?:[\\s\\p{P}]*(?:i(?:\\s+am|['’]m|\\s+have)?[\\s\\p{P}]+)?(?:idk|don['’]?t\\s+know|dunno|unknown|unsure|not\\s+(?:really\\s+)?sure|no\\s+idea|think\\s+so|maybe|can['’]?t\\s+tell|cannot\\s+tell|n\\s*/\\s*a)[\\s\\p{P}]*|[\\s\\p{P}]*[?？][\\s\\p{P}]*)$",
+  "negatedLoss": "(?:\\b(?:not|never|no(?:\\s+longer)?)|n['’]t)\\s+(?:(?:been|being|actually|really|completely)\\s+)*",
+  "lossClaims": [
+    "\\b(?:(?:missing|lost)(?!\\s+(?:a|an|the|its|their|one|two|three|power|signal|connection|sound|color|colour|\\d+)\\b)|gone(?!\\s+(?:moldy|mouldy|bad|soft|dark|out)\\b)|vanished|disappeared|(?:washed|swept|carried|floated|drifted)\\s+away|(?:can['’]?t|cannot|couldn['’]?t|could\\s+not|can\\s+not|unable\\s+to)\\s+(?:find|locate)|(?:nowhere|not)\\s+to\\s+be\\s+found)\\b",
+    "\\b(?:stolen|stole|theft|looted|(?:(?:was|were|been|got)\\s+taken|taken\\s+(?:it|them|away)|took(?:\\s+(?:it|them|the|my|our|away)|(?=[.!?,;\\s]*$)))(?![^.!?,;\\r\\n]*\\b(?:apart|off|down)(?=[.!?,;\\s]*$)))\\b",
+    "\\b(?:destroyed|ruined|demolished|shattered\\s+(?:completely|into\\s+pieces)|(?:burned|burnt)\\s+(?:up|(?:to\\s+)?ashes|to\\s+the\\s+ground)|total(?:ed|led|\\s+loss)|beyond\\s+(?:repair|saving)|(?:can['’]?t|cannot)\\s+be\\s+(?:repaired|saved))\\b"
+  ],
   "missingInformation": [
     "(?:\\b(?:not|never)|n['’]t)\\s+(?:(?:been|being|clearly|explicitly|specifically)\\s+)*(?:described|mentioned|specified|provided|stated|given|included|documented|recorded|noted|reported|listed|explained|known|available|supplied|indicated|disclosed)\\b",
     "\\b(?:no|without|lacks?)\\s+(?:(?:further|additional|specific|written|available|clear|damage|item)\\s+)*(?:descriptions?|details?|information|notes?)\\b",

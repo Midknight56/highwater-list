@@ -10,6 +10,7 @@ import { ElseSheet } from '../../../src/screens/S09Else';
 import { PageScreen } from '../../../src/screens/S12Page';
 import { LetterScreen } from '../../../src/screens/S16Letter';
 import { ModelScreen } from '../../../src/screens/S20Model';
+import { readLine, readPage, readPhoto } from '../../../src/ai/features';
 import { ModelMissing } from '../../../src/ui/modelCard';
 import { t } from '../../../src/ui/parts';
 import { openGate } from './boot';
@@ -87,7 +88,7 @@ async function fillReadWords(name: keyof typeof screens) {
 
 it.each(Object.keys(screens) as Array<keyof typeof screens>)('%s keeps the normal controls when neither route can read', async (name) => {
   if (name === 'policy page') await openGate(core);
-  const get = vi.spyOn(app.hybrid.gate, 'get').mockResolvedValue(app.state.gate);
+  const get = vi.spyOn(app.hybrid.gate, 'get').mockResolvedValue(app.hybrid.gate.current());
   await act(() => render(screens[name](), root));
   await fillReadWords(name);
   if (name === 'item photo') {
@@ -169,21 +170,38 @@ it('shows Check again after a timeout and announces still none only after a miss
   const timeout = { ...failedCheck, timedOut: true } as const;
   core.set({ gate: timeout });
   const missing = { kind: 'unavailable' } as const;
-  const refresh = vi.spyOn(app.hybrid.gate, 'refresh').mockResolvedValueOnce(timeout)
-    .mockImplementationOnce(async () => { core.set({ gate: missing }); return missing; });
+  let finishCheck!: (result: typeof timeout) => void;
+  const pending = new Promise<typeof timeout>((resolve) => { finishCheck = resolve; });
+  const refresh = vi.spyOn(app.hybrid.gate, 'refresh').mockReturnValueOnce(pending).mockResolvedValueOnce(missing);
   await act(() => render(h(ModelScreen, {}), root));
 
   expect(root.querySelector('[data-gate="error"]')).not.toBeNull();
   await click('gate.check');
   expect(refresh).toHaveBeenCalledTimes(1);
+  expect(root.querySelector('#gate-words')?.textContent).toBe(t('gate.checking'));
+  expect(button('gate.get')).toBeUndefined();
+  expect(button('gate.try')).toBeUndefined();
+  await act(async () => { finishCheck(timeout); await pending; });
   expect(root.querySelector('[data-live="gate-check"]')?.textContent).toBe('');
   expect(root.querySelector('[data-line="still-none"]')).toBeNull();
   expect(root.querySelector('#gate-words')?.textContent).toBe(checkFailedLine);
 
   await click('gate.check');
   expect(refresh).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(root.querySelector('[data-line="still-none"]')).not.toBeNull());
   expect(root.querySelector('[data-live="gate-check"]')?.textContent).toBe(t('gate.still_none'));
   expect(root.querySelector('[data-line="still-none"]')?.textContent).toBe(t('gate.still_none'));
+});
+
+it('keeps manual reads available without asking the browser again while the model check is pending', async () => {
+  core.set({ gate: { kind: 'checking' }, online: false });
+  const check = vi.spyOn(app.hybrid.gate, 'check');
+
+  await expect(readLine('55 inch tv', app.state.snap.rooms)).resolves.toMatchObject({ plain: true });
+  await expect(readPhoto('', 0, 'garage')).resolves.toMatchObject({ why: 'no_model' });
+  await expect(readPage('', 0, 2)).resolves.toBeNull();
+  expect(check).not.toHaveBeenCalled();
+  expect(app.demo!.calls).toEqual([]);
 });
 
 it('keeps the usual line read with cloud help and shows the failed check with Type when cloud help is off', async () => {

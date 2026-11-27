@@ -11,7 +11,7 @@ import stop from '@shared/tables/stop_words.json';
 import reminders from '@shared/tables/room_reminders.json';
 import labels from '@shared/tables/labels.json';
 import letterBuiltin from '@shared/tables/letter_builtin.txt?raw';
-import { app, cloudOpen, closedReason, askUp, saveConsent, personalValues } from '../app/core';
+import { app, checkModel, cloudOpen, closedReason, askUp, saveConsent, personalValues } from '../app/core';
 import { t } from '../ui/parts';
 import { personalHit } from '@shared/logic/personalScan';
 import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF3Candidate, keepOriginalNote, checkF5, checkF7, checkF8, type LineRow, type LeftRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
@@ -34,7 +34,7 @@ function sideOf(r: { source?: string; sourceReported?: boolean }): Side {
 }
 
 async function deviceReady(inputs: Array<'text' | 'image'> = ['text']) {
-  return (await app.hybrid.gate.check(inputs)).kind === 'available';
+  return (await checkModel(inputs)).kind === 'available';
 }
 
 function failOf(reason: string): Fallback {
@@ -68,6 +68,7 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
   const personal = personalHit(scanText, personalValues());
   const cloudOk = () => cloudOpen() && app.state.online && !personal;
   const input = { prompt };
+  const checking = app.state.gate.kind === 'checking';
   const take = (r: Extract<CheckedResult<T>, { ok: true }>): Got<T> => ({
     kind: 'ok', value: (r.value ?? (r.text as unknown)) as T, side: sideOf(r), model: r.modelName,
   });
@@ -115,7 +116,8 @@ async function textCall<T>(feature: TextFeature, prompt: string, scanText: strin
     consentGiven = true;
   }
   if (!cloudOk()) return { kind: 'fallback', why: 'closed' };
-  const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, { check, opts: { mode: AFTER_YES[feature], consentGiven, signal: extra.signal } }), extra.signal);
+  const mode = checking || app.state.gate.kind === 'checking' ? 'ONLY_IN_CLOUD' : AFTER_YES[feature];
+  const r = await untilStopped(app.hybrid.router.runChecked<T>(feature, input, { check, opts: { mode, consentGiven, signal: extra.signal } }), extra.signal);
   return r.ok ? take(r) : fallback(r);
 }
 
@@ -255,7 +257,8 @@ export async function readPhoto(jpegBase64: string, bytes: number, roomKind: str
     return { ok: true } as CheckResult;
   };
   if (!opts.cloud) {
-    const gate = await app.hybrid.gate.check(['text', 'image']);
+    const gate = await checkModel(['text', 'image']);
+    if (gate.kind === 'checking') return { rows: [], side: null, cut, why: 'no_model' };
     if (gate.kind !== 'available') return { rows: [], side: null, cut, why: 'no_model', gate };
     const r = await app.hybrid.router.runChecked<{ items: PhotoRow[] }>('F1_photo', { prompt, attachments }, { check, opts: { mode: 'ONLY_ON_DEVICE', signal: opts.signal } });
     return r.ok ? { rows, side: sideOf(r), cut } : { rows: [], side: null, cut, why: failOf(r.reason).why };
@@ -276,6 +279,7 @@ export async function readPage(jpegBase64: string, bytes: number, places: number
 
 /** S20 "Try it": a full sentence test, device only, never the cloud. */
 export async function tryDevice(prompt: string): Promise<{ text: string; side: Side; ms: number } | { error: string }> {
+  if (app.state.gate.kind === 'checking') return { error: 'device_missing' };
   try {
     const r = await app.hybrid.router.run<string>('F3_note', { prompt }, { mode: 'ONLY_ON_DEVICE' });
     return { text: r.text, side: sideOf(r), ms: r.ms };

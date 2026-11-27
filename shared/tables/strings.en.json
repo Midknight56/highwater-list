@@ -353,6 +353,7 @@
   "gate.available": "Ready. Works with no signal.",
   "gate.error": "The on device model did not start.",
   "gate.check_failed": "Could not check the on device model. Try again.",
+  "gate.checking": "Checking the on device model.",
   "gate.how": "How to turn it on",
   "gate.get": "Get the model",
   "gate.try": "Try it",

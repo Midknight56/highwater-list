@@ -10,9 +10,10 @@ export function Tour() {
   const [n, setN] = useState(0);
   useEffect(() => { app.telemetry.log('tour_start', { skipped: '0' }); }, []);
   const hasModel = s.gate.kind === 'available' || s.gate.kind === 'downloadable' || s.gate.kind === 'downloading';
+  const photoWords = s.gate.kind === 'checking' ? 'gate.checking' : hasModel ? 'tour.2.line_model' : 'tour.2.line_none';
   const cards = [
     { art: <WetRoom />, title: t('tour.1.title'), line: t('tour.1.line') },
-    { art: <PhotoRows device={hasModel} />, title: t('tour.2.title'), line: hasModel ? t('tour.2.line_model') : t('tour.2.line_none') },
+    { art: <PhotoRows device={hasModel} />, title: t('tour.2.title'), line: t(photoWords) },
     { art: <TwoBoxes />, title: t('tour.3.title'), line: t('tour.3.line') },
   ];
   const finish = async () => { await savePrefs({ tour_done: true }); app.telemetry.log('tour_end', { skipped: n < 2 ? '1' : '0' }); go('setup'); };

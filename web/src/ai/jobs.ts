@@ -77,7 +77,8 @@ export function jobHandlers(): Record<string, JobHandler> {
       const store = app.store;
       await mayDispatch(p);
       try {
-        const r = await app.hybrid.router.run<{ estimates: PriceEntry[] }>('F8_price', { prompt: pricePrompt(p.rows, p.country, p.currency) }, { mode: 'PREFER_IN_CLOUD', modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
+        const mode = app.state.gate.kind === 'checking' ? 'ONLY_IN_CLOUD' : 'PREFER_IN_CLOUD';
+        const r = await app.hybrid.router.run<{ estimates: PriceEntry[] }>('F8_price', { prompt: pricePrompt(p.rows, p.country, p.currency) }, { mode, modelIndex: ctx.modelIndex, consentGiven: true, stepDown: false });
         return { estimates: r.value?.estimates ?? [], side: r.source } as unknown as Json;
       } catch (error) {
         if (error instanceof HybridError && error.kind === 'timeout' && store === app.store) {

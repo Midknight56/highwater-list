@@ -2,15 +2,16 @@
 import { t, Button } from './parts';
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { GateState } from '@kit';
-import { app, useApp, cloudOpen } from '../app/core';
+import { app, useApp, cloudOpen, type AppGateState } from '../app/core';
 import { time } from '../app/format';
 import { useWaitMessage } from './waitMessage';
 
-export function gateCheckFailed(gate: GateState): boolean {
+export function gateCheckFailed(gate: AppGateState): boolean {
   return gate.kind === 'error' && gate.reason === 'check_failed';
 }
 
-export function gateReason(kind: string): string {
+export function gateReason(kind: AppGateState['kind']): string {
+  if (kind === 'checking') return t('gate.checking');
   if (kind === 'no_api') return t('gate.no_api');
   if (kind === 'unavailable') return t('gate.unavailable');
   if (kind === 'downloadable' || kind === 'downloading') return t('gate.downloadable');
@@ -24,10 +25,11 @@ export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?
   if (s.gate.kind === 'available' || s.gate.kind === 'downloading') return null;
   const cloud = !!onCloud && s.online && cloudOpen();
   const checkFailed = gateCheckFailed(s.gate);
+  const checking = s.gate.kind === 'checking';
   return (
     <div class="card" data-state="model-missing">
-      <strong>{t(checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
-      {!checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
+      <strong>{t(checking ? 'gate.checking' : checkFailed ? 'gate.check_failed' : 'gate.missing')}</strong>
+      {!checking && !checkFailed && <span class="small">{gateReason(s.gate.kind)}</span>}
       <div class="row-btns">
         <Button onClick={onType}>{t('gate.type_it')}</Button>
         {cloud && <Button onClick={onCloud}>{t('gate.use_cloud')}</Button>}
@@ -37,7 +39,7 @@ export function ModelMissing({ onType, onCloud }: { onType: () => void; onCloud?
 }
 
 async function getDeviceModel(gate: GateState) {
-  if (gate.kind !== 'downloadable' || app.state.gate.kind === 'downloading') return;
+  if (gate.kind !== 'downloadable' || app.state.gate.kind === 'downloading' || app.state.gate.kind === 'checking') return;
   app.telemetry.log('model_get_start', { platform: 'web' });
   const result = await app.hybrid.gate.get();
   app.telemetry.log('model_get_end', { platform: 'web', ok: result.kind === 'available' ? '1' : '0' });
@@ -46,9 +48,10 @@ async function getDeviceModel(gate: GateState) {
 /** The browser may have the text model while its image input is unavailable. */
 export function useImageModelGate() {
   const { gate } = useApp();
-  const [image, setImage] = useState<{ basis: GateState; gate: GateState }>();
+  const [image, setImage] = useState<{ basis: AppGateState; gate: GateState }>();
   const check = useCallback(async () => {
     const basis = app.state.gate;
+    if (basis.kind === 'checking') return basis;
     const result = await app.hybrid.gate.check(['text', 'image']);
     setImage({ basis, gate: result });
     return result;
@@ -62,7 +65,7 @@ export function useImageModelGate() {
 }
 
 export function ReadModelCard({ onType, gate, deviceOnly = false }: {
-  onType: () => void; gate?: GateState; deviceOnly?: boolean;
+  onType: () => void; gate?: AppGateState; deviceOnly?: boolean;
 }) {
   const s = useApp();
   const model = gate ?? s.gate;

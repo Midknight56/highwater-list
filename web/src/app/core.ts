@@ -31,6 +31,8 @@ export interface PersonalPage {
 export interface AskRequest { desc: PayloadDescription; needAnswers: boolean; resolve: (d: PreviewDecision) => void; image?: { url: string; width: number; height: number } }
 export interface ToastMsg { text: string; action?: string; onAction?: () => void }
 
+export type AppGateState = GateState | { kind: 'checking' };
+
 export interface AppState {
   ready: boolean;
   snap: Snapshot;
@@ -39,7 +41,7 @@ export interface AppState {
   online: boolean;
   waiting: number;
   account: 'none' | 'anonymous' | 'google';
-  gate: GateState;
+  gate: AppGateState;
   personal: PersonalPage | null;
   photos: PhotoMeta[];
   freshFetch: boolean;
@@ -282,7 +284,7 @@ async function cancelUnsent() {
 const emptyState = (fake: boolean): AppState => ({
   ready: false, snap: { claim: null, rooms: [], items: [], cards: [], jobs: [] },
   prefs: { schema_version: 1, device_id: crypto.randomUUID(), tour_done: false, last_room_id: null, shown_prompts: {}, paper: null, private_device: 'unknown' },
-  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'no_api' },
+  consent: defaultConsent('pending', nowIso()), online: navigator.onLine, offline: { ready: false, noShell: false, updateReady: false }, waiting: 0, account: 'none', gate: { kind: 'checking' },
   personal: null, photos: [], freshFetch: false, conflicts: [], jobs: [], ask: null, toast: null, storageError: false, fake,
 });
 
@@ -360,7 +362,7 @@ export async function start(): Promise<void> {
   });
   await app.hybrid.preview.load();
   app.hybrid.gate.subscribe((g) => set({ gate: g }));
-  set({ gate: await app.hybrid.gate.refresh() });
+  void refreshModelGate();
   app.hybrid.jobs.subscribe(() => { refreshWaiting(); });
   // R09: a result saved before the app died is applied now, once, signal or not.
   await applyUnfinished();
@@ -379,6 +381,22 @@ export async function start(): Promise<void> {
   app.hybrid.queue.start();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') app.hybrid.queue.stop(); else app.hybrid.queue.start(); });
   await refreshWaiting();
+}
+
+export async function refreshModelGate(): Promise<GateState> {
+  const checking = { kind: 'checking' } as const;
+  set({ gate: checking });
+  const gate = await app.hybrid.gate.refresh().catch((): GateState => ({
+    kind: 'error', reason: 'check_failed', message: t('gate.check_failed'),
+  }));
+  // The kit only notifies subscribers when its result changes.
+  if (app.state.gate === checking) set({ gate });
+  return gate;
+}
+
+export async function checkModel(inputs: Array<'text' | 'image'>): Promise<AppGateState> {
+  const gate = app.state.gate;
+  return gate.kind === 'checking' ? gate : app.hybrid.gate.check(inputs);
 }
 
 /** A KeyValueStore over the owner store's `work` table, for the kit's preview, ledger and jobs. Follows owner changes. */

@@ -36,7 +36,7 @@ struct LineScreen: View {
       } else {
         MainButton(title: S.t("line.add"), id: "line.add",
                    why: text.trimmingCharacters(in: .whitespaces).isEmpty ? S.t("line.empty") : (text.count > 300 ? S.t("line.long", ["max": 300]) : nil),
-                   fix: .point("line.field")) { submit(grant: false) }
+                   fix: .point("line.field")) { submit() }
       }
       let scanText = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
       let cloudCanRead = app.canReadInCloud(scanText)
@@ -62,24 +62,24 @@ struct LineScreen: View {
     }
     .onAppear {
       #if DEBUG
-      if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit(grant: false) }  // words-ok: no key
+      if Launch.demo, text.isEmpty, ids.isEmpty { text = "microwave 2 years, 2 bar stools"; submit() }  // words-ok: no key
       #endif
     }
     .sheet(isPresented: $showLeft) {
       LeftOutSheet(title: S.t("line.left_title"), entries: AppModel.leftOutEntries(left), id: "line.left_sheet") { showLeft = false }
     }
     .sheet(item: $request) { req in
-      SendSheet(request: req, onSend: { request = nil; app.recordSend(req); submit(grant: true) }, onNotNow: { request = nil; submitPlainOnly() }).environment(app)
+      SendSheet(request: req, onSend: { request = nil; submit(approved: req) }, onNotNow: { request = nil; submitPlainOnly() }).environment(app)
     }
   }
 
-  private func submit(grant: Bool) {
+  private func submit(approved: AppModel.SendRequest? = nil) {
     busy = true
     error = nil
     let status = CredentialWaitStatus()
     credentialWait = status
     task = Task {
-      let r = await status.run { await app.submitLine(text, roomId: roomId, grantSend: grant) }
+      let r = await status.run { await app.submitLine(text, roomId: roomId, approved: approved) }
       guard !Task.isCancelled else { return }
       busy = false
       switch r {

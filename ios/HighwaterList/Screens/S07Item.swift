@@ -46,7 +46,7 @@ struct ItemScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t(isNew ? "item.new" : "item.title"), close: { if dirty { confirmBack = true } else { nav.close() } }, closeLabel: S.t("common.back")) {
-      if !original.confirmed, original.madeBy == "photo", let side = AppModel.chip(for: original.source) {
+      if let side = app.chip(for: original), side == .unknown || (!original.confirmed && original.madeBy == "photo") {
         SourceChip(side: side)
       }
       HintField(label: S.t("item.name"), hint: "Sofa", text: Binding(get: { draft.displayName }, set: { draft.name = $0; stash() }), error: errors["name"])

@@ -262,7 +262,7 @@ extension AppModel {
   /// Stores rows as unconfirmed proposals. They show on S4 with a dashed edge, and no number counts them.
   @discardableResult
   func addProposals(_ rows: [(name: String, qty: Int, cat: String, age: Int?)], roomId: String, source: String, madeBy: String, photoIds: [String] = [],
-                    originalWords: String = "") -> [Item] {
+                    originalWords: String = "", sourceUnreported: Bool = false) -> [Item] {
     guard !rows.isEmpty else { return [] }
     let made = rows.map { r -> Item in
       var i = makeItem(roomId: roomId, name: String(r.name.prefix(80)), qty: r.qty, category: r.cat, source: source, madeBy: madeBy, confirmed: false,
@@ -270,8 +270,9 @@ extension AppModel {
       i.priceOrigin = "none"
       return i
     }
-    commit(made.map { ("item", $0.id, $0) })
-    return made
+    var put: [(kind: String, id: String, value: any Encodable)] = made.map { ("item", $0.id, $0) }
+    if sourceUnreported { put += made.map { (Self.unreportedSourceKind, $0.id, true) } }
+    return commit(put) ? made : []
   }
 
   @discardableResult
@@ -356,14 +357,16 @@ extension AppModel {
 
   // MARK: Walkthrough and delete (S19)
 
-  /// Loads the built in walkthrough claim into an empty account, for a quick look.
+  var canLoadWalkthrough: Bool { items.isEmpty }
+
+  /// Loads the built in walkthrough into an empty list, keeping any claim details and rooms already entered.
   @discardableResult
   func loadWalkthrough() -> Bool {
     act("walkthrough") { loadWalkthroughNow() }
   }
 
   private func loadWalkthroughNow() -> Bool {
-    guard claim == nil,
+    guard canLoadWalkthrough,
           let data = try? Data(contentsOf: shared.appending(path: "fixtures/walkthrough/claim.json")),
           let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
           let claimJSON = root["claim"], let roomsJSON = root["rooms"] as? [Any], let itemsJSON = root["items"] as? [Any] else { return false }
@@ -372,9 +375,28 @@ extension AppModel {
       (try? JSONSerialization.data(withJSONObject: any)).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
     }
     guard let c = decode(claimJSON, as: Claim.self) else { return false }
-    var put: [(kind: String, id: String, value: any Encodable)] = [("claim", c.id, c)]
-    for r in roomsJSON { if let room = decode(r, as: Room.self) { put.append(("room", room.id, room)) } }
-    for i in itemsJSON { if let item = decode(i, as: Item.self) { put.append(("item", item.id, item)) } }
+    var put: [(kind: String, id: String, value: any Encodable)] = []
+    if claim == nil { put.append(("claim", c.id, c)) }
+    var roomIDs: [String: String] = [:]
+    var nextOrder = (rooms.last?.order ?? -1) + 1
+    for json in roomsJSON {
+      guard var room = decode(json, as: Room.self) else { return false }
+      let fixtureID = room.id
+      if let existing = rooms.first(where: { $0.kind == room.kind && $0.name == room.name }) {
+        roomIDs[fixtureID] = existing.id
+      } else {
+        if rooms.contains(where: { $0.id == fixtureID }) { room.id = Dates.newId() }
+        roomIDs[fixtureID] = room.id
+        room.order = nextOrder
+        nextOrder += 1
+        put.append(("room", room.id, room))
+      }
+    }
+    for json in itemsJSON {
+      guard var item = decode(json, as: Item.self), let roomID = roomIDs[item.roomId] else { return false }
+      item.roomId = roomID
+      put.append(("item", item.id, item))
+    }
     let ok = commit(put)
     log("walkthrough_load_end", [:])
     return ok

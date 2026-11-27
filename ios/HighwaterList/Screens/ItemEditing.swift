@@ -102,7 +102,7 @@ struct ProposalReview: View {
           TextField("", text: Binding(get: { app.item(r.id)?.displayName ?? "" }, set: { var x = app.item(r.id) ?? r; x.name = $0; save(x) }),
                     prompt: Text(S.t("item.name")).foregroundStyle(T.p.secondText))
             .font(T.bodyBold).foregroundStyle(T.p.text)
-          if let side = AppModel.chip(for: r.source) { SourceChip(side: side) }
+          if let side = app.chip(for: r) { SourceChip(side: side) }
         }
         HStack(spacing: T.gap) {
           QtyStepper(qty: Binding(get: { app.item(r.id)?.qty ?? 1 }, set: { var x = app.item(r.id) ?? r; x.qty = $0; save(x) }))

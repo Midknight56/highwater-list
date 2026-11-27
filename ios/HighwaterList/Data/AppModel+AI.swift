@@ -45,6 +45,14 @@ extension AppModel {
     }
   }
 
+  // The shared item schema has no unknown source. Keep the report alongside the item on this iPhone.
+  static let unreportedSourceKind = "item_source_unreported"
+
+  func chip(for item: Item) -> SourceChip.Side? {
+    if store.get(Self.unreportedSourceKind, item.id, as: Bool.self) == true { return .unknown }
+    return Self.chip(for: item.source)
+  }
+
   func refreshLedger() async {
     // Each answer the checks refused, once (web events.ts logReject).
     let rows = await ai.ledger.store.entries()
@@ -112,20 +120,26 @@ extension AppModel {
     case failed(String)
   }
 
-  func submitLine(_ raw: String, roomId: String, grantSend: Bool = false) async -> LineResult {
+  func submitLine(_ raw: String, roomId: String, approved: SendRequest? = nil) async -> LineResult {
     let line = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
     guard !line.isEmpty else { return .failed(S.t("line.empty")) }
-    let personal = PersonalScan.hit(line, values: page?.values ?? PersonalValues())
+    let values = page?.values ?? PersonalValues()
+    let personal = PersonalScan.hit(line, values: values)
     let canCloud = canReadInCloud(line)
-    if grantSend, canCloud { grantText("F2_line") }
-    let cloudText = canCloud && consent.textFeatures.contains("F2_line")
+    let rooms = roomRefs
+    let roomNames = rooms.map(\.name).filter { !canCloud || !PersonalScan.hit($0, values: values) }
+    let prompts = ai.prompts.line(line, roomNames: roomNames)
+    var preview = sendRequest(feature: "F2_line", text: prompts.tool)
+    preview.followUpText = prompts.guided
+    let approvedHere = approved?.payload == preview.payload && approved?.followUpText == preview.followUpText
+      && approved?.modelName == preview.modelName
+    let cloudText = canCloud && (approvedHere || consent.textFeatures.contains("F2_line"))
     // No model on this phone, and the cloud could answer but has not been asked yet: show S21 first.
-    if !ai.gate.isReady, !cloudText, canCloud {
-      return .needsSend(sendRequest(feature: "F2_line", text: line))
-    }
+    if canCloud, (approved != nil && !approvedHere) || (!ai.gate.isReady && !cloudText) { return .needsSend(preview) }
+    if canCloud, approvedHere { recordSend(preview) }
     log("line_read_start")
     let started = Date()
-    let out = await ai.readLine(line, rooms: roomRefs, cloudText: cloudText)
+    let out = await ai.readLine(line, rooms: rooms, cloudText: cloudText, request: prompts)
     await refreshLedger()
     let ms = Int(Date().timeIntervalSince(started) * 1000)
     var rows: [Item] = []
@@ -133,17 +147,18 @@ extension AppModel {
     if let plain = out.plain {
       rows = addProposals([(plain.row.name, 1, "other", nil)], roomId: roomId, source: "typed", madeBy: "line", originalWords: plain.originalWords)
     } else {
+      let source = out.reported ? Self.sourceWord(out.source) : "typed"
       for checked in out.rows {
         let target = checked.roomId ?? roomId
         if checked.roomId != nil, checked.roomId != roomId, let r = room(target) { putIn = r.name }
         rows += addProposals([(checked.row.name, checked.row.qty, checked.row.cat, checked.row.ageYears)], roomId: target,
-                             source: out.source == .inCloud ? "cloud" : "device", madeBy: "line")
+                             source: source, madeBy: "line", sourceUnreported: !out.reported)
       }
     }
     log("line_read_end", ["source": .word(out.plain != nil ? "builtin" : Self.sourceWord(out.source)), "rows": .number(rows.count), "ms": .word(Self.msWord(ms)),
                           "ok": .word(out.plain == nil ? "1" : "0")])
     var note: String?
-    if out.failure?.isWaitingForCloud == true { note = waitingWords(feature: "F2_line") }
+    if out.failure?.kind == .rateLimited || out.failure?.kind == .serverBusy { note = S.lineCloudBusy }
     // No model answer passed the checks: the line is kept as one plain row, and the screen says so (web, Android).
     if out.plain != nil, out.failure == .badOutput { note = S.t("line.error") }
     if personal { note = S.t("line.personal") }

@@ -28,9 +28,7 @@ struct BookletScreen: View {
       } else {
         Text(S.t("booklet.pick_line", ["mb": AppModel.bookletMaxBytes / 1_000_000, "pages": AppModel.bookletMaxPages.formatted(.number.locale(Locale(identifier: "en_US")))])).font(T.small).foregroundStyle(T.p.secondText)
         Button(S.t("booklet.pick")) { importing = true }.buttonStyle(.sandbag)
-        #if DEBUG
         Button(S.t("booklet.use_walkthrough")) { openWalkthrough() }.buttonStyle(.sandbagSecond)
-        #endif
       }
     }
     .onAppear {
@@ -58,7 +56,7 @@ struct BookletScreen: View {
   }
 
   private func openWalkthrough() {
-    if let u = app.shared.appending(path: "fixtures/walkthrough/policy-wording.pdf") as URL? { load(u) }
+    load(app.shared.appending(path: "fixtures/walkthrough/policy-wording.pdf"))
   }
 
   private func load(_ url: URL) {

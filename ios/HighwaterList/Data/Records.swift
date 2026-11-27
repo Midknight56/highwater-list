@@ -163,6 +163,9 @@ struct PolicySource: Codable, Equatable, Identifiable {
 
 /// A line of the last 50 payloads shown on S21 (schema `payload_log`).
 struct PayloadLogRec: Codable, Equatable, Identifiable {
+  static let kind = "payload_log"
+  // The shared payload log schema limits feature IDs to F1 through F8.
+  static let modelTestKind = "model_test_payload_log"
   var schemaVersion = 1
   var attemptId: String
   var feature: String
@@ -173,6 +176,15 @@ struct PayloadLogRec: Codable, Equatable, Identifiable {
   var displayText: String
 
   var id: String { attemptId }
+  var recordKind: String { feature == AIService.modelTestFeature ? Self.modelTestKind : Self.kind }
+
+  var featureTitle: String {
+    // Older versions recorded the fixed kitchen test prompt under Prices.
+    if feature == "F8_price", displayText == S.t("gate.test_prompt") {
+      return S.featureTitle(AIService.modelTestFeature)
+    }
+    return S.featureTitle(feature)
+  }
 
   enum CodingKeys: String, CodingKey {
     case schemaVersion = "schema_version"

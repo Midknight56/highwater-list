@@ -265,7 +265,7 @@ struct AITests {
     let r = Rig(availability: .deviceNotEligible)
     r.cloudOn()
     guard case let .needsSend(req) = await r.app.submitLine("55 inch tv, 3 years old", roomId: r.living.id) else { Issue.record("expected the sheet"); return }
-    #expect(req.payload.text == "55 inch tv, 3 years old" && req.kind == .text && req.feature == "F2_line")
+    #expect(req.payload.text.contains("55 inch tv, 3 years old") && req.kind == .text && req.feature == "F2_line")
     #expect(r.fake.requests.isEmpty)
   }
 

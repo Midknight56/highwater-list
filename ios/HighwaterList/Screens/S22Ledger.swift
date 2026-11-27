@@ -13,8 +13,8 @@ struct LedgerScreen: View {
 
   var body: some View {
     ScreenFrame(title: S.t("ledger.title"), close: { nav.close() }, closeLabel: S.t("common.back")) {
-      ForEach(Self.features, id: \.self) { id in
-        let name = S.t("up.feature_\(id)")
+      ForEach(Self.features + (app.ledgerCounts[AIService.modelTestFeature] == nil ? [] : [AIService.modelTestFeature]), id: \.self) { id in
+        let name = S.featureTitle(id)
         let c = app.ledgerCounts[id] ?? LedgerCounts()
         CardBox {
           VStack(alignment: .leading, spacing: T.space.snug) {
@@ -72,7 +72,7 @@ struct LedgerScreen: View {
         }
         Text(app.jobState(j)).font(T.small).foregroundStyle(j.status == .failed || j.status == .blocked ? T.p.error : T.p.text)
         if let note = app.jobNote(j) { Text(note).font(T.small).foregroundStyle(T.p.error).accessibilityIdentifier("job.uncertain.\(j.id)") }
-        if let e = j.lastError { Text(S.t("ledger.last_error", ["error": e.rawValue])).font(T.small).foregroundStyle(T.p.secondText) }
+        if let e = j.lastError { Text(S.t("ledger.last_error", ["error": AppModel.jobErrorWords(e)])).font(T.small).foregroundStyle(T.p.secondText) }
         if j.deviceId == app.prefs.deviceId {
           if app.canTryNow(j) {
             MainButton(title: S.t("ledger.try_now"), id: "ledger.try_now.\(j.id)", why: tryNowWhy(j)) { Task { await app.tryNow(j.id) } }

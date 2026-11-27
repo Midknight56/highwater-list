@@ -13,6 +13,17 @@ nonisolated enum S {
   static func t(_ key: String, _ vars: [String: Any] = [:]) -> String {
     table.text(key, vars.mapValues { "\($0)" })
   }
+
+  static func featureTitle(_ feature: String) -> String {
+    if feature == AIService.modelTestFeature { return "Kitchen model test" }  // words-ok: iOS model test label
+    return table.table["up.feature_\(feature)"] ?? t("up.feature")
+  }
+
+  static let lineFollowUp = "If the first read needs a second pass"  // words-ok: iOS typed line preview
+  static let cloudBusy = "The cloud is busy."  // words-ok: iOS cloud failure
+  static let lineCloudBusy = "The cloud is busy. Your line is saved as one row."  // words-ok: iOS typed line fallback
+  static let requestTooLarge = "The request is too large."  // words-ok: iOS cloud failure
+  static let requestTimedOut = "The request did not finish in time."  // words-ok: iOS cloud failure
 }
 
 /// The app's names, read from `shared/tables/app.json` as the web app reads them.

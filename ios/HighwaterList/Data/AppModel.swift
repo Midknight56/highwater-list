@@ -253,7 +253,8 @@ final class AppModel {
     letter = privateStore.get("letter", "draft", as: LetterRec.self)
     if let p = privateStore.get("prefs", "self", as: Prefs.self) { prefs = p }
     if let c = privateStore.get("consent", "self", as: Consent.self) { consent = c }
-    payloads = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }
+    payloads = (privateStore.all(PayloadLogRec.kind, as: PayloadLogRec.self)
+      + privateStore.all(PayloadLogRec.modelTestKind, as: PayloadLogRec.self)).sorted { $0.at > $1.at }
     syncFlag.set(consent.syncOn)
     gateState = ai.gate.state
     refreshCloudFlag()
@@ -267,7 +268,10 @@ final class AppModel {
   func commit(_ put: [(kind: String, id: String, value: any Encodable)] = [], remove: [(kind: String, id: String)] = []) -> Bool {
     do {
       if !put.isEmpty { try store.put(put) }
-      if !remove.isEmpty { try store.remove(remove) }
+      if !remove.isEmpty {
+        let sourceMarks = remove.filter { $0.kind == "item" }.map { (Self.unreportedSourceKind, $0.id) }
+        try store.remove(remove + sourceMarks)
+      }
       reload()
       journalSync(put: put.map { ($0.kind, $0.id) }, remove: remove)
       return true

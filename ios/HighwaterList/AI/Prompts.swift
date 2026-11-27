@@ -42,6 +42,15 @@ struct Prompts {
     fill("f2_line_tool", ["line_json_string": jsonString(line), "room_names_json": jsonArray(rooms)])
   }
 
+  struct Line: Equatable {
+    var tool: String
+    var guided: String
+  }
+
+  func line(_ text: String, roomNames: [String]) -> Line {
+    Line(tool: f2Tool(line: text, rooms: roomNames), guided: f2(line: text))
+  }
+
   func f3(name: String, state: String?, words: String) -> String {
     fill("f3_note", ["name": name, "damage_state": state ?? "", "words": words],
          omitting: state == nil ? "State: {damage_state}" : nil)

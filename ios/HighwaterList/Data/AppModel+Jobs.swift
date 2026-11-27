@@ -193,6 +193,25 @@ extension AppModel {
   /// R10: the words for a job held after a lapsed run. It may have reached the cloud, so it waits for Try now.
   func jobNote(_ j: CloudJob) -> String? { j.status == .failed && j.uncertain == true ? S.t("job.uncertain") : nil }
 
+  static func jobErrorWords(_ error: FailureKind) -> String {
+    switch error {
+    case .rateLimited, .serverBusy: S.cloudBusy
+    case .offline: S.t("wait.signal")
+    case .appCheck, .unauthenticated: S.t("ledger.blocked")
+    case .tooLarge, .contextTooLong: S.requestTooLarge
+    case .timeout: S.requestTimedOut
+    case .cloudOff: S.t("err.cloud_help_off")
+    case .deviceMissing: S.t("gate.missing")
+    case .deviceCheckFailed: S.t("gate.check_failed")
+    case .deviceBusy: S.t("device.busy")
+    case .deviceQuota: S.t("device.quota")
+    case .declined: S.t("ledger.cancelled")
+    case .badOutput: S.t("gate.no_answer")
+    case .forbidden, .badRequest, .guardrail, .modeForbidden: S.t("err.cloud_refused")
+    case .background, .other: S.t("ledger.failed")
+    }
+  }
+
   func jobTitle(_ kind: String) -> String {
     switch kind {
     case "booklet": S.t("up.feature_F4_booklet")

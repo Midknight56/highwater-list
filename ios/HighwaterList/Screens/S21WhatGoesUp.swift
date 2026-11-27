@@ -40,10 +40,12 @@ struct SendSheet: View {
       if needsAnswers { eligibility }
       if !request.payload.text.isEmpty {
         SectionTitle(S.t("up.text_exact"))
-        Text(request.payload.text).font(T.moneySmall).foregroundStyle(T.p.text).textSelection(.enabled)
-          .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
-          .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
-          .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
+        payloadText(request.payload.text)
+      }
+      if let followUp = request.followUpText {
+        SectionTitle(S.lineFollowUp)
+        ChipView(text: Bytes.text(followUp.utf8.count), kind: .plain)
+        payloadText(followUp)
       }
       ForEach(request.payload.attachments, id: \.name) { a in
         attachment(a)
@@ -61,7 +63,7 @@ struct SendSheet: View {
         .buttonStyle(.plain).accessibilityAddTraits(checked ? .isSelected : [])
         .pointTarget("up.tick")
       }
-      if request.kind == .text {
+      if request.canRemember {
         Button { skipAsking.toggle() } label: {
           HStack(spacing: T.gap) {
             SymbolIcon(skipAsking ? T.icon.checkboxOn : T.icon.checkboxOff).font(T.glyph.checkbox).foregroundStyle(T.p.link)
@@ -83,6 +85,13 @@ struct SendSheet: View {
     }
     .onAppear { app.log("consent_start", consentParams) }
     .interactiveDismissDisabled()
+  }
+
+  private func payloadText(_ text: String) -> some View {
+    Text(text).font(T.moneySmall).foregroundStyle(T.p.text).textSelection(.enabled)
+      .padding(T.gap).frame(maxWidth: .infinity, alignment: .leading)
+      .background(RoundedRectangle(cornerRadius: T.radius.card).fill(T.p.surface))
+      .overlay(RoundedRectangle(cornerRadius: T.radius.card).stroke(T.p.line))
   }
 
   private func attachment(_ a: CloudPayload.Attachment) -> some View {
@@ -113,12 +122,14 @@ struct SendSheet: View {
   }
 
   private var consentParams: [String: TelemetryValue] {
-    ["feature": .word(request.feature.prefix(2).lowercased()), "kind": .word(request.kind == .text ? "text" : (request.kind == .photo ? "photo" : "pdf"))]
+    var params: [String: TelemetryValue] = ["kind": .word(request.kind == .text ? "text" : (request.kind == .photo ? "photo" : "pdf"))]
+    if request.feature != AIService.modelTestFeature { params["feature"] = .word(request.feature.prefix(2).lowercased()) }
+    return params
   }
 
   private func send() {
     if needsAnswers { app.answerEligibility(adult: adult == true, country: country) }
-    if skipAsking, request.kind == .text { app.grantText(request.feature) }
+    if skipAsking, request.canRemember { app.grantText(request.feature) }
     app.log("consent_end", consentParams.merging(["result": .word("send")]) { $1 })
     onSend()
   }
@@ -186,7 +197,7 @@ struct PreviewScreen: View {
         CardBox {
           VStack(alignment: .leading, spacing: T.space.tight) {
             HStack {
-              Text(p.feature).font(T.smallBold).foregroundStyle(T.p.text)
+              Text(p.featureTitle).font(T.smallBold).foregroundStyle(T.p.text)
               Spacer()
               Text(Bytes.text(p.contentBytes)).font(T.moneyNote).foregroundStyle(T.p.secondText)
             }

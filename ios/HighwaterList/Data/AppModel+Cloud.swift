@@ -133,10 +133,13 @@ extension AppModel {
     var checkLine: String?
     var needsEligibility: Bool
     var needsCrop = false
+    var followUpText: String?
+
+    var canRemember: Bool { kind == .text && feature != AIService.modelTestFeature }
   }
 
   func sendRequest(feature: String, text: String, kind: SendRequest.Kind = .text, attachments: [CloudPayload.Attachment] = [], heavy: Bool = false) -> SendRequest {
-    SendRequest(feature: feature, title: S.t("up.feature_\(feature)"), modelName: (heavy ? ai.heavy : ai.light).first ?? "", payload: CloudPayload(feature: feature, text: text, attachments: attachments),
+    SendRequest(feature: feature, title: S.featureTitle(feature), modelName: (heavy ? ai.heavy : ai.light).first ?? "", payload: CloudPayload(feature: feature, text: text, attachments: attachments),
                 kind: kind, checkLine: nil, needsEligibility: consent.adult != "yes" || consent.currentCountry == nil)
   }
 
@@ -149,11 +152,9 @@ extension AppModel {
   func recordSend(_ req: SendRequest) {
     let rec = PayloadLogRec(attemptId: Dates.newId(), feature: req.feature, at: Dates.stamp(), payloadSha256: Self.sha(req.payload.text),
                             contentBytes: req.payload.bytes, displayText: req.payload.text)
-    var put: [(kind: String, id: String, value: any Encodable)] = [("payload_log", rec.attemptId, rec)]
-    let extra = privateStore.all("payload_log", as: PayloadLogRec.self).sorted { $0.at > $1.at }.dropFirst(49)
-    commitPrivate(put)
-    try? privateStore.remove(extra.map { ("payload_log", $0.attemptId) })
-    put = []
+    let extra = payloads.dropFirst(Self.payloadLimit - 1)
+    guard commitPrivate([(rec.recordKind, rec.attemptId, rec)]) else { return }
+    try? privateStore.remove(extra.map { ($0.recordKind, $0.attemptId) })
     reload()
     log("preview_send", [:])
   }

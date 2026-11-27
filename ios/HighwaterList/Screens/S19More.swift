@@ -72,8 +72,8 @@ struct MoreScreen: View {
         link(S.t("more.restore"), "", icon: T.icon.openCopy) { nav.sheet = .restore }
         link(S.t("more.older"), "", icon: T.icon.older) { nav.sheet = .older }
         VStack(alignment: .leading, spacing: T.space.tight) {
-          Button(S.t("more.walkthrough")) { app.loadWalkthrough() }.buttonStyle(.sandbagSecond).disabled(app.claim != nil)
-          if app.claim != nil { Text(S.t("more.walkthrough_full")).font(T.small).foregroundStyle(T.p.secondText) }
+          Button(S.t("more.walkthrough")) { app.loadWalkthrough() }.buttonStyle(.sandbagSecond).disabled(!app.canLoadWalkthrough)
+          if !app.canLoadWalkthrough { Text(S.t("more.walkthrough_full")).font(T.small).foregroundStyle(T.p.secondText) }
         }
         Button(S.t("more.delete")) { confirmDelete = true }.buttonStyle(.sandbagDanger)
         // The policy page, opened in the browser (shared/tables/app.json privacy_url, as Android and web).

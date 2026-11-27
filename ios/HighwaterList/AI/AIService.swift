@@ -161,6 +161,7 @@ final class AIService {
   struct LineOutcome {
     var rows: [AIChecks.CheckedLine]
     var source: AnswerSource
+    var reported = true
     var model: String?
     /// Rows that passed the schema and failed a content check. They are shown, never dropped unseen.
     var left: [AIChecks.LeftRow]
@@ -170,11 +171,12 @@ final class AIService {
     var failure: AIFailure?
   }
 
-  func readLine(_ line: String, rooms: [AIChecks.RoomRef], cloudText: Bool) async -> LineOutcome {
+  func readLine(_ line: String, rooms: [AIChecks.RoomRef], cloudText: Bool, request: Prompts.Line? = nil) async -> LineOutcome {
     let plain = { (why: AIFailure?) in
       LineOutcome(rows: [], source: .byApp, model: nil, left: [], plain: AIChecks.plainRow(line), failure: why)
     }
     if !gate.isReady && !cloudText { return plain(.missing) }
+    let request = request ?? prompts.line(line, roomNames: rooms.map(\.name))
     let spec = textSpec("F2_line", cloudText: cloudText)
     let sink = ProposalSink(bounds: bounds)
     let emptyName = lineEmptyName
@@ -183,9 +185,10 @@ final class AIService {
     script(DemoScript.f2(line: line, invented: Launch.demoLeftOut))
     #endif
     // The proven iPhone route: the device model calls add_item once for each item.
-    let first = await router.run(spec, prompt: prompts.f2Tool(line: line, rooms: rooms.map(\.name)), tools: [tool])
+    let first = await router.run(spec, prompt: request.tool, tools: [tool])
     CredentialWaitStatus.current?.clear()
     var source = first.answer?.source ?? .byApp
+    var reported = first.answer?.sourceReported ?? true
     var model = first.answer?.modelName
     var rows = await sink.rows
     var left = await sink.left
@@ -241,7 +244,7 @@ final class AIService {
       let check: @Sendable ([AIChecks.LineRow], AIChecks.DeviceLineRules?) -> AIChecks.F2Result = { items, rules in
         AIChecks.checkF2(line: line, items: items, rooms: rooms, measurement: measurement, emptyName: emptyName, deviceRules: rules)
       }
-      let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
+      let second = await router.run(spec, prompt: request.guided, generating: LineItemsAnswer.self) { answer in
         bounds.check(answer, "f2_line_items.schema.json").then({
           let items = answer.items.map(Self.lineRow)
           if case .ok = check(items, nil) { return .pass }
@@ -261,6 +264,7 @@ final class AIService {
         // What the tool pass refused stays listed beside what the guided answer left out.
         for r in omitted where !left.contains(r) { left.append(r) }
         source = a.source
+        reported = a.sourceReported
         model = a.modelName
         failure = nil
       case let .failed(kind, _):
@@ -269,7 +273,7 @@ final class AIService {
     }
     if rows.isEmpty, !emptySuccess, !needsQtyReview { return plain(failure ?? .badOutput) }
     if emptySuccess { left = [] }
-    return LineOutcome(rows: rows, source: source, model: model, left: left, plain: nil, failure: nil)
+    return LineOutcome(rows: rows, source: source, reported: reported, model: model, left: left, plain: nil, failure: nil)
   }
 
   nonisolated static func lineRow(_ a: LineRowAnswer) -> AIChecks.LineRow {
@@ -362,14 +366,11 @@ final class AIService {
   /// `rows` are `n|name|category` lines with `n` from 1. A cloud batch is up to 20 rows, a device batch 5.
   func priceRanges(rows: [(n: Int, name: String, category: String)], country: String?, currency: String, places: Int,
                    cloud: Bool, queuedModel: String? = nil) async -> Result<PriceRows, AIFailure> {
-    let spec: FeatureSpec
-    if let queuedModel {
-      // Each queued attempt uses the model selected by the queue so it can count 429s for that model.
-      spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: [queuedModel])
-    } else {
-      spec = FeatureSpec(id: "F8_price", mode: cloud ? .preferInCloud : .onlyOnDevice,
-                         allowedModes: [.onlyOnDevice, .preferInCloud], cloudModels: light)
-    }
+    // Each queued attempt uses the model selected by the queue so it can count 429s for that model.
+    let mode: InferenceMode = queuedModel != nil ? .onlyInCloud : (cloud ? .preferInCloud : .onlyOnDevice)
+    let spec = FeatureSpec(id: "F8_price", mode: mode,
+                           allowedModes: queuedModel == nil ? [.onlyOnDevice, .preferInCloud] : [.onlyInCloud],
+                           cloudModels: queuedModel.map { [$0] } ?? light)
     if !cloud && !gate.isReady { return .failure(.missing) }
     let limit = cloud ? 20 : 5
     var ranges: [Int: [Int]] = [:]
@@ -454,9 +455,11 @@ final class AIService {
 
   // MARK: S20 try it
 
+  nonisolated static let modelTestFeature = "model_test"
+
   /// A full sentence request, ONLY_ON_DEVICE, never to the cloud (a one word request drifted 3 times in 10).
   func tryDevice() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
-    let spec = FeatureSpec(id: "F7_room", mode: .onlyOnDevice)
+    let spec = FeatureSpec(id: Self.modelTestFeature, mode: .onlyOnDevice)
     #if DEBUG
     let answer = Launch.markedAnswer ? "1. **Circle**" : "A kettle, a toaster and a set of plates are three things people keep in a kitchen."
     script([.answer(answer, source: .onDevice)])
@@ -469,7 +472,7 @@ final class AIService {
   }
 
   func tryCloud() async -> Result<(text: String, ms: Int, source: AnswerSource, model: String?, reported: Bool), AIFailure> {
-    let spec = FeatureSpec(id: "F8_price", mode: .onlyInCloud, cloudModels: light)
+    let spec = FeatureSpec(id: Self.modelTestFeature, mode: .onlyInCloud, cloudModels: light)
     #if DEBUG
     script([.answer("A kettle, a toaster and a set of plates are three things people keep in a kitchen.", source: .inCloud, model: light.first)])
     #endif

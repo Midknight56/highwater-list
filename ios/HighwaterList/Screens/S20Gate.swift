@@ -47,7 +47,7 @@ struct GateScreen: View {
       MainButton(title: S.t("gate.try"), id: "gate.try", why: app.gateState == .ready ? nil : ModelGate.defaultSentence(app.gateState),
                  busy: busy ? credentialWait.words ?? S.t("common.reading") : nil) { tryIt(cloud: false) }
       MainButton(title: S.t("gate.try_cloud"), id: "gate.try_cloud", why: cloudWhy, fix: cloudFix, held: busy, kind: .second) {
-        request = app.sendRequest(feature: "F8_price", text: S.t("gate.test_prompt"))
+        request = app.sendRequest(feature: AIService.modelTestFeature, text: S.t("gate.test_prompt"))
       }
       ReadModelCard(model: app.gateState, cloudCanRead: cloudWhy == nil) {
         if let room = app.rooms.first { nav.sheet = .newItem(room.id) }
@@ -94,7 +94,7 @@ struct GateScreen: View {
       busy = false
       switch r {
       case let .success(v): result = v.text; ms = v.ms; side = AppModel.side(v.source, reported: v.reported); model = v.model
-      case let .failure(f): error = f.isWaitingForCloud ? app.waitingWords(feature: "F8_price") : AppModel.tryFailureWords(f, cloud: cloud)
+      case let .failure(f): error = f.isWaitingForCloud ? S.cloudBusy : AppModel.tryFailureWords(f, cloud: cloud)
       }
       await app.refreshLedger()
     }

@@ -76,7 +76,7 @@ struct ItemRow: View {
   }
 
   @ViewBuilder private var proposalChip: some View {
-    if let side = AppModel.chip(for: item.source) { SourceChip(side: side) }
+    if let side = app.chip(for: item) { SourceChip(side: side) }
   }
 
   private var proposal: some View {

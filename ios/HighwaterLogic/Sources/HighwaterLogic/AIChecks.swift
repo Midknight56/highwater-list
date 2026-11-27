@@ -254,6 +254,7 @@ public enum AIChecks {
     var rows: [CheckedLine] = []
     var left: [LeftRow] = []
     var nonItems = 0
+    var emptyNames = 0
     var lossWords = 0
     for var r in items {
       r.name = r.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -261,7 +262,9 @@ public enum AIChecks {
         lossWords += 1
         continue
       }
-      if isNonItemLineName(r.name) || emptyName?.firstMatch(in: r.name, range: NSRange(r.name.startIndex..., in: r.name)) != nil {
+      let isEmptyName = emptyName.map { matches($0, r.name) } ?? false
+      if isEmptyName { emptyNames += 1 }
+      if isEmptyName || isNonItemLineName(r.name) {
         nonItems += 1
         continue
       }
@@ -284,8 +287,8 @@ public enum AIChecks {
     }
     if let measurement { rows = joinMeasurements(line: line, rows: rows, left: &left, matching: measurement) }
     if rows.isEmpty {
-      if lossWords > 0, lossWords + nonItems == items.count { return .ok(rows: [], dropped: 0, left: []) }
-      if nonItems > 0, nonItems == items.count, lineTokens(line).contains(where: lineNegations.contains) {
+      if lossWords > 0, lossWords + emptyNames == items.count { return .ok(rows: [], dropped: 0, left: []) }
+      if nonItems > 0, lossWords + nonItems == items.count, lineTokens(line).contains(where: lineNegations.contains) {
         return .ok(rows: [], dropped: 0, left: [])
       }
       return .empty(dropped: left.count, left: left)

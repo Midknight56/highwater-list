@@ -204,9 +204,10 @@ final class AIService {
       emptySuccess = first.answer != nil && !taken.isEmpty && rows.isEmpty && left.isEmpty && !hadInvalidRow
       if source == .onDevice, let rules = deviceLineRules {
         if rules.reportsNoLoss(line) {
+          // The tool pass must have produced structured rows before it can settle the read.
+          emptySuccess = !hadInvalidRow && (!taken.isEmpty || !left.isEmpty)
           rows = []
           left = []
-          emptySuccess = true
         } else {
           let lossWords = rows.filter { rules.isLossWord($0.row.name) }
           rows.removeAll { rules.isLossWord($0.row.name) }
@@ -221,26 +222,28 @@ final class AIService {
     if rows.isEmpty, !emptySuccess, failure == nil || failure == .badOutput {
       // No row accepted: ask once more with guided generation (5c F2).
       let bounds = bounds
+      let deviceRules = deviceLineRules
+      let check: @Sendable ([AIChecks.LineRow], AIChecks.DeviceLineRules?) -> AIChecks.F2Result = { items, rules in
+        AIChecks.checkF2(line: line, items: items, rooms: rooms, measurement: measurement, emptyName: emptyName, deviceRules: rules)
+      }
       let second = await router.run(spec, prompt: prompts.f2(line: line), generating: LineItemsAnswer.self) { answer in
         bounds.check(answer, "f2_line_items.schema.json").then({
-          switch AIChecks.checkF2(line: line, items: answer.items.map(Self.lineRow), rooms: rooms, measurement: measurement, emptyName: emptyName) {
-          case .ok: CheckResult.pass
-          case .empty: CheckResult.fail(rule: "use only words, counts and ages the line states")
-          }
+          let items = answer.items.map(Self.lineRow)
+          if case .ok = check(items, nil) { return .pass }
+          // The guided check runs before the router returns the reported source.
+          if let deviceRules, case .ok = check(items, deviceRules) { return .pass }
+          return .fail(rule: "use only words, counts and ages the line states")
         }())
       }
       CredentialWaitStatus.current?.clear()
       switch second {
       case let .answer(a):
-        let checked = AIChecks.checkF2(line: line, items: a.value.items.map(Self.lineRow), rooms: rooms,
-                                      measurement: measurement, emptyName: emptyName,
-                                      deviceRules: a.source == .onDevice ? deviceLineRules : nil)
-        if case let .ok(good, _, _) = checked {
-          rows = good
-          emptySuccess = good.isEmpty
-        }
+        let checked = check(a.value.items.map(Self.lineRow), a.source == .onDevice ? deviceRules : nil)
+        guard case let .ok(good, _, omitted) = checked else { return plain(.badOutput) }
+        rows = good
+        emptySuccess = good.isEmpty
         // What the tool pass refused stays listed beside what the guided answer left out.
-        for r in checked.left where !left.contains(r) { left.append(r) }
+        for r in omitted where !left.contains(r) { left.append(r) }
         source = a.source
         model = a.modelName
         failure = nil

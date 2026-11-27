@@ -155,14 +155,24 @@ struct LineAndNoteCarryTests {
     #expect(r.fake.requests.count == (tool ? 1 : 2))
   }
 
-  @Test func anEmptyArrayKeepsOneTypedRow() async {
-    let empty = FakeBackend.Step.answer("{\"items\":[]}", source: .onDevice)
-    let r = Rig(steps: [.answer("done", source: .onDevice), empty, empty])
-    guard case let .added(rows, _, _, _) = await r.app.submitLine("nothing was damaged", roomId: r.living.id) else {
-      Issue.record("Expected one typed row")
+  @Test(arguments: [AnswerSource.onDevice, .inCloud])
+  func anEmptyArrayForANoLossLineUsesTheReportedSource(_ source: AnswerSource) async {
+    let line = "nothing was damaged"
+    let empty = FakeBackend.Step.answer("{\"items\":[]}", source: source)
+    let r = Rig(steps: [.answer("done", source: .onDevice), empty])
+    guard case let .added(rows, _, note, left) = await r.app.submitLine(line, roomId: r.living.id) else {
+      Issue.record("Expected a completed read")
       return
     }
-    #expect(rows.map(\.originalWords) == ["nothing was damaged"])
+    if source == .onDevice {
+      #expect(rows.isEmpty && r.app.proposals.isEmpty)
+      #expect(note == S.t("line.none"))
+    } else {
+      #expect(rows.map(\.originalWords) == [line])
+      #expect(note == S.t("line.error"))
+    }
+    #expect(left.isEmpty)
+    #expect(r.fake.requests.count == 2)
   }
 
   @Test func noDamageWordsSkipTheModelAndConsent() async {

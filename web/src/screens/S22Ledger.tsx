@@ -17,11 +17,15 @@ const FEATURES = ['F1_photo', 'F2_line', 'F3_note', 'F4_booklet', 'F5_page', 'F6
 const nameOf = (feature: string) => t(`up.feature_${feature}`);
 const STATE: Record<Job['status'], string> = { waiting: 'ledger.waiting', running: 'common.reading', waiting_quota: 'ledger.waiting', done: 'common.done', failed: 'ledger.failed', removed: 'ledger.cancelled', blocked: 'ledger.blocked', superseded: 'common.done' }; // never superseded here (no source version)
 
+/** The last error in the same words the job card shows, so a copied ledger holds no raw code. */
+const copyError = (j: Job): string => j.lastError === 'rate_limited' ? t('wait.cloud', { time: time(j.nextTryAt ?? Date.now()) })
+  : j.lastError === 'offline' ? t('wait.signal') : t('err.cloud_refused');
+
 export function ledgerText(counts: Record<string, LedgerCounts>, jobs: Job[]): string {
-  const lines = [`Feature\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
+  const lines = [`${t('up.feature')}\t${t('ledger.device')}\t${t('ledger.cloud')}\t${t('ledger.waiting')}\t${t('ledger.rejected')}`];
   for (const f of FEATURES) { const c = counts[f] ?? { device: 0, cloud: 0, waiting: 0, rejected: 0, app: 0 }; lines.push(`${nameOf(f)}\t${c.device}\t${c.cloud}\t${c.waiting}\t${c.rejected}`); }
   lines.push('', t('ledger.jobs'));
-  for (const j of jobs) lines.push(`${j.kind}\t${j.status}\t${j.attempts}\t${j.nextTryAt ? time(j.nextTryAt) : ''}\t${j.lastError ?? ''}`);
+  for (const j of jobs) lines.push(`${FEATURES.includes(j.feature) ? nameOf(j.feature) : j.kind}\t${t(STATE[j.status])}\t${j.attempts}\t${j.nextTryAt ? time(j.nextTryAt) : ''}\t${j.lastError ? copyError(j) : ''}`);
   return lines.join('\n');
 }
 

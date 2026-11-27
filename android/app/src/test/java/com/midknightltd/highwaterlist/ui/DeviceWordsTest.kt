@@ -32,9 +32,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Spec A 11 (Android gate and device errors) and E-A: the phone's own words. UNAVAILABLE says "This phone has no on
- * device model."; ErrorCode.BUSY is tried at 1, 2 and 4 s, then "The phone's model is busy."; the battery quota says
- * "The phone's model has done its share for now." and then the cloud or the plain path answers.
+ * Spec A 11 (Android gate and device errors) and E-A: the device's own words. UNAVAILABLE says "This device has no on
+ * device model."; ErrorCode.BUSY is tried at 1, 2 and 4 s, then "The device's model is busy."; the battery quota says
+ * "The device's model has done its share for now." and then the cloud or the plain path answers.
  */
 @RunWith(RobolectricTestRunner::class)
 class DeviceWordsTest {
@@ -47,7 +47,7 @@ class DeviceWordsTest {
         runBlocking { w.core.start() }
         rule.setContent { HighwaterListApp(core = w.core, initialScreen = Screen.GateScreen) }
         rule.waitForIdle()
-        assertEquals("This phone has no on device model.", S("gate.phone_none"))
+        assertEquals("This device has no on device model.", S("gate.phone_none"))
         rule.onNodeWithText(S("gate.phone_none"), useUnmergedTree = true).assertIsDisplayed()
     }
 
@@ -66,7 +66,7 @@ class DeviceWordsTest {
             val out = w.core.readLine("sofa")
             assertTrue(out.plain, "no signal: the plain row")
             assertEquals(4, w.engine.calls.size, "the first try, then 1, 2 and 4 s")
-            assertEquals("The phone's model is busy.", S("device.busy"))
+            assertEquals("The device's model is busy.", S("device.busy"))
             assertEquals(S("device.busy"), w.core.deviceNote.value)
         }
     }
@@ -80,7 +80,7 @@ class DeviceWordsTest {
             val out = w.core.readLine("sofa")
             assertEquals(false, out.plain, "the cloud answers")
             assertEquals(Side.CLOUD, out.side)
-            assertEquals("The phone's model has done its share for now.", S("device.quota"))
+            assertEquals("The device's model has done its share for now.", S("device.quota"))
             assertEquals(S("device.quota"), w.core.deviceNote.value)
         }
     }

@@ -77,7 +77,7 @@ class EaCloudPathTest {
     @Test fun theModelGateSaysThisPhoneHasNoOnDeviceModel() {
         val w = world(device = false, online = true, answers = emptyList())
         show(w, Screen.GateScreen)
-        rule.onNodeWithText("This phone has no on device model.", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("This device has no on device model.", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test fun aTypedLineGoesToTheCloudAfterTheS21Sheet() {
@@ -105,7 +105,7 @@ class EaCloudPathTest {
         show(w, Screen.LineScreen(w.firstRoom()))
         typeLine("sofa")
         // The kit waits 1, 2 and 4 s between tries: 7 s on a real clock.
-        rule.waitUntil(20_000) { count("The phone's model is busy.") > 0 }
+        rule.waitUntil(20_000) { count("The device's model is busy.") > 0 }
         assertEquals("the first try and 3 more", 4, w.engine.calls.size)
     }
 
@@ -117,7 +117,7 @@ class EaCloudPathTest {
         show(w, Screen.LineScreen(w.firstRoom()))
         typeLine("sofa")
         rule.waitUntil(10_000) { w.core.workspace.value.items.values.any { it.name == "sofa" && it.source == "cloud" } }
-        rule.waitUntil(5_000) { count("The phone's model has done its share for now.") > 0 }
+        rule.waitUntil(5_000) { count("The device's model has done its share for now.") > 0 }
         assertTrue(w.engine.calls.size >= 2)
     }
 

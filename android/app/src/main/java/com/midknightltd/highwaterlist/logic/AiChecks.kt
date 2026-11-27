@@ -306,6 +306,8 @@ private val lossClaims by lazy {
 private val noteJoins by lazy { noteContextWords("joins").toSet() }
 private val noteSkip by lazy { noteContextWords("skip").toSet() }
 private val noteWord = Regex("""[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*""")
+private val noteCurrency = Regex("""[$€£¥₹¢][ \t]*\d+(?:[.,]\d+)*|(?<!\d)\d+(?:[.,]\d+)*[ \t]*[$€£¥₹¢](?![ \t]*\d)|[$€£¥₹¢]""")
+private val noteCurrencySpace = Regex("[ \\t]")
 
 private fun statesLoss(text: String, claim: Regex): Boolean =
     claim.findAll(text).any { it.groups[1] == null }
@@ -317,20 +319,34 @@ private fun noteJoinPairs(text: String): List<String?> {
     }
 }
 
-fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boolean = true): NoteCheck {
+fun checkF3Candidate(answer: String?, notes: String, itemName: String): NoteCheck {
     var t = (answer ?: "").trim()
     t = t.replace(LEADING_QUOTES, "").replace(TRAILING_QUOTES, "").trim()
     if (t.contains("\r") || t.contains("\n")) return NoteCheck(ok = false, reason = "lines")
     if (t.length < 10 || t.length > 200) return NoteCheck(ok = false, reason = "length")
     val words = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.size > 25) return NoteCheck(ok = false, reason = "words")
-    if (Regex("[$€£¥₹¢]").containsMatchIn(t)) return NoteCheck(ok = false, reason = "currency")
+    val signedAmounts = noteCurrency.findAll(notes).map { it.value.replace(noteCurrencySpace, "") }.toSet()
+    if (noteCurrency.findAll(t).any {
+        !DIGIT_RUN.containsMatchIn(it.value) || it.value.replace(noteCurrencySpace, "") !in signedAmounts
+    }) return NoteCheck(ok = false, reason = "currency")
     if (Regex("http", RegexOption.IGNORE_CASE).containsMatchIn(t)) return NoteCheck(ok = false, reason = "forbidden")
     if (keepOriginalNote(notes) || noDamagePhrase.containsMatchIn(t)) return NoteCheck(ok = false, reason = "damage")
-    val allowed = "$notes $itemName"
-    val allowedDigits = DIGIT_RUN.findAll(allowed).map { it.value }.toSet()
-    for (m in DIGIT_RUN.findAll(t)) {
-        if (!allowedDigits.contains(m.value)) return NoteCheck(ok = false, reason = "digits")
+    val allowedDigits = DIGIT_RUN.findAll("$notes $itemName").map { it.value }.toSet()
+    if (DIGIT_RUN.findAll(t).any { it.value !in allowedDigits }) return NoteCheck(ok = false, reason = "digits")
+    return NoteCheck(ok = true, text = t)
+}
+
+fun checkF3(answer: String?, notes: String, itemName: String, deviceContext: Boolean = true): NoteCheck {
+    val candidate = checkF3Candidate(answer, notes, itemName)
+    val t = candidate.text ?: return candidate
+    val answerDigits = DIGIT_RUN.findAll(t).map { it.value }.toSet()
+    val missingDigits = DIGIT_RUN.findAll(notes).map { it.value }.filter { it !in answerDigits }.toList()
+    if (missingDigits.isNotEmpty()) {
+        val spelledNumbers = numbersIn(t.replace(DIGIT_RUN, "x")).toSet()
+        if (missingDigits.any { it.length > 3 || it.toInt() !in spelledNumbers }) {
+            return NoteCheck(ok = false, reason = "digits")
+        }
     }
     if (deviceContext) {
         val statedJoins = noteJoinPairs(notes).toSet()

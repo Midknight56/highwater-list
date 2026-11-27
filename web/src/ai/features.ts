@@ -14,7 +14,7 @@ import letterBuiltin from '@shared/tables/letter_builtin.txt?raw';
 import { app, cloudOpen, closedReason, askUp, saveConsent, personalValues } from '../app/core';
 import { t } from '../ui/parts';
 import { personalHit } from '@shared/logic/personalScan';
-import { checkF1, normalizeF2, checkF2, plainRow, checkF3, keepOriginalNote, checkF5, checkF7, checkF8, type LineRow, type LeftRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
+import { checkF1, normalizeF2, checkF2, plainRow, checkF3, checkF3Candidate, keepOriginalNote, checkF5, checkF7, checkF8, type LineRow, type LeftRow, type PhotoRow, type PriceEntry, type Pill, type PageAnswer } from '@shared/logic/aiChecks';
 import { checkLetterOpening, letterCauseWord, builtinBody, type Ask } from '@shared/logic/letter';
 import type { Item, Room } from '../data/repo';
 import type { TextFeature } from './consent';
@@ -153,15 +153,15 @@ export async function writeNote(item: Item, words: string, signal?: AbortSignal)
   const prompt = fill(template, { name: item.name, damage_state: state ?? '', words: w });
   let kept = '';
   const got = await textCall<string>('F3_note', prompt, `${item.name} ${w}`, (_v, text) => {
-    const c = checkF3(plainText(text), w, item.name, false);
+    const c = checkF3Candidate(plainText(text), w, item.name);
     if (!c.ok && c.reason === 'damage') return { ok: false, reason: 'context', rule: 'do not add a claim about damage' };
     if (!c.ok) return { ok: false, reason: c.reason === 'digits' ? 'digits' : 'length', rule: 'one sentence, no new numbers' };
     kept = c.text;
     return { ok: true };
   }, { signal });
   if (got.kind === 'ok') {
-    // Apply the device wording rules once the source is known.
-    if (got.side === 'device' && !checkF3(kept, w, item.name).ok) return { text: w, side: null, why: 'checks' };
+    // A rewrite that drops a number keeps the original note after one answer.
+    if (!checkF3(kept, w, item.name, got.side === 'device').ok) return { text: w, side: null, why: 'checks' };
     return { text: kept, side: got.side };
   }
   return { text: w, side: null, why: got.why };

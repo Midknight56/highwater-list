@@ -159,6 +159,7 @@ const lossClaims = noteContext.lossClaims.map((claim) => new RegExp(`(${noteCont
 const noteJoins = new Set(noteContext.joins);
 const noteSkip = new Set(noteContext.skip);
 const noteWord = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
+const noteCurrency = /[$€£¥₹¢][ \t]*\d+(?:[.,]\d+)*|(?<!\d)\d+(?:[.,]\d+)*[ \t]*[$€£¥₹¢](?![ \t]*\d)|[$€£¥₹¢]/g;
 
 function statesLoss(text: string, claim: RegExp): boolean {
   for (const match of text.matchAll(claim)) {
@@ -178,16 +179,33 @@ function noteJoinPairs(text: string): Array<string | null> {
 
 export type NoteCheck = { ok: true; text: string } | { ok: false; reason: 'length' | 'words' | 'lines' | 'currency' | 'digits' | 'forbidden' | 'damage' | 'context' };
 
-export function checkF3(answer: string, notes: string, itemName: string, deviceContext = true): NoteCheck {
+export function checkF3Candidate(answer: string, notes: string, itemName: string): NoteCheck {
   const t = (answer ?? '').trim().replace(/^["'“‘]+|["'”’]+$/g, '').trim();
   if (/\r|\n/.test(t)) return { ok: false, reason: 'lines' };
   if (t.length < 10 || t.length > 200) return { ok: false, reason: 'length' };
   if (t.split(/\s+/).length > 25) return { ok: false, reason: 'words' };
-  if (/[$€£¥₹¢]/.test(t)) return { ok: false, reason: 'currency' };
+  const signedAmounts = new Set((notes.match(noteCurrency) ?? []).map((amount) => amount.replace(/[ \t]/g, '')));
+  if ((t.match(noteCurrency) ?? []).some((amount) =>
+    !/\d/.test(amount) || !signedAmounts.has(amount.replace(/[ \t]/g, '')))) return { ok: false, reason: 'currency' };
   if (/http/i.test(t)) return { ok: false, reason: 'forbidden' };
   if (keepOriginalNote(notes) || noDamagePhrase.test(t)) return { ok: false, reason: 'damage' };
-  const allowed = `${notes} ${itemName}`;
-  for (const run of t.match(/\d+/g) ?? []) if (!(allowed.match(/\d+/g) ?? ([] as string[])).includes(run)) return { ok: false, reason: 'digits' };
+  const allowedDigits = new Set(`${notes} ${itemName}`.match(/\d+/g) ?? []);
+  if ((t.match(/\d+/g) ?? []).some((run) => !allowedDigits.has(run))) return { ok: false, reason: 'digits' };
+  return { ok: true, text: t };
+}
+
+export function checkF3(answer: string, notes: string, itemName: string, deviceContext = true): NoteCheck {
+  const candidate = checkF3Candidate(answer, notes, itemName);
+  if (!candidate.ok) return candidate;
+  const t = candidate.text;
+  const answerDigits = new Set(t.match(/\d+/g) ?? []);
+  const missingDigits = (notes.match(/\d+/g) ?? []).filter((run) => !answerDigits.has(run));
+  if (missingDigits.length) {
+    const spelledNumbers = new Set(numbersIn(t.replace(/\d+/g, 'x')));
+    if (missingDigits.some((run) => run.length > 3 || !spelledNumbers.has(Number(run)))) {
+      return { ok: false, reason: 'digits' };
+    }
+  }
   if (deviceContext) {
     const statedJoins = new Set(noteJoinPairs(notes));
     if (uncertainNote.test(notes.trim()) || missingNoteInformation.test(t) ||

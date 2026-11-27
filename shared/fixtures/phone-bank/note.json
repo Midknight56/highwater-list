@@ -95,8 +95,9 @@
         "The fridge is damaged."
       ],
       "expect": {
-        "text": "The fridge is damaged.",
-        "side": "device"
+        "text": "damaged $400 to fix",
+        "side": null,
+        "why": "checks"
       }
     },
     {

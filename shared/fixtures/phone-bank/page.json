@@ -83,13 +83,15 @@
           "insured_name": "Marc Roy",
           "address": "",
           "policy_number": "",
-          "contents_limit_minor": null,
-          "deductible_minor": null,
+          "contents_limit_minor": 4000000,
+          "deductible_minor": 100000,
           "period_start": null,
           "period_end": null
         },
         "marks": [
-          "insured_name"
+          "insured_name",
+          "contents_limit_minor",
+          "deductible_minor"
         ]
       }
     },

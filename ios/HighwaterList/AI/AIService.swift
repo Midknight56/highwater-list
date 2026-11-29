@@ -198,6 +198,8 @@ final class AIService {
     var needsQtyReview = false
     var failure: AIFailure?
     if case let .failed(kind, _) = first { failure = AIFailure(kind) }
+    // The tool ended the read after repeated refusals: a bad answer, so the guided ask below still runs.
+    if failure != nil, await sink.refusals >= ProposalSink.refusalLimit { failure = .badOutput }
     let measurement = lineMeasurement
     // Too many rows in all breaks a limit too: the whole tool answer is refused and the guided ask below runs.
     if case .fail = bounds.check(json: ProposalSink.json(taken), "f2_line_items.schema.json") {

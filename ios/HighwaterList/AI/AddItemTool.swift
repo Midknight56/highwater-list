@@ -16,6 +16,10 @@ actor ProposalSink {
 
   init(bounds: AnswerBounds? = nil) { self.bounds = bounds }
 
+  /// After this many refused offers the tool ends the read: a greedy device model repeats a refused row until the time
+  /// limit ("I had about a dozen books" offered books x 12 for 92 s, iPhone 16 Plus, 28 Nov).
+  static let refusalLimit = 3
+
   /// The rows the model sent, as the shared answer shape, for the limit check.
   static func json(_ rows: [AIChecks.LineRow]) -> String {
     let items: [[String: Any]] = rows.map {
@@ -27,6 +31,7 @@ actor ProposalSink {
   private var acceptedKeys: Set<String> = []
   private var refusedKeys: Set<String> = []
   private(set) var cancelled = false
+  private(set) var refusals = 0
 
   func cancel() { cancelled = true }
 
@@ -40,12 +45,14 @@ actor ProposalSink {
     if cancelled { return "rejected: the request was stopped" }
     if let bounds, case let .fail(rule) = bounds.check(json: Self.json([row]), "f2_line_items.schema.json") {
       hadInvalidRow = true
+      refusals += 1
       return "rejected: \(rule)"
     }
     let result = AIChecks.checkF2(line: line, items: [row], rooms: rooms, emptyName: emptyName)
     guard case let .ok(checked, _, _) = result else {
       // The same refused row offered twice is listed once.
       if refusedKeys.insert(key(for: row)).inserted { left.append(contentsOf: result.left) }
+      refusals += 1
       return "rejected: use only words, counts and ages the line states"
     }
     guard acceptedKeys.insert(key(for: checked.first?.row ?? row)).inserted else { return "ok" }
@@ -101,7 +108,11 @@ struct AddItemTool: Tool {
 
   func call(arguments a: Arguments) async throws -> String {
     counter.increment()
-    return await sink.offer(AIChecks.LineRow(name: a.name, qty: a.qty, cat: a.cat, ageYears: a.age_years, room: a.room),
-                            line: line, rooms: rooms, emptyName: emptyName)
+    let reply = await sink.offer(AIChecks.LineRow(name: a.name, qty: a.qty, cat: a.cat, ageYears: a.age_years, room: a.room),
+                                 line: line, rooms: rooms, emptyName: emptyName)
+    if await sink.refusals >= ProposalSink.refusalLimit {
+      throw HybridError(.badOutput, "add_item refused \(ProposalSink.refusalLimit) offers")
+    }
+    return reply
   }
 }
